@@ -1,6 +1,7 @@
 // Runtime part of the global IS restyle. The stylesheet itself is injected by the manifest so it
 // applies before first paint; this script only covers what CSS cannot know from the page.
-//
+import { purgePersonalData } from '../lib/personal';
+
 // On the bare IS home the IS+ dashboard (app.tsx) replaces the page and paints its own background
 // before it mounts. Flag that case so restyle.css does not paint its page background underneath.
 // Keep this in step with the takeover condition in app.tsx (classic-mode key and home paths).
@@ -14,6 +15,9 @@ export function dashboardTakesOver(pathname: string, search: string, classicStor
   const classic = params.has('plus') ? false : params.has('klasicky') || classicStored;
   return isHome && !classic;
 }
+
+// The IS login form, served after logout and, at the requested URL, whenever the session has expired.
+const isLoginPage = (doc: ParentNode) => !!doc.querySelector('form[action="/system/login.pl"], input[name="credential_1"]');
 
 // IS bug on the timetable view (katalog/rozvrhy_view.pl): its inline schovat_data(0) looks up
 // getElementById('rezervace'), but the hidden input only carries name="rezervace", so the page throws
@@ -265,6 +269,10 @@ if (typeof location !== 'undefined') {
       for (const row of document.querySelectorAll<HTMLTableRowElement>('tr:not([data-isp-win])')) labelWindowRow(row, now);
       markSubjectCodeCells(document.querySelectorAll<HTMLTableCellElement>('td.odsazena:not([nowrap])'));
       if (location.pathname === SYLLABUS_PATH) addSyllabusTitle(document);
+      if (isLoginPage(document)) {
+        // Signed out: nothing the dashboard stored about the last student stays in this browser.
+        purgePersonalData().catch((e) => console.error('IS Mendelu+: uložená osobní data se nepodařilo smazat.', e));
+      }
       const home = document.querySelector('.zasadky-container');
       if (home) {
         stripHomeBullets(home);

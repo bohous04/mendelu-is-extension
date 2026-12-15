@@ -1,13 +1,12 @@
 // The signed-in student's IS person id. Every personal cache key carries it (see personalKey), so a
 // second student signing in on the same browser never sees the first one's data.
 import { useEffect, useState } from 'preact/hooks';
-import { fetchIsText, IsPageError } from './is';
-
-const UID_KEY = 'rozvrh:uid';
+import { IsPageError } from './is';
+import { claimStorageFor } from './personal';
 
 /** The student's IS person id, as shown in the IS page header that our dashboard replaces. */
-function uidFromPage(): string | undefined {
-  const href = document.querySelector('.user-info a[href*="clovek.pl?id="]')?.getAttribute('href');
+export function uidFromPage(doc: ParentNode = document): string | undefined {
+  const href = doc.querySelector('.user-info a[href*="clovek.pl?id="]')?.getAttribute('href');
   return /[?;&]id=(\d+)/.exec(href ?? '')?.[1];
 }
 
@@ -31,34 +30,27 @@ function waitForPageUid(): Promise<string | undefined> {
   });
 }
 
-async function uidFromPortal(): Promise<string> {
-  const text = await fetchIsText('/auth/student/moje_studium.pl?lang=cz');
-  const id = /rozvrh_student=(\d+)/.exec(text)?.[1];
-  if (!id) throw new IsPageError('Moje studium: chybí odkaz na osobní rozvrh');
-  return id;
-}
+let current: Promise<string> | undefined;
 
 /**
- * Calls `onUid` with the stored id right away (when there is one), then again only if the live
- * page says it is someone else (another student signed in on this browser).
+ * The id of the student signed in on this page, read from the live IS header. Nothing personal is
+ * read from the cache before it is known and the storage has been claimed for it.
  */
-export async function resolveUid(onUid: (uid: string) => void): Promise<void> {
-  const stored = (await chrome.storage.local.get(UID_KEY))[UID_KEY] as string | undefined;
-  if (stored) onUid(stored);
-  // The page header is the fastest source; the portal page is the same fact from another IS page,
-  // needed only when the header could not be read and nothing is stored yet.
-  const live = (await waitForPageUid()) ?? stored ?? (await uidFromPortal());
-  if (live !== stored) {
-    await chrome.storage.local.set({ [UID_KEY]: live });
-    onUid(live);
-  }
+function currentUid(): Promise<string> {
+  current ??= (async () => {
+    const live = await waitForPageUid();
+    if (!live) throw new IsPageError('V hlavičce IS chybí id přihlášeného studenta');
+    await claimStorageFor(live);
+    return live;
+  })();
+  return current;
 }
 
 export function useStudentUid(): { uid: string | undefined; error: Error | undefined } {
   const [uid, setUid] = useState<string>();
   const [error, setError] = useState<Error>();
   useEffect(() => {
-    resolveUid(setUid).catch((e) => setError(e instanceof Error ? e : new Error(String(e))));
+    currentUid().then(setUid, (e) => setError(e instanceof Error ? e : new Error(String(e))));
   }, []);
   return { uid, error };
 }
