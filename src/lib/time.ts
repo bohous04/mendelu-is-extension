@@ -67,3 +67,12 @@ export function parseIsDateTime(text: string): string | undefined {
   if (!date || Number(m[4]) > 23 || Number(m[5]) > 59) return undefined;
   return `${date}T${pad(m[4])}:${m[5]}`;
 }
+
+/** An exam term starting within this time from now is imminent; Zkoušky and Předměty mark it the same way. */
+export const IMMINENT_MS = 48 * 60 * 60_000;
+
+/** True from now until IMMINENT_MS ahead. Both Dates must come from wallDate (Prague wall time). */
+export function isImminent(start: Date, now: Date): boolean {
+  const ms = start.getTime() - now.getTime();
+  return ms >= 0 && ms <= IMMINENT_MS;
+}

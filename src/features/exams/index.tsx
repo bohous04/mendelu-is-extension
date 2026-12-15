@@ -1,19 +1,22 @@
 // Exams view (#zkousky): my terms, terms I can register for (grouped by subject) and terms IS blocks,
 // with the reason. Registering and unregistering always happens in IS itself: the extension only links
 // to the IS registration app, where the student confirms.
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { personalKey, StorageError, useCached } from '../../lib/cache';
+import { Freshness, SourcesFreshness } from '../../app/Freshness';
+import { PageHeader } from '../../app/PageHeader';
+import { personalKey, StorageError, useCached, type Cached } from '../../lib/cache';
 import { IsPageError, SessionExpiredError } from '../../lib/is';
 import { useStudentUid } from '../../lib/student';
 import { termInfoUrl, TERMS_PAGE, useTerms, type Term, type TermList } from '../../lib/terms';
-import { pragueNow, useWallClock } from '../../lib/time';
+import { isImminent, useWallClock } from '../../lib/time';
 import css from './exams.css';
 import { appUrl, extrasBasis, fetchExtras, type Extras } from './data';
 import { addMinutes, buildIcs } from './ics';
 import { attemptsLabel, closesSoon, groupBySubject, isFull, isOpenNow, shortCode, subjectKey, summarize, type Group, type Summary } from './overview';
 import type { TermDetail } from './parse';
 import { reasonItems } from './reasons';
-import { agoLabel, dayDiff, dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel, weekday } from './time';
+import { dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel, weekday } from './time';
 
 const EXTRAS_MAX_AGE = 60 * 60_000;
 const COLLAPSED_KEY = 'isplus:exams:collapsed';
@@ -99,7 +102,14 @@ export function ExamsView() {
   return (
     <section class="ex">
       <style>{css}</style>
-      {uid ? <Exams key={uid} uid={uid} /> : error ? <LoadFailed error={error} /> : <Loading />}
+      {uid ? (
+        <Exams key={uid} uid={uid} />
+      ) : (
+        <>
+          <ExamsHeader freshness={<Freshness loading={!error} error={error} />} />
+          {error ? <LoadFailed error={error} /> : <Loading />}
+        </>
+      )}
     </section>
   );
 }
@@ -107,9 +117,37 @@ export function ExamsView() {
 function Exams({ uid }: { uid: string }) {
   const list = useTerms(uid);
   const now = useNow(30_000);
-  if (list.data) return <ExamsBody uid={uid} list={list.data} listState={list} onRefresh={list.refresh} now={now} />;
-  if (list.error) return <LoadFailed error={list.error} retry={list.refresh} />;
-  return <Loading />;
+  if (list.data) return <ExamsBody uid={uid} list={list.data} listState={list} now={now} />;
+  return (
+    <>
+      <ExamsHeader freshness={<SourcesFreshness sources={[list]} />} />
+      {list.error && !list.loading ? <LoadFailed error={list.error} retry={list.refresh} /> : <Loading />}
+    </>
+  );
+}
+
+/** The same header in every state; the calendar download needs the loaded terms. */
+function ExamsHeader(props: { freshness: ComponentChildren; onCalendar?: () => void }) {
+  return (
+    <PageHeader
+      title="Zkoušky"
+      sub="Přihlášení i odhlášení potvrzuješ v IS"
+      actions={
+        <>
+          {props.onCalendar && (
+            <button class="btn" onClick={props.onCalendar} title="Stáhne zapsané termíny jako .ics pro Google, Outlook nebo Apple kalendář">
+              {Icon.calendar}
+              Do kalendáře
+            </button>
+          )}
+          <ExternalLink class="btn" href={TERMS_PAGE}>
+            Zkoušky v IS
+          </ExternalLink>
+        </>
+      }
+      freshness={props.freshness}
+    />
+  );
 }
 
 function LoadFailed({ error, retry }: { error: Error; retry?: () => void }) {
@@ -118,7 +156,7 @@ function LoadFailed({ error, retry }: { error: Error; retry?: () => void }) {
       <p>{errorText(error)}</p>
       <div class="ex-state-actions">
         {retry && (
-          <button class="ex-btn" onClick={retry}>
+          <button class="btn" onClick={retry}>
             Zkusit znovu
           </button>
         )}
@@ -132,9 +170,24 @@ function LoadFailed({ error, retry }: { error: Error; retry?: () => void }) {
 
 function Loading() {
   return (
-    <div class="ex-state" aria-busy="true">
-      <span class="ex-spin" aria-hidden="true" />
-      Načítám termíny z IS…
+    <div aria-busy="true" aria-label="Načítám termíny z IS">
+      <div class="ex-stats">
+        {[0, 1, 2, 3].map((i) => (
+          <span key={i} class="ex-skel ex-skel-stat" />
+        ))}
+      </div>
+      <div class="ex-cols">
+        <div class="ex-skel-list">
+          {[0, 1, 2].map((i) => (
+            <span key={i} class="ex-skel ex-skel-card" />
+          ))}
+        </div>
+        <div class="ex-skel-list">
+          {[0, 1].map((i) => (
+            <span key={i} class="ex-skel ex-skel-group" />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -142,12 +195,10 @@ function Loading() {
 /** 'failed' = no extras for the current terms and none are loading. */
 type ExtrasStatus = 'ready' | 'pending' | 'failed';
 
-type ListState = { fetchedAt: number | undefined; loading: boolean; error: Error | undefined };
-
 type Mode = 'available' | 'blocked';
 const groupId = (mode: Mode, key: string) => `${mode}:${key}`;
 
-function ExamsBody(props: { uid: string; list: TermList; listState: ListState; onRefresh: () => void; now: Date }) {
+function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermList>; now: Date }) {
   const { list, now } = props;
   const basis = extrasBasis(list);
   const extras = useCached<Extras>(personalKey(props.uid, 'exams:extras:v1'), (signal) => fetchExtras(list, signal), EXTRAS_MAX_AGE);
@@ -169,7 +220,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: ListState; o
   }, [props.listState.loading]);
   const refresh = () => {
     manual.current = true;
-    props.onRefresh();
+    props.listState.refresh();
   };
 
   const ex = extras.data?.basis === basis ? extras.data : undefined;
@@ -215,24 +266,10 @@ function ExamsBody(props: { uid: string; list: TermList; listState: ListState; o
 
   return (
     <div ref={root}>
-      <header class="ex-head">
-        <h1>Zkoušky</h1>
-        <div class="ex-tools">
-          <Freshness state={props.listState} now={now} extrasPending={extrasStatus === 'pending'} />
-          <button class="ex-btn ex-btn-icon" onClick={refresh} disabled={props.listState.loading} aria-label="Načíst znovu z IS" title="Načíst znovu z IS">
-            {Icon.refresh}
-          </button>
-          {list.registered.length > 0 && (
-            <button class="ex-btn" onClick={downloadIcs} title="Stáhne zapsané termíny jako .ics pro Google, Outlook nebo Apple kalendář">
-              {Icon.calendar}
-              Do kalendáře
-            </button>
-          )}
-          <ExternalLink class="ex-btn" href={TERMS_PAGE}>
-            Zkoušky v IS
-          </ExternalLink>
-        </div>
-      </header>
+      <ExamsHeader
+        freshness={<SourcesFreshness sources={[props.listState, extras]} onRefresh={refresh} />}
+        onCalendar={list.registered.length > 0 ? downloadIcs : undefined}
+      />
 
       <Stats
         sum={sum}
@@ -330,7 +367,7 @@ function Stats(props: { sum: Summary; available: number; closingSubjects: string
       <div class="ex-stat">
         <span class="ex-stat-l">Zapsané termíny</span>
         <span class="ex-stat-n">{sum.registered}</span>
-        <span class="ex-stat-s">{sum.next ? `nejbližší ${momentLabel(toDate(sum.next.start), now)}, ${sum.next.subject}` : 'žádný další termín'}</span>
+        <StatNote text={sum.next ? `nejbližší ${momentLabel(toDate(sum.next.start), now)}, ${sum.next.subject}` : 'žádný další termín'} />
       </div>
       <button
         class="ex-stat"
@@ -339,32 +376,27 @@ function Stats(props: { sum: Summary; available: number; closingSubjects: string
       >
         <span class="ex-stat-l">Můžeš se přihlásit teď</span>
         <span class="ex-stat-n">{sum.openNow}</span>
-        <span class="ex-stat-s">
-          z {terms(props.available)} v nabídce
-        </span>
+        <StatNote text={`z ${terms(props.available)} v nabídce`} />
       </button>
       <button class={`ex-stat${sum.closingSoon ? ' is-warn' : ''}`} onClick={() => props.onJump('closing')} disabled={!sum.closingSoon}>
         <span class="ex-stat-l">Přihlašování končí do 24 h</span>
         <span class="ex-stat-n">{sum.closingSoon}</span>
-        <span class="ex-stat-s">{sum.closingSoon ? props.closingSubjects.join(', ') : 'v nejbližších 24 hodinách nic nekončí'}</span>
+        <StatNote text={sum.closingSoon ? props.closingSubjects.join(', ') : 'v nejbližších 24 hodinách nic nekončí'} />
       </button>
       <button class="ex-stat" onClick={() => props.onJump('blocked')} disabled={!sum.blocked}>
         <span class="ex-stat-l">Nejde se přihlásit</span>
         <span class="ex-stat-n">{sum.blocked}</span>
-        <span class="ex-stat-s">{sum.blocked ? 'důvod podle IS je u každého termínu' : 'IS ti neblokuje žádný termín'}</span>
+        <StatNote text={sum.blocked ? 'důvod podle IS je u každého termínu' : 'IS ti neblokuje žádný termín'} />
       </button>
     </div>
   );
 }
 
-function Freshness(props: { state: ListState; now: Date; extrasPending: boolean }) {
-  const { fetchedAt, loading, error } = props.state;
-  const age = fetchedAt ? agoLabel(toDate(pragueNow(new Date(fetchedAt)).iso), props.now) : '';
-  const failed = error && !loading;
+/** Two lines at most; the whole text stays in the tooltip. */
+function StatNote({ text }: { text: string }) {
   return (
-    <span class={`ex-fresh${failed ? ' ex-fresh-error' : ''}`} role="status" title={failed ? error.message : undefined}>
-      {(loading || props.extrasPending) && <span class="ex-spin" aria-hidden="true" />}
-      {failed ? `${errorText(error)} Zobrazená data: ${age}.` : `Aktualizováno ${age}${loading ? ' · obnovuji…' : ''}`}
+    <span class="ex-stat-s" title={text}>
+      {text}
     </span>
   );
 }
@@ -376,7 +408,7 @@ function MyTerm(props: { t: Term; list: TermList; now: Date; detail: TermDetail 
   const end = detail?.durationMin ? toDate(addMinutes(t.start, detail.durationMin)) : undefined;
   const unreg = t.unregTo ? toDate(t.unregTo) : undefined;
   const canUnregister = t.hasApp && (!unreg || unreg > now);
-  const cls = ['ex-card', props.isNext && 'is-next', past && 'is-past', !past && dayDiff(start, now) <= 2 && 'is-soon'].filter(Boolean).join(' ');
+  const cls = ['ex-card', props.isNext && 'is-next', past && 'is-past', isImminent(start, now) && 'is-soon'].filter(Boolean).join(' ');
 
   return (
     <li class={cls}>
@@ -428,7 +460,7 @@ function MyTerm(props: { t: Term; list: TermList; now: Date; detail: TermDetail 
               <span class="ex-muted">{t.hasApp ? 'IS neuvádí, dokdy se odhlásit' : 'Z tohoto termínu se odhlásit nejde'}</span>
             )}
             {canUnregister && (
-              <ExternalLink class="ex-act ex-act-sm" href={appUrl(props.list, t.id)} label={`Odhlásit se v IS: ${t.subject}, ${dayLabel(start)} ${hm(start)}`}>
+              <ExternalLink class="btn btn-sm" href={appUrl(props.list, t.id)} label={`Odhlásit se v IS: ${t.subject}, ${dayLabel(start)} ${hm(start)}`}>
                 Odhlásit
               </ExternalLink>
             )}
@@ -567,14 +599,14 @@ function TermRow(props: { t: Term; list: TermList; now: Date; reason: string[] |
       <div class="c-act">
         {canRegister ? (
           <ExternalLink
-            class={`ex-act${soon ? ' is-urgent' : ''}`}
+            class={`btn btn-sm${soon ? ' btn-primary' : ''}`}
             href={appUrl(list, t.id)}
             label={props.swap ? `Přehlásit se v IS na ${what} (už máš termín stejného druhu)` : `Přihlásit se v IS: ${what}`}
           >
             {props.swap ? 'Přehlásit' : 'Přihlásit'}
           </ExternalLink>
         ) : (
-          <ExternalLink class="ex-act ex-act-quiet" href={t.hasApp ? appUrl(list, t.id) : termInfoUrl(list, t.id)} label={`Otevřít v IS: ${what}`}>
+          <ExternalLink class="btn btn-sm btn-ghost" href={t.hasApp ? appUrl(list, t.id) : termInfoUrl(list, t.id)} label={`Otevřít v IS: ${what}`}>
             {t.hasApp ? 'V IS' : 'Detail'}
           </ExternalLink>
         )}

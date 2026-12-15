@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseIsDate, parseIsDateTime, pragueNow, wallDate } from '../../src/lib/time';
+import { isImminent, parseIsDate, parseIsDateTime, pragueNow, wallDate } from '../../src/lib/time';
 import { registrationWindow } from '../../src/features/exams/time';
 
 describe('pragueNow', () => {
@@ -34,4 +34,16 @@ describe('IS date parsing', () => {
     ['--', undefined],
     ['', undefined],
   ])('parseIsDateTime(%s)', (text, want) => expect(parseIsDateTime(text)).toBe(want));
+});
+
+describe('isImminent', () => {
+  const now = wallDate('2026-12-15T10:00');
+  it.each([
+    ['2026-12-15T10:00', true],
+    ['2026-12-16T09:00', true],
+    ['2026-12-17T10:00', true],
+    ['2026-12-17T10:01', false],
+    ['2026-12-17T08:00', true],
+    ['2026-12-15T09:59', false],
+  ] as const)('%s → %s', (start, out) => expect(isImminent(wallDate(start), now)).toBe(out));
 });

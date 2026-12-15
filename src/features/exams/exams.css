@@ -9,7 +9,6 @@
   --ex-line: color-mix(in oklab, var(--border) 70%, var(--surface));
   --ex-radius: 10px;
   container-type: inline-size;
-  max-width: 1320px;
   font-variant-numeric: tabular-nums;
 }
 .ex h1, .ex h2, .ex h3, .ex p { margin: 0; }
@@ -19,10 +18,6 @@
 .ex-warn-text { color: var(--ex-warn); font-weight: 600; }
 .ex-dot { color: var(--muted); padding: 0 6px; }
 .ex-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-/* Header */
-.ex-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 14px; }
-.ex-head h1 { font-size: 24px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; }
 
 /* Four numbers that answer "what do I need to do": each jumps to its part of the page */
 .ex-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 22px; }
@@ -36,32 +31,27 @@ button.ex-stat:not(:disabled):hover { background: var(--ex-raise); border-color:
 button.ex-stat:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ex-stat-n { grid-area: n; font-size: 26px; line-height: 1; font-weight: 700; min-width: 1.3ch; text-align: center; }
 .ex-stat-l { grid-area: l; font-size: 13px; font-weight: 600; align-self: end; }
-.ex-stat-s { grid-area: s; font-size: 12px; color: var(--muted); align-self: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-stat-s {
+  grid-area: s; font-size: 12px; line-height: 1.35; color: var(--muted); align-self: start;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
 .ex-stat:disabled .ex-stat-n { color: var(--muted); }
 .ex-stat.is-warn { border-color: color-mix(in oklab, #e0a100 45%, var(--border)); }
 .ex-stat.is-warn .ex-stat-n, .ex-stat.is-warn .ex-stat-s { color: var(--ex-warn); }
-.ex-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.ex-fresh { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; margin-right: 4px; }
-.ex-fresh-error { color: var(--ex-danger); }
-.ex-btn {
-  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer;
-  text-decoration: none;
-}
-.ex-btn:hover { background: var(--ex-raise); border-color: color-mix(in oklab, var(--text) 25%, var(--border)); }
-.ex-btn:focus-visible, .ex-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ex-btn:disabled { opacity: .5; cursor: default; }
-.ex-btn-icon { width: 32px; padding: 0; justify-content: center; }
-.ex-btn-icon svg { width: 16px; height: 16px; }
-.ex-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: ex-spin .8s linear infinite; flex: none; }
-@keyframes ex-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .ex-spin { animation-duration: 3s; } }
+
+/* Loading skeleton: the shape of the stats and both columns */
+.ex-skel { display: block; border-radius: var(--ex-radius); background: var(--surface); border: 1px solid var(--border); animation: ex-pulse 1.4s ease-in-out infinite; }
+.ex-skel-stat { height: 62px; }
+.ex-skel-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ex-skel-card { height: 92px; }
+.ex-skel-group { height: 180px; }
+@keyframes ex-pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .ex-skel { animation: none; } }
 
 /* States */
 .ex-state { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px; border: 1px solid var(--border); border-radius: var(--ex-radius); background: var(--surface); color: var(--muted); }
-.ex-state[aria-busy] { flex-direction: row; align-items: center; }
 .ex-state-error p { color: var(--text); }
-.ex-state-actions { display: flex; gap: 8px; }
+.ex-state-actions { display: flex; align-items: center; gap: 12px; }
 .ex-link { display: inline-flex; align-items: center; gap: 4px; }
 .ex-empty { color: var(--muted); padding: 16px; border: 1px dashed var(--border); border-radius: var(--ex-radius); }
 
@@ -97,37 +87,25 @@ button.ex-stat:focus-visible { outline: 2px solid var(--accent); outline-offset:
 /* My terms: agenda cards */
 .ex-agenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .ex-card { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--ex-radius); background: var(--surface); }
-.ex-card.is-next { border-color: color-mix(in oklab, var(--accent) 60%, var(--border)); box-shadow: inset 3px 0 0 var(--accent); }
+/* The next term is marked by its edge only; urgency (is-soon) is the colour of the countdown. */
+.ex-card.is-next { box-shadow: inset 3px 0 0 var(--accent); }
 .ex-card.is-past { opacity: .6; }
 .ex-date { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 48px; border-radius: 8px; background: var(--ex-raise); border: 1px solid var(--ex-line); line-height: 1.1; }
 .ex-date-w { font-size: 11px; color: var(--muted); }
 .ex-date-d { font-size: 13px; font-weight: 700; white-space: nowrap; }
-.ex-card.is-next .ex-date { background: color-mix(in oklab, var(--accent) 18%, var(--surface)); border-color: color-mix(in oklab, var(--accent) 40%, var(--surface)); }
 .ex-card-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ex-card-top { display: flex; align-items: baseline; gap: 8px; }
 .ex-subj { font-size: 14px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ex-until { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
-.ex-card.is-soon .ex-until { color: var(--ex-warn); }
-.ex-card.is-next .ex-until { color: var(--ex-ok); }
+.ex-card.is-soon .ex-until { color: var(--ex-warn); font-weight: 700; }
 .ex-line { font-size: 13px; }
 .ex-time { font-weight: 600; }
 .ex-kind-mine { color: var(--text); }
 .ex-note { font-size: 12px; color: var(--muted); border-left: 2px solid var(--border); padding-left: 8px; margin: 4px 0 2px; overflow-wrap: anywhere; }
 .ex-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 26px; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--ex-line); font-size: 12px; }
 
-/* Action links (open IS in a new tab) */
-.ex-act {
-  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 7px; font-size: 13px; font-weight: 600;
-  text-decoration: none; white-space: nowrap; color: var(--text) !important;
-  background: var(--ex-raise); border: 1px solid color-mix(in oklab, var(--text) 18%, var(--border));
-}
-.ex-act:hover { background: color-mix(in oklab, var(--text) 9%, var(--surface)); border-color: color-mix(in oklab, var(--text) 35%, var(--border)); }
-.ex-act svg { width: 12px; height: 12px; opacity: .7; }
-.ex-act.is-urgent { color: #10130b !important; background: var(--accent); border-color: var(--accent); }
-.ex-act.is-urgent:hover { background: color-mix(in oklab, var(--accent) 88%, var(--text)); }
-.ex-act-sm { height: 24px; padding: 0 8px; font-size: 12px; }
-.ex-act-quiet { background: transparent; border-color: transparent; color: var(--muted) !important; font-weight: 500; }
-.ex-act-quiet:hover { background: var(--ex-raise); border-color: var(--border); color: var(--text) !important; }
+/* Row actions (open IS in a new tab) are the shell's small buttons */
+.ex .btn-sm svg { width: 12px; height: 12px; opacity: .7; }
 
 /* Subject groups */
 .ex-group { border: 1px solid var(--border); border-radius: var(--ex-radius); background: var(--surface); overflow: hidden; }
