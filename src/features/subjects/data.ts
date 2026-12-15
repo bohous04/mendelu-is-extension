@@ -178,10 +178,13 @@ export function urgency(days: number): 'now' | 'soon' | 'later' {
 export type CreditSummary = {
   enrolled: number | null;
   obtained: number | null;
-  /** Credits of credit-only subjects the teacher already marked "započteno", not yet in the e-index. */
-  granted: number;
+  /**
+   * Credits of credit-only subjects the teacher already marked "započteno", not yet in the e-index.
+   * null when one of those subjects has unknown credits (its syllabus did not load): never counted as 0.
+   */
+  granted: number | null;
   grantedSubjects: string[];
-  /** Still to earn: enrolled − obtained − granted. */
+  /** Still to earn: enrolled − obtained − granted; null while any of them is unknown. */
   remaining: number | null;
   /** Remaining credits by completion type, with how many subjects carry them (0-credit subjects left out). */
   byKind: { kind: Subject['completion']; credits: number; subjects: number }[];
@@ -197,8 +200,8 @@ export function creditSummary(
 ): CreditSummary {
   const open = items.filter((i) => resultState(i.subject) !== 'passed');
   const grantedItems = open.filter((i) => i.granted);
-  const granted = grantedItems.reduce((a, i) => a + (i.credits ?? 0), 0);
-  const left = open.filter((i) => !i.granted && (i.credits ?? 0) > 0);
+  const granted = grantedItems.some((i) => i.credits === null) ? null : grantedItems.reduce((a, i) => a + i.credits!, 0);
+  const left = open.filter((i) => !i.granted && i.credits !== null && i.credits > 0);
   const byKind = (['zk', 'kz', 'zap', 'zak', 'other'] as const)
     .map((kind) => {
       const of = left.filter((i) => i.subject.completion === kind);
@@ -211,7 +214,7 @@ export function creditSummary(
     obtained,
     granted,
     grantedSubjects: grantedItems.map((i) => i.subject.name),
-    remaining: enrolled !== null && obtained !== null ? Math.max(0, enrolled - obtained - granted) : null,
+    remaining: enrolled !== null && obtained !== null && granted !== null ? Math.max(0, enrolled - obtained - granted) : null,
     byKind,
   };
 }

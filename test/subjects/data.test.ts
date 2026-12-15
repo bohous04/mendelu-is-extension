@@ -171,6 +171,26 @@ describe('creditSummary', () => {
     );
     expect(out).toMatchObject({ granted: 0, remaining: 8, byKind: [{ kind: 'zk', credits: 8, subjects: 1 }] });
   });
+  it('does not count a granted subject with unknown credits as 0: granted and remaining become unknown', () => {
+    const out = creditSummary(
+      [
+        { subject: subject({ id: '1', name: 'A' }), credits: 6, granted: false },
+        { subject: subject({ id: '2', name: 'K', completion: 'zap' }), credits: null, granted: true },
+      ],
+      stats,
+    );
+    expect(out).toMatchObject({ granted: null, grantedSubjects: ['K'], remaining: null });
+  });
+  it('an unknown credit of a subject still to pass leaves remaining known', () => {
+    const out = creditSummary(
+      [
+        { subject: subject({ id: '1', name: 'A' }), credits: null, granted: false },
+        { subject: subject({ id: '2', name: 'K', completion: 'zap' }), credits: 2, granted: true },
+      ],
+      stats,
+    );
+    expect(out).toMatchObject({ granted: 2, remaining: 12, byKind: [] });
+  });
   it('remaining is unknown without e-index totals', () => {
     expect(creditSummary([], { enrolled: null, obtained: 0, average: null }).remaining).toBeNull();
   });

@@ -141,6 +141,7 @@ function Credits({ data }: { data: Data }) {
   const sum = creditSummary(items, core.stats);
   const { enrolled, obtained, granted, remaining } = sum;
   const pct = (n: number) => (enrolled ? `${Math.min(100, (n / enrolled) * 100)}%` : '0%');
+  const hasGranted = sum.grantedSubjects.length > 0;
   const required = core.info.requiredCredits;
   const totalObtained = core.info.obtainedTotal;
   return (
@@ -155,19 +156,23 @@ function Credits({ data }: { data: Data }) {
           <span>získáno</span>
         </div>
         <div class="sj-cr-detail">
-          <div class="sj-meter" role="img" aria-label={`Získáno ${obtained ?? 0} z ${enrolled ?? '?'} kreditů${granted ? `, ${granted} uznané a čekají na zápis` : ''}`}>
-            <i data-k="obtained" style={`width:${pct(obtained ?? 0)}`} />
-            <i data-k="granted" style={`width:${pct(granted)}`} />
+          <div
+            class="sj-meter"
+            role="img"
+            aria-label={`Získáno ${obtained ?? '?'} z ${enrolled ?? '?'} kreditů${hasGranted ? `, ${granted ?? '?'} uznané a čekají na zápis` : ''}`}
+          >
+            {obtained !== null && <i data-k="obtained" style={`width:${pct(obtained)}`} />}
+            {granted !== null && <i data-k="granted" style={`width:${pct(granted)}`} />}
           </div>
           <div class="sj-legend">
-            {remaining === 0 && !granted ? (
+            {remaining === 0 && granted === 0 ? (
               <div>Všechny zapsané kredity máš získané.</div>
             ) : (
               <>
-                {granted > 0 && (
+                {hasGranted && (granted === null || granted > 0) && (
                   <div title={sum.grantedSubjects.join(', ')}>
                     <i class="sj-key" data-k="granted" />
-                    <b>{granted} kr. máš jisté:</b>{' '}
+                    <b>{granted ?? '–'} kr. máš jisté:</b>{' '}
                     {sum.grantedSubjects.length === 1 ? `zápočet z předmětu ${sum.grantedSubjects[0]} je uznaný` : 'zápočty jsou uznané'}, jen ještě
                     {sum.grantedSubjects.length === 1 ? ' není' : ' nejsou'} v e-indexu
                   </div>
@@ -181,7 +186,7 @@ function Credits({ data }: { data: Data }) {
                         sum.byKind
                           .map((k) => `${k.credits} kr. za ${k.subjects > 1 ? `${k.subjects} ` : ''}${plural(k.subjects, ...KIND_WORDS[k.kind])}`)
                           .join(', ')
-                    : data.syllabi.error && <span class="sj-inline-err"> Kredity jednotlivých předmětů se nepodařilo načíst.</span>}
+                    : !data.syllabi.loading && <span class="sj-inline-err"> Kredity některých předmětů se ze sylabu nepodařilo zjistit.</span>}
                 </div>
               </>
             )}
