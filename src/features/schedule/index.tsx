@@ -3,9 +3,10 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ViewProps } from '../registry';
 import { useCached } from '../../lib/cache';
 import { SessionExpiredError } from '../../lib/is';
+import { useWallClock } from '../../lib/time';
 import { fetchExams, fetchLessons, fetchTeachingWeeks, resolveUid } from './data';
 import { eventKey, type CalEvent, type Lesson } from './model';
-import { academicYear, addDays, czechHoliday, dateKey, isoWeek, isValidKey, mondayOf, weekRangeLabel, type DateKey } from './time';
+import { academicYear, addDays, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel, type DateKey } from './time';
 import { WeekGrid } from './WeekGrid';
 import { Agenda } from './Agenda';
 import { Detail } from './Detail';
@@ -20,16 +21,8 @@ const HOUR = 60 * MIN;
 export type Now = { today: DateKey; min: number };
 
 function useNow(): Now {
-  const read = (): Now => {
-    const d = new Date();
-    return { today: dateKey(d), min: d.getHours() * 60 + d.getMinutes() };
-  };
-  const [now, setNow] = useState(read);
-  useEffect(() => {
-    const t = setInterval(() => setNow(read()), 30_000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
+  const wall = useWallClock(30_000);
+  return { today: wall.date, min: wall.min };
 }
 
 function useMedia(query: string): boolean {

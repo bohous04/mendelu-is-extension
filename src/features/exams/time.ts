@@ -1,15 +1,12 @@
-// Date helpers for exam terms. IS times are Czech local times; we keep them as 'YYYY-MM-DDTHH:mm'
-// strings and interpret them in the browser's local zone (students use the IS in Czechia).
+// Date helpers for exam terms. IS times are Prague wall times kept as 'YYYY-MM-DDTHH:mm' strings.
+// They become Dates through toDate, and "now" must come from the same wall clock (see src/lib/time.ts),
+// so comparisons hold even when the browser runs in another zone.
+import { wallDate } from '../../lib/time';
 
 const DAY_MS = 86_400_000;
 const WEEKDAYS = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
 
-export function toDate(local: string): Date {
-  const [d, t = '00:00'] = local.split('T');
-  const [y, mo, da] = d.split('-').map(Number);
-  const [h, mi] = t.split(':').map(Number);
-  return new Date(y, mo - 1, da, h, mi);
-}
+export const toDate = wallDate;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

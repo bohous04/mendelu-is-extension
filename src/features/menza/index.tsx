@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { ViewProps } from '../registry';
 import type { Cached } from '../../lib/cache';
+import { useWallClock, wallDate } from '../../lib/time';
 import css from './menza.css';
 import { useSklubMenu, useSkmMenu } from './data';
 import { addDays, dayName, dayOn, dayShort, isoDate, longDate, mondayOf, rangeLabel, shortDate, weekday } from './dates';
@@ -20,13 +21,9 @@ const priceTitle = (p: Prices) =>
 
 const clockTime = (ms: number) => new Date(ms).toLocaleTimeString('cs-CZ', { hour: 'numeric', minute: '2-digit' });
 
+/** Prague wall time as a Date: opening hours and menu days are Brno times whatever the browser's zone. */
 function useNow(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
+  return wallDate(useWallClock(60_000).iso);
 }
 
 /** On weekends the canteens are closed, so the overview starts at the coming Monday. */

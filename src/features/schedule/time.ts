@@ -47,14 +47,6 @@ export function parseHm(s: string): number | undefined {
   return m ? Number(m[1]) * 60 + Number(m[2]) : undefined;
 }
 
-/** 'D.M.YYYY' or 'DD.MM.YYYY' (with optional spaces) -> key. */
-export function parseCzDate(s: string): DateKey | undefined {
-  const m = /(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/.exec(s);
-  if (!m) return undefined;
-  const key = `${m[3]}-${pad(Number(m[2]))}-${pad(Number(m[1]))}`;
-  return isValidKey(key) ? key : undefined;
-}
-
 export function toIsDate(key: DateKey): string {
   const [y, m, d] = key.split('-').map(Number);
   return `${d}.${m}.${y}`;

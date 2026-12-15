@@ -1,6 +1,7 @@
 // Menus live outside IS, so they are fetched through the background service worker (CORS) and
 // cached parsed, stale-while-revalidate.
 import { useCached } from '../../lib/cache';
+import { pragueNow, wallDate } from '../../lib/time';
 import { SKLUB_MENU_URL, SKM_MENU_URL } from './outlets';
 import { parseSklub } from './parse-sklub';
 import { parseSkm } from './parse-skm';
@@ -21,4 +22,4 @@ const MAX_AGE = 30 * 60 * 1000;
 export const useSkmMenu = () => useCached<SkmMenu>('menza:skm:v1', async () => parseSkm(await fetchText(SKM_MENU_URL)), MAX_AGE);
 
 export const useSklubMenu = () =>
-  useCached<SklubMenu | null>('menza:sklub:v1', async () => parseSklub(await fetchText(SKLUB_MENU_URL), new Date()), MAX_AGE);
+  useCached<SklubMenu | null>('menza:sklub:v1', async () => parseSklub(await fetchText(SKLUB_MENU_URL), wallDate(pragueNow().iso)), MAX_AGE);

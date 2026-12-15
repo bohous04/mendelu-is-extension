@@ -3,7 +3,8 @@
 // Each parser throws when the page is not what it expects, so a changed IS layout shows up as
 // an error instead of an empty calendar.
 import type { ExamTerm, Folder, FolderDoc, Lesson, Person, TeachingWeek } from './model';
-import { parseCzDate, parseHm, type DateKey } from './time';
+import { parseIsDate } from '../../lib/time';
+import { parseHm, type DateKey } from './time';
 
 export class UnrecognisedPageError extends Error {}
 
@@ -122,7 +123,7 @@ function person(cell: Element | undefined): Person | undefined {
 
 /** "16.12.2026 15:00 (st)" */
 export function parseTermDate(s: string): { date: DateKey; start: number } | undefined {
-  const date = parseCzDate(s);
+  const date = parseIsDate(s);
   const time = /(\d{1,2}):(\d{2})/.exec(s.replace(/^\S+/, ''));
   if (!date || !time) return undefined;
   return { date, start: Number(time[1]) * 60 + Number(time[2]) };
@@ -184,8 +185,8 @@ export function parseTeachingWeeks(doc: Document): TeachingWeek[] {
   const c = { week: column(t, 'Číslo týdne'), from: column(t, 'Od'), to: column(t, 'Do') };
   return t.rows.flatMap((cells) => {
     const week = parseInt(norm(cells[c.week].textContent), 10);
-    const from = parseCzDate(norm(cells[c.from].textContent));
-    const to = parseCzDate(norm(cells[c.to].textContent));
+    const from = parseIsDate(norm(cells[c.from].textContent));
+    const to = parseIsDate(norm(cells[c.to].textContent));
     return Number.isFinite(week) && from && to ? [{ week, from, to }] : [];
   });
 }
@@ -216,7 +217,7 @@ export function parseFolder(doc: Document): Folder {
       name: norm(cells[c.name].textContent),
       comment: norm(cells[c.comment].textContent) || undefined,
       author: norm(cells[c.author].textContent) || undefined,
-      date: parseCzDate(norm(cells[c.date].textContent)),
+      date: parseIsDate(norm(cells[c.date].textContent)),
       href: file ? new URL(file.getAttribute('href')!, 'https://is.mendelu.cz/auth/dok_server/').href : undefined,
       mime: icon?.getAttribute('data-mime') || undefined,
     };

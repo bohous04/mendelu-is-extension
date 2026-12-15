@@ -148,7 +148,7 @@ export function grantedBeforeEindex(subject: Subject, a: Assessment | undefined)
   return subject.completion === 'zap' && resultState(subject) === 'pending' && creditGranted(a);
 }
 
-/** The one thing the student should know about a subject right now. `now` is local "YYYY-MM-DDTHH:MM". */
+/** The one thing the student should know about a subject right now. `now` is Prague wall time "YYYY-MM-DDTHH:MM". */
 export function subjectStatus(subject: Subject, terms: Term[] | undefined, now: string, assessment?: Assessment): Status {
   const state = resultState(subject);
   if (state === 'passed') return { kind: 'passed', result: subject.result, grade: subject.grade, date: subject.resultDate };
@@ -275,12 +275,6 @@ export function assessmentFacts(a: Assessment | undefined): { label: string; val
 }
 
 export const fmtNum = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 2 });
-
-/** Local wall-clock time as "YYYY-MM-DDTHH:MM", comparable with Term.start. */
-export function localNow(d = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
 
 const WEEKDAYS = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
 

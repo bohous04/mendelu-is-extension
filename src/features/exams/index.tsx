@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useCached } from '../../lib/cache';
 import { SessionExpiredError } from '../../lib/is';
+import { pragueNow, useWallClock } from '../../lib/time';
 import css from './exams.css';
 import { appUrl, detailUrl, EXAMS_PAGE, extrasBasis, fetchExamList, fetchExtras, type Extras } from './data';
 import { addMinutes, buildIcs } from './ics';
@@ -16,13 +17,9 @@ const LIST_MAX_AGE = 5 * 60_000;
 const EXTRAS_MAX_AGE = 60 * 60_000;
 const COLLAPSED_KEY = 'isplus:exams:collapsed';
 
+/** Prague wall time as a Date, comparable with toDate(IS time). */
 function useNow(everyMs: number): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), everyMs);
-    return () => clearInterval(id);
-  }, [everyMs]);
-  return now;
+  return toDate(useWallClock(everyMs).iso);
 }
 
 /** Which subject groups the student folded away. Per-browser convenience; storage may be unavailable. */
@@ -351,7 +348,7 @@ function Stats(props: { sum: Summary; available: number; closingSubjects: string
 
 function Freshness(props: { state: ListState; now: Date; extrasPending: boolean }) {
   const { fetchedAt, loading, error } = props.state;
-  const age = fetchedAt ? agoLabel(new Date(fetchedAt), props.now) : '';
+  const age = fetchedAt ? agoLabel(toDate(pragueNow(new Date(fetchedAt)).iso), props.now) : '';
   const failed = error && !loading;
   return (
     <span class={`ex-fresh${failed ? ' ex-fresh-error' : ''}`} role="status" title={failed ? error.message : undefined}>

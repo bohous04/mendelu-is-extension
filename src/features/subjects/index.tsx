@@ -1,8 +1,8 @@
 // Předměty: enrolled subjects of the current period (#predmety) and one subject (#predmety:<id>).
 // Data hooks live here so switching between list and detail never refetches.
-import { useEffect, useState } from 'preact/hooks';
 import type { ViewProps } from '../registry';
 import { useCached, type Cached } from '../../lib/cache';
+import { useWallClock } from '../../lib/time';
 import css from './subjects.css';
 import {
   fetchAssessments,
@@ -10,7 +10,6 @@ import {
   fetchSubmissions,
   fetchSyllabi,
   fetchTerms,
-  localNow,
   MAX_AGE,
   type Assessment,
   type Core,
@@ -72,12 +71,7 @@ function Loaded(props: { core: Core; coreState: Cached<Core>; terms: Cached<Term
   return <SubjectList data={data} open={(id) => props.navigate('predmety', id)} />;
 }
 
-/** Local time, refreshed each minute so "dnes/zítra" and freshness labels stay right. */
+/** Prague wall time, refreshed each minute so "dnes/zítra" and freshness labels stay right. */
 function useNow(): string {
-  const [now, setNow] = useState(localNow());
-  useEffect(() => {
-    const t = setInterval(() => setNow(localNow()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
+  return useWallClock(60_000).iso;
 }
