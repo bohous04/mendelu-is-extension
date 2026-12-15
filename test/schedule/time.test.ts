@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { academicYear, addDays, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel } from '../../src/features/schedule/time';
+import { academicYear, addDays, lessonYear, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel } from '../../src/features/schedule/time';
 
 describe('calendar helpers', () => {
   it('finds the Monday of a week', () => {
@@ -42,5 +42,19 @@ describe('calendar helpers', () => {
     expect(academicYear('2026-12-15')).toEqual({ from: '2026-09-01', to: '2027-08-31' });
     expect(academicYear('2027-03-01')).toEqual({ from: '2026-09-01', to: '2027-08-31' });
     expect(academicYear('2027-09-01')).toEqual({ from: '2027-09-01', to: '2028-08-31' });
+  });
+
+  it('loads the academic year of the viewed Monday, widened to whole weeks', () => {
+    // 1 Sep 2026 is a Tuesday: its week starts Mon 31 Aug, which is still in 2025/26, so the
+    // 2025/26 range runs to that Sunday and the week is loaded whole.
+    expect(lessonYear('2026-08-31')).toEqual({ from: '2025-09-01', to: '2026-09-06' });
+    expect(lessonYear('2026-09-07')).toEqual({ from: '2026-08-31', to: '2027-09-05' });
+    expect(lessonYear('2026-12-14')).toEqual({ from: '2026-08-31', to: '2027-09-05' });
+    // A week browsed into next year asks for that year, not the current one.
+    expect(lessonYear('2027-09-06')).toEqual({ from: '2027-08-30', to: '2028-09-03' });
+    for (const monday of ['2026-08-24', '2026-08-31', '2026-09-07', '2027-08-30', '2027-09-06']) {
+      const y = lessonYear(monday);
+      expect(monday >= y.from && addDays(monday, 6) <= y.to).toBe(true);
+    }
   });
 });

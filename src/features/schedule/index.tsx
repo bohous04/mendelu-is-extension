@@ -8,7 +8,7 @@ import { useTerms } from '../../lib/terms';
 import { useWallClock } from '../../lib/time';
 import { examEvents, fetchLessons, fetchTeachingWeeks } from './data';
 import { eventKey, type CalEvent, type Lesson } from './model';
-import { academicYear, addDays, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel, type DateKey } from './time';
+import { addDays, lessonYear, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel, type DateKey } from './time';
 import { WeekGrid } from './WeekGrid';
 import { Agenda } from './Agenda';
 import { Detail } from './Detail';
@@ -53,17 +53,19 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
   const mobile = useMedia('(max-width: 760px)');
   const thisMonday = mondayOf(now.today);
   const monday = isValidKey(param) ? mondayOf(param) : thisMonday;
-  const year = academicYear(now.today);
+  // Lessons are loaded per academic year, the one of the week on screen: navigating into another
+  // year loads that year.
+  const year = lessonYear(monday);
 
-  const [quick, setQuick] = useState<Lesson[]>();
+  const [quick, setQuick] = useState<{ key: string; monday: DateKey; lessons: Lesson[] }>();
   const yearKey = personalKey(uid, `rozvrh:lessons:v1:${year.from}`);
   const lessons = useCached(
     yearKey,
     async (signal) => {
       if (!(await chrome.storage.local.get(yearKey))[yearKey]) {
-        // Cold start: the current week alone answers in ~0.5 s, the whole year in ~1.5 s.
+        // Cold start: the week on screen alone answers in ~0.5 s, the whole year in ~1.5 s.
         // Its failure is not reported separately: the full fetch below fails the same way and shows it.
-        fetchLessons(uid, thisMonday, addDays(thisMonday, 6), signal).then(setQuick, () => undefined);
+        fetchLessons(uid, monday, addDays(monday, 6), signal).then((l) => setQuick({ key: yearKey, monday, lessons: l }), () => undefined);
       }
       return fetchLessons(uid, year.from, year.to, signal);
     },
@@ -72,9 +74,9 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
   const terms = useTerms(uid);
   const exams = useMemo(() => (terms.data ? examEvents(terms.data) : undefined), [terms.data]);
 
-  const all: Lesson[] | undefined = lessons.data ?? quick;
-  const covers = (day: DateKey) =>
-    lessons.data ? day >= year.from && day <= year.to : quick ? day >= thisMonday && day <= addDays(thisMonday, 6) : false;
+  // The year's lessons cover every day of this week (see lessonYear); the quick fetch covers only its own week.
+  const all: Lesson[] | undefined = lessons.data ?? (quick?.key === yearKey && quick.monday === monday ? quick.lessons : undefined);
+  const loaded = !!all;
 
   const events = useMemo<CalEvent[]>(() => [...(all ?? []), ...(exams ?? [])], [all, exams]);
   const weekEnd = addDays(monday, 6);
@@ -125,14 +127,11 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
     return until.length ? until.reduce((a, b) => (b.date > a.date ? b : a)) : all?.find((l) => l.studyId && l.periodId);
   }, [all, weekEnd]);
 
-  const loaded = covers(monday);
   const nextWithEvents = useMemo(() => {
     if (!loaded || weekEvents.length) return undefined;
     const later = events.filter((e) => e.date > weekEnd).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
     return later ? mondayOf(later.date) : undefined;
   }, [loaded, weekEvents, events, weekEnd]);
-
-  if (!all && lessons.error) return <Failure error={lessons.error} retry={lessons.refresh} />;
 
   return (
     <>
@@ -171,8 +170,8 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
       <Notices lessonsError={all ? lessons.error : undefined} examsError={terms.error} />
 
       {!loaded ? (
-        all ? (
-          <p class="sch-empty">Rozvrh pro tento týden se ještě načítá…</p>
+        lessons.error ? (
+          <Failure error={lessons.error} retry={lessons.refresh} />
         ) : (
           <Skeleton inline />
         )

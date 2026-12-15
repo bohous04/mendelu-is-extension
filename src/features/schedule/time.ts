@@ -59,6 +59,16 @@ export function academicYear(key: DateKey): { from: DateKey; to: DateKey } {
   return { from: `${start}-09-01`, to: `${start + 1}-08-31` };
 }
 
+/**
+ * The lessons to load for the week starting `monday`: the academic year containing that Monday,
+ * widened to whole weeks. Every week therefore lies entirely inside the range of its own Monday,
+ * including the week of 1 September.
+ */
+export function lessonYear(monday: DateKey): { from: DateKey; to: DateKey } {
+  const year = academicYear(monday);
+  return { from: mondayOf(year.from), to: addDays(mondayOf(year.to), 6) };
+}
+
 const WEEKDAYS = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
 const WEEKDAYS_SHORT = ['Ne', 'Po', 'Út', 'St', 'Čt', 'Pá', 'So'];
 const MONTHS_GEN = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
