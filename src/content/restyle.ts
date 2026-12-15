@@ -169,7 +169,69 @@ function stripHomeBullets(root: ParentNode): void {
   }
 }
 
+// The syllabus (katalog/syllabus.pl) is the one common IS page without a heading: it opens on two
+// rows of tabs and then a label/value table. Its first rows name the subject, so show them as the
+// page title. Labels follow the syllabus language (the English syllabus uses English labels).
+export const SYLLABUS_PATH = '/auth/katalog/syllabus.pl';
+const SYLLABUS_LABELS = {
+  code: ['Kód předmětu', 'Course code'],
+  name: ['Název předmětu česky', 'Course title in English'],
+  term: ['Semestr', 'Semester'],
+};
+
+export type SyllabusTitle = { name: string; code: string; term: string | null };
+
+const clean = (text: string) => text.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+
+export function syllabusTitle(rows: Iterable<readonly [string, string]>): SyllabusTitle | null {
+  const values = new Map<string, string>();
+  for (const [label, value] of rows) values.set(clean(label).replace(/:$/, ''), clean(value));
+  const pick = (labels: string[]) => labels.map((l) => values.get(l)).find((v) => v) ?? null;
+  const name = pick(SYLLABUS_LABELS.name);
+  const code = pick(SYLLABUS_LABELS.code);
+  return name && code ? { name, code, term: pick(SYLLABUS_LABELS.term) } : null;
+}
+
+// The title is created with the hidden attribute and only restyle.css (screen media) shows it, so the
+// printed syllabus stays exactly as IS prints it.
+function addSyllabusTitle(doc: Document): void {
+  const main = doc.querySelector('#stranka > main');
+  if (!main || main.querySelector('h1')) return;
+  const rows = [...main.querySelectorAll<HTMLTableRowElement>(':scope > table > tbody > tr')]
+    .filter((row) => row.cells.length === 2)
+    .map((row) => [row.cells[0].textContent ?? '', row.cells[1].textContent ?? ''] as const);
+  const title = syllabusTitle(rows);
+  if (!title) return;
+  const box = doc.createElement('div');
+  box.className = 'isp-title';
+  box.hidden = true;
+  const h1 = doc.createElement('h1');
+  h1.textContent = title.name;
+  const sub = doc.createElement('div');
+  sub.textContent = [title.code, title.term].filter(Boolean).join(' · ');
+  box.append(h1, sub);
+  main.prepend(box);
+}
+
+// IS draws every icon from one ~1 MB SVG sprite (/icons.svg). With a cold cache it can arrive seconds
+// after the page, so <html data-isp-icons> marks the moment it has loaded: visual checks wait for
+// that instead of guessing a delay.
+export function isIconSprite(url: string): boolean {
+  return new URL(url, 'https://is.mendelu.cz/').pathname === '/icons.svg';
+}
+
+function markIconSpriteLoaded(): void {
+  const observer = new PerformanceObserver((list) => {
+    if (list.getEntries().some((entry) => isIconSprite(entry.name))) {
+      document.documentElement.dataset.ispIcons = '';
+      observer.disconnect();
+    }
+  });
+  observer.observe({ type: 'resource', buffered: true });
+}
+
 if (typeof location !== 'undefined') {
+  markIconSpriteLoaded();
   if (dashboardTakesOver(location.pathname, location.search, sessionStorage.getItem(CLASSIC_KEY) === '1')) {
     document.documentElement.dataset.ispDashboard = '';
   }
@@ -202,6 +264,7 @@ if (typeof location !== 'undefined') {
       rows.disconnect();
       for (const row of document.querySelectorAll<HTMLTableRowElement>('tr:not([data-isp-win])')) labelWindowRow(row, now);
       markSubjectCodeCells(document.querySelectorAll<HTMLTableCellElement>('td.odsazena:not([nowrap])'));
+      if (location.pathname === SYLLABUS_PATH) addSyllabusTitle(document);
       const home = document.querySelector('.zasadky-container');
       if (home) {
         stripHomeBullets(home);
