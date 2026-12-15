@@ -125,17 +125,23 @@
 @media (prefers-reduced-motion: reduce) { .fresh .btn[data-loading] svg { animation: none; } }
 
 /* Critical and warning notices from the IS home, above every view. */
-.notices { display: grid; gap: 8px; margin: 0 0 20px; }
+.notices { display: grid; gap: 6px; margin: 0 0 16px; }
 .notice {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0;
-  padding: 10px 14px; border-radius: 10px; border-left: 4px solid;
+  display: flex; align-items: baseline; gap: 4px 12px; margin: 0;
+  padding: 6px 8px 6px 12px; border-radius: 8px; border-left: 3px solid; font-size: 13px; line-height: 1.4;
 }
 .notice-crit { background: var(--crit-bg); color: var(--crit-fg); border-color: var(--danger); }
 .notice-warning { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-edge); }
-.notice-level { font-weight: 700; }
-.notice-text { flex: 1 1 16rem; min-width: 0; }
+.notice-level { font-weight: 700; white-space: nowrap; }
+.notice-text { flex: 1 1 auto; min-width: 0; }
 .notice a { font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .notice-open { white-space: nowrap; }
+.notice-hide {
+  all: unset; cursor: pointer; white-space: nowrap; font-size: 12px; padding: 2px 6px; border-radius: 6px; opacity: 0.75;
+}
+.notice-hide:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+.notice-hide:focus-visible { outline: 2px solid var(--focus); }
+@media (max-width: 760px) { .notice { flex-wrap: wrap; } }
 
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); }

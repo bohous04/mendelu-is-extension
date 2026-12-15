@@ -68,11 +68,33 @@ export function App({ notices }: { notices?: Notice[] }) {
 
 const LEVEL_LABEL: Record<Notice['level'], string> = { crit: 'Důležité', warning: 'Upozornění' };
 
+const HIDDEN_KEY = 'isplus:notices:hidden';
+const noticeId = (n: Notice) => `${n.level}:${n.parts.map((p) => p.text).join('')}`;
+
+function readHidden(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return []; // unreadable preference: show every notice, which is the safe side
+  }
+}
+
+/** Compact notice strip. A hidden notice stays hidden only while IS shows the same text, so a new or changed notice always appears. */
 function Notices({ notices }: { notices: Notice[] }) {
+  const [hidden, setHidden] = useState(readHidden);
+  const visible = notices.filter((n) => !hidden.includes(noticeId(n)));
+  if (!visible.length) return null;
+  const hide = (n: Notice) => {
+    // Keep only ids of notices IS still shows, so the list cannot grow forever.
+    const next = [...hidden, noticeId(n)].filter((id) => notices.some((x) => noticeId(x) === id));
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
+    setHidden(next);
+  };
   return (
     <section class="notices" aria-label="Upozornění z IS">
-      {notices.map((n, i) => (
-        <p key={i} class={`notice notice-${n.level}`}>
+      {visible.map((n) => (
+        <p key={noticeId(n)} class={`notice notice-${n.level}`}>
           <strong class="notice-level">{LEVEL_LABEL[n.level]}</strong>
           <span class="notice-text">
             {n.parts.map((p, j) => (p.href ? <a key={j} href={p.href}>{p.text}</a> : p.text))}
@@ -82,6 +104,9 @@ function Notices({ notices }: { notices: Notice[] }) {
               Otevřít v IS
             </a>
           )}
+          <button class="notice-hide" type="button" onClick={() => hide(n)} title="Skrýt, dokud IS oznámení nezmění">
+            Skrýt
+          </button>
         </p>
       ))}
     </section>
