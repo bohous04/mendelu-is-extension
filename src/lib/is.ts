@@ -14,6 +14,9 @@ export class SessionExpiredError extends Error {
 
 export class UnsafeIsUrlError extends Error {}
 
+/** An IS page is not what the parser expects (IS changed its layout): shown as an error, never as empty data. */
+export class IsPageError extends Error {}
+
 const ALLOWED_SCRIPTS = new Set([
   '/auth/katalog/rozvrhy_view.pl',
   '/auth/katalog/syllabus.pl',

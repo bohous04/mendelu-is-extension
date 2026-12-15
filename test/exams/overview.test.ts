@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { attemptsLabel, groupBySubject, shortCode, summarize } from '../../src/features/exams/overview';
-import type { ExamList, ExamTerm } from '../../src/features/exams/parse';
+import type { Term, TermList } from '../../src/lib/terms';
 
 const now = new Date(2030, 11, 15, 21, 0); // 15. 12. 2030 21:00 local
 
-const term = (over: Partial<ExamTerm>): ExamTerm => ({
+const term = (over: Partial<Term>): Term => ({
   id: '1',
+  subjectId: undefined,
   code: 'EBC-AAA',
   subject: 'Předmět A',
   start: '2030-12-20T09:00',
   room: 'Q01',
+  roomId: undefined,
   kind: 'zkouška',
   form: undefined,
   teacher: 'X. Učitel',
+  teacherId: undefined,
   taken: 1,
   capacity: 10,
   attempts: ['řádný'],
@@ -27,7 +30,7 @@ const term = (over: Partial<ExamTerm>): ExamTerm => ({
 });
 
 describe('summarize', () => {
-  const list: ExamList = {
+  const list: TermList = {
     registered: [term({ id: 'r1', start: '2030-12-14T09:00' }), term({ id: 'r2', start: '2030-12-17T09:00' })],
     available: [
       term({ id: 'a1' }),

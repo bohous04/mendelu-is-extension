@@ -1,7 +1,8 @@
 // IS fetchers for the schedule. All go through src/lib/is.ts (same-origin, read-only allow-list).
 import { fetchIsDocument, fetchIsText, SessionExpiredError } from '../../lib/is';
-import type { ExamTerm, Folder, Lesson, TeachingWeek } from './model';
-import { NO_LESSONS_TEXT, parseFolder, parseRegisteredExams, parseSubjectFolders, parseTeachingWeeks, parseTimetableJson, UnrecognisedPageError } from './parse';
+import type { TermList } from '../../lib/terms';
+import type { ExamEvent, Folder, Lesson, TeachingWeek } from './model';
+import { NO_LESSONS_TEXT, parseFolder, parseSubjectFolders, parseTeachingWeeks, parseTimetableJson, UnrecognisedPageError } from './parse';
 import { toIsDate, type DateKey } from './time';
 
 export async function fetchLessons(uid: string, from: DateKey, to: DateKey, signal?: AbortSignal): Promise<Lesson[]> {
@@ -13,10 +14,6 @@ export async function fetchLessons(uid: string, from: DateKey, to: DateKey, sign
   if (/action="\/system\/login\.pl"|name="credential_1"/.test(text)) throw new SessionExpiredError();
   if (NO_LESSONS_TEXT.test(text)) return [];
   throw new UnrecognisedPageError('rozvrh: IS nevrátil JSON');
-}
-
-export async function fetchExams(signal?: AbortSignal): Promise<ExamTerm[]> {
-  return parseRegisteredExams(await fetchIsDocument('/auth/student/terminy_seznam.pl?lang=cz', signal));
 }
 
 /** Without studium+obdobi IS answers "no period with teaching running" outside the teaching part. */
@@ -32,53 +29,22 @@ export async function fetchFolder(id: string, signal?: AbortSignal): Promise<Fol
   return parseFolder(await fetchIsDocument(`/auth/dok_server/slozka.pl?ds=1;id=${id};lang=cz`, signal));
 }
 
-const UID_KEY = 'rozvrh:uid';
-
-/** The student's IS person id, as shown in the IS page header that our dashboard replaces. */
-function uidFromPage(): string | undefined {
-  const href = document.querySelector('.user-info a[href*="clovek.pl?id="]')?.getAttribute('href');
-  return /[?;&]id=(\d+)/.exec(href ?? '')?.[1];
-}
-
-/** Resolves once the IS header has been parsed (it comes early in the HTML) or the document is complete. */
-function waitForPageUid(): Promise<string | undefined> {
-  return new Promise((resolve) => {
-    const now = uidFromPage();
-    if (now || document.readyState !== 'loading') return resolve(now);
-    const obs = new MutationObserver(() => {
-      const id = uidFromPage();
-      if (id) done(id);
-    });
-    const done = (id: string | undefined) => {
-      obs.disconnect();
-      document.removeEventListener('DOMContentLoaded', onReady);
-      resolve(id);
-    };
-    const onReady = () => done(uidFromPage());
-    obs.observe(document, { childList: true, subtree: true });
-    document.addEventListener('DOMContentLoaded', onReady);
-  });
-}
-
-async function uidFromPortal(): Promise<string> {
-  const text = await fetchIsText('/auth/student/moje_studium.pl?lang=cz');
-  const id = /rozvrh_student=(\d+)/.exec(text)?.[1];
-  if (!id) throw new UnrecognisedPageError('Moje studium: chybí odkaz na osobní rozvrh');
-  return id;
-}
-
-/**
- * Calls `onUid` with the stored id right away (when there is one), then again only if the live
- * page says it is someone else (another student signed in on this browser).
- */
-export async function resolveUid(onUid: (uid: string) => void): Promise<void> {
-  const stored = (await chrome.storage.local.get(UID_KEY))[UID_KEY] as string | undefined;
-  if (stored) onUid(stored);
-  // The page header is the fastest source; the portal page is the same fact from another IS page,
-  // needed only when the header could not be read and nothing is stored yet.
-  const live = (await waitForPageUid()) ?? stored ?? (await uidFromPortal());
-  if (live !== stored) {
-    await chrome.storage.local.set({ [UID_KEY]: live });
-    onUid(live);
-  }
+/** The calendar's view of the shared term list: registered terms only, at their start (IS gives no end). */
+export function examEvents(list: TermList): ExamEvent[] {
+  return list.registered.map((t) => ({
+    kind: 'exam',
+    termId: t.id,
+    date: t.start.slice(0, 10),
+    start: Number(t.start.slice(11, 13)) * 60 + Number(t.start.slice(14, 16)),
+    subjectId: t.subjectId,
+    code: t.code,
+    name: t.subject,
+    type: t.kind,
+    form: t.form,
+    room: t.room,
+    roomId: t.roomId,
+    teacher: t.teacher ? { name: t.teacher, id: t.teacherId } : undefined,
+    occupancy: t.capacity !== undefined ? `${t.taken}/${t.capacity}` : undefined,
+    deregisterBy: t.unregTo,
+  }));
 }

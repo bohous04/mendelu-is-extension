@@ -24,10 +24,10 @@ export type Lesson = {
   periodId?: string;
 };
 
-/** A registered exam / credit / test term. IS gives only its start; we never make up an end. */
-export type ExamTerm = {
+/** A registered exam / credit / test term in the calendar. IS gives only its start; we never make up an end. */
+export type ExamEvent = {
   kind: 'exam';
-  termId?: string;
+  termId: string;
   date: DateKey;
   start: number;
   subjectId?: string;
@@ -42,15 +42,15 @@ export type ExamTerm = {
   teacher?: Person;
   /** "60/75" */
   occupancy?: string;
-  /** "15.12.2026 12:00" as IS writes it. */
+  /** Prague wall time 'YYYY-MM-DDTHH:mm'. */
   deregisterBy?: string;
 };
 
-export type CalEvent = Lesson | ExamTerm;
+export type CalEvent = Lesson | ExamEvent;
 
 export type TeachingWeek = { week: number; from: DateKey; to: DateKey };
 
 export type FolderDoc = { name: string; comment?: string; author?: string; date?: DateKey; href?: string; mime?: string };
 export type Folder = { docs: FolderDoc[]; total: number; subfolders: { name: string; id: string }[] };
 
-export const eventKey = (e: CalEvent) => (e.kind === 'exam' ? `t${e.termId ?? `${e.code}-${e.date}-${e.start}`}` : `l${e.id}-${e.date}`);
+export const eventKey = (e: CalEvent) => (e.kind === 'exam' ? `t${e.termId}` : `l${e.id}-${e.date}`);

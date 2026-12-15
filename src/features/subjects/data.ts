@@ -1,5 +1,6 @@
 // Fetchers (IS → parsed data) and pure derivations used by the subjects views.
 import { fetchIsDocument, SessionExpiredError } from '../../lib/is';
+import type { Term, TermList } from '../../lib/terms';
 import {
   EVENT_KIND,
   parseAssessment,
@@ -9,7 +10,6 @@ import {
   parseStudyInfo,
   parseSubmissions,
   parseSyllabus,
-  parseTerms,
   parseTests,
   resultState,
   type AttendanceStatus,
@@ -19,7 +19,6 @@ import {
   type Sheet,
   type StudyInfo,
   type Submission,
-  type Term,
   type TestResult,
 } from './parse';
 
@@ -27,7 +26,7 @@ export type Subject = EindexRow & Omit<NotebookSubject, 'id' | 'code' | 'name'>;
 export type Core = { period: string; study: string; info: StudyInfo; stats: ReturnType<typeof parseEindex>['stats']; subjects: Subject[] };
 
 const MIN = 60_000;
-export const MAX_AGE = { core: 20 * MIN, terms: 10 * MIN, submissions: 20 * MIN, syllabi: 3 * 24 * 60 * MIN, assessment: 20 * MIN, folder: 60 * MIN };
+export const MAX_AGE = { core: 20 * MIN, submissions: 20 * MIN, syllabi: 3 * 24 * 60 * MIN, assessment: 20 * MIN, folder: 60 * MIN };
 
 /** E-index is the enrolment record; the teacher's notebook adds timetable events, attendance and links. */
 export function joinSubjects(rows: EindexRow[], notebook: NotebookSubject[]): Subject[] {
@@ -53,9 +52,6 @@ export async function fetchCore(signal: AbortSignal): Promise<Core> {
   ]);
   return { period: eindex.period, study: eindex.study, info, stats: eindex.stats, subjects: joinSubjects(eindex.rows, notebook) };
 }
-
-export const fetchTerms = (signal: AbortSignal): Promise<Term[]> =>
-  fetchIsDocument('/auth/student/terminy_seznam.pl?lang=cz', signal).then(parseTerms);
 
 export const fetchSubmissions = (signal: AbortSignal): Promise<Submission[]> =>
   fetchIsDocument('/auth/student/odevzdavarny.pl?lang=cz', signal).then(parseSubmissions);
@@ -149,16 +145,15 @@ export function grantedBeforeEindex(subject: Subject, a: Assessment | undefined)
 }
 
 /** The one thing the student should know about a subject right now. `now` is Prague wall time "YYYY-MM-DDTHH:MM". */
-export function subjectStatus(subject: Subject, terms: Term[] | undefined, now: string, assessment?: Assessment): Status {
+export function subjectStatus(subject: Subject, terms: TermList | undefined, now: string, assessment?: Assessment): Status {
   const state = resultState(subject);
   if (state === 'passed') return { kind: 'passed', result: subject.result, grade: subject.grade, date: subject.resultDate };
-  const upcoming = (terms ?? []).filter((t) => t.subjectId === subject.id && t.start >= now).sort((a, b) => a.start.localeCompare(b.start));
-  const registered = upcoming.filter((t) => t.list === 'registered');
+  const registered = terms ? upcoming(terms.registered, subject.id, now) : [];
   if (registered.length) return { kind: 'registered', term: registered[0], more: registered.length - 1, retry: state === 'failed' };
   if (state === 'failed') return { kind: 'failed', result: subject.result, grade: subject.grade, attempt: subject.attempt, date: subject.resultDate };
   if (state === 'other') return { kind: 'result', result: subject.result };
   if (grantedBeforeEindex(subject, assessment)) return { kind: 'granted' };
-  const open = upcoming.filter((t) => t.list === 'open');
+  const open = terms ? upcoming(terms.available, subject.id, now) : [];
   if (open.length) return { kind: 'open', next: open[0], count: open.length };
   return { kind: 'waiting' };
 }
@@ -175,17 +170,20 @@ export type SubjectTerms = {
   closed: Term[];
 };
 
+/** Terms of one subject that have not started yet, soonest first. */
+const upcoming = (terms: Term[], subjectId: string, now: string) =>
+  terms.filter((t) => t.subjectId === subjectId && t.start >= now).sort((a, b) => a.start.localeCompare(b.start));
+
 /** Upcoming terms of one subject, sorted, split by what the student can do with them. */
-export function subjectTerms(subjectId: string, terms: Term[], now: string): SubjectTerms {
-  const upcoming = terms.filter((t) => t.subjectId === subjectId && t.start >= now).sort((a, b) => a.start.localeCompare(b.start));
-  const registered = upcoming.filter((t) => t.list === 'registered');
+export function subjectTerms(subjectId: string, terms: TermList, now: string): SubjectTerms {
+  const registered = upcoming(terms.registered, subjectId, now);
   const have = new Set(registered.map((t) => termKind(t.kind)));
-  const open = upcoming.filter((t) => t.list === 'open');
+  const open = upcoming(terms.available, subjectId, now);
   return {
     registered,
     open: open.filter((t) => !have.has(termKind(t.kind))),
     alternatives: open.filter((t) => have.has(termKind(t.kind))),
-    closed: upcoming.filter((t) => t.list === 'closed'),
+    closed: upcoming(terms.blocked, subjectId, now),
   };
 }
 

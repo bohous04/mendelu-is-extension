@@ -1,23 +1,23 @@
 // Pure helpers that shape the parsed term lists for the view: subject groups, the counts in the
 // header and compact labels.
-import type { ExamList, ExamTerm } from './parse';
+import type { Term, TermList } from '../../lib/terms';
 import { registrationWindow, soonLabel, toDate } from './time';
 
-export const isFull = (t: ExamTerm) => t.capacity !== undefined && t.taken !== undefined && t.taken >= t.capacity;
+export const isFull = (t: Term) => t.capacity !== undefined && t.taken !== undefined && t.taken >= t.capacity;
 
 /** IS would let you register for this term right now (it may still ask you to confirm a swap). */
-export const isOpenNow = (t: ExamTerm, now: Date) =>
+export const isOpenNow = (t: Term, now: Date) =>
   t.suitable !== false && !isFull(t) && registrationWindow(t.regFrom, t.regTo, now).state === 'open';
 
 /** Open now and registration ends within 24 hours. */
-export const closesSoon = (t: ExamTerm, now: Date) => isOpenNow(t, now) && !!t.regTo && !!soonLabel(toDate(t.regTo), now);
+export const closesSoon = (t: Term, now: Date) => isOpenNow(t, now) && !!t.regTo && !!soonLabel(toDate(t.regTo), now);
 
-export type Group = { key: string; code: string; subject: string; terms: ExamTerm[] };
+export type Group = { key: string; code: string; subject: string; terms: Term[] };
 
-export const subjectKey = (t: Pick<ExamTerm, 'code' | 'subject'>) => t.code || t.subject;
+export const subjectKey = (t: Pick<Term, 'code' | 'subject'>) => t.code || t.subject;
 
 /** Terms arrive sorted by date, so groups come out ordered by their earliest term. */
-export function groupBySubject(terms: ExamTerm[]): Group[] {
+export function groupBySubject(terms: Term[]): Group[] {
   const map = new Map<string, Group>();
   for (const t of terms) {
     const key = subjectKey(t);
@@ -43,7 +43,7 @@ export function attemptsLabel(attempts: string[]): string {
 
 export type Summary = {
   registered: number;
-  next: ExamTerm | undefined;
+  next: Term | undefined;
   openNow: number;
   closingSoon: number;
   /** Listed under "Kam se mohu přihlásit?" but not open for you now (full, unsuitable, outside the window). */
@@ -51,7 +51,7 @@ export type Summary = {
   blocked: number;
 };
 
-export function summarize(list: ExamList, now: Date): Summary {
+export function summarize(list: TermList, now: Date): Summary {
   const open = list.available.filter((t) => isOpenNow(t, now));
   return {
     registered: list.registered.length,

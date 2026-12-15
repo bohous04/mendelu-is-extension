@@ -1,6 +1,7 @@
 // iCalendar export of registered terms, built locally (no network). Times are written as floating
 // local times, which is what IS shows; DTEND only when IS states the duration, so no end time is invented.
-import type { ExamTerm, TermDetail } from './parse';
+import type { Term } from '../../lib/terms';
+import type { TermDetail } from './parse';
 
 const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
 const stamp = (local: string) => local.replace(/[-:]/g, '') + '00';
@@ -31,7 +32,7 @@ function fold(line: string): string {
   return parts.join('\r\n ');
 }
 
-export function buildIcs(terms: ExamTerm[], details: Record<string, TermDetail | null>, nowUtc: Date): string {
+export function buildIcs(terms: Term[], details: Record<string, TermDetail | null>, nowUtc: Date): string {
   const dtstamp = nowUtc.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//IS Mendelu+//zkousky//CS', 'CALSCALE:GREGORIAN'];
   for (const t of terms) {

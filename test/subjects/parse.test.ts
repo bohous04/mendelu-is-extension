@@ -8,7 +8,6 @@ import notebook from './fixtures/notebook.html?raw';
 import studium from './fixtures/studium.html?raw';
 import submissions from './fixtures/submissions.html?raw';
 import syllabus from './fixtures/syllabus.html?raw';
-import terms from './fixtures/terms.html?raw';
 import testsEmpty from './fixtures/tests-empty.html?raw';
 import tests from './fixtures/tests.html?raw';
 import { completionFromCode, num, resultState } from '../../src/features/subjects/parse';
@@ -205,44 +204,5 @@ describe('parseFolder', () => {
         type: 'DOCX',
       },
     ]);
-  });
-});
-
-describe('parseTerms', () => {
-  it('reads registered and open terms and skips the empty table', async () => {
-    const t = await parseFixture('parseTerms', terms);
-    expect(t).toEqual([
-      {
-        subjectId: '500001',
-        code: 'TST-ALG',
-        start: '2031-01-21T09:00',
-        room: 'Q99 (ČP)',
-        kind: 'zkouška (písemná)',
-        occupancy: '40/60',
-        termTypes: ['termin-radny'],
-        registerUntil: '20.01.2031 12:00',
-        unregisterUntil: '20.01.2031 12:00',
-        infoHref: '/auth/student/terminy_info.pl?termin=600001;studium=100001;obdobi=900;lang=cz',
-        list: 'registered',
-      },
-      {
-        subjectId: '500001',
-        code: 'TST-ALG',
-        start: '2031-01-28T13:00',
-        room: 'Q98 (ČP)',
-        kind: 'zkouška',
-        occupancy: '10/60',
-        termTypes: ['termin-radny', 'termin-opravny-1'],
-        registerUntil: '27.01.2031 12:00',
-        unregisterUntil: '27.01.2031 12:00',
-        infoHref: '/auth/student/terminy_info.pl?termin=600002;studium=100001;obdobi=900;lang=cz',
-        list: 'open',
-      },
-    ]);
-  });
-
-  it('never keeps register/unregister links', async () => {
-    const t = await parseFixture('parseTerms', terms);
-    expect(JSON.stringify(t)).not.toMatch(/prihlasit_ihned|odhlasit_ihned|terminy_prihlaseni/);
   });
 });

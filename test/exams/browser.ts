@@ -4,7 +4,7 @@
 import { build } from 'esbuild';
 import { chromium, type Browser, type Page } from 'playwright';
 
-export type ParserName = 'parseExamList' | 'parseTermDetail' | 'parseBlockReason';
+export type ParserName = 'parseTermDetail' | 'parseBlockReason';
 export type ParseResult = { ok: unknown } | { error: string; pageError: boolean };
 
 export type ParserHarness = {

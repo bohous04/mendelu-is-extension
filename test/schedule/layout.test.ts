@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { dayWeight, laneCount, layoutDay, roomBelow, visibleHours } from '../../src/features/schedule/layout';
-import type { CalEvent, ExamTerm, Lesson } from '../../src/features/schedule/model';
+import type { CalEvent, ExamEvent, Lesson } from '../../src/features/schedule/model';
 
 const lesson = (id: string, start: number, end: number): Lesson => ({
   kind: 'lecture', id, date: '2026-12-15', start, end, subjectId: id, code: id, name: id, room: '', teachers: [],
 });
-const exam = (start: number): ExamTerm => ({ kind: 'exam', date: '2026-12-15', start, code: 'X', name: 'X', type: 'zkouška', room: '' });
+const exam = (start: number): ExamEvent => ({ kind: 'exam', termId: 't1', date: '2026-12-15', start, code: 'X', name: 'X', type: 'zkouška', room: '' });
 const cols = (evs: CalEvent[]) => Object.fromEntries(layoutDay(evs).map((p) => [p.ev.kind === 'exam' ? 'exam' : p.ev.id, [p.col, p.cols]]));
 
 describe('layoutDay', () => {

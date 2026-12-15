@@ -83,7 +83,9 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
               {e.deregisterBy && (
                 <>
                   <dt>Odhlásit se lze do</dt>
-                  <dd>{e.deregisterBy}</dd>
+                  <dd>
+                    {dayMonth(e.deregisterBy.slice(0, 10))} {e.deregisterBy.slice(11)}
+                  </dd>
                 </>
               )}
               {e.teacher && (

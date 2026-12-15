@@ -2,7 +2,7 @@
 // text, columns are mapped by header text, never by position or volatile ids.
 // Each parser throws when the page is not what it expects, so a changed IS layout shows up as
 // an error instead of an empty calendar.
-import type { ExamTerm, Folder, FolderDoc, Lesson, Person, TeachingWeek } from './model';
+import type { Folder, FolderDoc, Lesson, TeachingWeek } from './model';
 import { parseIsDate } from '../../lib/time';
 import { parseHm, type DateKey } from './time';
 
@@ -86,17 +86,6 @@ function readTable(table: HTMLTableElement): Table {
   return { headers, rows };
 }
 
-/** The first table after the heading whose text matches `heading`, in document order. */
-function tableAfterHeading(doc: Document, heading: RegExp): HTMLTableElement | undefined {
-  let seen = false;
-  for (const el of doc.querySelectorAll('b, strong, h1, h2, h3, h4, table')) {
-    if (el.tagName === 'TABLE') {
-      if (seen) return el as HTMLTableElement;
-    } else if (heading.test(norm(el.textContent))) seen = true;
-  }
-  return undefined;
-}
-
 function tableWithHeaders(doc: Document, required: string[]): HTMLTableElement | undefined {
   return [...doc.querySelectorAll('table')].find((t) => {
     const { headers } = readTable(t);
@@ -111,70 +100,6 @@ function column(t: Table, name: string): number {
 }
 
 const param = (href: string | null | undefined, name: string) => new RegExp(`[?;&]${name}=(\\d+)`).exec(href ?? '')?.[1];
-
-function person(cell: Element | undefined): Person | undefined {
-  if (!cell) return undefined;
-  const a = cell.querySelector('a[href*="clovek.pl?id="]');
-  const name = norm((a ?? cell).textContent);
-  return name ? { name, id: param(a?.getAttribute('href'), 'id') } : undefined;
-}
-
-// ---------- registered exam terms (student/terminy_seznam.pl) ----------
-
-/** "16.12.2026 15:00 (st)" */
-export function parseTermDate(s: string): { date: DateKey; start: number } | undefined {
-  const date = parseIsDate(s);
-  const time = /(\d{1,2}):(\d{2})/.exec(s.replace(/^\S+/, ''));
-  if (!date || !time) return undefined;
-  return { date, start: Number(time[1]) * 60 + Number(time[2]) };
-}
-
-/** "zkouška(písemná)", "zápočet - průběžný" -> type + form */
-export function splitKind(s: string): { type: string; form?: string } {
-  const m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(norm(s));
-  return m ? { type: m[1], form: m[2] || undefined } : { type: norm(s) };
-}
-
-export function parseRegisteredExams(doc: Document): ExamTerm[] {
-  const table = tableAfterHeading(doc, /^Kde jsem přihlášen/);
-  if (!table) throw new UnrecognisedPageError('termíny: chybí tabulka „Kde jsem přihlášen?“');
-  const t = readTable(table);
-  const c = {
-    code: column(t, 'Kód'),
-    subject: column(t, 'Předmět'),
-    date: column(t, 'Datum termínu'),
-    room: column(t, 'Kde'),
-    kind: column(t, 'Druh'),
-    teacher: column(t, 'Vypsal'),
-    occupancy: column(t, 'Přihlášeno'),
-    deadlines: column(t, 'Přihlašování od'),
-  };
-  const out: ExamTerm[] = [];
-  for (const cells of t.rows) {
-    const when = parseTermDate(norm(cells[c.date].textContent));
-    if (!when) throw new UnrecognisedPageError(`termíny: nečitelné datum „${norm(cells[c.date].textContent)}“`);
-    const subjectLink = cells[c.subject].querySelector('a[href*="syllabus.pl?predmet="]');
-    const roomLink = cells[c.room].querySelector('a[href*="zobrazit_mistnost="]');
-    const info = cells.flatMap((td) => [...td.querySelectorAll('a[href*="terminy_info.pl?termin="]')])[0];
-    const deadlines = cells[c.deadlines].innerHTML.split(/<br\s*\/?>/i).map((p) => norm(p.replace(/<[^>]*>/g, '')));
-    const deregister = deadlines[2];
-    out.push({
-      kind: 'exam',
-      termId: param(info?.getAttribute('href'), 'termin'),
-      ...when,
-      subjectId: param(subjectLink?.getAttribute('href'), 'predmet'),
-      code: norm(cells[c.code].textContent),
-      name: norm((subjectLink ?? cells[c.subject]).textContent),
-      ...splitKind(cells[c.kind].textContent ?? ''),
-      room: norm(cells[c.room].textContent),
-      roomId: param(roomLink?.getAttribute('href'), 'zobrazit_mistnost'),
-      teacher: person(cells[c.teacher]),
-      occupancy: norm(cells[c.occupancy].textContent) || undefined,
-      deregisterBy: deregister && deregister !== '--' ? deregister : undefined,
-    });
-  }
-  return out;
-}
 
 // ---------- teaching weeks (ca/prehled_tydnu.pl) ----------
 

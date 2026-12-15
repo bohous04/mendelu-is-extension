@@ -2,18 +2,19 @@
 // with the reason. Registering and unregistering always happens in IS itself: the extension only links
 // to the IS registration app, where the student confirms.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useCached } from '../../lib/cache';
-import { SessionExpiredError } from '../../lib/is';
+import { personalKey, StorageError, useCached } from '../../lib/cache';
+import { IsPageError, SessionExpiredError } from '../../lib/is';
+import { useStudentUid } from '../../lib/student';
+import { termInfoUrl, TERMS_PAGE, useTerms, type Term, type TermList } from '../../lib/terms';
 import { pragueNow, useWallClock } from '../../lib/time';
 import css from './exams.css';
-import { appUrl, detailUrl, EXAMS_PAGE, extrasBasis, fetchExamList, fetchExtras, type Extras } from './data';
+import { appUrl, extrasBasis, fetchExtras, type Extras } from './data';
 import { addMinutes, buildIcs } from './ics';
 import { attemptsLabel, closesSoon, groupBySubject, isFull, isOpenNow, shortCode, subjectKey, summarize, type Group, type Summary } from './overview';
-import { ExamsPageError, type ExamList, type ExamTerm, type TermDetail } from './parse';
+import type { TermDetail } from './parse';
 import { reasonItems } from './reasons';
 import { agoLabel, dayDiff, dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel, weekday } from './time';
 
-const LIST_MAX_AGE = 5 * 60_000;
 const EXTRAS_MAX_AGE = 60 * 60_000;
 const COLLAPSED_KEY = 'isplus:exams:collapsed';
 
@@ -71,7 +72,7 @@ const Icon = {
 };
 
 /** 'zápočet - průběžný' + 'písemná' → 'Zápočet – průběžný, písemná' */
-function kindLabel(t: ExamTerm): string {
+function kindLabel(t: Term): string {
   const k = t.kind.replace(/\s+-\s+/g, ' – ');
   const cap = k.charAt(0).toUpperCase() + k.slice(1);
   return t.form ? `${cap}, ${t.form}` : cap;
@@ -79,7 +80,8 @@ function kindLabel(t: ExamTerm): string {
 
 function errorText(e: Error): string {
   if (e instanceof SessionExpiredError) return 'Přihlášení do IS vypršelo. Přihlas se znovu a obnov stránku.';
-  if (e instanceof ExamsPageError) return `${e.message} IS možná změnil vzhled stránky.`;
+  if (e instanceof IsPageError) return `${e.message} IS možná změnil vzhled stránky.`;
+  if (e instanceof StorageError) return e.message;
   return 'IS teď neodpovídá.';
 }
 
@@ -93,38 +95,47 @@ function ExternalLink(props: { href: string; class?: string; label?: string; chi
 }
 
 export function ExamsView() {
-  const list = useCached('isplus:exams:list', fetchExamList, LIST_MAX_AGE);
-  const now = useNow(30_000);
-
-  let body;
-  if (list.data) body = <ExamsBody list={list.data} listState={list} onRefresh={list.refresh} now={now} />;
-  else if (list.error)
-    body = (
-      <div class="ex-state ex-state-error" role="alert">
-        <p>{errorText(list.error)}</p>
-        <div class="ex-state-actions">
-          <button class="ex-btn" onClick={list.refresh}>
-            Zkusit znovu
-          </button>
-          <ExternalLink class="ex-link" href={EXAMS_PAGE}>
-            Otevřít zkoušky v IS
-          </ExternalLink>
-        </div>
-      </div>
-    );
-  else
-    body = (
-      <div class="ex-state" aria-busy="true">
-        <span class="ex-spin" aria-hidden="true" />
-        Načítám termíny z IS…
-      </div>
-    );
-
+  const { uid, error } = useStudentUid();
   return (
     <section class="ex">
       <style>{css}</style>
-      {body}
+      {uid ? <Exams key={uid} uid={uid} /> : error ? <LoadFailed error={error} /> : <Loading />}
     </section>
+  );
+}
+
+function Exams({ uid }: { uid: string }) {
+  const list = useTerms(uid);
+  const now = useNow(30_000);
+  if (list.data) return <ExamsBody uid={uid} list={list.data} listState={list} onRefresh={list.refresh} now={now} />;
+  if (list.error) return <LoadFailed error={list.error} retry={list.refresh} />;
+  return <Loading />;
+}
+
+function LoadFailed({ error, retry }: { error: Error; retry?: () => void }) {
+  return (
+    <div class="ex-state ex-state-error" role="alert">
+      <p>{errorText(error)}</p>
+      <div class="ex-state-actions">
+        {retry && (
+          <button class="ex-btn" onClick={retry}>
+            Zkusit znovu
+          </button>
+        )}
+        <ExternalLink class="ex-link" href={TERMS_PAGE}>
+          Otevřít zkoušky v IS
+        </ExternalLink>
+      </div>
+    </div>
+  );
+}
+
+function Loading() {
+  return (
+    <div class="ex-state" aria-busy="true">
+      <span class="ex-spin" aria-hidden="true" />
+      Načítám termíny z IS…
+    </div>
   );
 }
 
@@ -136,10 +147,10 @@ type ListState = { fetchedAt: number | undefined; loading: boolean; error: Error
 type Mode = 'available' | 'blocked';
 const groupId = (mode: Mode, key: string) => `${mode}:${key}`;
 
-function ExamsBody(props: { list: ExamList; listState: ListState; onRefresh: () => void; now: Date }) {
+function ExamsBody(props: { uid: string; list: TermList; listState: ListState; onRefresh: () => void; now: Date }) {
   const { list, now } = props;
   const basis = extrasBasis(list);
-  const extras = useCached<Extras>('isplus:exams:extras', (signal) => fetchExtras(list, signal), EXTRAS_MAX_AGE);
+  const extras = useCached<Extras>(personalKey(props.uid, 'exams:extras:v1'), (signal) => fetchExtras(list, signal), EXTRAS_MAX_AGE);
   const root = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useCollapsed();
 
@@ -217,7 +228,7 @@ function ExamsBody(props: { list: ExamList; listState: ListState; onRefresh: () 
               Do kalendáře
             </button>
           )}
-          <ExternalLink class="ex-btn" href={EXAMS_PAGE}>
+          <ExternalLink class="ex-btn" href={TERMS_PAGE}>
             Zkoušky v IS
           </ExternalLink>
         </div>
@@ -358,7 +369,7 @@ function Freshness(props: { state: ListState; now: Date; extrasPending: boolean 
   );
 }
 
-function MyTerm(props: { t: ExamTerm; list: ExamList; now: Date; detail: TermDetail | null | undefined; isNext: boolean }) {
+function MyTerm(props: { t: Term; list: TermList; now: Date; detail: TermDetail | null | undefined; isNext: boolean }) {
   const { t, now, detail } = props;
   const start = toDate(t.start);
   const past = start < now;
@@ -430,7 +441,7 @@ function MyTerm(props: { t: ExamTerm; list: ExamList; now: Date; detail: TermDet
 
 function SubjectGroup(props: {
   group: Group;
-  list: ExamList;
+  list: TermList;
   now: Date;
   reasons: Record<string, string[] | null> | undefined;
   status: ExtrasStatus;
@@ -474,7 +485,7 @@ function SubjectGroup(props: {
   );
 }
 
-function TermRow(props: { t: ExamTerm; list: ExamList; now: Date; reason: string[] | null | undefined; status: ExtrasStatus; mode: Mode; swap: boolean }) {
+function TermRow(props: { t: Term; list: TermList; now: Date; reason: string[] | null | undefined; status: ExtrasStatus; mode: Mode; swap: boolean }) {
   const { t, now, list } = props;
   const start = toDate(t.start);
   const full = isFull(t);
@@ -563,7 +574,7 @@ function TermRow(props: { t: ExamTerm; list: ExamList; now: Date; reason: string
             {props.swap ? 'Přehlásit' : 'Přihlásit'}
           </ExternalLink>
         ) : (
-          <ExternalLink class="ex-act ex-act-quiet" href={t.hasApp ? appUrl(list, t.id) : detailUrl(list, t.id)} label={`Otevřít v IS: ${what}`}>
+          <ExternalLink class="ex-act ex-act-quiet" href={t.hasApp ? appUrl(list, t.id) : termInfoUrl(list, t.id)} label={`Otevřít v IS: ${what}`}>
             {t.hasApp ? 'V IS' : 'Detail'}
           </ExternalLink>
         )}

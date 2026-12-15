@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
 import { useCached } from '../../lib/cache';
 import type { Data } from './index';
+import { termInfoUrl, type Term } from '../../lib/terms';
 import { attendance, daysUntil, fetchFolder, fmtNum, fmtTermDate, isoDeadline, MAX_AGE, prettyEvent, subjectStatus, subjectTerms, syllabusHref, type Subject } from './data';
-import { resultState, type FileEntry, type Sheet, type Syllabus, type Term, type TestResult } from './parse';
+import { resultState, type FileEntry, type Sheet, type Syllabus, type TestResult } from './parse';
 import { assessmentOf, creditsOf } from './List';
 import {
   AttendanceDots,
@@ -174,10 +175,11 @@ function TermsCard({ data, subject }: { data: Data; subject: Subject }) {
   const [showAlt, setShowAlt] = useState(false);
   const [showAllOpen, setShowAllOpen] = useState(false);
   const passed = resultState(subject) === 'passed';
-  const t = data.terms.data ? subjectTerms(subject.id, data.terms.data, data.now) : null;
+  const list = data.terms.data;
+  const t = list ? subjectTerms(subject.id, list, data.now) : null;
   const open = passed || !t ? [] : t.open;
   const alternatives = passed || !t ? [] : t.alternatives;
-  const altKinds = [...new Set(alternatives.map((x) => x.kind.replace(/\s*\(.*\)$/, '').replace(' - ', ' – ')))];
+  const altKinds = [...new Set(alternatives.map((x) => x.kind.replace(' - ', ' – ')))];
   return (
     <section class="sj-card">
       <h2>Termíny</h2>
@@ -191,7 +193,7 @@ function TermsCard({ data, subject }: { data: Data; subject: Subject }) {
         <>
           {t.registered.length > 0 && <div class="sj-subh" style="margin-top:0">Máš termín</div>}
           {t.registered.map((x) => (
-            <TermRow t={x} now={data.now} />
+            <TermRow t={x} section="registered" href={termInfoUrl(list!, x.id)} now={data.now} />
           ))}
           {alternatives.length > 0 && (
             <p class="sj-small sj-muted sj-alt">
@@ -202,14 +204,14 @@ function TermsCard({ data, subject }: { data: Data; subject: Subject }) {
               </button>
             </p>
           )}
-          {showAlt && alternatives.map((x) => <TermRow t={x} now={data.now} />)}
+          {showAlt && alternatives.map((x) => <TermRow t={x} section="available" href={termInfoUrl(list!, x.id)} now={data.now} />)}
           {open.length > 0 && (
             <div class="sj-subh" style={t.registered.length ? undefined : 'margin-top:0'}>
               Můžeš se přihlásit · {open.length} {plural(open.length, 'termín', 'termíny', 'termínů')}
             </div>
           )}
           {(showAllOpen ? open : open.slice(0, OPEN_SHOWN)).map((x) => (
-            <TermRow t={x} now={data.now} />
+            <TermRow t={x} section="available" href={termInfoUrl(list!, x.id)} now={data.now} />
           ))}
           {open.length > OPEN_SHOWN && (
             <button class="sj-more" style="margin-top:4px" onClick={() => setShowAllOpen(!showAllOpen)} aria-expanded={showAllOpen}>
@@ -236,29 +238,15 @@ function TermsCard({ data, subject }: { data: Data; subject: Subject }) {
 
 const OPEN_SHOWN = 3;
 
-const TERM_TYPE: Record<string, string> = {
-  'termin-radny': 'řádný',
-  'termin-opravny-1': '1. opravný',
-  'termin-opravny-2': '2. opravný',
-  'termin-povinny': 'povinný',
-};
-
-function isFull(occupancy: string): boolean {
-  const m = occupancy.match(/^(\d+)\/(\d+)$/);
-  return !!m && Number(m[1]) >= Number(m[2]);
-}
-
-/** Registration deadline, highlighted when it ends today or tomorrow. */
+/** Registration deadline (Prague wall time), highlighted when it ends today or tomorrow. */
 function RegisterUntil({ until, now }: { until: string; now: string }) {
-  const iso = isoDeadline(until);
-  const d = daysUntil(iso, now);
-  const time = iso.slice(11).replace(/^0/, '');
-  const at = time ? ` do ${time}` : '';
-  const text = d === 0 ? `přihlásit dnes${at}` : d === 1 ? `přihlásit zítra${at}` : `přihlásit do ${until}`;
+  const d = daysUntil(until, now);
+  const at = ` do ${until.slice(11).replace(/^0/, '')}`;
+  const text = d === 0 ? `přihlásit dnes${at}` : d === 1 ? `přihlásit zítra${at}` : `přihlásit do ${fmtTermDate(until)}`;
   return <span style={d <= 1 ? 'color:var(--sj-warn);font-weight:600' : undefined}> · {text}</span>;
 }
 
-function TermRow({ t, now }: { t: Term; now: string }) {
+function TermRow({ t, section, href, now }: { t: Term; section: 'registered' | 'available'; href: string; now: string }) {
   const d = daysUntil(t.start, now);
   return (
     <div class="sj-term">
@@ -268,25 +256,23 @@ function TermRow({ t, now }: { t: Term; now: string }) {
       </div>
       <div>
         <div>
-          {t.kind}
+          {t.form ? `${t.kind} (${t.form})` : t.kind}
           {t.room ? <span class="sj-muted"> · {t.room}</span> : null}
         </div>
         <div class="sj-small sj-muted">
           {[
-            t.termTypes.map((x) => TERM_TYPE[x]).filter(Boolean).join(' / '),
-            t.occupancy ? `obsazeno ${t.occupancy}${isFull(t.occupancy) ? ' (plno)' : ''}` : '',
-            t.list === 'registered' && t.unregisterUntil ? `odhlásit do ${t.unregisterUntil}` : '',
+            t.attempts.join(' / '),
+            t.capacity !== undefined && t.taken !== undefined ? `obsazeno ${t.taken}/${t.capacity}${t.taken >= t.capacity ? ' (plno)' : ''}` : '',
+            section === 'registered' && t.unregTo ? `odhlásit do ${fmtTermDate(t.unregTo)}` : '',
           ]
             .filter(Boolean)
             .join(' · ')}
-          {t.list === 'open' && t.registerUntil && <RegisterUntil until={t.registerUntil} now={now} />}
+          {section === 'available' && t.regTo && <RegisterUntil until={t.regTo} now={now} />}
         </div>
       </div>
-      {t.infoHref && (
-        <a class="sj-tag" href={t.infoHref} target="_blank" title="Podrobnosti o termínu v IS">
-          Detail
-        </a>
-      )}
+      <a class="sj-tag" href={href} target="_blank" title="Podrobnosti o termínu v IS">
+        Detail
+      </a>
     </div>
   );
 }

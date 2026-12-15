@@ -1,0 +1,170 @@
+// The one fetcher, parser and cache of the student's exam terms (student/terminy_seznam.pl,
+// "Přihlašování na zkoušky"). Rozvrh, Zkoušky and Předměty all derive their views from this model
+// under one cache key, so a refresh in one of them is what the others show next.
+//
+// Sections are found by the heading in front of their tables and columns by header text, never by
+// position or table id. A data row that cannot be read fails the whole page (IsPageError): a term
+// that silently disappears would read as "no term" to the student.
+//
+// Mutating links (prihlasit_ihned, odhlasit_ihned, aktivace) are only checked for presence; their URLs
+// are never stored, so nothing downstream can fetch or render them.
+import { personalKey, useCached } from './cache';
+import { cellLines, norm, param, readTable, type IsTable } from './html';
+import { fetchIsDocument, IsPageError } from './is';
+import { parseIsDateTime } from './time';
+
+export type TermSection = 'registered' | 'available' | 'blocked';
+
+export type Term = {
+  id: string;
+  subjectId: string | undefined;
+  code: string;
+  subject: string;
+  /** Prague wall time 'YYYY-MM-DDTHH:mm'. IS gives the start only, never an end. */
+  start: string;
+  room: string;
+  roomId: string | undefined;
+  /** 'zkouška', 'zápočet - průběžný', 'průběžný test 1', ... */
+  kind: string;
+  /** 'písemná', 'e-test', ... when IS states it. */
+  form: string | undefined;
+  teacher: string;
+  teacherId: string | undefined;
+  taken: number | undefined;
+  capacity: number | undefined;
+  /** Which attempts the term is for: 'řádný', '1. opravný', ... */
+  attempts: string[];
+  regFrom: string | undefined;
+  regTo: string | undefined;
+  unregTo: string | undefined;
+  /** IS links the registration app (terminy_prihlaseni.pl) for this row. */
+  hasApp: boolean;
+  /** IS offers a one-click register/unregister link right now. */
+  canActNow: boolean;
+  /** "Stav" in the available table: false = IS marks the term as not suitable for you right now. */
+  suitable: boolean | undefined;
+  /** IS offers "Zobrazit důvod" (why you cannot register). */
+  hasReason: boolean;
+};
+
+/** Each section sorted by start. studium/obdobi are the ids IS puts in its own term links. */
+export type TermList = Record<TermSection, Term[]> & { studium: string | undefined; obdobi: string | undefined };
+
+const IS = 'https://is.mendelu.cz';
+export const TERMS_PAGE = `${IS}/auth/student/terminy_seznam.pl?lang=cz`;
+
+/** termin + the study ids IS uses in its own links; unknown ids are left out, never guessed. */
+export function termQuery(list: Pick<TermList, 'studium' | 'obdobi'>, termId: string): string {
+  return [`termin=${termId}`, list.studium && `studium=${list.studium}`, list.obdobi && `obdobi=${list.obdobi}`, 'lang=cz'].filter(Boolean).join(';');
+}
+
+export const termInfoUrl = (list: Pick<TermList, 'studium' | 'obdobi'>, id: string) => `${IS}/auth/student/terminy_info.pl?${termQuery(list, id)}`;
+
+const HEADINGS: Record<string, TermSection> = {
+  'Kde jsem přihlášen?': 'registered',
+  'Kam se mohu přihlásit?': 'available',
+  'Kam se přihlásit nemohu?': 'blocked',
+};
+
+const ATTEMPT_BY_SYSID: Record<string, string> = {
+  'termin-radny': 'řádný',
+  'termin-opravny-1': '1. opravný',
+  'termin-opravny-2': '2. opravný',
+  'termin-opravny-3': '3. opravný',
+  'termin-povinny': 'povinný',
+};
+
+/** A date IS may leave out ('--' or empty); anything else must parse. */
+function optionalDateTime(text: string | undefined): string | undefined {
+  if (!text || text === '--') return undefined;
+  const iso = parseIsDateTime(text);
+  if (!iso) throw new IsPageError(`Termíny: nečitelné datum „${text}“.`);
+  return iso;
+}
+
+function parseRow(row: HTMLTableRowElement, table: IsTable): Term {
+  if (row.cells.length !== table.headers.length) throw new IsPageError('Termíny: řádek tabulky neodpovídá záhlaví.');
+  const cell = (name: string): HTMLTableCellElement | undefined => {
+    const i = table.col(name);
+    return i < 0 ? undefined : row.cells[i];
+  };
+  const id = param(row.querySelector('a[href*="terminy_info.pl"]')?.getAttribute('href'), 'termin');
+  const dateText = norm(cell('Datum termínu')?.textContent);
+  const start = parseIsDateTime(dateText);
+  if (!id || !start) throw new IsPageError(`Termín se nepodařilo přečíst (datum „${dateText}“).`);
+
+  // 'zkouška<br>(písemná)': the form, when given, is in parentheses.
+  const druh = cell('Druh') ? cellLines(cell('Druh')!).join(' ') : '';
+  const [, kind, form] = druh.match(/^(.*?)\s*\((.*)\)$/) ?? [druh, druh, undefined];
+  // Three lines: "Přihlašování od / Přihlašování do / Odhlašování do".
+  const reg = cell('Přihlašování od') ? cellLines(cell('Přihlašování od')!) : [];
+  const attempts = [...(cell('Typ termínu')?.querySelectorAll('[data-sysid]') ?? [])].map((el) => {
+    const sysid = el.getAttribute('data-sysid') ?? '';
+    return ATTEMPT_BY_SYSID[sysid] ?? (norm(el.getAttribute('aria-label')) || sysid);
+  });
+  const stav = cell('Stav')?.querySelector('[data-sysid]')?.getAttribute('data-sysid');
+  const hrefs = [...row.querySelectorAll('a[href]')].map((a) => a.getAttribute('href') ?? '');
+  // The subject cell also holds the favourite-star icon; only the syllabus link is the subject.
+  const subjectLink = cell('Předmět')?.querySelector('a[href*="syllabus.pl"]');
+  const capacity = /(\d+)\s*\/\s*(\d+)/.exec(norm(cell('Přihlášeno')?.textContent));
+
+  return {
+    id,
+    subjectId: param(subjectLink?.getAttribute('href'), 'predmet'),
+    code: norm(cell('Kód')?.textContent),
+    subject: norm((subjectLink ?? cell('Předmět'))?.textContent),
+    start,
+    room: norm(cell('Kde')?.textContent),
+    roomId: param(cell('Kde')?.querySelector('a[href*="zobrazit_mistnost="]')?.getAttribute('href'), 'zobrazit_mistnost'),
+    kind,
+    form: form || undefined,
+    teacher: norm(cell('Vypsal')?.textContent),
+    teacherId: param(cell('Vypsal')?.querySelector('a[href*="clovek.pl"]')?.getAttribute('href'), 'id'),
+    taken: capacity ? Number(capacity[1]) : undefined,
+    capacity: capacity ? Number(capacity[2]) : undefined,
+    attempts,
+    regFrom: optionalDateTime(reg[0]),
+    regTo: optionalDateTime(reg[1]),
+    unregTo: optionalDateTime(reg[2]),
+    hasApp: hrefs.some((h) => h.includes('terminy_prihlaseni.pl')),
+    canActNow: hrefs.some((h) => /prihlasit_ihned|odhlasit_ihned/.test(h)),
+    suitable: stav === 'termin-vhodny' ? true : stav === 'termin-nevhodny' ? false : undefined,
+    hasReason: hrefs.some((h) => h.includes('zobraz_duvod')),
+  };
+}
+
+/** Parses terminy_seznam.pl (tab "Aktuální termíny"). Throws IsPageError when the page is not understood. */
+export function parseTermList(doc: Document): TermList {
+  const out: TermList = { registered: [], available: [], blocked: [], studium: undefined, obdobi: undefined };
+  const seen = new Set<TermSection>();
+  let current: TermSection | undefined;
+
+  // Document order: each heading <b> claims the term tables that follow it until the next heading.
+  for (const el of doc.querySelectorAll('b, table')) {
+    if (el.tagName === 'B') {
+      const section = HEADINGS[norm(el.textContent)];
+      if (section) {
+        current = section;
+        seen.add(section);
+      }
+      continue;
+    }
+    const table = current && readTable(el as HTMLTableElement);
+    if (!current || !table || table.col('Datum termínu') < 0 || table.col('Předmět') < 0) continue;
+    for (const row of table.rows) out[current].push(parseRow(row, table));
+  }
+  if (seen.size === 0) throw new IsPageError('Stránka se zkouškami nemá očekávané sekce.');
+
+  const info = doc.querySelector('a[href*="terminy_info.pl"]')?.getAttribute('href');
+  out.studium = param(info, 'studium');
+  out.obdobi = param(info, 'obdobi');
+  for (const list of [out.registered, out.available, out.blocked]) list.sort((a, b) => a.start.localeCompare(b.start));
+  return out;
+}
+
+export const fetchTermList = (signal: AbortSignal): Promise<TermList> => fetchIsDocument(TERMS_PAGE, signal).then(parseTermList);
+
+// Short: a registration made in IS should show up in all three tabs on the next visit.
+const MAX_AGE = 5 * 60_000;
+
+export const useTerms = (uid: string) => useCached(personalKey(uid, 'terms:v1'), fetchTermList, MAX_AGE);

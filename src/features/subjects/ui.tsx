@@ -83,7 +83,7 @@ export function StatusPill({ status, now, termsLoading }: { status: Status; now:
             {status.retry ? 'Opravný termín' : 'Máš termín'} {inDays(d)}
           </b>
           <span title={status.more ? `a ${status.more} ${plural(status.more, 'další', 'další', 'dalších')}` : undefined}>
-            {fmtTermDate(status.term.start)} · {status.term.kind.replace(/\s*\(.*\)$/, '').replace(' - ', ' – ')}
+            {fmtTermDate(status.term.start)} · {status.term.kind.replace(' - ', ' – ')}
           </span>
         </span>
       );
@@ -155,7 +155,7 @@ export function ago(ts: number | undefined, nowMs: number): string {
   return new Date(ts).toLocaleDateString('cs-CZ');
 }
 
-export function ErrorNote({ error, onRetry }: { error: Error; onRetry: () => void }) {
+export function ErrorNote({ error, onRetry }: { error: Error; onRetry?: () => void }) {
   if (error instanceof SessionExpiredError)
     return (
       <div class="sj-note" data-tone="bad">
@@ -168,9 +168,11 @@ export function ErrorNote({ error, onRetry }: { error: Error; onRetry: () => voi
   return (
     <div class="sj-note" data-tone="bad">
       <span>IS teď nevrátil data ({error.message}).</span>
-      <button class="sj-btn" onClick={onRetry}>
-        Zkusit znovu
-      </button>
+      {onRetry && (
+        <button class="sj-btn" onClick={onRetry}>
+          Zkusit znovu
+        </button>
+      )}
     </div>
   );
 }

@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { addMinutes, buildIcs } from '../../src/features/exams/ics';
-import type { ExamTerm } from '../../src/features/exams/parse';
+import type { Term } from '../../src/lib/terms';
 
-const term: ExamTerm = {
+const term: Term = {
   id: '1002',
+  subjectId: undefined,
   code: 'XYZ-BBB',
   subject: 'Testovací předmět B',
   start: '2031-01-05T09:30',
   room: 'Místnost 2 (XX)',
+  roomId: undefined,
   kind: 'zkouška',
   form: 'písemná',
   teacher: 'P. Svobodová',
+  teacherId: undefined,
   taken: 12,
   capacity: 25,
   attempts: ['řádný'],

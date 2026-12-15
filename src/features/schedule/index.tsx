@@ -1,10 +1,12 @@
 // Home view (#rozvrh): the student's real week from IS (dated occurrences) with registered exam terms.
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ViewProps } from '../registry';
-import { useCached } from '../../lib/cache';
+import { personalKey, useCached } from '../../lib/cache';
 import { SessionExpiredError } from '../../lib/is';
+import { useStudentUid } from '../../lib/student';
+import { useTerms } from '../../lib/terms';
 import { useWallClock } from '../../lib/time';
-import { fetchExams, fetchLessons, fetchTeachingWeeks, resolveUid } from './data';
+import { examEvents, fetchLessons, fetchTeachingWeeks } from './data';
 import { eventKey, type CalEvent, type Lesson } from './model';
 import { academicYear, addDays, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel, type DateKey } from './time';
 import { WeekGrid } from './WeekGrid';
@@ -37,11 +39,7 @@ function useMedia(query: string): boolean {
 }
 
 export function ScheduleView(props: ViewProps) {
-  const [uid, setUid] = useState<string>();
-  const [uidError, setUidError] = useState<Error>();
-  useEffect(() => {
-    resolveUid(setUid).catch((e) => setUidError(e instanceof Error ? e : new Error(String(e))));
-  }, []);
+  const { uid, error: uidError } = useStudentUid();
   return (
     <section class="sch">
       <style>{css}</style>
@@ -58,7 +56,7 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
   const year = academicYear(now.today);
 
   const [quick, setQuick] = useState<Lesson[]>();
-  const yearKey = `rozvrh:v1:${uid}:${year.from}`;
+  const yearKey = personalKey(uid, `rozvrh:lessons:v1:${year.from}`);
   const lessons = useCached(
     yearKey,
     async (signal) => {
@@ -71,13 +69,14 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
     },
     6 * HOUR,
   );
-  const exams = useCached(`rozvrh:v1:${uid}:zkousky`, fetchExams, 20 * MIN);
+  const terms = useTerms(uid);
+  const exams = useMemo(() => (terms.data ? examEvents(terms.data) : undefined), [terms.data]);
 
   const all: Lesson[] | undefined = lessons.data ?? quick;
   const covers = (day: DateKey) =>
     lessons.data ? day >= year.from && day <= year.to : quick ? day >= thisMonday && day <= addDays(thisMonday, 6) : false;
 
-  const events = useMemo<CalEvent[]>(() => [...(all ?? []), ...(exams.data ?? [])], [all, exams.data]);
+  const events = useMemo<CalEvent[]>(() => [...(all ?? []), ...(exams ?? [])], [all, exams]);
   const weekEnd = addDays(monday, 6);
   const weekEvents = useMemo(() => events.filter((e) => e.date >= monday && e.date <= weekEnd), [events, monday, weekEnd]);
   const days = useMemo(() => {
@@ -159,17 +158,17 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
           </div>
           <Freshness
             fetchedAt={lessons.fetchedAt}
-            loading={lessons.loading || exams.loading}
+            loading={lessons.loading || terms.loading}
             onRefresh={() => {
               lessons.refresh();
-              exams.refresh();
+              terms.refresh();
             }}
           />
         </div>
         {monday === thisMonday && all && <NextUp events={events} now={now} onOpen={(e) => setSelected(eventKey(e))} />}
       </header>
 
-      <Notices lessonsError={all ? lessons.error : undefined} examsError={exams.error} />
+      <Notices lessonsError={all ? lessons.error : undefined} examsError={terms.error} />
 
       {!loaded ? (
         all ? (
@@ -181,9 +180,9 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
         <div class="sch-empty">
           <p>
             <strong>
-              {exams.data
+              {exams
                 ? 'Tento týden nemáš žádnou výuku ani přihlášené termíny.'
-                : exams.error
+                : terms.error
                   ? 'Tento týden nemáš žádnou výuku. Přihlášené termíny se nepodařilo načíst.'
                   : 'Tento týden nemáš žádnou výuku. Přihlášené termíny ještě načítám…'}
             </strong>
@@ -217,7 +216,7 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
 }
 
 function TeachingWeek({ uid, studyId, periodId, monday }: { uid: string; studyId: string; periodId: string; monday: DateKey }) {
-  const weeks = useCached(`rozvrh:v1:${uid}:tydny:${studyId}:${periodId}`, (s) => fetchTeachingWeeks(studyId, periodId, s), 12 * HOUR);
+  const weeks = useCached(personalKey(uid, `rozvrh:weeks:v1:${studyId}:${periodId}`), (s) => fetchTeachingWeeks(studyId, periodId, s), 12 * HOUR);
   if (!weeks.data) return null;
   const w = weeks.data.find((t) => monday >= t.from && monday <= t.to);
   return <span>{w ? `${w.week}. výukový týden` : 'Mimo výukové týdny'}</span>;

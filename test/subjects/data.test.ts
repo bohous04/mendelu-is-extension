@@ -14,7 +14,8 @@ import {
   urgency,
   type Subject,
 } from '../../src/features/subjects/data';
-import type { EindexRow, NotebookSubject, Term } from '../../src/features/subjects/parse';
+import type { EindexRow, NotebookSubject } from '../../src/features/subjects/parse';
+import type { Term, TermList, TermSection } from '../../src/lib/terms';
 
 const row = (over: Partial<EindexRow> = {}): EindexRow => ({
   id: '1',
@@ -31,19 +32,39 @@ const row = (over: Partial<EindexRow> = {}): EindexRow => ({
   ...over,
 });
 const subject = (over: Partial<EindexRow> = {}): Subject => joinSubjects([row(over)], [])[0];
-const term = (over: Partial<Term>): Term => ({
+type T = Term & { list: TermSection };
+const term = (over: Partial<T>): T => ({
+  id: '1',
   subjectId: '1',
   code: 'TST-A',
+  subject: 'Test A',
   start: '2030-12-20T09:00',
   room: 'Q1',
+  roomId: undefined,
   kind: 'zkouška',
-  occupancy: '1/10',
-  termTypes: [],
-  registerUntil: '',
-  unregisterUntil: '',
-  infoHref: null,
-  list: 'open',
+  form: undefined,
+  teacher: '',
+  teacherId: undefined,
+  taken: 1,
+  capacity: 10,
+  attempts: [],
+  regFrom: undefined,
+  regTo: undefined,
+  unregTo: undefined,
+  hasApp: true,
+  canActNow: false,
+  suitable: undefined,
+  hasReason: false,
+  list: 'available',
   ...over,
+});
+/** The parsed page: each term in its section. */
+const L = (terms: T[]): TermList => ({
+  registered: terms.filter((t) => t.list === 'registered'),
+  available: terms.filter((t) => t.list === 'available'),
+  blocked: terms.filter((t) => t.list === 'blocked'),
+  studium: undefined,
+  obdobi: undefined,
 });
 const NOW = '2030-12-15T10:00';
 
@@ -60,30 +81,30 @@ describe('joinSubjects', () => {
 
 describe('subjectStatus', () => {
   it('passed result wins over any terms', () => {
-    const s = subjectStatus(subject({ result: 'výborně (A)', grade: 'A', resultDate: '20.01.2031' }), [term({ list: 'registered' })], NOW);
+    const s = subjectStatus(subject({ result: 'výborně (A)', grade: 'A', resultDate: '20.01.2031' }), L([term({ list: 'registered' })]), NOW);
     expect(s).toEqual({ kind: 'passed', result: 'výborně (A)', grade: 'A', date: '20.01.2031' });
   });
   it('a registered upcoming term comes next, even after a failed attempt', () => {
     const t = term({ list: 'registered', start: '2030-12-18T13:00' });
-    const s = subjectStatus(subject({ result: 'nedostatečně (F)', grade: 'F', attempt: 1 }), [t, term({ list: 'registered', start: '2030-12-22T13:00' })], NOW);
+    const s = subjectStatus(subject({ result: 'nedostatečně (F)', grade: 'F', attempt: 1 }), L([t, term({ list: 'registered', start: '2030-12-22T13:00' })]), NOW);
     expect(s).toEqual({ kind: 'registered', term: t, more: 1, retry: true });
   });
   it('failed without a new term says so', () => {
-    expect(subjectStatus(subject({ result: 'nedostatečně (F)', grade: 'F', attempt: 2 }), [], NOW)).toMatchObject({ kind: 'failed', attempt: 2 });
+    expect(subjectStatus(subject({ result: 'nedostatečně (F)', grade: 'F', attempt: 2 }), L([]), NOW)).toMatchObject({ kind: 'failed', attempt: 2 });
   });
   it('counts open upcoming terms and ignores past ones and other subjects', () => {
     const terms = [term({ start: '2030-12-14T09:00' }), term({ start: '2030-12-19T09:00' }), term({ start: '2030-12-17T09:00' }), term({ subjectId: '9' })];
-    const s = subjectStatus(subject(), terms, NOW);
+    const s = subjectStatus(subject(), L(terms), NOW);
     expect(s).toMatchObject({ kind: 'open', count: 2, next: { start: '2030-12-17T09:00' } });
   });
   it('a credit-only subject whose credit sheet says "započteno" counts as granted', () => {
     const a = { sheets: [{ kind: 'result' as const, section: '', name: 'Zápočet', result: 'započteno', date: '11.12.2030' }], tests: null };
-    expect(subjectStatus(subject({ completion: 'zap', completionCode: 'záp' }), [], NOW, a)).toEqual({ kind: 'granted' });
+    expect(subjectStatus(subject({ completion: 'zap', completionCode: 'záp' }), L([]), NOW, a)).toEqual({ kind: 'granted' });
     // For an exam subject the credit is only a step, so it does not change the status.
-    expect(subjectStatus(subject(), [], NOW, a)).toEqual({ kind: 'waiting' });
+    expect(subjectStatus(subject(), L([]), NOW, a)).toEqual({ kind: 'waiting' });
   });
   it('waits when nothing is listed (or terms are not loaded yet)', () => {
-    expect(subjectStatus(subject(), [], NOW)).toEqual({ kind: 'waiting' });
+    expect(subjectStatus(subject(), L([]), NOW)).toEqual({ kind: 'waiting' });
     expect(subjectStatus(subject(), undefined, NOW)).toEqual({ kind: 'waiting' });
   });
 });
@@ -93,7 +114,7 @@ describe('subjectTerms', () => {
     const mine = term({ list: 'registered', kind: 'průběžný test 1', start: '2030-12-22T18:00' });
     const sameTest = [16, 17, 18].map((d) => term({ kind: 'průběžný test 1', start: `2030-12-${d}T09:00` }));
     const exam = term({ kind: 'zkouška(písemná)', start: '2031-01-07T09:00' });
-    const out = subjectTerms('1', [exam, mine, ...sameTest, term({ list: 'closed' }), term({ start: '2030-12-01T09:00' })], NOW);
+    const out = subjectTerms('1', L([exam, mine, ...sameTest, term({ list: 'blocked' }), term({ start: '2030-12-01T09:00' })]), NOW);
     expect(out.registered).toEqual([mine]);
     expect(out.open).toEqual([exam]);
     expect(out.alternatives.map((t) => t.start)).toEqual(['2030-12-16T09:00', '2030-12-17T09:00', '2030-12-18T09:00']);
@@ -103,7 +124,7 @@ describe('subjectTerms', () => {
     expect(termKind('zkouška(e-test)')).toBe('zkouška');
     expect(termKind('Zkouška (písemná)')).toBe('zkouška');
     expect(termKind('zápočet - průběžný')).toBe('zápočet - průběžný');
-    const out = subjectTerms('1', [term({ list: 'registered', kind: 'zkouška' }), term({ kind: 'zkouška(e-test)', start: '2030-12-21T09:00' })], NOW);
+    const out = subjectTerms('1', L([term({ list: 'registered', kind: 'zkouška' }), term({ kind: 'zkouška(e-test)', start: '2030-12-21T09:00' })]), NOW);
     expect(out.open).toEqual([]);
     expect(out.alternatives).toHaveLength(1);
   });
