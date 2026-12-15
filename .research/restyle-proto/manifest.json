@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "IS restyle prototype (research only)",
+  "version": "0.0.1",
+  "content_scripts": [
+    {
+      "matches": ["https://is.mendelu.cz/auth/*"],
+      "css": ["restyle.css"],
+      "run_at": "document_start"
+    }
+  ]
+}

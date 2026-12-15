@@ -1,0 +1,77 @@
+/* Research prototype: one injected stylesheet over univergo.css. Not production code. */
+@media screen {
+:root {
+  --m-bg: #f6f7f9; --m-surface: #fff; --m-surface-2: #f1f3f5; --m-border: #e2e5e9;
+  --m-text: #1b1f24; --m-muted: #5b6570; --m-accent: #3f7d20; --m-accent-soft: #eaf3e2;
+  --m-radius: 10px; --m-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 1px 1px rgb(0 0 0 / .04);
+  --accent-color: var(--m-accent) !important;           /* beats the inline faculty colour on <html style> */
+  --accent-color-text: var(--m-accent) !important;
+  --accent-color-text-contrast: #fff !important;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --m-bg: #111418; --m-surface: #181c21; --m-surface-2: #1f242a; --m-border: #2c333b;
+    --m-text: #e6e9ed; --m-muted: #9aa4ae; --m-accent: #8cc265; --m-accent-soft: #22301a;
+    --accent-color-text-contrast: #0d1209 !important;
+    color-scheme: dark;
+  }
+}
+html { background: var(--m-bg) !important; font-size: 1rem !important; }
+body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important; color: var(--m-text); background: var(--m-bg); line-height: 1.45; }
+
+/* shell */
+#header { background: var(--m-surface); border-bottom: 1px solid var(--m-border); height: auto !important; padding: .5rem 1.5rem !important; align-items: center; }
+#header .left img#uis-logo { height: 36px; width: auto; }
+#header .left [role=heading] { font-size: 1.05rem; font-weight: 600; }
+#header .right .info { color: var(--m-muted); font-size: .85rem; }
+#pfp img { width: 40px !important; height: 40px !important; border-radius: 50%; }
+nav[aria-label=breadcrumb] { background: var(--m-surface) !important; border-bottom: 1px solid var(--m-border); }
+nav[aria-label=breadcrumb] ol.breadcrumb li.breadcrumb-item, nav[aria-label=breadcrumb] ol.breadcrumb li.breadcrumb-item > a { color: var(--m-muted) !important; font-weight: 500; }
+nav[aria-label=breadcrumb] ol.breadcrumb li.breadcrumb-item.active { color: var(--m-text) !important; font-weight: 600; }
+#stranka { max-width: 1280px; margin: 1.25rem auto !important; padding: 0 1.25rem; }
+#stranka > main { background: var(--m-surface); border: 1px solid var(--m-border); border-radius: var(--m-radius); box-shadow: var(--m-shadow); padding: 1.25rem 1.5rem !important; overflow-x: auto; }
+h1 { font-size: 1.4rem; font-weight: 650; letter-spacing: -.01em; }
+hr.uisseparator { background: var(--m-border) !important; }
+a, .fakelink { color: var(--m-accent); }
+span .small, div .small, div.small { color: var(--m-muted) !important; max-width: 70ch; width: auto !important; }
+td .small { color: inherit !important; width: auto !important; }
+
+/* tabs (table.portal_menu) */
+.portal_menu td:not(.portal_menu_hole) { background: transparent !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; margin-top: .5rem !important; padding: .45rem .9rem !important; min-height: 0 !important; }
+.portal_menu td:not(.portal_menu_hole) a { color: var(--m-muted); }
+.portal_menu td:not(.portal_menu_hole):has(b), .portal_menu td.active { border-bottom-color: var(--m-accent) !important; }
+.portal_menu td:not(.portal_menu_hole):has(b) a { color: var(--m-text); }
+.portal_menu td.portal_menu_hole { border-bottom: 0 !important; }
+
+/* data tables */
+main table:has(> thead > tr.zahlavi, > tbody > tr.zahlavi) { border-collapse: separate; border-spacing: 0; border: 1px solid var(--m-border); border-radius: 8px; overflow: hidden; }
+td.zahlavi, th.zahlavi, tr.zahlavi > th, tr.zahlavi > td { background: var(--m-surface-2) !important; color: var(--m-muted) !important; border-radius: 0 !important; font-weight: 600; font-size: .8rem; border-bottom: 1px solid var(--m-border); }
+tr.zahlavi a, th.zahlavi a, td.zahlavi a { color: var(--m-muted) !important; }
+main table tr.lbn > td, main table tr.uis-hl-table > td { border-bottom: 1px solid var(--m-border); }
+tr:not(.zahlavi):nth-child(even of .lbn:not([style*="display:none"]):not([style*="display: none"]):not(.hide-row):not([hidden]):not(.JSTFFilteredRow)),
+table tr.sudy:not(.zahlavi) { background: transparent !important; }
+table tr.uis-hl-table:hover { background: var(--m-accent-soft) !important; }
+table tr td { padding-top: .45rem !important; padding-bottom: .45rem !important; }
+
+/* controls */
+input[type=text], input[type=password], input[type=search], input[type=number], input:not([type]), select, textarea {
+  background-color: var(--m-surface) !important; color: var(--m-text); border: 1px solid var(--m-border) !important; border-radius: 6px !important; }
+input[type=submit], input[type=button], input[type=reset], button {
+  background: var(--m-surface-2) !important; color: var(--m-text) !important; border: 1px solid var(--m-border) !important; border-radius: 6px !important; font-weight: 500; }
+input[type=submit]:hover, input[type=button]:hover, button:hover { background: var(--m-accent) !important; color: #fff !important; border-color: var(--m-accent) !important; }
+:focus-visible { outline: 2px solid var(--m-accent) !important; outline-offset: 2px; }
+
+/* message boxes keep their semantic hue, only softened */
+.uis_msg { border-radius: 8px !important; border-width: 1px !important; border-left-width: 4px !important; }
+
+/* dark-mode fixes for hard-coded colours */
+@media (prefers-color-scheme: dark) {
+  .portal_menu td:not(.portal_menu_hole):not(.active) { background: transparent !important; }
+  #header .left img#uis-logo { filter: invert(1) hue-rotate(180deg) brightness(1.2); }
+  .uf-icon svg[style*="--uc-fill-inner:#000000"], .uf-icon svg[style*="--uc-fill-inner:#000;"] { --uc-fill-inner: #d6dbe0 !important; }
+  .zasadka, .zasadky-container table, div.vyveska { background: var(--m-surface-2) !important; color: var(--m-text) !important; }
+  .rozvrh-pred, .rozvrh-cvic, .pred-vyb, .cvic-vyb { color: #111 !important; }
+  .ui-widget-content { background: var(--m-surface) !important; color: var(--m-text) !important; }
+}
+}

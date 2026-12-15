@@ -94,6 +94,20 @@ try {
       if (!done) errors.push(`step click "${s.click}": not found`);
       await page.waitForTimeout(s.after ?? 1500);
     }
+    // {"css":"<selector>","nth":0} clicks by CSS selector (any frame), for icon-only buttons.
+    if (s.css) {
+      let done = false;
+      for (const f of page.frames()) {
+        const loc = f.locator(s.css).nth(s.nth ?? 0);
+        if (await loc.count().catch(() => 0)) {
+          await loc.click({ timeout: 5000 }).catch((e) => errors.push(`step css "${s.css}": ${e.message.slice(0, 120)}`));
+          done = true;
+          break;
+        }
+      }
+      if (!done) errors.push(`step css "${s.css}": not found`);
+      await page.waitForTimeout(s.after ?? 1500);
+    }
   }
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   await page.screenshot({ path: out, fullPage: full });

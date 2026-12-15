@@ -1,5 +1,10 @@
 // Same-origin fetch of IS pages from the content script: the browser sends the IS session
 // cookie itself, so no credentials ever pass through the extension.
+//
+// In IS some plain GET links change state (register/unregister an exam, watchdogs, e-mail
+// settings, logout). Every fetch therefore goes through assertSafeIsUrl: an allow-list of
+// read-only scripts plus a deny-list of mutating parameters. Builders may append read-only
+// scripts to ALLOWED_SCRIPTS (verify first that the page only displays data); never relax the deny-list.
 
 export class SessionExpiredError extends Error {
   constructor() {
@@ -7,12 +12,54 @@ export class SessionExpiredError extends Error {
   }
 }
 
+export class UnsafeIsUrlError extends Error {}
+
+const ALLOWED_SCRIPTS = new Set([
+  '/auth/katalog/rozvrhy_view.pl',
+  '/auth/katalog/syllabus.pl',
+  '/auth/ca/prehled_tydnu.pl',
+  '/auth/student/moje_studium.pl',
+  '/auth/student/studium.pl',
+  '/auth/student/terminy_seznam.pl',
+  '/auth/student/terminy_info.pl',
+  '/auth/student/pruchod_studiem.pl',
+  '/auth/student/list.pl',
+  '/auth/student/odevzdavarny.pl',
+  '/auth/student/hodnoceni.pl',
+  '/auth/student/studijni_povinnosti.pl',
+  '/auth/dok_server/slozka.pl',
+]);
+
+const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email_on', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit'];
+
+// IS separates query params with ';' as well as '&'.
+function paramNames(search: string): string[] {
+  return search
+    .replace(/^\?/, '')
+    .split(/[;&]/)
+    .filter(Boolean)
+    .map((kv) => decodeURIComponent(kv.split('=')[0]).toLowerCase());
+}
+
+export function assertSafeIsUrl(url: URL): void {
+  if (url.origin !== 'https://is.mendelu.cz') throw new UnsafeIsUrlError(`not an IS url: ${url.origin}`);
+  if (!ALLOWED_SCRIPTS.has(url.pathname)) throw new UnsafeIsUrlError(`script not allow-listed: ${url.pathname}`);
+  const bad = paramNames(url.search).find((p) => FORBIDDEN_PARAMS.some((f) => p.includes(f)));
+  if (bad) throw new UnsafeIsUrlError(`mutating parameter: ${bad}`);
+}
+
+export async function fetchIsText(pathAndQuery: string, signal?: AbortSignal): Promise<string> {
+  const url = new URL(pathAndQuery, 'https://is.mendelu.cz/');
+  assertSafeIsUrl(url);
+  const res = await fetch(url.href, { credentials: 'include', signal });
+  // An expired session answers 403 with the login form (no redirect).
+  if (res.status === 403) throw new SessionExpiredError();
+  if (!res.ok) throw new Error(`IS ${url.pathname}: HTTP ${res.status}`);
+  return res.text();
+}
+
 export async function fetchIsDocument(pathAndQuery: string, signal?: AbortSignal): Promise<Document> {
-  const res = await fetch(new URL(pathAndQuery, 'https://is.mendelu.cz/').href, { credentials: 'include', signal });
-  if (!res.ok) throw new Error(`IS ${pathAndQuery}: HTTP ${res.status}`);
-  const html = await res.text();
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  // An expired session lands on the login form instead of the requested page.
-  if (doc.querySelector('form input[type=password]')) throw new SessionExpiredError();
+  const doc = new DOMParser().parseFromString(await fetchIsText(pathAndQuery, signal), 'text/html');
+  if (doc.querySelector('form[action="/system/login.pl"], input[name="credential_1"]')) throw new SessionExpiredError();
   return doc;
 }

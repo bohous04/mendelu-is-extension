@@ -1,7 +1,7 @@
 // Cross-origin fetches (outside is.mendelu.cz) go through the service worker,
 // which has host_permissions; content scripts would be blocked by CORS.
 
-const ALLOWED_ORIGINS = new Set(['https://sklubpixie.cz']);
+const ALLOWED_ORIGINS = new Set(['https://sklubpixie.cz', 'https://skm.mendelu.cz']);
 
 type FetchTextRequest = { type: 'fetchText'; url: string };
 type FetchTextResponse = { ok: true; text: string } | { ok: false; error: string };
