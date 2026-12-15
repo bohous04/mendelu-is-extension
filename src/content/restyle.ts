@@ -34,6 +34,27 @@ export function giveRezervaceInputItsId(doc: Lookup): boolean {
   return true;
 }
 
+// Subject codes such as EBC-ALG or EXC-KUIS sit in plain table cells that IS lets wrap, so a narrow
+// column breaks them at the hyphen ("EBC-" / "ALG"). CSS cannot select by text, so mark those cells.
+const SUBJECT_CODE = /^[A-Z][A-Z0-9]{0,7}(-[A-Z0-9]{1,8}){1,3}$/;
+
+export function isSubjectCode(text: string): boolean {
+  return SUBJECT_CODE.test(text.trim());
+}
+
+type Cell = { childElementCount: number; textContent: string | null; classList: { add(name: string): void } };
+
+export function markSubjectCodeCells(cells: Iterable<Cell>): number {
+  let marked = 0;
+  for (const cell of cells) {
+    if (cell.childElementCount === 0 && isSubjectCode(cell.textContent ?? '')) {
+      cell.classList.add('isp-code');
+      marked++;
+    }
+  }
+  return marked;
+}
+
 if (typeof location !== 'undefined') {
   if (dashboardTakesOver(location.pathname, location.search, sessionStorage.getItem(CLASSIC_KEY) === '1')) {
     document.documentElement.dataset.ispDashboard = '';
@@ -47,4 +68,9 @@ if (typeof location !== 'undefined') {
     observer.observe(document, { childList: true, subtree: true });
     document.addEventListener('DOMContentLoaded', () => observer.disconnect(), { once: true });
   }
+  document.addEventListener(
+    'DOMContentLoaded',
+    () => markSubjectCodeCells(document.querySelectorAll<HTMLTableCellElement>('td.odsazena:not([nowrap])')),
+    { once: true },
+  );
 }

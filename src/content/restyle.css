@@ -315,7 +315,7 @@
      columns mean fewer wrapped names and shorter rows. */
   :root #stranka {
     margin: 0.75rem auto 1.5rem;
-    padding-inline: 0.75rem;
+    padding-inline: 0.5rem;
     max-width: 1680px;
   }
   :root #stranka > main,
@@ -324,7 +324,7 @@
     border: 1px solid var(--isp-border);
     border-radius: var(--isp-radius);
     box-shadow: var(--isp-shadow);
-    padding: 1.25rem 1.25rem 1rem !important;
+    padding: 1.25rem 1rem 1rem !important;
   }
   :root #stranka [data-portletbar-position] > .portletbar > .portlet,
   :root #stranka [data-portletbar-position] > .portletbar > .sideportlet {
@@ -496,7 +496,7 @@
     line-height: 1.2;
     border-radius: 0 !important;
     border-bottom: 1px solid var(--isp-border-strong);
-    padding: 0.4rem 0.5rem !important;
+    padding: 0.4rem 0.4rem !important;
   }
   :root table:has(> thead > tr.zahlavi, > tbody > tr.zahlavi) > :first-child > tr:first-child > :first-child {
     border-top-left-radius: 9px !important;
@@ -519,8 +519,16 @@
   /* Dense rows: the exam list is 60+ rows with a three-line date cell, so line-height and
      padding decide how much a student scrolls. Kept at or below IS's own row height. */
   :root table tr > td.odsazena {
-    padding: 0.2rem 0.5rem !important;
+    padding: 0.2rem 0.4rem !important;
     line-height: 1.2;
+  }
+  /* Subject codes (EBC-ALG) must not break at the hyphen; restyle.ts marks those cells. */
+  :root td.isp-code {
+    white-space: nowrap;
+  }
+  /* Keep the favourite star on the line of the subject name instead of orphaning it below. */
+  :root td.odsazena:has(> a + .uf-icon[data-sysid^="hvezda"]) {
+    white-space: nowrap;
   }
   :root table tr.sudy:not(.zahlavi):not([style*="background"]),
   :root tr:not(.zahlavi):nth-child(even of .lbn:not([style*="display:none"]):not([style*="display: none"]):not(.hide-row):not([hidden]):not(.JSTFFilteredRow)):not([style*="background"]) {
@@ -690,6 +698,14 @@
   :root .rada-ikon > .app-ikona:hover > .app-ikona-text {
     text-decoration: none;
   }
+  /* IS sizes every tile to its longest word, so "Kam se obrátit" stacks one word per line. On a
+     desktop-wide page give the tiles an even width so labels wrap at most once or twice. */
+  @media (width >= 1280px) {
+    :root .rada-ikon[data-dir="bottom"] > .app-ikona {
+      min-width: 6.75rem;
+      box-sizing: border-box;
+    }
+  }
 
   /* ---------- timetable grid (rozvrhy_view.pl): colours and borders only, never padding ---------- */
   :root table:has(td.rozvrh-pred, td.rozvrh-cvic) {
@@ -758,8 +774,18 @@
   :root td.rozvrh-volno a {
     color: inherit !important;
   }
+  /* The subject name is the cell's main link: page link colour and a quiet underline, so it reads
+     as clickable; room and teacher links keep the cell's text colour. */
   :root td[class*="rozvrh-"] a[href*="syllabus.pl"] {
     font-weight: 650;
+    color: var(--isp-accent) !important;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
+  :root td[class*="rozvrh-"] a[href*="syllabus.pl"]:hover {
+    text-decoration-color: currentColor;
   }
   :root td[class*="rozvrh-"] i {
     opacity: 0.8;
@@ -798,6 +824,20 @@
   :root table:has(td.rozvrh-pred, td.rozvrh-cvic) > tbody > tr > td.rozvrh-pred,
   :root table:has(td.rozvrh-pred, td.rozvrh-cvic) > tbody > tr > td.rozvrh-cvic {
     border-bottom-color: inherit;
+  }
+
+  /* ---------- quota bars (mail, document server, storage) ---------- */
+  /* IS draws them as a 200px cell with a black 1px border and a red inner div sized inline. */
+  :root td[style*="solid 1px black"]:has(> div[style*="height: 10px"]) {
+    border: 0 !important;
+    border-radius: 999px;
+    background: var(--isp-surface-3);
+    box-shadow: inset 0 0 0 1px var(--isp-border-strong);
+    overflow: hidden;
+  }
+  :root td[style*="solid 1px black"] > div[style*="height: 10px"] {
+    background: var(--isp-accent-fill) !important;
+    border-radius: 999px;
   }
 
   /* ---------- document server tree ---------- */
