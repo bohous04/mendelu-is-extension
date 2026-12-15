@@ -116,7 +116,7 @@
   /* univergo sets 1.1rem !important; 16px keeps the IS rem scale but a notch calmer. */
   html:root {
     font-size: 16px !important;
-    line-height: 1.4;
+    line-height: 1.3;
   }
   :root body {
     font-family: var(--isp-font) !important;
@@ -163,7 +163,7 @@
     max-width: 100%;
     height: 1px;
     background: var(--isp-border) !important;
-    margin: 1rem 0 1.5rem;
+    margin: 0.75rem 0 1rem;
   }
   :root hr.hr_seda {
     background: var(--isp-border);
@@ -311,9 +311,11 @@
   }
 
   /* ---------- page frame ---------- */
+  /* Slim gutters: the exam and e-index tables need every pixel of a laptop screen, and wider
+     columns mean fewer wrapped names and shorter rows. */
   :root #stranka {
-    margin: 1.5rem auto 2rem;
-    padding-inline: 1.5rem;
+    margin: 0.75rem auto 1.5rem;
+    padding-inline: 0.75rem;
     max-width: 1680px;
   }
   :root #stranka > main,
@@ -322,7 +324,7 @@
     border: 1px solid var(--isp-border);
     border-radius: var(--isp-radius);
     box-shadow: var(--isp-shadow);
-    padding: 1.75rem 2rem 1.5rem !important;
+    padding: 1.25rem 1.25rem 1rem !important;
   }
   :root #stranka [data-portletbar-position] > .portletbar > .portlet,
   :root #stranka [data-portletbar-position] > .portletbar > .sideportlet {
@@ -350,10 +352,10 @@
   :root div.small,
   :root span.small {
     width: auto !important;
-    max-width: 75ch;
+    max-width: 110ch;
     color: var(--isp-muted);
     text-align: start;
-    line-height: 1.55;
+    line-height: 1.45;
   }
   :root span.small {
     font-size: 0.875rem;
@@ -384,68 +386,56 @@
   }
 
   /* ---------- tabs (table.portal_menu) ---------- */
-  /* First menu on a page = section navigation (pills); any later menu = sub-tabs (underline). */
+  /* One component for every tab row (sections, sub-tabs, the numbered rows on the syllabus):
+     a segmented track where the current tab is a raised chip. At 1440px the eleven portal tabs fit on
+     one line; on narrower screens the track wraps as one block instead of widening the page.
+     IS's own display values are kept. */
   :root table.portal_menu {
-    margin: 0.25rem 0 1rem;
+    margin: 0 0 0.75rem;
     border-spacing: 0;
+    max-width: 100%;
+  }
+  :root table.portal_menu > tbody > tr {
+    background: var(--isp-surface-3);
+    border-radius: 10px;
+    padding: 3px;
   }
   :root .portal_menu td:not(.portal_menu_hole) {
     background: transparent !important;
     border: 0 !important;
-    border-radius: 8px !important;
-    padding: 0.4rem 0.8rem !important;
-    margin: 0 4px 4px 0 !important;
+    border-radius: 7px !important;
+    padding: 0.3rem 0.55rem !important;
+    margin: 0 !important;
     min-height: 0 !important;
     height: auto;
+    font-size: 0.8125rem;
     line-height: 1.35;
+    white-space: nowrap;
     transition: background-color 0.12s ease, color 0.12s ease;
   }
   :root .portal_menu td:not(.portal_menu_hole):not(.active):hover {
-    margin-top: 0 !important;
-    margin-bottom: 4px !important;
+    margin: 0 !important;
     min-height: 0 !important;
-    background: var(--isp-surface-3) !important;
+    background: color-mix(in oklab, var(--isp-surface) 55%, transparent) !important;
   }
   :root .portal_menu td:not(.portal_menu_hole) a {
-    color: var(--isp-muted);
+    color: var(--isp-text-2);
     font-weight: 500;
   }
   :root .portal_menu td:not(.portal_menu_hole):hover a {
     color: var(--isp-text);
     text-decoration: none;
   }
-  :root .portal_menu td:not(.portal_menu_hole):has(> b),
+  /* IS marks the current tab with <b> (around or inside the link); univergo.js adds .active */
+  :root .portal_menu td:not(.portal_menu_hole):has(> b, > a > b),
   :root .portal_menu td:not(.portal_menu_hole).active {
-    background: var(--isp-accent-soft) !important;
+    background: var(--isp-surface) !important;
+    box-shadow: 0 1px 2px rgb(20 28 18 / 0.14), 0 0 0 1px var(--isp-border);
   }
-  :root .portal_menu td:not(.portal_menu_hole):has(> b) a,
+  :root .portal_menu td:not(.portal_menu_hole):has(> b, > a > b) a,
   :root .portal_menu td:not(.portal_menu_hole).active a {
     color: var(--isp-accent);
     font-weight: 650;
-  }
-  :root table.portal_menu ~ table.portal_menu {
-    border-bottom: 1px solid var(--isp-border);
-    margin-top: 0.5rem;
-  }
-  :root table.portal_menu ~ table.portal_menu td:not(.portal_menu_hole) {
-    border-radius: 0 !important;
-    padding: 0.5rem 0.1rem !important;
-    margin: 0 1.25rem -1px 0 !important;
-    border-bottom: 2px solid transparent !important;
-  }
-  :root table.portal_menu ~ table.portal_menu td:not(.portal_menu_hole):not(.active):hover {
-    margin-bottom: -1px !important;
-    background: transparent !important;
-    border-bottom-color: var(--isp-border-strong) !important;
-  }
-  :root table.portal_menu ~ table.portal_menu td:not(.portal_menu_hole):has(> b),
-  :root table.portal_menu ~ table.portal_menu td:not(.portal_menu_hole).active {
-    background: transparent !important;
-    border-bottom-color: var(--isp-accent) !important;
-  }
-  :root table.portal_menu ~ table.portal_menu td:not(.portal_menu_hole):has(> b) a,
-  :root table.portal_menu ~ table.portal_menu td:not(.portal_menu_hole).active a {
-    color: var(--isp-text);
   }
   :root .portal_menu td.portal_menu_hole {
     border: 0 !important;
@@ -453,15 +443,28 @@
     width: 0 !important;
     min-height: 0;
   }
+  /* numbered tab rows (syllabus, settings): step badge centred on its track */
   :root .portal_menu_wrapper {
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+  :root .portal_menu_wrapper > table.portal_menu {
+    margin: 0;
   }
   :root .portal_menu_wrapper .portal_menu_order {
-    margin-top: 0;
+    margin: 0;
+    min-height: 0;
+    height: auto;
     align-self: center;
   }
   :root .portal_menu_wrapper .portal_menu_order div {
+    box-sizing: border-box;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    line-height: calc(1.5rem - 2px);
+    font-size: 0.75rem;
     border-color: var(--isp-border-strong);
     color: var(--isp-muted);
     font-weight: 600;
@@ -490,11 +493,10 @@
     color: var(--isp-text-2) !important;
     font-weight: 600;
     font-size: 0.8125rem;
-    line-height: 1.3;
+    line-height: 1.2;
     border-radius: 0 !important;
     border-bottom: 1px solid var(--isp-border-strong);
-    padding-top: 0.55rem;
-    padding-bottom: 0.55rem;
+    padding: 0.4rem 0.5rem !important;
   }
   :root table:has(> thead > tr.zahlavi, > tbody > tr.zahlavi) > :first-child > tr:first-child > :first-child {
     border-top-left-radius: 9px !important;
@@ -514,9 +516,11 @@
   :root table:has(> thead > tr.zahlavi, > tbody > tr.zahlavi) > tbody > tr:last-child > td {
     border-bottom: 0;
   }
+  /* Dense rows: the exam list is 60+ rows with a three-line date cell, so line-height and
+     padding decide how much a student scrolls. Kept at or below IS's own row height. */
   :root table tr > td.odsazena {
-    padding-top: 0.3rem;
-    padding-bottom: 0.3rem;
+    padding: 0.2rem 0.5rem !important;
+    line-height: 1.2;
   }
   :root table tr.sudy:not(.zahlavi):not([style*="background"]),
   :root tr:not(.zahlavi):nth-child(even of .lbn:not([style*="display:none"]):not([style*="display: none"]):not(.hide-row):not([hidden]):not(.JSTFFilteredRow)):not([style*="background"]) {
@@ -536,6 +540,12 @@
   /* jstm sortable/filterable tables */
   :root .jstm-sort-header {
     cursor: pointer;
+  }
+  /* room for jstm's sort arrow, which our header padding would otherwise cover */
+  :root tr.zahlavi > .jstm-sort-header,
+  :root th.zahlavi.jstm-sort-header,
+  :root td.zahlavi.jstm-sort-header {
+    padding-right: 1.2rem !important;
   }
   :root .jstm-sort-header:hover {
     background-color: var(--isp-surface-3) !important;
@@ -757,18 +767,19 @@
   :root td[class*="rozvrh-"] sup {
     opacity: 0.7;
   }
-  :root tr.rozvrh-sep,
-  :root tr.rozvrh-sep > td {
+  /* Day separator rows: empty, 1px tall in IS markup. The one before Friday is a plain
+     tr[bgcolor][height=1] instead of tr.rozvrh-sep, so both get the same thin line. */
+  :root table tr.rozvrh-sep,
+  :root table tr.rozvrh-sep > td,
+  :root table:has(td.rozvrh-pred, td.rozvrh-cvic) tr[bgcolor][height="1"],
+  :root table:has(td.rozvrh-pred, td.rozvrh-cvic) tr[bgcolor][height="1"] > td {
     background-color: var(--isp-border) !important;
     border: 0 !important;
   }
-  /* day separator rows are empty, 1px tall in IS markup */
-  :root tr.rozvrh-sep > td {
+  :root table tr.rozvrh-sep > td.odsazena,
+  :root table:has(td.rozvrh-pred, td.rozvrh-cvic) tr[bgcolor][height="1"] > td.odsazena {
     padding: 0 !important;
     height: 2px;
-  }
-  :root table:has(td.rozvrh-pred, td.rozvrh-cvic) tr[bgcolor] {
-    background-color: var(--isp-border);
   }
   :root table:has(td.rozvrh-pred, td.rozvrh-cvic) tbody td.zahlavi {
     border-bottom: 0;

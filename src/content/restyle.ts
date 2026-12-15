@@ -15,6 +15,36 @@ export function dashboardTakesOver(pathname: string, search: string, classicStor
   return isHome && !classic;
 }
 
-if (typeof location !== 'undefined' && dashboardTakesOver(location.pathname, location.search, sessionStorage.getItem(CLASSIC_KEY) === '1')) {
-  document.documentElement.dataset.ispDashboard = '';
+// IS bug on the timetable view (katalog/rozvrhy_view.pl): its inline schovat_data(0) looks up
+// getElementById('rezervace'), but the hidden input only carries name="rezervace", so the page throws
+// "Cannot read properties of null (reading 'style')" on every load, with or without this extension.
+// Giving that input the id the script expects lets it finish; the form still submits by name.
+export const TIMETABLE_PATH = '/auth/katalog/rozvrhy_view.pl';
+
+type Lookup = {
+  getElementById(id: string): unknown;
+  querySelector(selector: string): { id: string } | null;
+};
+
+export function giveRezervaceInputItsId(doc: Lookup): boolean {
+  if (doc.getElementById('rezervace')) return true;
+  const input = doc.querySelector('input[type="hidden"][name="rezervace"]:not([id])');
+  if (!input) return false;
+  input.id = 'rezervace';
+  return true;
+}
+
+if (typeof location !== 'undefined') {
+  if (dashboardTakesOver(location.pathname, location.search, sessionStorage.getItem(CLASSIC_KEY) === '1')) {
+    document.documentElement.dataset.ispDashboard = '';
+  }
+  if (location.pathname === TIMETABLE_PATH) {
+    // The parser runs a microtask checkpoint before each inline script, so the observer fixes the
+    // input after it is parsed and before the script that reads it runs.
+    const observer = new MutationObserver(() => {
+      if (giveRezervaceInputItsId(document)) observer.disconnect();
+    });
+    observer.observe(document, { childList: true, subtree: true });
+    document.addEventListener('DOMContentLoaded', () => observer.disconnect(), { once: true });
+  }
 }
