@@ -1,26 +1,20 @@
 import { useEffect, useState } from 'preact/hooks';
 import { FEATURES, type FeatureId } from '../features/registry';
 import { ClassicIcon, NAV_ICONS } from './icons';
+import { parseHash, type Route } from './route';
 
 const TAB_KEY = 'isplus:tab';
+const FEATURE_IDS = FEATURES.map((f) => f.id);
 
-type Route = { tab: FeatureId; param: string | undefined };
-
-function parseHash(): Route | undefined {
-  const [tab, ...rest] = decodeURIComponent(location.hash.slice(1)).split(':');
-  if (!FEATURES.some((f) => f.id === tab)) return undefined;
-  return { tab: tab as FeatureId, param: rest.length ? rest.join(':') : undefined };
-}
-
-function initialRoute(): Route {
-  const fromHash = parseHash();
+function initialRoute(): Route<FeatureId> {
+  const fromHash = parseHash(location.hash, FEATURE_IDS);
   if (fromHash) return fromHash;
   const saved = localStorage.getItem(TAB_KEY) as FeatureId | null;
   return { tab: saved && FEATURES.some((f) => f.id === saved) ? saved : FEATURES[0].id, param: undefined };
 }
 
 export function App() {
-  const [route, setRoute] = useState<Route>(initialRoute);
+  const [route, setRoute] = useState<Route<FeatureId>>(initialRoute);
   useEffect(() => {
     localStorage.setItem(TAB_KEY, route.tab);
     const hash = `#${route.tab}${route.param ? `:${encodeURIComponent(route.param)}` : ''}`;
@@ -28,7 +22,7 @@ export function App() {
   }, [route]);
   useEffect(() => {
     const onHash = () => {
-      const r = parseHash();
+      const r = parseHash(location.hash, FEATURE_IDS);
       if (r) setRoute(r);
     };
     addEventListener('hashchange', onHash);

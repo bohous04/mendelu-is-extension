@@ -4,10 +4,13 @@
 //
 // Runs at document_start and renders right away, before IS has sent its body: the dashboard
 // mounts as a sibling of <body> and the IS markup stays hidden underneath (still in the DOM, so
-// the schedule can read the student's id from the IS header without an extra request).
+// the dashboard can read the student's id from the IS header without an extra request).
+// When IS answers with its login form, or the dashboard fails to render, it steps aside and IS
+// shows through.
 import { render } from 'preact';
 import { App } from '../app/App';
 import appCss from '../app/app.css';
+import { Boundary } from '../app/Boundary';
 
 const classic = new URLSearchParams(location.search).has('klasicky');
 
@@ -34,18 +37,47 @@ if (!classic && isHome) {
   const container = document.createElement('div');
   container.className = 'root';
   shadow.append(style, container);
-  render(<App />, container);
+
+  let active = true;
+  const stepAside = () => {
+    active = false;
+    host.remove();
+    hide.remove();
+    // restyle.ts flagged the page as dashboard-owned; IS is back, so the restyle background applies again.
+    delete document.documentElement.dataset.ispDashboard;
+  };
+  const onError = (error: unknown) => {
+    console.error('IS Mendelu+: přehled se nepodařilo vykreslit, zobrazuji původní IS.', error);
+    stepAside();
+  };
+  const show = () => {
+    try {
+      render(
+        <Boundary onError={onError}>
+          <App />
+        </Boundary>,
+        container,
+      );
+    } catch (e) {
+      onError(e);
+    }
+  };
 
   const onReady = () => {
+    if (!active) return;
     // An expired session answers /auth/ with the IS login form: step aside so the student can sign in.
     if (isLoginPage()) {
-      render(null, container);
-      host.remove();
-      hide.remove();
+      try {
+        render(null, container);
+      } finally {
+        stepAside();
+      }
       return;
     }
     document.title = 'IS Mendelu+';
   };
+  // Registered before the first render, so even a render that throws cannot keep IS hidden.
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onReady, { once: true });
-  else onReady();
+  show();
+  if (document.readyState !== 'loading') onReady();
 }
