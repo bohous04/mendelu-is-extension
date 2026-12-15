@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="cs"><head><meta charset="UTF-8"><title>Přihlašování na zkoušky</title></head>
+<body>
+<!-- Synthetic fixture mirroring IS student/terminy_seznam.pl (zalozka=1). All data is made up. -->
+<div id="stranka">
+<table><tr><td>Portál studenta</td></tr></table>
+<table class="portal_menu"><tr><td><a href="moje_studium.pl?lang=cz">Moje studium</a></td></tr></table>
+<table class="form-edit"><tr><th>Předmět</th><td><select name="filtr_predmet"><option>vše</option></select></td></tr></table>
+<span class="uf-icon" data-sysid="dekorace-terminy-prihlasene"></span>&nbsp;&nbsp;<b>Kde jsem přihlášen?</b><p></p>
+<div class="small"><span class="small">V&nbsp;této tabulce se zobrazují termíny, na které jste přihlášen.</span></div>
+<table id="table_1">
+<tr class="zahlavi"><th class="zahlavi">Poř.</th><th class="zahlavi">Kód</th><th class="zahlavi">Předmět</th><th class="zahlavi">Období</th><th class="zahlavi">Datum termínu</th><th class="zahlavi">Kde</th><th class="zahlavi">Druh (forma)</th><th class="zahlavi">Vypsal</th><th class="zahlavi">Přihlášeno</th><th class="zahlavi">Typ termínu</th><th class="zahlavi">Přihlašování od<br/>Přihlašování do<br/>Odhlašování do</th><th class="zahlavi">Info</th><th class="zahlavi">Odhlásit</th></tr>
+<tr class=" uis-hl-table lbn"><td class="odsazena" align="right">1.</td><td class="odsazena">EBC-TST</td><td class="odsazena"><a target="_blank" href="/auth/katalog/syllabus.pl?predmet=900001;zpet=/auth/student/terminy_seznam.pl?;lang=cz">Testovací předmět</a><span class="uf-icon xs" data-sysid="hvezda-nesvitici" onclick="favourite('900001', '1')" aria-label="Oblíbený předmět"><svg></svg></span></td><td class="odsazena" nowrap="1">ZS 2026/2027 - PEF</td><td class="odsazena" nowrap="1">16.12.2026 15:00 (st)</td><td class="odsazena" nowrap="1"><a href="/auth/mistnosti/index.pl?zobrazit_mistnost=501;zpet=/auth/student/terminy_seznam.pl?;lang=cz">Učebna X1 (ČP)</a></td><td class="odsazena" nowrap="1">zápočet - průběžný</td><td class="odsazena" nowrap="nowrap"><a target="_blank" href="/auth/lide/clovek.pl?id=700001;lang=cz">J. Novák</a></td><td class="odsazena" align="center">75/75</td><td class="odsazena" align="center"><span class="uf-icon xs" data-sysid="termin-radny" aria-label="řádný"></span></td><td class="odsazena" align="center">--<br/>15.12.2026 12:00<br/>15.12.2026 12:00</td><td class="odsazena" align="center"><a href="terminy_info.pl?termin=800001;studium=1;obdobi=2;lang=cz"><span class="uf-icon sm" data-sysid="prohlizeni-info" aria-label="Podrobnosti"></span></a></td><td class="odsazena" align="center"></td></tr>
+<tr class=" uis-hl-table lbn"><td class="odsazena" align="right">2.</td><td class="odsazena">EBC-ZKU</td><td class="odsazena"><a target="_blank" href="/auth/katalog/syllabus.pl?predmet=900002;lang=cz">Zkušební předmět</a></td><td class="odsazena">ZS 2026/2027 - PEF</td><td class="odsazena">06.01.2027 9:05 (st)</td><td class="odsazena">Mimo areál</td><td class="odsazena">zkouška(písemná)</td><td class="odsazena"><a target="_blank" href="/auth/lide/clovek.pl?id=700002;lang=cz">P. Svoboda</a></td><td class="odsazena">24/25</td><td class="odsazena"><span class="uf-icon xs" data-sysid="termin-opravny-1" aria-label="1. opravný"></span></td><td class="odsazena">01.12.2026 08:00<br/>05.01.2027 13:00<br/>--</td><td class="odsazena"><a href="terminy_info.pl?termin=800002;studium=1;obdobi=2;lang=cz">i</a></td><td class="odsazena"><a href="terminy_seznam.pl?termin=800002;odhlasit_ihned=1;lang=cz">odhlásit</a></td></tr>
+</table>
+<br/><b>Kam se mohu přihlásit?</b>
+<table id="table_2">
+<tr class="zahlavi"><th class="zahlavi">Poř.</th><th class="zahlavi">Stav</th><th class="zahlavi">Kód</th><th class="zahlavi">Předmět</th><th class="zahlavi">Období</th><th class="zahlavi">Datum termínu</th><th class="zahlavi">Kde</th><th class="zahlavi">Druh (forma)</th><th class="zahlavi">Vypsal</th><th class="zahlavi">Přihlášeno</th><th class="zahlavi">Typ termínu</th><th class="zahlavi">Přihlašování od<br/>Přihlašování do<br/>Odhlašování do</th><th class="zahlavi">Operace</th><th class="zahlavi">Přihlásit</th></tr>
+<tr class=" uis-hl-table lbn"><td>1.</td><td></td><td>EBC-JIN</td><td><a href="/auth/katalog/syllabus.pl?predmet=900003;lang=cz">Jiný předmět</a></td><td>ZS 2026/2027 - PEF</td><td>08.01.2027 10:00 (pá)</td><td>Q99</td><td>zkouška</td><td>X</td><td>1/10</td><td></td><td>--<br/>--<br/>--</td><td></td><td><a href="terminy_seznam.pl?termin=800003;prihlasit_ihned=1;lang=cz">přihlásit</a></td></tr>
+</table>
+<b>Kam se přihlásit nemohu?</b>
+<table id="table_3"><tr class="zahlavi"><th class="zahlavi">Poř.</th><th class="zahlavi">Kód</th></tr></table>
+</div>
+</body></html>

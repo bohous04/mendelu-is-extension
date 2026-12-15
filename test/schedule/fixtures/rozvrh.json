@@ -1,0 +1,10 @@
+{
+  "modificationDate": "20260919",
+  "blockLessons": [
+    { "id": "1000001", "date": "20261214", "startTime": "11:00", "endTime": "12:50", "courseId": "900001", "courseCode": "EBC-TST", "courseName": "Testovací předmět", "room": "Q01", "roomStructured": { "name": "Q01", "id": "501" }, "teachers": [{ "fullName": "Ing. Jan Novák, Ph.D.", "shortName": "J. Novák", "id": "700001" }], "campus": "Brno - Černá Pole", "isDefaultCampus": "true", "facultyCode": "PEF", "isSeminar": "false", "isConsultation": "false", "studyId": "123456", "periodId": "999" },
+    { "id": "1000002", "date": "20261215", "startTime": "09:00", "endTime": "10:50", "courseId": "900001", "courseCode": "EBC-TST", "courseName": "Testovací předmět", "room": "Q02", "roomStructured": { "name": "Q02", "id": "502" }, "teachers": [], "campus": "Brno - Černá Pole", "isDefaultCampus": "true", "facultyCode": "PEF", "isSeminar": "true", "isConsultation": "false", "studyId": "123456", "periodId": "999" },
+    { "id": "1000003", "date": "20261215", "startTime": "12:00", "endTime": "13:50", "courseId": "900004", "courseCode": "CSA-SPO", "courseName": "Sportovní předmět", "room": "Mimo areál", "roomStructured": { "name": "Mimo areál", "id": "599" }, "teachers": [{ "fullName": "Mgr. Petr Svoboda", "shortName": "P. Svoboda", "id": "700002" }, { "fullName": "", "shortName": "K. Dvořák", "id": "700003" }], "campus": "Brno - Jana Babáka", "isDefaultCampus": "false", "facultyCode": "CP", "isSeminar": "true", "isConsultation": "false", "studyId": "123456", "periodId": "999" }
+  ],
+  "periodicLessons": [],
+  "daysOff": []
+}
