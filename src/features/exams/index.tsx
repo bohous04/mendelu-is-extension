@@ -7,12 +7,14 @@ import { SessionExpiredError } from '../../lib/is';
 import css from './exams.css';
 import { appUrl, detailUrl, EXAMS_PAGE, extrasBasis, fetchExamList, fetchExtras, type Extras } from './data';
 import { addMinutes, buildIcs } from './ics';
+import { attemptsLabel, closesSoon, groupBySubject, isFull, isOpenNow, shortCode, subjectKey, summarize, type Group, type Summary } from './overview';
 import { ExamsPageError, type ExamList, type ExamTerm, type TermDetail } from './parse';
 import { reasonItems } from './reasons';
 import { agoLabel, dayDiff, dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel, weekday } from './time';
 
 const LIST_MAX_AGE = 5 * 60_000;
 const EXTRAS_MAX_AGE = 60 * 60_000;
+const COLLAPSED_KEY = 'isplus:exams:collapsed';
 
 function useNow(everyMs: number): Date {
   const [now, setNow] = useState(() => new Date());
@@ -21,6 +23,31 @@ function useNow(everyMs: number): Date {
     return () => clearInterval(id);
   }, [everyMs]);
   return now;
+}
+
+/** Which subject groups the student folded away. Per-browser convenience; storage may be unavailable. */
+function useCollapsed(): [Set<string>, (id: string, collapsed: boolean) => void] {
+  const [set, setSet] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]') as string[]);
+    } catch {
+      return new Set();
+    }
+  });
+  const update = (id: string, collapsed: boolean) =>
+    setSet((prev) => {
+      if (prev.has(id) === collapsed) return prev;
+      const next = new Set(prev);
+      if (collapsed) next.add(id);
+      else next.delete(id);
+      try {
+        localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      } catch {
+        // Not remembered across visits; the fold still works for this one.
+      }
+      return next;
+    });
+  return [set, update];
 }
 
 const Icon = {
@@ -39,6 +66,11 @@ const Icon = {
       <path d="M3 4.5h10v8.5H3zM3 7.5h10M5.5 3v3M10.5 3v3" />
     </svg>
   ),
+  chevron: (
+    <svg viewBox="0 0 16 16" aria-hidden="true" class="ex-chev">
+      <path d="m4.5 6 3.5 3.5L11.5 6" />
+    </svg>
+  ),
 };
 
 /** 'zápočet - průběžný' + 'písemná' → 'Zápočet – průběžný, písemná' */
@@ -47,8 +79,6 @@ function kindLabel(t: ExamTerm): string {
   const cap = k.charAt(0).toUpperCase() + k.slice(1);
   return t.form ? `${cap}, ${t.form}` : cap;
 }
-
-const isFull = (t: ExamTerm) => t.capacity !== undefined && t.taken !== undefined && t.taken >= t.capacity;
 
 function errorText(e: Error): string {
   if (e instanceof SessionExpiredError) return 'Přihlášení do IS vypršelo. Přihlas se znovu a obnov stránku.';
@@ -106,10 +136,15 @@ type ExtrasStatus = 'ready' | 'pending' | 'failed';
 
 type ListState = { fetchedAt: number | undefined; loading: boolean; error: Error | undefined };
 
+type Mode = 'available' | 'blocked';
+const groupId = (mode: Mode, key: string) => `${mode}:${key}`;
+
 function ExamsBody(props: { list: ExamList; listState: ListState; onRefresh: () => void; now: Date }) {
   const { list, now } = props;
   const basis = extrasBasis(list);
   const extras = useCached<Extras>('isplus:exams:extras', (signal) => fetchExtras(list, signal), EXTRAS_MAX_AGE);
+  const root = useRef<HTMLDivElement>(null);
+  const [collapsed, setCollapsed] = useCollapsed();
 
   // Extras belong to a set of term ids; when IS lists different terms, fetch them again.
   useEffect(() => {
@@ -134,8 +169,15 @@ function ExamsBody(props: { list: ExamList; listState: ListState; onRefresh: () 
 
   const groups = groupBySubject(list.available);
   const blockedGroups = groupBySubject(list.blocked);
-  const openNow = list.available.filter((t) => t.suitable !== false && !isFull(t) && registrationWindow(t.regFrom, t.regTo, now).state === 'open');
-  const closingSoon = openNow.filter((t) => t.regTo && soonLabel(toDate(t.regTo), now));
+  const sum = summarize(list, now);
+
+  /** Scrolls to a section or subject group (unfolding it), inside our shadow root. */
+  const jump = (target: string, unfold?: string) => {
+    if (unfold) setCollapsed(unfold, false);
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => root.current?.querySelector(`[data-jump="${target}"]`)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' }));
+  };
+  const firstClosing = groups.find((g) => g.terms.some((t) => closesSoon(t, now)));
 
   const downloadIcs = () => {
     const blob = new Blob([buildIcs(list.registered, ex?.details ?? {}, new Date())], { type: 'text/calendar;charset=utf-8' });
@@ -146,13 +188,27 @@ function ExamsBody(props: { list: ExamList; listState: ListState; onRefresh: () 
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
+  const renderGroup = (g: Group, mode: Mode) => {
+    const id = groupId(mode, g.key);
+    return (
+      <SubjectGroup
+        key={id}
+        group={g}
+        list={list}
+        now={now}
+        reasons={ex?.reasons}
+        status={extrasStatus}
+        mode={mode}
+        collapsed={collapsed.has(id)}
+        onToggle={(c) => setCollapsed(id, c)}
+      />
+    );
+  };
+
   return (
-    <>
+    <div ref={root}>
       <header class="ex-head">
-        <div class="ex-title">
-          <h1>Zkoušky</h1>
-          <Summary list={list} openNow={openNow.length} closingSoon={closingSoon.length} now={now} />
-        </div>
+        <h1>Zkoušky</h1>
         <div class="ex-tools">
           <Freshness state={props.listState} now={now} extrasPending={extrasStatus === 'pending'} />
           <button class="ex-btn ex-btn-icon" onClick={refresh} disabled={props.listState.loading} aria-label="Načíst znovu z IS" title="Načíst znovu z IS">
@@ -170,15 +226,27 @@ function ExamsBody(props: { list: ExamList; listState: ListState; onRefresh: () 
         </div>
       </header>
 
+      <Stats
+        sum={sum}
+        available={list.available.length}
+        closingSubjects={groups.filter((g) => g.terms.some((t) => closesSoon(t, now))).map((g) => shortCode(g.code) || g.subject)}
+        now={now}
+        onJump={(where) =>
+          where === 'available' ? jump('available') : where === 'blocked' ? jump('blocked') : firstClosing && jump(groupId('available', firstClosing.key), groupId('available', firstClosing.key))
+        }
+      />
+
       <div class="ex-cols">
         <section class="ex-mine" aria-labelledby="ex-mine-h">
-          <h2 id="ex-mine-h">
-            Moje termíny <span class="ex-count">{list.registered.length}</span>
-          </h2>
+          <div class="ex-sec-head">
+            <h2 id="ex-mine-h">
+              Moje termíny <span class="ex-count">{list.registered.length}</span>
+            </h2>
+          </div>
           {list.registered.length ? (
             <ol class="ex-agenda">
-              {list.registered.map((t, i) => (
-                <MyTerm key={t.id} t={t} list={list} now={now} detail={ex?.details[t.id]} isNext={i === firstFuture(list.registered, now)} />
+              {list.registered.map((t) => (
+                <MyTerm key={t.id} t={t} list={list} now={now} detail={ex?.details[t.id]} isNext={t === sum.next} />
               ))}
             </ol>
           ) : (
@@ -187,63 +255,98 @@ function ExamsBody(props: { list: ExamList; listState: ListState; onRefresh: () 
         </section>
 
         <div class="ex-right">
-          <section aria-labelledby="ex-avail-h">
-            <div class="ex-sec-head">
+          <section aria-labelledby="ex-avail-h" data-jump="available">
+            <div class="ex-bar">
               <h2 id="ex-avail-h">
                 Kam se můžu přihlásit <span class="ex-count">{list.available.length}</span>
               </h2>
-              <p class="ex-sec-note">Všechny termíny, které IS nabízí. Přihlášení potvrzuješ v IS, odkaz otevře jeho stránku.</p>
+              {groups.length + blockedGroups.length > 1 && (
+                <nav class="ex-jump" aria-label="Přejít na předmět">
+                  {groups.map((g) => {
+                    const urgent = g.terms.some((t) => closesSoon(t, now));
+                    const open = g.terms.filter((t) => isOpenNow(t, now)).length;
+                    return (
+                      <button
+                        key={g.key}
+                        class="ex-chip"
+                        title={`${g.subject}: ${terms(g.terms.length)}, volných ${open}${urgent ? ', u některých přihlašování končí do 24 hodin' : ''}`}
+                        onClick={() => jump(groupId('available', g.key), groupId('available', g.key))}
+                      >
+                        {urgent && <span class="ex-chip-dot" aria-hidden="true" />}
+                        {shortCode(g.code) || g.subject}
+                        <span class="ex-chip-n">{g.terms.length}</span>
+                      </button>
+                    );
+                  })}
+                  {blockedGroups.length > 0 && (
+                    <button class="ex-chip ex-chip-blocked" onClick={() => jump('blocked')}>
+                      Nejde se přihlásit
+                      <span class="ex-chip-n">{list.blocked.length}</span>
+                    </button>
+                  )}
+                </nav>
+              )}
             </div>
-            {groups.length ? (
-              groups.map((g) => <SubjectGroup key={g.code} group={g} list={list} now={now} reasons={ex?.reasons} status={extrasStatus} mode="available" />)
-            ) : (
-              <p class="ex-empty">IS teď nenabízí žádný termín, na který by ses mohl přihlásit.</p>
-            )}
+            <p class="ex-sec-note ex-avail-note">
+              Všechny termíny, které IS nabízí.
+              {list.available.length > 0 && list.available.every((t) => !t.regFrom) && ' Začátek přihlašování IS neuvádí, jen konec.'} Přihlášení potvrdíš v IS, odkaz otevře
+              jeho stránku.
+            </p>
+            {groups.length ? groups.map((g) => renderGroup(g, 'available')) : <p class="ex-empty">IS teď nenabízí žádný termín, na který by ses mohl přihlásit.</p>}
           </section>
 
           {list.blocked.length > 0 && (
-            <section aria-labelledby="ex-blocked-h" class="ex-blocked">
+            <section aria-labelledby="ex-blocked-h" class="ex-blocked" data-jump="blocked">
               <div class="ex-sec-head">
                 <h2 id="ex-blocked-h">
                   Kam se přihlásit nemůžu <span class="ex-count">{list.blocked.length}</span>
                 </h2>
-                <p class="ex-sec-note">Termíny vypsané pro tvoje předměty, které ti IS nepovolí. U každého je důvod podle IS.</p>
+                <p class="ex-sec-note">Termíny tvých předmětů, které ti IS nepovolí. U každého je důvod podle IS.</p>
               </div>
-              {blockedGroups.map((g) => (
-                <SubjectGroup key={g.code} group={g} list={list} now={now} reasons={ex?.reasons} status={extrasStatus} mode="blocked" />
-              ))}
+              {blockedGroups.map((g) => renderGroup(g, 'blocked'))}
             </section>
           )}
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
+const shortDate = (d: Date) => `${d.getDate()}. ${d.getMonth() + 1}.`;
 const terms = (n: number) => `${n} ${plural(n, 'termín', 'termíny', 'termínů')}`;
 
-function Summary(props: { list: ExamList; openNow: number; closingSoon: number; now: Date }) {
-  const { list, now } = props;
-  const n = list.registered.length;
-  const next = list.registered.find((t) => toDate(t.start) > now);
+function Stats(props: { sum: Summary; available: number; closingSubjects: string[]; now: Date; onJump: (where: 'available' | 'closing' | 'blocked') => void }) {
+  const { sum, now } = props;
   return (
-    <p class="ex-sum">
-      {n ? `Máš ${n} ${plural(n, 'zapsaný termín', 'zapsané termíny', 'zapsaných termínů')}` : 'Zatím nemáš zapsaný žádný termín'}
-      {next ? `, nejbližší ${momentLabel(toDate(next.start), now)} (${next.subject}). ` : '. '}
-      {props.openNow ? `Přihlásit se teď můžeš na ${terms(props.openNow)}` : 'Teď není volný žádný termín, na který by ses mohl přihlásit'}
-      {props.closingSoon ? (
-        <>
-          , <strong class="ex-warn-text">u {props.closingSoon} přihlašování končí do 24 hodin</strong>.
-        </>
-      ) : (
-        '.'
-      )}
-    </p>
+    <div class="ex-stats">
+      <div class="ex-stat">
+        <span class="ex-stat-l">Zapsané termíny</span>
+        <span class="ex-stat-n">{sum.registered}</span>
+        <span class="ex-stat-s">{sum.next ? `nejbližší ${momentLabel(toDate(sum.next.start), now)}, ${sum.next.subject}` : 'žádný další termín'}</span>
+      </div>
+      <button
+        class="ex-stat"
+        onClick={() => props.onJump('available')}
+        title={sum.notOpen > 0 ? `Zbylých ${sum.notOpen} je plných, mimo přihlašování nebo pro jiný pokus.` : undefined}
+      >
+        <span class="ex-stat-l">Můžeš se přihlásit teď</span>
+        <span class="ex-stat-n">{sum.openNow}</span>
+        <span class="ex-stat-s">
+          z {terms(props.available)} v nabídce
+        </span>
+      </button>
+      <button class={`ex-stat${sum.closingSoon ? ' is-warn' : ''}`} onClick={() => props.onJump('closing')} disabled={!sum.closingSoon}>
+        <span class="ex-stat-l">Přihlašování končí do 24 h</span>
+        <span class="ex-stat-n">{sum.closingSoon}</span>
+        <span class="ex-stat-s">{sum.closingSoon ? props.closingSubjects.join(', ') : 'v nejbližších 24 hodinách nic nekončí'}</span>
+      </button>
+      <button class="ex-stat" onClick={() => props.onJump('blocked')} disabled={!sum.blocked}>
+        <span class="ex-stat-l">Nejde se přihlásit</span>
+        <span class="ex-stat-n">{sum.blocked}</span>
+        <span class="ex-stat-s">{sum.blocked ? 'důvod podle IS je u každého termínu' : 'IS ti neblokuje žádný termín'}</span>
+      </button>
+    </div>
   );
-}
-
-function firstFuture(terms: ExamTerm[], now: Date): number {
-  return terms.findIndex((t) => toDate(t.start) > now);
 }
 
 function Freshness(props: { state: ListState; now: Date; extrasPending: boolean }) {
@@ -301,11 +404,7 @@ function MyTerm(props: { t: ExamTerm; list: ExamList; now: Date; detail: TermDet
             </>
           )}
         </p>
-        {detail?.note && (
-          <p class="ex-note" title={detail.note}>
-            {detail.note}
-          </p>
-        )}
+        {detail?.note && <p class="ex-note">{detail.note}</p>}
         {!past && (
           <div class="ex-foot">
             {unreg ? (
@@ -321,7 +420,7 @@ function MyTerm(props: { t: ExamTerm; list: ExamList; now: Date; detail: TermDet
               <span class="ex-muted">{t.hasApp ? 'IS neuvádí, dokdy se odhlásit' : 'Z tohoto termínu se odhlásit nejde'}</span>
             )}
             {canUnregister && (
-              <ExternalLink class="ex-act ex-act-quiet ex-act-sm" href={appUrl(props.list, t.id)} label={`Odhlásit se v IS: ${t.subject}, ${dayLabel(start)} ${hm(start)}`}>
+              <ExternalLink class="ex-act ex-act-sm" href={appUrl(props.list, t.id)} label={`Odhlásit se v IS: ${t.subject}, ${dayLabel(start)} ${hm(start)}`}>
                 Odhlásit
               </ExternalLink>
             )}
@@ -332,72 +431,64 @@ function MyTerm(props: { t: ExamTerm; list: ExamList; now: Date; detail: TermDet
   );
 }
 
-type Group = { code: string; subject: string; terms: ExamTerm[] };
-
-function groupBySubject(terms: ExamTerm[]): Group[] {
-  const map = new Map<string, Group>();
-  for (const t of terms) {
-    const key = t.code || t.subject;
-    if (!map.has(key)) map.set(key, { code: t.code, subject: t.subject, terms: [] });
-    map.get(key)!.terms.push(t);
-  }
-  // Terms arrive sorted by date, so groups end up ordered by their earliest term.
-  return [...map.values()];
-}
-
 function SubjectGroup(props: {
   group: Group;
   list: ExamList;
   now: Date;
   reasons: Record<string, string[] | null> | undefined;
   status: ExtrasStatus;
-  mode: 'available' | 'blocked';
+  mode: Mode;
+  collapsed: boolean;
+  onToggle: (collapsed: boolean) => void;
 }) {
-  const { group, list, now } = props;
-  const mine = list.registered.filter((t) => (t.code || t.subject) === (group.code || group.subject));
+  const { group, list, now, mode } = props;
+  const mine = list.registered.filter((t) => subjectKey(t) === group.key);
   const mineKinds = new Set(mine.map((t) => t.kind));
+  const open = mode === 'available' ? group.terms.filter((t) => isOpenNow(t, now)).length : 0;
+  const bodyId = `ex-g-${mode}-${group.key.replace(/[^\w-]/g, '_')}`;
   return (
-    <article class={`ex-group ex-group-${props.mode}`}>
+    <article class={`ex-group ex-group-${mode}${props.collapsed ? ' is-collapsed' : ''}`} data-jump={groupId(mode, group.key)}>
       <header class="ex-group-head">
-        <h3>{group.subject}</h3>
-        <span class="ex-code">{group.code}</span>
-        <span class="ex-group-count">
-          {terms(group.terms.length)}
-        </span>
+        <h3>
+          <button class="ex-group-toggle" aria-expanded={!props.collapsed} aria-controls={bodyId} onClick={() => props.onToggle(!props.collapsed)}>
+            {Icon.chevron}
+            <span class="ex-group-name">{group.subject}</span>
+            <span class="ex-code">{group.code}</span>
+            <span class="ex-group-count">
+              {terms(group.terms.length)}
+              {mode === 'available' && `, volných ${open}`}
+            </span>
+          </button>
+        </h3>
         {mine.length > 0 && (
           <span class="ex-has">
-            Zapsáno: {mine.map((t) => `${kindLabel(t).toLowerCase()} ${dayLabel(toDate(t.start))}`).join(', ')}
+            Zapsáno: {mine.map((t) => `${kindLabel(t).toLowerCase()} ${shortDate(toDate(t.start))}`).join(', ')}
           </span>
         )}
       </header>
-      <ul class="ex-rows">
-        {group.terms.map((t) => (
-          <TermRow
-            key={t.id}
-            t={t}
-            list={list}
-            now={now}
-            reason={props.reasons?.[t.id]}
-            status={props.status}
-            mode={props.mode}
-            swap={mineKinds.has(t.kind)}
-          />
-        ))}
-      </ul>
+      {!props.collapsed && (
+        <ul class="ex-rows" id={bodyId}>
+          {group.terms.map((t) => (
+            <TermRow key={t.id} t={t} list={list} now={now} reason={props.reasons?.[t.id]} status={props.status} mode={mode} swap={mineKinds.has(t.kind)} />
+          ))}
+        </ul>
+      )}
     </article>
   );
 }
 
-function TermRow(props: { t: ExamTerm; list: ExamList; now: Date; reason: string[] | null | undefined; status: ExtrasStatus; mode: 'available' | 'blocked'; swap: boolean }) {
+function TermRow(props: { t: ExamTerm; list: ExamList; now: Date; reason: string[] | null | undefined; status: ExtrasStatus; mode: Mode; swap: boolean }) {
   const { t, now, list } = props;
   const start = toDate(t.start);
   const full = isFull(t);
   const win = registrationWindow(t.regFrom, t.regTo, now);
-  const canRegister = props.mode === 'available' && t.hasApp && t.suitable !== false && !full && win.state === 'open';
+  const canRegister = props.mode === 'available' && t.hasApp && isOpenNow(t, now);
   const soon = win.state === 'open' && win.at ? soonLabel(win.at, now) : undefined;
   const pct = t.capacity ? Math.min(100, Math.round(((t.taken ?? 0) / t.capacity) * 100)) : 0;
+  const free = t.capacity !== undefined ? t.capacity - (t.taken ?? 0) : undefined;
   const cls = ['ex-row', canRegister && 'is-open', full && 'is-full', props.mode === 'blocked' && 'is-blocked'].filter(Boolean).join(' ');
   const what = `${t.subject}, ${dayLabel(start)} ${hm(start)}`;
+  const sub = [t.room, t.teacher, attemptsLabel(t.attempts)].filter(Boolean);
 
   return (
     <li class={cls}>
@@ -407,18 +498,30 @@ function TermRow(props: { t: ExamTerm; list: ExamList; now: Date; reason: string
       </div>
       <div class="c-what">
         <span class="ex-kind">{kindLabel(t)}</span>
-        <span class="ex-sub" title={[t.room, t.teacher, t.attempts.join(', ')].filter(Boolean).join(' · ')}>
-          {[t.room, t.teacher, t.attempts.join(', ')].filter(Boolean).join(' · ')}
+        <span class="ex-sub" title={t.attempts.length > 1 ? `Pokusy: ${t.attempts.join(', ')}` : undefined}>
+          {sub.flatMap((part, i) => [
+            i > 0 ? ' · ' : '',
+            <span key={i} class="ex-nw">
+              {part}
+            </span>,
+          ])}
         </span>
       </div>
-      <div class="c-cap" title={t.capacity !== undefined ? `Přihlášeno ${t.taken} z ${t.capacity}` : 'IS neuvádí kapacitu'}>
-        {t.capacity !== undefined ? (
+      <div class="c-cap" title={t.capacity !== undefined ? `Přihlášeno ${t.taken} z ${t.capacity}` : undefined}>
+        {free !== undefined ? (
           <>
-            <span class="ex-meter" style={`--p:${pct}%`} aria-hidden="true" />
-            <span class="ex-cap-text">{full ? 'Plno' : `${t.capacity - (t.taken ?? 0)} ${plural(t.capacity - (t.taken ?? 0), 'volné', 'volná', 'volných')}`}</span>
-            <span class="ex-cap-sub">
-              {t.taken}/{t.capacity}
+            <span class="ex-cap-text">
+              {full ? (
+                <>
+                  <b>Plno</b> · {t.capacity} míst
+                </>
+              ) : (
+                <>
+                  <b>{free}</b> {plural(free, 'volné', 'volná', 'volných')} z {t.capacity}
+                </>
+              )}
             </span>
+            <span class="ex-meter" style={`--p:${pct}%`} aria-hidden="true" />
           </>
         ) : (
           <span class="ex-cap-text ex-muted">kapacita neuvedena</span>
@@ -427,27 +530,36 @@ function TermRow(props: { t: ExamTerm; list: ExamList; now: Date; reason: string
       <div class="c-win">
         {win.state === 'notYet' && (
           <>
-            <span class="ex-win-l">přihlašování od</span>
-            <span>{momentLabel(win.at!, now)}</span>
+            <span class="ex-win-l">přihlašování začne</span>
+            <span class="ex-win-v">{momentLabel(win.at!, now)}</span>
+            {t.regTo && <span class="ex-win-l">do {momentLabel(toDate(t.regTo), now)}</span>}
           </>
         )}
-        {win.state === 'open' && (
+        {win.state === 'open' && props.mode === 'blocked' && (
           <>
-            <span class="ex-win-l">přihlásit do</span>
-            <span class={soon ? 'ex-warn-text' : undefined}>{win.at ? (soon ? `${momentLabel(win.at, now)} (${soon})` : momentLabel(win.at, now)) : 'bez omezení'}</span>
+            <span class="ex-win-l">přihlašování do</span>
+            <span class="ex-win-v">{win.at ? momentLabel(win.at, now) : 'neuvedeno'}</span>
+          </>
+        )}
+        {win.state === 'open' && props.mode === 'available' && (
+          <>
+            <span class={`ex-win-l${soon ? ' ex-warn-text' : ''}`}>
+              {soon ? `končí ${soon}` : t.regFrom ? `od ${momentLabel(toDate(t.regFrom), now)}` : 'přihlašování běží'}
+            </span>
+            <span class={`ex-win-v${soon ? ' ex-warn-text' : ''}`}>{win.at ? `do ${momentLabel(win.at, now)}` : 'bez konce'}</span>
           </>
         )}
         {win.state === 'closed' && (
           <>
             <span class="ex-win-l">přihlašování skončilo</span>
-            <span>{momentLabel(win.at!, now)}</span>
+            <span class="ex-win-v">{momentLabel(win.at!, now)}</span>
           </>
         )}
       </div>
       <div class="c-act">
         {canRegister ? (
           <ExternalLink
-            class="ex-act"
+            class={`ex-act${soon ? ' is-urgent' : ''}`}
             href={appUrl(list, t.id)}
             label={props.swap ? `Přehlásit se v IS na ${what} (už máš termín stejného druhu)` : `Přihlásit se v IS: ${what}`}
           >
