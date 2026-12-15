@@ -8,7 +8,12 @@ used only as a behavioural reference — we write our own code, never copy their
 ## Layout
 
 - `src/content/app.tsx`: content script on the IS home (`/auth/`), replaces it with our dashboard in a
-  shadow root. `/auth/?klasicky=1` shows the original IS home for the tab session, `?plus` switches back.
+  shadow root, with the home's critical and warning notices above every view. `/auth/?klasicky=1` shows
+  the original IS home for that URL only. It steps aside (IS shows through) whenever `/auth/` is not
+  the normal home of a signed-in student (login form, any other page) or the dashboard fails to render.
+- Personal data in `chrome.storage.local` is keyed by the student's IS id (`personalKey`) and read
+  only once the live page header confirms that id (`src/lib/student.ts`); another student's id, or
+  the IS login form on any page, deletes everything but the menza menus (`src/lib/personal.ts`).
 - `src/content/restyle.css` + `restyle.ts`: global restyle injected on every IS page at `document_start`.
 - `src/app/`: dashboard shell (nav, tabs, shared CSS tokens in `app.css`).
 - `src/features/<name>/`: one folder per feature (`schedule`, `exams`, `subjects`, `menza`), registered in

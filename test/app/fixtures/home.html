@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="cs">
+<head><title>Úvodní stránka</title></head>
+<body>
+<nav><div class="user-info"><a href="/auth/lide/clovek.pl?id=123456;lang=cz">Testovací Student</a></div></nav>
+<div id="stranka"><main>
+<div class="zasadky-container">
+<div style="order: 1;" class="zasadka"><table class="zasadky-crit"><tbody><tr>
+<td class="odsazena"><svg><use xlink:href="/menitka.svg#warning" /></svg></td>
+<td class="odsazena"><ul style="list-style-type: none;">
+<li><div class="toast flex-container">::&nbsp;&nbsp;<a href="system/info_test.pl?lang=cz"><b>Testovací kritické oznámení</b></a></div></li>
+<li><div class="toast flex-container">::&nbsp;&nbsp;Plánovaná odstávka   v sobotu, viz <a href="https://example.org/odstavka">podrobnosti</a>.</div></li>
+</ul></td></tr></tbody></table></div>
+<div style="order: 2;" class="zasadka"><table class="zasadky-warning"><tbody><tr>
+<td class="odsazena"><svg><use xlink:href="/menitka.svg#warning" /></svg></td>
+<td class="odsazena"><a href="javascript:void(0);" onclick="uis.box.open_fixed('1','&lt;p&gt;Text&lt;/p&gt;');"><b>Testovací upozornění s dialogem</b></a>&nbsp;&nbsp;&nbsp;</td>
+</tr></tbody></table></div>
+<div style="order: 4;" class="zasadka vyveska"><table class="zasadky-info"><tbody><tr>
+<td class="odsazena"><b>Vývěska</b><ul><li>:: Příspěvek na vývěsce</li></ul></td>
+</tr></tbody></table></div>
+</div>
+<div id="menitko"><a href="/auth/student/moje_studium.pl">Moje studium</a></div>
+</main></div>
+</body>
+</html>

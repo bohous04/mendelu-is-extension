@@ -1,6 +1,10 @@
-// The root error boundary, run in Chromium (see shell.test.ts).
+// Home page parsing and the root error boundary, run in Chromium (see shell.test.ts).
 import { render } from 'preact';
 import { Boundary } from '../../src/app/Boundary';
+import { isNormalHome, parseHomeNotices } from '../../src/app/home';
+
+export { isNormalHome };
+export const notices = (doc: Document) => parseHomeNotices(doc, 'https://is.mendelu.cz/auth/');
 
 function Broken(): null {
   throw new URIError('URI malformed');

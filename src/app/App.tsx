@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { FEATURES, type FeatureId } from '../features/registry';
+import type { Notice } from './home';
 import { ClassicIcon, NAV_ICONS } from './icons';
 import { parseHash, type Route } from './route';
 
@@ -13,7 +14,8 @@ function initialRoute(): Route<FeatureId> {
   return { tab: saved && FEATURES.some((f) => f.id === saved) ? saved : FEATURES[0].id, param: undefined };
 }
 
-export function App() {
+/** notices: the IS home's critical and warning notices; undefined until the IS page has been parsed. */
+export function App({ notices }: { notices?: Notice[] }) {
   const [route, setRoute] = useState<Route<FeatureId>>(initialRoute);
   useEffect(() => {
     localStorage.setItem(TAB_KEY, route.tab);
@@ -57,8 +59,31 @@ export function App() {
         </a>
       </nav>
       <main class="main">
+        {notices && notices.length > 0 && <Notices notices={notices} />}
         <View param={route.param} navigate={navigate} />
       </main>
     </div>
+  );
+}
+
+const LEVEL_LABEL: Record<Notice['level'], string> = { crit: 'Důležité', warning: 'Upozornění' };
+
+function Notices({ notices }: { notices: Notice[] }) {
+  return (
+    <section class="notices" aria-label="Upozornění z IS">
+      {notices.map((n, i) => (
+        <p key={i} class={`notice notice-${n.level}`}>
+          <strong class="notice-level">{LEVEL_LABEL[n.level]}</strong>
+          <span class="notice-text">
+            {n.parts.map((p, j) => (p.href ? <a key={j} href={p.href}>{p.text}</a> : p.text))}
+          </span>
+          {n.opensInIs && (
+            <a class="notice-open" href="/auth/?klasicky=1">
+              Otevřít v IS
+            </a>
+          )}
+        </p>
+      ))}
+    </section>
   );
 }

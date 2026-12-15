@@ -19,6 +19,9 @@
   --danger: #b3321c;
   --warn-bg: #fdf0d5;
   --warn-fg: #6b4a05;
+  --warn-edge: #d99a12;
+  --crit-bg: #fbe3dc;
+  --crit-fg: #6e1d0e;
   --now: #d9411e;
   --today-bg: #f7faf0;
   --shadow: 0 1px 2px rgb(20 30 10 / 0.05), 0 4px 14px rgb(20 30 10 / 0.06);
@@ -56,6 +59,9 @@
     --danger: #ff8a70;
     --warn-bg: #352a10;
     --warn-fg: #f5d58e;
+    --warn-edge: #e0a62a;
+    --crit-bg: #3d1a14;
+    --crit-fg: #ffcfc2;
     --now: #ff6b3d;
     --today-bg: #161e11;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
@@ -98,6 +104,19 @@
 .nav-classic { margin-top: auto; font-size: 13px; }
 .main { padding: 24px 32px 40px; min-width: 0; }
 .placeholder { color: var(--muted); }
+
+/* Critical and warning notices from the IS home, above every view. */
+.notices { display: grid; gap: 8px; margin: 0 0 20px; }
+.notice {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0;
+  padding: 10px 14px; border-radius: 10px; border-left: 4px solid;
+}
+.notice-crit { background: var(--crit-bg); color: var(--crit-fg); border-color: var(--danger); }
+.notice-warning { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-edge); }
+.notice-level { font-weight: 700; }
+.notice-text { flex: 1 1 16rem; min-width: 0; }
+.notice a { font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.notice-open { white-space: nowrap; }
 
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); }

@@ -4,20 +4,19 @@
 //
 // Runs at document_start and renders right away, before IS has sent its body: the dashboard
 // mounts as a sibling of <body> and the IS markup stays hidden underneath (still in the DOM, so
-// the dashboard can read the student's id from the IS header without an extra request).
-// When IS answers with its login form, or the dashboard fails to render, it steps aside and IS
-// shows through.
+// the dashboard can read the student's id and the home notices from it without an extra request).
+// Whenever /auth/ turns out not to be the normal home, or the dashboard fails to render, it steps
+// aside and IS shows through.
 import { render } from 'preact';
 import { App } from '../app/App';
 import appCss from '../app/app.css';
 import { Boundary } from '../app/Boundary';
+import { isNormalHome, parseHomeNotices, type Notice } from '../app/home';
 
 const classic = new URLSearchParams(location.search).has('klasicky');
 
 // Only the bare home page is replaced; /auth/index.pl?... with other params are real IS pages.
 const isHome = location.pathname === '/auth/' || (location.pathname === '/auth/index.pl' && !location.search);
-
-const isLoginPage = () => !!document.querySelector('form[action="/system/login.pl"], input[name="credential_1"]');
 
 if (!classic && isHome) {
   // Hide IS markup before first paint so the old home page never flashes.
@@ -50,11 +49,11 @@ if (!classic && isHome) {
     console.error('IS Mendelu+: přehled se nepodařilo vykreslit, zobrazuji původní IS.', error);
     stepAside();
   };
-  const show = () => {
+  const show = (notices?: Notice[]) => {
     try {
       render(
         <Boundary onError={onError}>
-          <App />
+          <App notices={notices} />
         </Boundary>,
         container,
       );
@@ -65,8 +64,7 @@ if (!classic && isHome) {
 
   const onReady = () => {
     if (!active) return;
-    // An expired session answers /auth/ with the IS login form: step aside so the student can sign in.
-    if (isLoginPage()) {
+    if (!isNormalHome(document)) {
       try {
         render(null, container);
       } finally {
@@ -75,6 +73,7 @@ if (!classic && isHome) {
       return;
     }
     document.title = 'IS Mendelu+';
+    show(parseHomeNotices(document, location.href));
   };
   // Registered before the first render, so even a render that throws cannot keep IS hidden.
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onReady, { once: true });
