@@ -1,0 +1,45 @@
+// Navigation icons (stroke, currentColor). Keyed by feature id; a feature without one shows text only.
+import type { JSX } from 'preact';
+
+const Svg = ({ children }: { children: JSX.Element | JSX.Element[] }) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {children}
+  </svg>
+);
+
+export const NAV_ICONS: Record<string, () => JSX.Element> = {
+  rozvrh: () => (
+    <Svg>
+      <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+      <path d="M8 14h3" />
+    </Svg>
+  ),
+  zkousky: () => (
+    <Svg>
+      <path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z" />
+      <path d="M16 5h2a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 18 20H6a1.5 1.5 0 0 1-1.5-1.5v-12A1.5 1.5 0 0 1 6 5h2" />
+      <path d="M9 13l2 2 4-4" />
+    </Svg>
+  ),
+  predmety: () => (
+    <Svg>
+      <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z" />
+      <path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3" />
+      <path d="M9 7.5h6" />
+    </Svg>
+  ),
+  menza: () => (
+    <Svg>
+      <path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10" />
+      <path d="M17 21V3c-2 1.5-3 4-3 7v3h3" />
+    </Svg>
+  ),
+};
+
+export const ClassicIcon = () => (
+  <Svg>
+    <path d="M14 4h6v6M20 4l-8 8" />
+    <path d="M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" />
+  </Svg>
+);

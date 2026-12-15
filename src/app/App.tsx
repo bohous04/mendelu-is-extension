@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { FEATURES, type FeatureId } from '../features/registry';
+import { ClassicIcon, NAV_ICONS } from './icons';
 
 const TAB_KEY = 'isplus:tab';
 
@@ -39,14 +40,26 @@ export function App() {
   return (
     <div class="shell">
       <nav class="nav" aria-label="Sekce">
-        <div class="brand">IS+</div>
-        {FEATURES.map((f) => (
-          <button key={f.id} class="nav-item" aria-current={f.id === route.tab ? 'page' : undefined} onClick={() => navigate(f.id)}>
-            {f.label}
-          </button>
-        ))}
-        <a class="nav-item nav-classic" href="/auth/?klasicky=1">
-          Klasický IS
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            IS
+          </span>
+          <span class="brand-name">
+            Mendelu<span class="brand-plus">+</span>
+          </span>
+        </div>
+        {FEATURES.map((f) => {
+          const Icon = NAV_ICONS[f.id];
+          return (
+            <button key={f.id} class="nav-item" aria-current={f.id === route.tab ? 'page' : undefined} onClick={() => navigate(f.id)}>
+              {Icon && <Icon />}
+              <span>{f.label}</span>
+            </button>
+          );
+        })}
+        <a class="nav-item nav-classic" href="/auth/?klasicky=1" title="Původní úvodní stránka IS">
+          <ClassicIcon />
+          <span>Klasický IS</span>
         </a>
       </nav>
       <main class="main">
