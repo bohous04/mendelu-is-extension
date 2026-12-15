@@ -1,0 +1,39 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import { personalKey } from '../../src/lib/cache';
+import { openBundle } from './browser';
+
+describe('personalKey', () => {
+  it('scopes a key to the student', () => {
+    expect(personalKey('123456', 'terms:v1')).toBe('isplus:123456:terms:v1');
+  });
+  it('refuses a missing or malformed student id instead of sharing one key', () => {
+    expect(() => personalKey('', 'terms:v1')).toThrow(/id studenta/);
+    expect(() => personalKey('undefined', 'terms:v1')).toThrow(/id studenta/);
+  });
+});
+
+const b = await openBundle('test/lib/cache-harness.tsx');
+afterAll(() => (typeof b === 'string' ? undefined : b.close()));
+
+describe.skipIf(typeof b === 'string')('useCached in Chromium', () => {
+  const call = (fn: string) => (b as Exclude<typeof b, string>).call<any>(fn);
+
+  it('never shows the previous key’s data after the key changes', async () => {
+    const r = await call('keyChange');
+    expect(r.onA).toMatchObject({ data: 'a', loading: false });
+    expect(r.rightAfter).toMatchObject({ data: undefined, loading: true });
+    expect(r.settled).toMatchObject({ data: undefined, loading: true });
+  });
+
+  it('reports the new key’s error without the old key’s data', async () => {
+    expect(await call('keyChangeThenError')).toMatchObject({ data: undefined, loading: false, error: { message: 'IS down' } });
+  });
+
+  it('surfaces a storage read failure as an error instead of loading forever', async () => {
+    expect(await call('readFails')).toMatchObject({ loading: false, data: undefined, fetched: false, error: { name: 'StorageError' } });
+  });
+
+  it('keeps freshly fetched data when storing it fails', async () => {
+    expect(await call('writeFails')).toMatchObject({ data: 'e-fresh', loading: false, error: undefined, stored: false });
+  });
+});

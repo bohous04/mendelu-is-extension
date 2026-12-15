@@ -12,52 +12,68 @@ export type Cached<T> = {
   refresh: () => void;
 };
 
-async function read<T>(key: string): Promise<Entry<T> | undefined> {
-  const got = await chrome.storage.local.get(key);
-  return got[key] as Entry<T> | undefined;
+/** chrome.storage could not be read, typically because the extension was updated while this tab stayed open. */
+export class StorageError extends Error {}
+
+/**
+ * The storage key of anything read from IS about the signed-in student. Every such key goes through
+ * here, so a second student signing in on the same browser never sees the first one's data.
+ */
+export function personalKey(uid: string, name: string): string {
+  if (!/^\d+$/.test(uid)) throw new Error(`personalKey: neplatné id studenta „${uid}“`);
+  return `isplus:${uid}:${name}`;
 }
 
-async function write<T>(key: string, data: T): Promise<Entry<T>> {
-  const entry = { data, fetchedAt: Date.now() };
-  await chrome.storage.local.set({ [key]: entry });
-  return entry;
-}
+type State<T> = { key: string; entry?: Entry<T>; error?: Error; loading: boolean };
+
+const asError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
 
 /**
  * Returns cached data immediately and refetches when it is older than maxAgeMs (or on refresh()).
- * A failed refetch keeps the cached data visible and reports the error alongside it.
+ * A failed refetch keeps the cached data visible and reports the error alongside it. State belongs to
+ * one key: when the key changes, nothing of the previous key's data or error is shown.
  */
 export function useCached<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, maxAgeMs: number): Cached<T> {
-  const [entry, setEntry] = useState<Entry<T> | undefined>();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | undefined>();
+  const [state, setState] = useState<State<T>>({ key, loading: true });
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
     const ctrl = new AbortController();
-    (async () => {
-      const cached = await read<T>(key);
+    const update = (patch: Partial<State<T>>) => {
       if (ctrl.signal.aborted) return;
-      if (cached) setEntry(cached);
-      if (cached && tick === 0 && Date.now() - cached.fetchedAt < maxAgeMs) {
-        setLoading(false);
+      setState((s) => ({ ...(s.key === key ? s : { key, loading: true }), ...patch }));
+    };
+    (async () => {
+      let cached: Entry<T> | undefined;
+      try {
+        cached = (await chrome.storage.local.get(key))[key] as Entry<T> | undefined;
+      } catch (e) {
+        update({ error: new StorageError(`Úložiště rozšíření nejde přečíst (${asError(e).message}). Obnov stránku.`), loading: false });
         return;
       }
-      setLoading(true);
+      if (cached && tick === 0 && Date.now() - cached.fetchedAt < maxAgeMs) {
+        update({ entry: cached, loading: false });
+        return;
+      }
+      update({ entry: cached, loading: true });
+      let fresh: Entry<T>;
       try {
-        const fresh = await write(key, await fetcher(ctrl.signal));
-        if (!ctrl.signal.aborted) {
-          setEntry(fresh);
-          setError(undefined);
-        }
+        fresh = { data: await fetcher(ctrl.signal), fetchedAt: Date.now() };
       } catch (e) {
-        if (!ctrl.signal.aborted) setError(e instanceof Error ? e : new Error(String(e)));
-      } finally {
-        if (!ctrl.signal.aborted) setLoading(false);
+        update({ error: asError(e), loading: false });
+        return;
+      }
+      update({ entry: fresh, error: undefined, loading: false });
+      try {
+        await chrome.storage.local.set({ [key]: fresh });
+      } catch (e) {
+        // The fresh data is on screen already; only the next visit has to fetch it again.
+        console.warn(`IS Mendelu+: data se nepodařilo uložit do úložiště rozšíření (${asError(e).message})`);
       }
     })();
     return () => ctrl.abort();
   }, [key, tick]);
 
-  return { data: entry?.data, fetchedAt: entry?.fetchedAt, loading, error, refresh: () => setTick((t) => t + 1) };
+  const s: State<T> = state.key === key ? state : { key, loading: true };
+  return { data: s.entry?.data, fetchedAt: s.entry?.fetchedAt, loading: s.loading, error: s.error, refresh: () => setTick((t) => t + 1) };
 }
