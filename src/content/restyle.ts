@@ -3,17 +3,12 @@
 import { purgePersonalData } from '../lib/personal';
 
 // On the bare IS home the IS+ dashboard (app.tsx) replaces the page and paints its own background
-// before it mounts. Flag that case so restyle.css does not paint its page background underneath.
-// Keep this in step with the takeover condition in app.tsx (classic-mode key and home paths).
-
-const CLASSIC_KEY = 'isplus:classic';
-
-export function dashboardTakesOver(pathname: string, search: string, classicStored: boolean): boolean {
-  const params = new URLSearchParams(search);
+// before it mounts. Flag that case so restyle.css does not paint its page background underneath
+// (app.tsx removes the flag again when it steps aside). Keep this in step with the takeover
+// condition in app.tsx (classic-mode param and home paths).
+export function dashboardTakesOver(pathname: string, search: string): boolean {
   const isHome = pathname === '/auth/' || (pathname === '/auth/index.pl' && !search);
-  // app.tsx runs after this script and updates the stored flag from these params itself.
-  const classic = params.has('plus') ? false : params.has('klasicky') || classicStored;
-  return isHome && !classic;
+  return isHome && !new URLSearchParams(search).has('klasicky');
 }
 
 // The IS login form, served after logout and, at the requested URL, whenever the session has expired.
@@ -236,7 +231,7 @@ function markIconSpriteLoaded(): void {
 
 if (typeof location !== 'undefined') {
   markIconSpriteLoaded();
-  if (dashboardTakesOver(location.pathname, location.search, sessionStorage.getItem(CLASSIC_KEY) === '1')) {
+  if (dashboardTakesOver(location.pathname, location.search)) {
     document.documentElement.dataset.ispDashboard = '';
   }
   if (location.pathname === TIMETABLE_PATH) {

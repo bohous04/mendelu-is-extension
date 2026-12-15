@@ -1,5 +1,6 @@
 // Replaces the IS home page (/auth/) with our dashboard. The original page stays one click away:
-// /auth/?klasicky=1 shows the untouched IS home for this tab session.
+// /auth/?klasicky=1 shows the untouched IS home (only for that URL; the next visit to /auth/ shows
+// the dashboard again).
 //
 // Runs at document_start and renders right away, before IS has sent its body: the dashboard
 // mounts as a sibling of <body> and the IS markup stays hidden underneath (still in the DOM, so
@@ -8,11 +9,7 @@ import { render } from 'preact';
 import { App } from '../app/App';
 import appCss from '../app/app.css';
 
-const CLASSIC_KEY = 'isplus:classic';
-const params = new URLSearchParams(location.search);
-if (params.has('klasicky')) sessionStorage.setItem(CLASSIC_KEY, '1');
-if (params.has('plus')) sessionStorage.removeItem(CLASSIC_KEY);
-const classic = sessionStorage.getItem(CLASSIC_KEY) === '1';
+const classic = new URLSearchParams(location.search).has('klasicky');
 
 // Only the bare home page is replaced; /auth/index.pl?... with other params are real IS pages.
 const isHome = location.pathname === '/auth/' || (location.pathname === '/auth/index.pl' && !location.search);
