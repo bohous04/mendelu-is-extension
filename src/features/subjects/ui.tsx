@@ -1,8 +1,9 @@
 // Small shared pieces of the subjects views: icons, copy for IS codes, status pill, attendance dots.
 import type { ComponentChildren } from 'preact';
 import { SessionExpiredError } from '../../lib/is';
+import { isImminent, wallDate } from '../../lib/time';
 import type { Completion, Obligation } from './parse';
-import { daysUntil, fmtTermDate, urgency, type AttendanceSummary, type Status } from './data';
+import { daysUntil, fmtTermDate, type AttendanceSummary, type Status } from './data';
 
 const svg = (d: ComponentChildren) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -78,7 +79,7 @@ export function StatusPill({ status, now, termsLoading }: { status: Status; now:
     case 'registered': {
       const d = daysUntil(status.term.start, now);
       return (
-        <span class="sj-status" data-tone="info" data-urgency={urgency(d)}>
+        <span class="sj-status" data-urgency={isImminent(wallDate(status.term.start), wallDate(now)) ? 'now' : 'later'}>
           <b>
             {status.retry ? 'Opravný termín' : 'Máš termín'} {inDays(d)}
           </b>
@@ -160,7 +161,7 @@ export function ErrorNote({ error, onRetry }: { error: Error; onRetry?: () => vo
     return (
       <div class="sj-note" data-tone="bad">
         <span>Přihlášení do IS vypršelo, proto nejde načíst aktuální data.</span>
-        <a class="sj-btn" href="/auth/">
+        <a class="btn" href="/auth/">
           Přihlásit se znovu
         </a>
       </div>
@@ -169,7 +170,7 @@ export function ErrorNote({ error, onRetry }: { error: Error; onRetry?: () => vo
     <div class="sj-note" data-tone="bad">
       <span>IS teď nevrátil data ({error.message}).</span>
       {onRetry && (
-        <button class="sj-btn" onClick={onRetry}>
+        <button class="btn" onClick={onRetry}>
           Zkusit znovu
         </button>
       )}

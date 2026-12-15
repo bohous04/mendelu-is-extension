@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { SourcesFreshness } from '../../app/Freshness';
+import { PageHeader } from '../../app/PageHeader';
 import type { Data } from './index';
-import { assessmentFacts, attendance, creditSummary, daysUntil, grantedBeforeEindex, isoDeadline, subjectStatus, syllabusHref, type Subject } from './data';
+import { assessmentFacts, attendance, creditSummary, daysUntil, grantedState, isoDeadline, subjectStatus, syllabusHref, type Subject } from './data';
 import type { Obligation, Submission } from './parse';
 import {
-  ago,
   AttendanceDots,
   AttendanceLine,
   COMPLETION,
@@ -13,7 +14,6 @@ import {
   IconExternal,
   IconFolder,
   IconInbox,
-  IconRefresh,
   OBLIGATION,
   plural,
   StatusPill,
@@ -44,17 +44,13 @@ export function creditsOf(data: Data, s: Subject): number | null {
 export function SubjectList({ data, open }: { data: Data; open: (id: string) => void }) {
   const { core } = data;
   const groups = GROUP_ORDER.map((o) => ({ o, subjects: core.subjects.filter((s) => s.obligation === o) })).filter((g) => g.subjects.length);
-  const busy = data.coreState.loading || data.notebookState.loading || data.terms.loading || data.assessments.loading;
   const loadError = data.coreState.error ?? data.notebookState.error;
   return (
     <>
-      <header class="sj-head">
-        <div>
-          <h1>Předměty</h1>
-          <p class="sj-sub">{[periodTitle(core.period), core.info.programme, semesterOf(core.study)].filter(Boolean).join(' · ')}</p>
-        </div>
-        <Freshness data={data} busy={busy} />
-      </header>
+      <ListHeader
+        sub={[periodTitle(core.period), core.info.programme, semesterOf(core.study)].filter(Boolean).join(' · ')}
+        freshness={<SourcesFreshness sources={data.sources} />}
+      />
       {loadError && <ErrorNote error={loadError} onRetry={data.refreshAll} />}
       <Credits data={data} />
       <section class="sj-card sj-tcard" aria-label="Zapsané předměty">
@@ -118,28 +114,19 @@ function GroupCredits({ data, subjects }: { data: Data; subjects: Subject[] }) {
   return <> · {sum} kr.</>;
 }
 
-function Freshness({ data, busy }: { data: Data; busy: boolean }) {
-  const [nowMs, setNowMs] = useState(Date.now());
-  useEffect(() => setNowMs(Date.now()), [data.now, data.coreState.fetchedAt]);
-  return (
-    <div class="sj-fresh">
-      <span>{busy ? 'Načítám z IS…' : `Aktualizováno ${ago(data.coreState.fetchedAt, nowMs)}`}</span>
-      <button class="sj-btn" onClick={data.refreshAll} disabled={busy} aria-label="Obnovit data z IS">
-        <span class={busy ? 'sj-spin' : ''} style="display:inline-grid;width:15px;height:15px">
-          <IconRefresh />
-        </span>
-        Obnovit
-      </button>
-    </div>
-  );
+export function ListHeader({ sub, freshness }: { sub?: ComponentChildren; freshness: ComponentChildren }) {
+  return <PageHeader title="Předměty" sub={sub} freshness={freshness} />;
 }
 
 function Credits({ data }: { data: Data }) {
   const { core } = data;
-  const items = core.subjects.map((s) => ({ subject: s, credits: creditsOf(data, s), granted: grantedBeforeEindex(s, assessmentOf(data, s)) }));
+  const items = core.subjects.map((s) => ({ subject: s, credits: creditsOf(data, s), granted: grantedState(s, data.assessments.data) }));
   const known = items.every((i) => i.credits !== null);
+  const grantedUnknown = items.some((i) => i.granted === null);
   const sum = creditSummary(items, core.stats);
   const { enrolled, obtained, granted, remaining } = sum;
+  // Never a "Zbývá" from partial data: while what it depends on still loads, the legend is a skeleton.
+  const pending = remaining === null && (data.assessments.loading || data.syllabi.loading);
   const pct = (n: number) => (enrolled ? `${Math.min(100, (n / enrolled) * 100)}%` : '0%');
   const hasGranted = sum.grantedSubjects.length > 0;
   const required = core.info.requiredCredits;
@@ -164,8 +151,13 @@ function Credits({ data }: { data: Data }) {
             {obtained !== null && <i data-k="obtained" style={`width:${pct(obtained)}`} />}
             {granted !== null && <i data-k="granted" style={`width:${pct(granted)}`} />}
           </div>
-          <div class="sj-legend">
-            {remaining === 0 && granted === 0 ? (
+          <div class="sj-legend" aria-busy={pending || undefined}>
+            {pending ? (
+              <>
+                <span class="sj-skel" style="width:70%" />
+                <span class="sj-skel" style="width:45%" />
+              </>
+            ) : remaining === 0 && granted === 0 ? (
               <div>Všechny zapsané kredity máš získané.</div>
             ) : (
               <>
@@ -180,13 +172,14 @@ function Credits({ data }: { data: Data }) {
                 <div>
                   <i class="sj-key" />
                   <b>Zbývá {remaining ?? '–'} kr.</b>
-                  {known
-                    ? sum.byKind.length > 0 &&
-                      ': ' +
-                        sum.byKind
-                          .map((k) => `${k.credits} kr. za ${k.subjects > 1 ? `${k.subjects} ` : ''}${plural(k.subjects, ...KIND_WORDS[k.kind])}`)
-                          .join(', ')
-                    : !data.syllabi.loading && <span class="sj-inline-err"> Kredity některých předmětů se ze sylabu nepodařilo zjistit.</span>}
+                  {known &&
+                    sum.byKind.length > 0 &&
+                    ': ' +
+                      sum.byKind
+                        .map((k) => `${k.credits} kr. za ${k.subjects > 1 ? `${k.subjects} ` : ''}${plural(k.subjects, ...KIND_WORDS[k.kind])}`)
+                        .join(', ')}
+                  {grantedUnknown && <span class="sj-inline-err"> Uznané zápočty se nepodařilo načíst, proto nevím, kolik zbývá.</span>}
+                  {!known && !data.syllabi.loading && <span class="sj-inline-err"> Kredity některých předmětů se ze sylabu nepodařilo zjistit.</span>}
                 </div>
               </>
             )}
@@ -234,21 +227,21 @@ function Row({ data, s, open }: { data: Data; s: Subject; open: (id: string) => 
         if (!(e.target as Element).closest('a, button')) open(s.id);
       }}
     >
-      <td>
+      <td class="c-name">
         <a class="sj-name" href={`#predmety:${s.id}`} title={s.name}>
           {s.name}
         </a>
         <span class="sj-code">{s.code}</span>
       </td>
-      <td>
+      <td class="c-cr">
         <span class="sj-cr">
           {credits ?? (data.syllabi.loading ? <span class="sj-skel" style="width:22px" /> : '–')}
           {credits !== null && <small>kr.</small>}
         </span>
       </td>
-      <td>
-        <div style="white-space:nowrap">{comp.label}</div>
-        <div class="sj-small sj-muted" style="white-space:nowrap">{comp.label === 'Jiné ukončení' ? s.completionCode : comp.hint}</div>
+      <td class="c-comp">
+        <div>{comp.label}</div>
+        <div class="sj-small sj-muted">{comp.label === 'Jiné ukončení' ? s.completionCode : comp.hint}</div>
       </td>
       <td class="sj-hide-md">
         <AssessmentCell data={data} s={s} />
@@ -267,7 +260,7 @@ function Row({ data, s, open }: { data: Data; s: Subject; open: (id: string) => 
           </span>
         )}
       </td>
-      <td>
+      <td class="c-status">
         <StatusPill status={status} now={data.now} termsLoading={!data.terms.data && data.terms.loading} />
       </td>
       <td class="sj-hide-sm">
@@ -379,15 +372,10 @@ function deadlineIn(deadline: string, now: string): string {
   return d < 0 ? 'po termínu' : d === 0 ? 'dnes' : d === 1 ? 'zítra' : `za ${d} ${plural(d, 'den', 'dny', 'dní')}`;
 }
 
-export function ListSkeleton() {
+export function ListSkeleton({ freshness }: { freshness: ComponentChildren }) {
   return (
     <div aria-busy="true" aria-label="Načítám předměty">
-      <header class="sj-head">
-        <div>
-          <h1>Předměty</h1>
-          <p class="sj-sub">Načítám zapsané předměty z IS…</p>
-        </div>
-      </header>
+      <ListHeader sub="Načítám zapsané předměty z IS…" freshness={freshness} />
       <section class="sj-card" style="margin-bottom:16px;height:140px">
         <span class="sj-skel" style="width:30%;height:28px;margin-bottom:16px" />
         <span class="sj-skel" style="height:14px" />

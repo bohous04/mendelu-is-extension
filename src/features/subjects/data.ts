@@ -127,6 +127,17 @@ export function grantedBeforeEindex(subject: Subject, a: Assessment | undefined)
   return subject.completion === 'zap' && resultState(subject) === 'pending' && creditGranted(a);
 }
 
+/**
+ * grantedBeforeEindex for the credit summary: null while the credit sheet of a subject whose credit could
+ * already be granted is not known (still loading, or it failed), so it is never guessed as "not granted".
+ */
+export function grantedState(subject: Subject, assessments: PerSubject<Assessment> | undefined): boolean | null {
+  if (subject.completion !== 'zap' || resultState(subject) !== 'pending' || !subject.assessmentHref) return false;
+  const entry = assessments?.[subject.id];
+  if (!entry || 'error' in entry) return null;
+  return creditGranted(entry.ok);
+}
+
 /** The one thing the student should know about a subject right now. `now` is Prague wall time "YYYY-MM-DDTHH:MM". */
 export function subjectStatus(subject: Subject, terms: TermList | undefined, now: string, assessment?: Assessment): Status {
   const state = resultState(subject);
@@ -170,38 +181,35 @@ export function subjectTerms(subjectId: string, terms: TermList, now: string): S
   };
 }
 
-/** How loudly a date should be shown: today to 2 days → now, within a week → soon, else later. */
-export function urgency(days: number): 'now' | 'soon' | 'later' {
-  return days <= 2 ? 'now' : days <= 7 ? 'soon' : 'later';
-}
-
 export type CreditSummary = {
   enrolled: number | null;
   obtained: number | null;
   /**
    * Credits of credit-only subjects the teacher already marked "započteno", not yet in the e-index.
-   * null when one of those subjects has unknown credits (its syllabus did not load): never counted as 0.
+   * null when one of those subjects has unknown credits (its syllabus did not load) or when it is not
+   * known yet whether a subject's credit is granted: never counted as 0.
    */
   granted: number | null;
   grantedSubjects: string[];
   /** Still to earn: enrolled − obtained − granted; null while any of them is unknown. */
   remaining: number | null;
-  /** Remaining credits by completion type, with how many subjects carry them (0-credit subjects left out). */
+  /** Remaining credits by completion type, with how many subjects carry them (0-credit subjects left out); empty while granted is unknown. */
   byKind: { kind: Subject['completion']; credits: number; subjects: number }[];
 };
 
 /**
  * Semester credits as the student experiences them mid-semester. `credits` is per subject from the
- * syllabus (null while unknown); `granted` says whether the subject's credit is already given.
+ * syllabus (null while unknown); `granted` says whether the subject's credit is already given (null while unknown).
  */
 export function creditSummary(
-  items: { subject: Subject; credits: number | null; granted: boolean }[],
+  items: { subject: Subject; credits: number | null; granted: boolean | null }[],
   stats: Core['stats'],
 ): CreditSummary {
   const open = items.filter((i) => resultState(i.subject) !== 'passed');
   const grantedItems = open.filter((i) => i.granted);
-  const granted = grantedItems.some((i) => i.credits === null) ? null : grantedItems.reduce((a, i) => a + i.credits!, 0);
-  const left = open.filter((i) => !i.granted && i.credits !== null && i.credits > 0);
+  const unknown = open.some((i) => i.granted === null) || grantedItems.some((i) => i.credits === null);
+  const granted = unknown ? null : grantedItems.reduce((a, i) => a + i.credits!, 0);
+  const left = unknown ? [] : open.filter((i) => !i.granted && i.credits !== null && i.credits > 0);
   const byKind = (['zk', 'kz', 'zap', 'zak', 'other'] as const)
     .map((kind) => {
       const of = left.filter((i) => i.subject.completion === kind);

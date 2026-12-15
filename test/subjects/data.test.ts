@@ -5,13 +5,13 @@ import {
   creditSummary,
   daysUntil,
   fmtTermDate,
+  grantedState,
   isoDeadline,
   joinSubjects,
   prettyEvent,
   subjectStatus,
   subjectTerms,
   termKind,
-  urgency,
   type Subject,
 } from '../../src/features/subjects/data';
 import type { EindexRow } from '../../src/features/subjects/parse';
@@ -131,15 +131,25 @@ describe('subjectTerms', () => {
   });
 });
 
-describe('urgency', () => {
-  it.each([
-    [0, 'now'],
-    [2, 'now'],
-    [3, 'soon'],
-    [7, 'soon'],
-    [8, 'later'],
-    [23, 'later'],
-  ] as const)('%i days → %s', (d, u) => expect(urgency(d)).toBe(u));
+describe('grantedState', () => {
+  const zap = joinSubjects([row({ id: '7', completion: 'zap', completionCode: 'zap' })], [
+    { id: '7', code: 'TST-A', name: 'Test A', events: [], folderHref: null, assessmentHref: '/a', autoHref: null, testsHref: null },
+  ])[0];
+  const sheet = (result: string) => ({ ok: { sheets: [{ kind: 'result' as const, section: '', name: 'Zápočet', result, date: '' }], tests: null } });
+  it('is unknown while the assessments have not loaded or the subject failed to load', () => {
+    expect(grantedState(zap, undefined)).toBeNull();
+    expect(grantedState(zap, { '7': { error: 'IS neodpovídá' } })).toBeNull();
+    expect(grantedState(zap, {})).toBeNull();
+  });
+  it('reads the credit sheet once it is known', () => {
+    expect(grantedState(zap, { '7': sheet('započteno') })).toBe(true);
+    expect(grantedState(zap, { '7': sheet('') })).toBe(false);
+  });
+  it('is false without waiting for subjects whose credit cannot be granted ahead of the e-index', () => {
+    expect(grantedState(subject({ completion: 'zk' }), undefined)).toBe(false);
+    expect(grantedState({ ...zap, result: 'započteno' }, undefined)).toBe(false);
+    expect(grantedState({ ...zap, assessmentHref: null }, undefined)).toBe(false);
+  });
 });
 
 describe('creditSummary', () => {
@@ -190,6 +200,16 @@ describe('creditSummary', () => {
       stats,
     );
     expect(out).toMatchObject({ granted: 2, remaining: 12, byKind: [] });
+  });
+  it('while a credit could be granted but it is not known yet, granted and remaining are unknown', () => {
+    const out = creditSummary(
+      [
+        { subject: subject({ id: '1', name: 'A' }), credits: 6, granted: false },
+        { subject: subject({ id: '2', name: 'K', completion: 'zap' }), credits: 2, granted: null },
+      ],
+      stats,
+    );
+    expect(out).toMatchObject({ granted: null, remaining: null, byKind: [] });
   });
   it('remaining is unknown without e-index totals', () => {
     expect(creditSummary([], { enrolled: null, obtained: 0, average: null }).remaining).toBeNull();
