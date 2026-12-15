@@ -1,9 +1,9 @@
 import { useState } from 'preact/hooks';
-import { useCached } from '../../lib/cache';
+import { useFolder, type FolderFile } from '../../lib/folder';
 import type { Data } from './index';
 import { termInfoUrl, type Term } from '../../lib/terms';
-import { attendance, daysUntil, fetchFolder, fmtNum, fmtTermDate, isoDeadline, MAX_AGE, prettyEvent, subjectStatus, subjectTerms, syllabusHref, type Subject } from './data';
-import { resultState, type FileEntry, type Sheet, type Syllabus, type TestResult } from './parse';
+import { attendance, daysUntil, fmtNum, fmtTermDate, isoDeadline, prettyEvent, subjectStatus, subjectTerms, syllabusHref, type Subject } from './data';
+import { resultState, type Sheet, type Syllabus, type TestResult } from './parse';
 import { assessmentOf, creditsOf } from './List';
 import {
   AttendanceDots,
@@ -89,7 +89,7 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
         <div class="sj-col">
           <ResultCard data={data} subject={subject} />
           <TermsCard data={data} subject={subject} />
-          <FilesCard subject={subject} />
+          <FilesCard uid={data.uid} subject={subject} />
         </div>
         <div class="sj-col">
           <AttendanceCard data={data} subject={subject} />
@@ -365,10 +365,10 @@ function TestsView({ tests }: { tests: TestResult[] }) {
 
 const FILES_SHOWN = 8;
 
-/** "21.09.2026" → sortable "2026-09-21" */
-const sortable = (d: string) => d.split('.').reverse().join('-');
+/** "2026-09-21" → "21. 9. 2026" */
+const czDate = (iso: string) => iso.split('-').reverse().map(Number).join('. ');
 
-function FilesCard({ subject }: { subject: Subject }) {
+function FilesCard({ uid, subject }: { uid: string; subject: Subject }) {
   if (!subject.folderHref)
     return (
       <section class="sj-card">
@@ -376,13 +376,16 @@ function FilesCard({ subject }: { subject: Subject }) {
         <p class="sj-empty">Předmět nemá v IS složku s dokumenty.</p>
       </section>
     );
-  return <Files folderHref={subject.folderHref} />;
+  return <Files uid={uid} folderHref={subject.folderHref} />;
 }
 
-function Files({ folderHref }: { folderHref: string }) {
-  const folder = useCached(`subjects:folder:v1:${folderHref}`, fetchFolder(folderHref), MAX_AGE.folder);
+/** Newest first: by modification, else by document date; undated files last. */
+const newest = (f: FolderFile) => f.modified ?? f.date ?? '';
+
+function Files({ uid, folderHref }: { uid: string; folderHref: string }) {
+  const folder = useFolder(uid, folderHref);
   const [all, setAll] = useState(false);
-  const files = [...(folder.data ?? [])].sort((a, b) => sortable(b.modified || b.date).localeCompare(sortable(a.modified || a.date)));
+  const files = [...(folder.data?.files ?? [])].sort((a, b) => newest(b).localeCompare(newest(a)));
   return (
     <section class="sj-card">
       <h2>
@@ -415,12 +418,14 @@ function Files({ folderHref }: { folderHref: string }) {
   );
 }
 
-function FileRow({ f }: { f: FileEntry }) {
+function FileRow({ f }: { f: FolderFile }) {
+  const type = f.type?.toUpperCase();
+  const when = f.modified ?? f.date;
   return (
     <li>
       <span class="sj-file">
-        <span class="sj-ftype" data-t={f.type}>
-          {f.type || 'SOUBOR'}
+        <span class="sj-ftype" data-t={type}>
+          {type ?? 'SOUBOR'}
         </span>
         <span style="min-width:0">
           {f.href ? (
@@ -434,7 +439,8 @@ function FileRow({ f }: { f: FileEntry }) {
         </span>
       </span>
       <span class="sj-fmeta">
-        {f.author} · {f.modified || f.date}
+        {f.author}
+        {when && ` · ${czDate(when)}`}
       </span>
     </li>
   );

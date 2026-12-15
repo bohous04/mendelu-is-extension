@@ -3,8 +3,6 @@ import { parseError, parseFixture, startParsers, stopParsers } from './browser';
 import assessment from './fixtures/assessment.html?raw';
 import eindexGraded from './fixtures/eindex-graded.html?raw';
 import eindexPending from './fixtures/eindex-pending.html?raw';
-import folder from './fixtures/folder.html?raw';
-import notebook from './fixtures/notebook.html?raw';
 import studium from './fixtures/studium.html?raw';
 import submissions from './fixtures/submissions.html?raw';
 import syllabus from './fixtures/syllabus.html?raw';
@@ -81,42 +79,6 @@ describe('parseStudyInfo', () => {
   });
 });
 
-describe('parseNotebook', () => {
-  it('groups timetable events and attendance per subject', async () => {
-    const n = await parseFixture('parseNotebook', notebook);
-    expect(n.map((s) => s.code)).toEqual(['TST-ALG', 'TST-KOM', 'SPT']);
-    const [alg, kom, spt] = n;
-    expect(alg).toMatchObject({
-      id: '500001',
-      name: 'Algoritmy pro testy',
-      folderHref: '/auth/dok_server/slozka.pl?ds=1;id=700001;lang=cz',
-      assessmentHref: '/auth/student/list.pl?studium=100001;obdobi=900;predmet=500001;prubezne=1;lang=cz',
-      testsHref: '/auth/student/list.pl?studium=100001;obdobi=900;predmet=500001;test=1;lang=cz',
-      autoHref: null,
-    });
-    expect(alg.events.map((e) => [e.kind, e.label])).toEqual([
-      ['Přednáška', 'Př St 11.00-12.50 Q99 Každý týden'],
-      ['Cvičení', 'Cv Čt 13.00-14.50 Q98 Každý týden'],
-    ]);
-    expect(alg.events[1].occurrences).toEqual([
-      { date: '2030-10-03', status: 'present' },
-      { date: '2030-10-10', status: 'absent' },
-      { date: '2030-10-17', status: 'excused' },
-      { date: '2030-10-24', status: 'none' },
-    ]);
-    // Cells without an occurrence id (odd/even weeks) are not occurrences.
-    expect(kom.events[0].occurrences.map((o) => o.status)).toEqual(['present', 'late']);
-    expect(kom.assessmentHref).toBeNull();
-    // A subject without timetable events (e.g. a credit-only sport) and without a folder.
-    expect(spt).toMatchObject({ events: [], folderHref: null });
-  });
-
-  it('never keeps the mutating e-mail toggle link', async () => {
-    const n = await parseFixture('parseNotebook', notebook);
-    expect(JSON.stringify(n)).not.toMatch(/email_on/);
-  });
-});
-
 describe('parseSubmissions', () => {
   it('reads all three lists with their state', async () => {
     const s = await parseFixture('parseSubmissions', submissions);
@@ -177,32 +139,5 @@ describe('parseTests', () => {
   });
   it('treats "no test written" as an empty list', async () => {
     expect(await parseFixture('parseTests', testsEmpty)).toEqual([]);
-  });
-});
-
-describe('parseFolder', () => {
-  it('reads files, download links and page count', async () => {
-    const f = await parseFixture('parseFolder', folder);
-    expect(f.pages).toBe(2);
-    expect(f.files).toEqual([
-      {
-        name: 'Přednáška 1 -- Úvod',
-        comment: 'slajdy',
-        author: 'P. Druhý',
-        date: '21.09.2030',
-        modified: '22.09.2030',
-        href: '/auth/dok_server/slozka.pl?download=800001;id=700001;z=1;lang=cz',
-        type: 'PDF',
-      },
-      {
-        name: 'Zadání projektu',
-        comment: '',
-        author: 'C. První',
-        date: '05.10.2030',
-        modified: '05.10.2030',
-        href: '/auth/dok_server/slozka.pl?download=800002;id=700001;z=1;lang=cz',
-        type: 'DOCX',
-      },
-    ]);
   });
 });

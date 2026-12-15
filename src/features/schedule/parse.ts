@@ -2,7 +2,7 @@
 // text, columns are mapped by header text, never by position or volatile ids.
 // Each parser throws when the page is not what it expects, so a changed IS layout shows up as
 // an error instead of an empty calendar.
-import type { Folder, FolderDoc, Lesson, TeachingWeek } from './model';
+import type { Lesson, TeachingWeek } from './model';
 import { parseIsDate } from '../../lib/time';
 import { parseHm, type DateKey } from './time';
 
@@ -99,8 +99,6 @@ function column(t: Table, name: string): number {
   return i;
 }
 
-const param = (href: string | null | undefined, name: string) => new RegExp(`[?;&]${name}=(\\d+)`).exec(href ?? '')?.[1];
-
 // ---------- teaching weeks (ca/prehled_tydnu.pl) ----------
 
 export function parseTeachingWeeks(doc: Document): TeachingWeek[] {
@@ -114,48 +112,4 @@ export function parseTeachingWeeks(doc: Document): TeachingWeek[] {
     const to = parseIsDate(norm(cells[c.to].textContent));
     return Number.isFinite(week) && from && to ? [{ week, from, to }] : [];
   });
-}
-
-// ---------- subject -> document folder (student/list.pl) ----------
-
-export function parseSubjectFolders(doc: Document): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const tr of doc.querySelectorAll('tr')) {
-    const subject = param(tr.querySelector('a[href*="syllabus.pl?predmet="]')?.getAttribute('href'), 'predmet');
-    const folder = param(tr.querySelector('a[href*="dok_server/slozka.pl"]')?.getAttribute('href'), 'id');
-    if (subject && folder) out[subject] = folder;
-  }
-  return out;
-}
-
-// ---------- one document folder (dok_server/slozka.pl) ----------
-
-export function parseFolder(doc: Document): Folder {
-  const docsTable = tableWithHeaders(doc, ['Název', 'Vložil', 'Datum dokumentu']);
-  if (!docsTable) throw new UnrecognisedPageError('složka: chybí tabulka dokumentů');
-  const t = readTable(docsTable);
-  const c = { name: column(t, 'Název'), comment: column(t, 'Komentář'), author: column(t, 'Vložil'), date: column(t, 'Datum dokumentu') };
-  const docs = t.rows.map((cells): FolderDoc => {
-    const file = cells.flatMap((td) => [...td.querySelectorAll('a[href*="download="]')])[0];
-    const icon = file?.querySelector('[data-mime]');
-    return {
-      name: norm(cells[c.name].textContent),
-      comment: norm(cells[c.comment].textContent) || undefined,
-      author: norm(cells[c.author].textContent) || undefined,
-      date: parseIsDate(norm(cells[c.date].textContent)),
-      href: file ? new URL(file.getAttribute('href')!, 'https://is.mendelu.cz/auth/dok_server/').href : undefined,
-      mime: icon?.getAttribute('data-mime') || undefined,
-    };
-  });
-  const total = /dokumenty \(\d+ - \d+ z (\d+)\)/.exec(norm(doc.body?.textContent))?.[1];
-  const subTable = tableWithHeaders(doc, ['Název', 'Vstup do složky']);
-  const sub = subTable ? readTable(subTable) : undefined;
-  const subfolders = sub
-    ? sub.rows.flatMap((cells) => {
-        const id = param(cells.flatMap((td) => [...td.querySelectorAll('a[href*="slozka.pl"]')])[0]?.getAttribute('href'), 'id');
-        const name = norm(cells[column(sub, 'Název')].textContent);
-        return id && name ? [{ id, name }] : [];
-      })
-    : [];
-  return { docs, total: total ? Number(total) : docs.length, subfolders };
 }

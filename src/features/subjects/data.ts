@@ -1,21 +1,16 @@
 // Fetchers (IS → parsed data) and pure derivations used by the subjects views.
 import { fetchIsDocument, SessionExpiredError } from '../../lib/is';
 import type { Term, TermList } from '../../lib/terms';
+import { EVENT_KIND, type AttendanceStatus, type NotebookSubject } from '../../lib/notebook';
 import {
-  EVENT_KIND,
   parseAssessment,
   parseEindex,
-  parseFolder,
-  parseNotebook,
   parseStudyInfo,
   parseSubmissions,
   parseSyllabus,
   parseTests,
   resultState,
-  type AttendanceStatus,
   type EindexRow,
-  type FileEntry,
-  type NotebookSubject,
   type Sheet,
   type StudyInfo,
   type Submission,
@@ -23,10 +18,13 @@ import {
 } from './parse';
 
 export type Subject = EindexRow & Omit<NotebookSubject, 'id' | 'code' | 'name'>;
-export type Core = { period: string; study: string; info: StudyInfo; stats: ReturnType<typeof parseEindex>['stats']; subjects: Subject[] };
+/** What IS says about the current period: e-index rows and totals, study info. */
+export type Core = { period: string; study: string; info: StudyInfo; stats: ReturnType<typeof parseEindex>['stats']; rows: EindexRow[] };
+/** Core with the teacher's notebook joined in. */
+export type Semester = Omit<Core, 'rows'> & { subjects: Subject[] };
 
 const MIN = 60_000;
-export const MAX_AGE = { core: 20 * MIN, submissions: 20 * MIN, syllabi: 3 * 24 * 60 * MIN, assessment: 20 * MIN, folder: 60 * MIN };
+export const MAX_AGE = { core: 20 * MIN, submissions: 20 * MIN, syllabi: 3 * 24 * 60 * MIN, assessment: 20 * MIN };
 
 /** E-index is the enrolment record; the teacher's notebook adds timetable events, attendance and links. */
 export function joinSubjects(rows: EindexRow[], notebook: NotebookSubject[]): Subject[] {
@@ -45,12 +43,11 @@ export function joinSubjects(rows: EindexRow[], notebook: NotebookSubject[]): Su
 }
 
 export async function fetchCore(signal: AbortSignal): Promise<Core> {
-  const [eindex, notebook, info] = await Promise.all([
+  const [eindex, info] = await Promise.all([
     fetchIsDocument('/auth/student/pruchod_studiem.pl?lang=cz', signal).then(parseEindex),
-    fetchIsDocument('/auth/student/list.pl?lang=cz', signal).then(parseNotebook),
     fetchIsDocument('/auth/student/studium.pl?lang=cz', signal).then(parseStudyInfo),
   ]);
-  return { period: eindex.period, study: eindex.study, info, stats: eindex.stats, subjects: joinSubjects(eindex.rows, notebook) };
+  return { period: eindex.period, study: eindex.study, info, stats: eindex.stats, rows: eindex.rows };
 }
 
 export const fetchSubmissions = (signal: AbortSignal): Promise<Submission[]> =>
@@ -107,20 +104,6 @@ export const fetchAssessments = (subjects: Subject[]) => (signal: AbortSignal) =
     },
     signal,
   );
-};
-
-/** All pages of a document folder (IS shows 10 files per page). */
-export const fetchFolder = (folderHref: string) => async (signal: AbortSignal): Promise<FileEntry[]> => {
-  const id = folderHref.match(/[?;&]id=(\d+)/)?.[1];
-  if (!id) throw new Error('Neznámá složka');
-  const first = parseFolder(await fetchIsDocument(`/auth/dok_server/slozka.pl?id=${id};typ=mod;on=0;lang=cz`, signal));
-  const pages = Math.min(first.pages, 6);
-  const rest = await mapLimit(
-    Array.from({ length: pages - 1 }, (_, i) => i + 1),
-    3,
-    async (on) => parseFolder(await fetchIsDocument(`/auth/dok_server/slozka.pl?id=${id};typ=mod;on=${on};lang=cz`, signal)).files,
-  );
-  return [...first.files, ...rest.flat()];
 };
 
 // ---------------------------------------------------------------- derivations (pure)

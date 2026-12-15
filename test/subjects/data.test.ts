@@ -14,7 +14,8 @@ import {
   urgency,
   type Subject,
 } from '../../src/features/subjects/data';
-import type { EindexRow, NotebookSubject } from '../../src/features/subjects/parse';
+import type { EindexRow } from '../../src/features/subjects/parse';
+import type { NotebookSubject } from '../../src/lib/notebook';
 import type { Term, TermList, TermSection } from '../../src/lib/terms';
 
 const row = (over: Partial<EindexRow> = {}): EindexRow => ({

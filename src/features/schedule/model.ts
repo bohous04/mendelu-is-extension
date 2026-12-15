@@ -50,7 +50,5 @@ export type CalEvent = Lesson | ExamEvent;
 
 export type TeachingWeek = { week: number; from: DateKey; to: DateKey };
 
-export type FolderDoc = { name: string; comment?: string; author?: string; date?: DateKey; href?: string; mime?: string };
-export type Folder = { docs: FolderDoc[]; total: number; subfolders: { name: string; id: string }[] };
 
 export const eventKey = (e: CalEvent) => (e.kind === 'exam' ? `t${e.termId}` : `l${e.id}-${e.date}`);

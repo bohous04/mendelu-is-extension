@@ -44,7 +44,8 @@ export function creditsOf(data: Data, s: Subject): number | null {
 export function SubjectList({ data, open }: { data: Data; open: (id: string) => void }) {
   const { core } = data;
   const groups = GROUP_ORDER.map((o) => ({ o, subjects: core.subjects.filter((s) => s.obligation === o) })).filter((g) => g.subjects.length);
-  const busy = data.coreState.loading || data.terms.loading || data.assessments.loading;
+  const busy = data.coreState.loading || data.notebookState.loading || data.terms.loading || data.assessments.loading;
+  const loadError = data.coreState.error ?? data.notebookState.error;
   return (
     <>
       <header class="sj-head">
@@ -54,7 +55,7 @@ export function SubjectList({ data, open }: { data: Data; open: (id: string) => 
         </div>
         <Freshness data={data} busy={busy} />
       </header>
-      {data.coreState.error && <ErrorNote error={data.coreState.error} onRetry={data.coreState.refresh} />}
+      {loadError && <ErrorNote error={loadError} onRetry={data.refreshAll} />}
       <Credits data={data} />
       <section class="sj-card sj-tcard" aria-label="Zapsané předměty">
         <table class="sj-table">

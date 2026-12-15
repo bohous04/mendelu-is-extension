@@ -1,8 +1,8 @@
 // IS fetchers for the schedule. All go through src/lib/is.ts (same-origin, read-only allow-list).
 import { fetchIsDocument, fetchIsText, SessionExpiredError } from '../../lib/is';
 import type { TermList } from '../../lib/terms';
-import type { ExamEvent, Folder, Lesson, TeachingWeek } from './model';
-import { NO_LESSONS_TEXT, parseFolder, parseSubjectFolders, parseTeachingWeeks, parseTimetableJson, UnrecognisedPageError } from './parse';
+import type { ExamEvent, Lesson, TeachingWeek } from './model';
+import { NO_LESSONS_TEXT, parseTeachingWeeks, parseTimetableJson, UnrecognisedPageError } from './parse';
 import { toIsDate, type DateKey } from './time';
 
 export async function fetchLessons(uid: string, from: DateKey, to: DateKey, signal?: AbortSignal): Promise<Lesson[]> {
@@ -21,13 +21,6 @@ export async function fetchTeachingWeeks(studyId: string, periodId: string, sign
   return parseTeachingWeeks(await fetchIsDocument(`/auth/ca/prehled_tydnu.pl?studium=${studyId};obdobi=${periodId};lang=cz`, signal));
 }
 
-export async function fetchSubjectFolders(signal?: AbortSignal): Promise<Record<string, string>> {
-  return parseSubjectFolders(await fetchIsDocument('/auth/student/list.pl?lang=cz', signal));
-}
-
-export async function fetchFolder(id: string, signal?: AbortSignal): Promise<Folder> {
-  return parseFolder(await fetchIsDocument(`/auth/dok_server/slozka.pl?ds=1;id=${id};lang=cz`, signal));
-}
 
 /** The calendar's view of the shared term list: registered terms only, at their start (IS gives no end). */
 export function examEvents(list: TermList): ExamEvent[] {
