@@ -33,12 +33,15 @@
     --isp-hover: oklch(from var(--accent-color, #8dbe47) 0.97 min(c, 0.025) h);
     --isp-icon: #23306b;
     --isp-icon-default: #2a3128;
+    --isp-soon: #a14f00;
+    --isp-soon-bg: #fdecd5;
     --isp-shadow: 0 1px 2px rgb(20 28 18 / 0.05), 0 1px 1px rgb(20 28 18 / 0.03);
     --isp-shadow-lg: 0 12px 32px -8px rgb(20 28 18 / 0.22), 0 2px 6px rgb(20 28 18 / 0.08);
     --isp-radius: 12px;
     --isp-radius-sm: 8px;
 
     /* timetable cells */
+    --isp-tt-link: #1d4fa8;
     --isp-tt-lec-bg: #e5f2d8;
     --isp-tt-lec-line: #8fbf63;
     --isp-tt-lec-text: #1d3a0c;
@@ -77,11 +80,14 @@
       --isp-accent-soft: oklch(from var(--accent-color, #8dbe47) 0.3 min(c, 0.05) h);
       --isp-accent-line: oklch(from var(--accent-color, #8dbe47) 0.45 min(c, 0.08) h);
       --isp-hover: oklch(from var(--accent-color, #8dbe47) 0.235 min(c, 0.025) h);
-      --isp-icon: #6482e0;
+      --isp-icon: #7690ec;
       --isp-icon-default: #d2d8cd;
+      --isp-soon: #f2b66b;
+      --isp-soon-bg: #3a2a14;
       --isp-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
       --isp-shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);
 
+      --isp-tt-link: #9cc0ff;
       --isp-tt-lec-bg: #1f3216;
       --isp-tt-lec-line: #4f7a33;
       --isp-tt-lec-text: #d8ecc8;
@@ -427,14 +433,17 @@
     text-decoration: none;
   }
   /* IS marks the current tab with <b> (around or inside the link); univergo.js adds .active */
+  /* The current tab is a solid accent chip: in a row of twelve same-weight labels it has to be
+     findable at a glance, not by a 1px outline. */
   :root .portal_menu td:not(.portal_menu_hole):has(> b, > a > b),
   :root .portal_menu td:not(.portal_menu_hole).active {
-    background: var(--isp-surface) !important;
-    box-shadow: 0 1px 2px rgb(20 28 18 / 0.14), 0 0 0 1px var(--isp-border);
+    background: var(--isp-accent-fill) !important;
+    box-shadow: 0 1px 2px rgb(20 28 18 / 0.18);
   }
   :root .portal_menu td:not(.portal_menu_hole):has(> b, > a > b) a,
+  :root .portal_menu td:not(.portal_menu_hole):has(> b, > a > b) b,
   :root .portal_menu td:not(.portal_menu_hole).active a {
-    color: var(--isp-accent);
+    color: var(--isp-on-accent) !important;
     font-weight: 650;
   }
   :root .portal_menu td.portal_menu_hole {
@@ -475,6 +484,12 @@
     font-weight: 600;
     font-size: 0.75rem;
     padding: 1px 7px;
+  }
+  /* a count badge inside the (accent-filled) current tab flips to stay visible */
+  :root .portal_menu td:not(.portal_menu_hole):has(> b, > a > b) .badge,
+  :root .portal_menu td:not(.portal_menu_hole).active .badge {
+    background-color: var(--isp-on-accent);
+    color: var(--isp-accent-fill);
   }
 
   /* ---------- data tables ---------- */
@@ -522,13 +537,95 @@
     padding: 0.2rem 0.4rem !important;
     line-height: 1.2;
   }
+  /* Rows of real data tables get a little more air so stacked lines (study programme, year 2/3)
+     do not touch the row lines; key/value lists such as the syllabus stay compact so its timetable
+     stays on the first screen. */
+  :root table:has(> thead > tr.zahlavi, > tbody > tr.zahlavi) > tbody > tr > td.odsazena {
+    padding-block: 0.3rem !important;
+    line-height: 1.3;
+  }
+  /* Exam windows: restyle.ts wraps the three stacked dates and labels them. "Přihl. od" and "do"
+     share the first line, the sign-off deadline takes the second; the <br>s stay for print. */
+  :root td.isp-win-cell {
+    text-align: start;
+  }
+  :root .isp-win {
+    display: inline-grid;
+    grid-template-columns: auto auto;
+    /* The <br>s become anonymous grid items (no selector reaches them); they are auto-placed into
+       a third row that is sized to nothing. */
+    grid-template-rows: auto auto;
+    grid-auto-rows: 0;
+    column-gap: 0.45em;
+    row-gap: 0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  :root .isp-win > .isp-win-from {
+    grid-area: 1 / 1;
+  }
+  :root .isp-win > .isp-win-to {
+    grid-area: 1 / 2;
+  }
+  :root .isp-win > .isp-win-off {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  :root .isp-win > span::before {
+    content: attr(data-l) "\a0";
+    color: var(--isp-muted);
+    font-size: 0.6875rem;
+    font-weight: 400;
+  }
+  :root .isp-win > .isp-win-to,
+  :root .isp-win > .isp-win-off {
+    font-weight: 600;
+    color: var(--isp-text);
+  }
+  :root .isp-win > .isp-win-from {
+    color: var(--isp-muted);
+  }
+  :root .isp-win > .isp-due-past {
+    font-weight: 400;
+    color: var(--isp-muted);
+  }
+  :root .isp-win > .isp-due-soon {
+    color: var(--isp-soon);
+    background: var(--isp-soon-bg);
+    border-radius: 4px;
+    padding-inline: 0.25rem;
+    margin-inline: -0.25rem;
+  }
+  :root .isp-win > .isp-win-from.isp-due-later {
+    color: var(--isp-accent);
+    font-weight: 600;
+  }
+  /* Icons in data rows sit on the text baseline in IS, which adds a descender gap under every 36px
+     action icon and makes it, not the text, set the row height. Centre them and trim the "sm"
+     size a notch so a two-line row stays two lines tall. */
+  :root td.odsazena .uf-icon {
+    vertical-align: middle;
+  }
+  :root table:has(> thead > tr.zahlavi, > tbody > tr.zahlavi) td.odsazena .uf-icon.sm {
+    --_multiplier: 0.625;
+  }
   /* Subject codes (EBC-ALG) must not break at the hyphen; restyle.ts marks those cells. */
   :root td.isp-code {
     white-space: nowrap;
   }
-  /* Keep the favourite star on the line of the subject name instead of orphaning it below. */
+  /* Keep the favourite star on the line of the subject name instead of orphaning it below: the cell
+     does not wrap, the name inside it may. Exam rows are two lines tall anyway (date windows), so a
+     long name taking a second line costs no height, and it lets the 15-column exam table fit. */
   :root td.odsazena:has(> a + .uf-icon[data-sysid^="hvezda"]) {
     white-space: nowrap;
+    text-wrap-style: balance;
+  }
+  :root td.odsazena:has(> a + .uf-icon[data-sysid^="hvezda"]) > a {
+    white-space: normal;
+  }
+  /* the 24px star box would make a wrapped name's lines taller than the text */
+  :root td.odsazena > .uf-icon.xs[data-sysid^="hvezda"] {
+    --_multiplier: 0.4;
+    margin-left: 0.2rem;
   }
   :root table tr.sudy:not(.zahlavi):not([style*="background"]),
   :root tr:not(.zahlavi):nth-child(even of .lbn:not([style*="display:none"]):not([style*="display: none"]):not(.hide-row):not([hidden]):not(.JSTFFilteredRow)):not([style*="background"]) {
@@ -687,16 +784,12 @@
   :root .rada-ikon > .app-ikona {
     border-radius: 10px;
     padding: 0.6rem 0.5rem 0.5rem;
-    color: var(--isp-text-2);
+    color: var(--isp-accent);
     transition: background-color 0.12s ease;
     line-height: 1.3;
   }
   :root .rada-ikon > .app-ikona:hover {
     background: var(--isp-surface-3);
-    color: var(--isp-text);
-  }
-  :root .rada-ikon > .app-ikona:hover > .app-ikona-text {
-    text-decoration: none;
   }
   /* IS sizes every tile to its longest word, so "Kam se obrátit" stacks one word per line. On a
      desktop-wide page give the tiles an even width so labels wrap at most once or twice. */
@@ -764,31 +857,21 @@
     border-color: var(--isp-tt-grey-line);
     color: var(--isp-text);
   }
-  :root td.rozvrh-pred a,
-  :root td.rozvrh-cvic a,
-  :root td.konzultace-akce a,
-  :root td.rozvrh-blok a,
-  :root td.rozvrh-akce a,
-  :root td.rozvrh-reze a,
-  :root td.rozvrh-zadost a,
-  :root td.rozvrh-volno a {
-    color: inherit !important;
-  }
-  /* The subject name is the cell's main link: page link colour and a quiet underline, so it reads
-     as clickable; room and teacher links keep the cell's text colour. */
-  :root td[class*="rozvrh-"] a[href*="syllabus.pl"] {
-    font-weight: 650;
-    color: var(--isp-accent) !important;
+  /* Every link in a cell (room, subject, teacher) is a link in IS, so all keep the link colour and
+     an underline; the subject name is the main one and is bold. IS colours them with an inline
+     "color: blue", hence !important. */
+  :root td[class*="rozvrh-"] a {
+    color: var(--isp-tt-link) !important;
     text-decoration: underline;
-    text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+    text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
     text-decoration-thickness: 1px;
     text-underline-offset: 2px;
   }
-  :root td[class*="rozvrh-"] a[href*="syllabus.pl"]:hover {
+  :root td[class*="rozvrh-"] a:hover {
     text-decoration-color: currentColor;
   }
-  :root td[class*="rozvrh-"] i {
-    opacity: 0.8;
+  :root td[class*="rozvrh-"] a[href*="syllabus.pl"] {
+    font-weight: 650;
   }
   :root td[class*="rozvrh-"] sup {
     opacity: 0.7;
@@ -860,12 +943,35 @@
   }
 
   /* ---------- IS home (/auth/?klasicky=1): alerts, noticeboard, app tiles ---------- */
+  /* Alerts are one-line banners (icon + text, own height) instead of cards stretched to the
+     noticeboard's height. With a noticeboard present, alerts stack on the left and the board sits on
+     the right, so the app grid starts within the first screen. */
   :root .zasadky-container {
-    gap: 0.75rem;
+    gap: 0.5rem 0.75rem;
     margin-bottom: 1rem;
+    align-items: flex-start;
   }
   :root .zasadky-container > .zasadka {
-    flex: 1 1 auto;
+    flex: 1 1 18rem;
+  }
+  :root .zasadky-container:has(> .zasadka.vyveska):has(> .zasadka:not(.vyveska)) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+    row-gap: 0;
+  }
+  :root .zasadky-container:has(> .zasadka.vyveska) > .zasadka:not(.vyveska) {
+    grid-column: 1;
+    margin-bottom: 0.5rem;
+  }
+  /* Spanning many implicit rows spreads the board's extra height thinly instead of opening gaps
+     between the banners. */
+  :root .zasadky-container:has(> .zasadka.vyveska) > .zasadka.vyveska {
+    grid-column: 2;
+    grid-row: 1 / span 20;
+  }
+  :root .zasadky-container > .zasadka > p:empty {
+    margin: 0;
   }
   :root .zasadky-container > .zasadka > table {
     width: 100%;
@@ -873,10 +979,55 @@
   :root .zasadky-container .zasadka .zasadky-info,
   :root .zasadky-container .zasadka .zasadky-crit,
   :root .zasadky-container .zasadka .zasadky-warning {
-    border-radius: var(--isp-radius);
+    height: auto;
+    border-radius: var(--isp-radius-sm);
     border: 1px solid var(--isp-border);
     background-color: var(--isp-surface);
     box-shadow: var(--isp-shadow);
+    border-spacing: 0;
+  }
+  :root .zasadky-container .zasadka table > tbody > tr > td.odsazena {
+    padding: 0.5rem 0.75rem !important;
+    vertical-align: middle;
+  }
+  :root .zasadky-container .zasadka table > tbody > tr > td.odsazena:first-child:has(> svg) {
+    width: 1.75rem;
+    padding-right: 0 !important;
+  }
+  :root .zasadky-container .zasadka table > tbody > tr > td > svg {
+    width: 1.75rem !important;
+    height: 1.75rem;
+    display: block;
+  }
+  :root .zasadky-container .zasadka.vyveska table > tbody > tr > td > svg {
+    width: 2.25rem !important;
+    height: 2.25rem;
+  }
+  :root .zasadky-container .zasadka.vyveska table > tbody > tr > td.odsazena:first-child:has(> svg) {
+    vertical-align: top;
+    width: 2.25rem;
+  }
+  :root .zasadky-container .zasadka ul {
+    margin: 0;
+    padding: 0;
+  }
+  :root .zasadky-container .zasadka.vyveska ul {
+    margin-top: 0.35rem;
+  }
+  :root .zasadky-container .zasadka.vyveska ul > li {
+    line-height: 1.35;
+  }
+  /* restyle.ts removes IS's literal "::" bullets; noticeboard items get a quiet dot instead */
+  :root .zasadky-container .zasadka.vyveska ul > li.isp-bullet::before {
+    content: "";
+    flex: none;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--isp-border-strong);
+  }
+  :root .zasadky-container .zasadka .zasadky-dalsi {
+    font-size: 0.8125rem;
   }
   :root .zasadky-container .zasadka .zasadky-crit {
     border-color: color-mix(in oklab, #d9483b 45%, var(--isp-border));
@@ -974,11 +1125,19 @@
     color: var(--isp-on-accent);
     border-color: var(--isp-accent-fill);
   }
+  /* IS's floating scroll buttons are 50px circles over the bottom-right of the content. Scaled down
+     and moved into the page gutter they stop covering the last table column (list sheet settings,
+     exam sign-off arrows). zoom scales the stacked icon layers and the offsets together. */
+  :root #automatic-go-to-container {
+    zoom: 0.68;
+    right: 6px;
+    bottom: 14px;
+  }
   :root #automatic-go-to-container > #automatic-back-to-home,
   :root #automatic-go-to-container > #automatic-go-to-page-end,
   :root #automatic-go-to-container > #automatic-go-to-marker {
-    background: var(--isp-surface);
-    border-color: var(--isp-border);
+    background: color-mix(in oklab, var(--isp-surface) 88%, transparent);
+    border-color: var(--isp-border-strong);
     box-shadow: var(--isp-shadow-lg) !important;
   }
 

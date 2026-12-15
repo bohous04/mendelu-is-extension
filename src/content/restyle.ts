@@ -55,6 +55,120 @@ export function markSubjectCodeCells(cells: Iterable<Cell>): number {
   return marked;
 }
 
+// Exam tables put three dates in one cell, "--<br>15.12.2026 12:00<br>15.12.2026 12:00", under a
+// three-line header (registration opens / registration closes / sign-off closes). On screen we label
+// each date and fold the first two onto one line ("od -- do 16.12.2026 12:00" under the header that
+// names both); the text nodes and <br>s stay, so the cell's text, IS's table sorting and the printout
+// are unchanged.
+const WINDOW_HEADERS: { test: RegExp; labels: [string, string, string] }[] = [
+  { test: /Přihlašování od.*Přihlašování do.*Odhlašování do/s, labels: ['od', 'do', 'odhl. do'] },
+  { test: /Registration from.*Register until.*Unregister until/s, labels: ['reg. from', 'until', 'unreg. until'] },
+];
+
+export function registrationWindowLabels(headerText: string): [string, string, string] | null {
+  return WINDOW_HEADERS.find((h) => h.test.test(headerText))?.labels ?? null;
+}
+
+// "15.12.2026 12:00" (Czech UI) or "12/15/2026 12:00" (English UI) in local time; null for "--".
+export function parseIsDateTime(text: string): number | null {
+  const t = text.replace(/\u00a0/g, ' ').trim();
+  const cz = /^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/.exec(t);
+  const en = cz ? null : /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/.exec(t);
+  const m = cz ?? en;
+  if (!m) return null;
+  const [d, mo] = cz ? [m[1], m[2]] : [m[2], m[1]];
+  return new Date(Number(m[3]), Number(mo) - 1, Number(d), Number(m[4] ?? 0), Number(m[5] ?? 0)).getTime();
+}
+
+const SOON_MS = 3 * 24 * 60 * 60 * 1000;
+export type DueState = 'past' | 'soon' | 'later' | 'none';
+
+export function dueState(text: string, now: number): DueState {
+  const at = parseIsDateTime(text);
+  if (at === null) return 'none';
+  if (at <= now) return 'past';
+  return at - now <= SOON_MS ? 'soon' : 'later';
+}
+
+const WINDOW_PARTS = ['from', 'to', 'off'] as const;
+
+function significantChildren(cell: Element): ChildNode[] {
+  return [...cell.childNodes].filter((n) => n.nodeType !== 3 || (n.textContent ?? '').trim() !== '');
+}
+
+// Wraps the three dates of one cell; returns false (and leaves the cell alone) unless the cell is
+// exactly text, <br>, text, <br>, text.
+export function labelWindowCell(cell: Element, labels: readonly string[], now: number): boolean {
+  const nodes = significantChildren(cell);
+  const shape = nodes.map((n) => (n.nodeType === 3 ? 't' : n.nodeName === 'BR' ? 'br' : 'x')).join(',');
+  if (shape !== 't,br,t,br,t') return false;
+  const doc = cell.ownerDocument;
+  const wrap = doc.createElement('span');
+  wrap.className = 'isp-win';
+  let part = 0;
+  for (const node of nodes) {
+    if (node.nodeType === 3) {
+      const span = doc.createElement('span');
+      span.className = `isp-win-${WINDOW_PARTS[part]} isp-due-${dueState(node.textContent ?? '', now)}`;
+      span.dataset.l = labels[part];
+      span.append(node);
+      wrap.append(span);
+      part++;
+    } else {
+      wrap.append(node);
+    }
+  }
+  cell.replaceChildren(wrap);
+  cell.classList.add('isp-win-cell');
+  return true;
+}
+
+type WindowColumn = { index: number; count: number; labels: readonly string[] };
+const windowColumn = new WeakMap<Element, WindowColumn | null>();
+
+function windowColumnOf(table: HTMLTableElement): WindowColumn | null {
+  if (windowColumn.has(table)) return windowColumn.get(table) ?? null;
+  const head = table.querySelector(':scope > thead > tr.zahlavi, :scope > tbody > tr.zahlavi');
+  if (!head) return null; // header not parsed yet; ask again for the next row
+  const cells = (head as HTMLTableRowElement).cells;
+  let found: WindowColumn | null = null;
+  for (const cell of cells) {
+    const labels = registrationWindowLabels(cell.textContent ?? '');
+    if (labels) {
+      found = { index: cell.cellIndex, count: cells.length, labels };
+      cell.classList.add('isp-win-head');
+      break;
+    }
+  }
+  windowColumn.set(table, found);
+  return found;
+}
+
+export function labelWindowRow(row: HTMLTableRowElement, now: number): void {
+  if (row.dataset.ispWin !== undefined || row.classList.contains('zahlavi')) return;
+  const table = row.closest('table');
+  const column = table && windowColumnOf(table);
+  if (!column) return;
+  row.dataset.ispWin = '';
+  // Rows with merged cells do not line up with the header; leave them as IS drew them.
+  if (row.cells.length === column.count) labelWindowCell(row.cells[column.index], column.labels, now);
+}
+
+// The home page alerts and noticeboard prefix every item with a literal "::" bullet.
+export function stripBulletGlyph(text: string): string {
+  return text.replace(/^[\s\u00a0]*::[\s\u00a0]*/, '');
+}
+
+function stripHomeBullets(root: ParentNode): void {
+  for (const el of root.querySelectorAll('.zasadky-container li, .zasadky-container .toast')) {
+    const first = el.firstChild;
+    if (first?.nodeType === 3 && /^[\s\u00a0]*::/.test(first.textContent ?? '')) {
+      first.textContent = stripBulletGlyph(first.textContent ?? '');
+      el.classList.add('isp-bullet');
+    }
+  }
+}
+
 if (typeof location !== 'undefined') {
   if (dashboardTakesOver(location.pathname, location.search, sessionStorage.getItem(CLASSIC_KEY) === '1')) {
     document.documentElement.dataset.ispDashboard = '';
@@ -68,9 +182,33 @@ if (typeof location !== 'undefined') {
     observer.observe(document, { childList: true, subtree: true });
     document.addEventListener('DOMContentLoaded', () => observer.disconnect(), { once: true });
   }
+  // Label exam date cells row by row while the page is still parsing (a row is complete once the
+  // next one arrives), so long exam lists do not reflow after first paint.
+  const now = Date.now();
+  const rows = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.nodeName === 'TR') {
+          const prev = (node as HTMLTableRowElement).previousElementSibling;
+          if (prev?.nodeName === 'TR') labelWindowRow(prev as HTMLTableRowElement, now);
+        }
+      }
+    }
+  });
+  rows.observe(document, { childList: true, subtree: true });
   document.addEventListener(
     'DOMContentLoaded',
-    () => markSubjectCodeCells(document.querySelectorAll<HTMLTableCellElement>('td.odsazena:not([nowrap])')),
+    () => {
+      rows.disconnect();
+      for (const row of document.querySelectorAll<HTMLTableRowElement>('tr:not([data-isp-win])')) labelWindowRow(row, now);
+      markSubjectCodeCells(document.querySelectorAll<HTMLTableCellElement>('td.odsazena:not([nowrap])'));
+      const home = document.querySelector('.zasadky-container');
+      if (home) {
+        stripHomeBullets(home);
+        // The noticeboard fills its list from a script after load.
+        new MutationObserver(() => stripHomeBullets(home)).observe(home, { childList: true, subtree: true });
+      }
+    },
     { once: true },
   );
 }
