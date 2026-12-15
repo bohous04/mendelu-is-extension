@@ -1,1 +1,1027 @@
-/* Global IS restyle, applied to every is.mendelu.cz page before first paint. Owned by the restyle builder. */
+/*
+ * IS Mendelu+ global restyle: one stylesheet over IS's own univergo.css, injected by the manifest at
+ * document_start so it applies before first paint. Owned by the restyle builder.
+ *
+ * Rules of the road (see .research/is-restyle.md):
+ * - Everything sits inside @media screen, so printing keeps IS's own output.
+ * - Colours, borders, radii, spacing and type only. Nothing here hides content or changes the
+ *   display/position of IS widgets (tabs, sticky table headers, popups, timetable colspans).
+ * - Extension CSS loses ties against page CSS, and univergo.css uses long selectors and !important,
+ *   so rules are prefixed with :root for specificity and use !important only where univergo does
+ *   or where its selectors are longer than ours.
+ * - The faculty accent (inline --accent-color on <html>) is kept; our tones are derived from its hue.
+ */
+@media screen {
+  /* ---------- tokens ---------- */
+  :root {
+    --isp-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --isp-bg: #f3f4f1;
+    --isp-surface: #ffffff;
+    --isp-surface-2: #f6f7f4;
+    --isp-surface-3: #eceee9;
+    --isp-zebra: #f8f9f6;
+    --isp-border: #e3e6df;
+    --isp-border-strong: #cdd2c7;
+    --isp-text: #1b2019;
+    --isp-text-2: #374034;
+    --isp-muted: #5f685c;
+    --isp-accent: oklch(from var(--accent-color, #8dbe47) 0.45 min(c, 0.14) h);
+    --isp-accent-fill: oklch(from var(--accent-color, #8dbe47) 0.5 min(c, 0.15) h);
+    --isp-on-accent: #ffffff;
+    --isp-accent-soft: oklch(from var(--accent-color, #8dbe47) 0.955 min(c, 0.04) h);
+    --isp-accent-line: oklch(from var(--accent-color, #8dbe47) 0.82 min(c, 0.09) h);
+    --isp-hover: oklch(from var(--accent-color, #8dbe47) 0.97 min(c, 0.025) h);
+    --isp-icon: #23306b;
+    --isp-icon-default: #2a3128;
+    --isp-shadow: 0 1px 2px rgb(20 28 18 / 0.05), 0 1px 1px rgb(20 28 18 / 0.03);
+    --isp-shadow-lg: 0 12px 32px -8px rgb(20 28 18 / 0.22), 0 2px 6px rgb(20 28 18 / 0.08);
+    --isp-radius: 12px;
+    --isp-radius-sm: 8px;
+
+    /* timetable cells */
+    --isp-tt-lec-bg: #e5f2d8;
+    --isp-tt-lec-line: #8fbf63;
+    --isp-tt-lec-text: #1d3a0c;
+    --isp-tt-ex-bg: #e0eefa;
+    --isp-tt-ex-line: #79a9d6;
+    --isp-tt-ex-text: #0f2c47;
+    --isp-tt-other-bg: #f1eefa;
+    --isp-tt-other-line: #a99bd6;
+    --isp-tt-warn-bg: #fdf1d6;
+    --isp-tt-warn-line: #d9b45a;
+    --isp-tt-bad-bg: #fbe3df;
+    --isp-tt-bad-line: #d9877a;
+    --isp-tt-grey-bg: #eceee9;
+    --isp-tt-grey-line: #b8bdb3;
+
+    --isp-select-arrow: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%235f685c' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 6l5 5 5-5'/%3e%3c/svg%3e");
+
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --isp-bg: #0f120f;
+      --isp-surface: #171a17;
+      --isp-surface-2: #1d211c;
+      --isp-surface-3: #262b25;
+      --isp-zebra: #1a1d19;
+      --isp-border: #2a2f29;
+      --isp-border-strong: #3a4138;
+      --isp-text: #e3e7df;
+      --isp-text-2: #c9cfc4;
+      --isp-muted: #99a294;
+      --isp-accent: oklch(from var(--accent-color, #8dbe47) 0.82 min(c, 0.13) h);
+      --isp-accent-fill: oklch(from var(--accent-color, #8dbe47) 0.74 min(c, 0.14) h);
+      --isp-on-accent: #0e130b;
+      --isp-accent-soft: oklch(from var(--accent-color, #8dbe47) 0.3 min(c, 0.05) h);
+      --isp-accent-line: oklch(from var(--accent-color, #8dbe47) 0.45 min(c, 0.08) h);
+      --isp-hover: oklch(from var(--accent-color, #8dbe47) 0.235 min(c, 0.025) h);
+      --isp-icon: #6482e0;
+      --isp-icon-default: #d2d8cd;
+      --isp-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+      --isp-shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);
+
+      --isp-tt-lec-bg: #1f3216;
+      --isp-tt-lec-line: #4f7a33;
+      --isp-tt-lec-text: #d8ecc8;
+      --isp-tt-ex-bg: #152a3b;
+      --isp-tt-ex-line: #3c6a92;
+      --isp-tt-ex-text: #cfe3f5;
+      --isp-tt-other-bg: #262140;
+      --isp-tt-other-line: #5d5296;
+      --isp-tt-warn-bg: #352b12;
+      --isp-tt-warn-line: #8a6d24;
+      --isp-tt-bad-bg: #3a1d19;
+      --isp-tt-bad-line: #8f4a3f;
+      --isp-tt-grey-bg: #262b25;
+      --isp-tt-grey-line: #474f45;
+
+      --isp-select-arrow: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2399a294' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 6l5 5 5-5'/%3e%3c/svg%3e");
+
+      color-scheme: dark;
+    }
+  }
+
+  /* univergo reads these for links, hover outlines and badges. */
+  html:root {
+    --accent-color-text: var(--isp-accent);
+  }
+
+  /* ---------- base ---------- */
+  /* On the IS home the IS+ dashboard takes over (restyle.ts sets the flag); keep its own background there. */
+  :root:not([data-isp-dashboard]) {
+    background-color: var(--isp-bg) !important;
+  }
+  /* univergo sets 1.1rem !important; 16px keeps the IS rem scale but a notch calmer. */
+  html:root {
+    font-size: 16px !important;
+    line-height: 1.4;
+  }
+  :root body {
+    font-family: var(--isp-font) !important;
+    font-size: 0.875rem;
+    color: var(--isp-text);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  :root ::selection {
+    background: var(--isp-accent-line);
+    color: var(--isp-text);
+  }
+  :root :focus-visible {
+    outline: 2px solid var(--isp-accent) !important;
+    outline-offset: 2px;
+  }
+  :root a:hover,
+  :root .fakelink:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
+  :root h1 {
+    font-size: 1.5rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+    color: var(--isp-text);
+    margin: 0 0 0.25rem;
+    padding-bottom: 0;
+  }
+  :root h2 {
+    font-size: 1.125rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--isp-text);
+  }
+  :root h3,
+  :root h4 {
+    color: var(--isp-text);
+  }
+  :root hr.uisseparator {
+    width: 100%;
+    max-width: 100%;
+    height: 1px;
+    background: var(--isp-border) !important;
+    margin: 1rem 0 1.5rem;
+  }
+  :root hr.hr_seda {
+    background: var(--isp-border);
+  }
+  :root main b,
+  :root main strong {
+    font-weight: 650;
+  }
+  /* IS writes section titles as a bare <b> directly in the page (e.g. "Podpora zvoleného studia") */
+  :root #stranka > main > b,
+  :root #stranka > main > form > b {
+    font-size: 1rem;
+    color: var(--isp-text);
+  }
+
+  /* ---------- header ---------- */
+  :root #header {
+    height: 4rem;
+    border-top: 3px solid var(--accent-color, #8dbe47);
+    padding: 0.5rem 1.5rem !important;
+    align-items: center;
+    box-sizing: border-box;
+    background: var(--isp-surface);
+    border-bottom: 1px solid var(--isp-border);
+  }
+  :root #header > .left {
+    gap: 1.25rem;
+    font-size: 1rem;
+  }
+  :root #header > .left > img#uis-logo {
+    height: 2.25rem;
+  }
+  :root #header > .left > div > a {
+    color: var(--isp-text);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  :root #header > .left > div > a:hover {
+    color: var(--isp-accent);
+  }
+  :root #header > .right {
+    gap: 1rem;
+  }
+  :root #header > .right > .info {
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    color: var(--isp-muted);
+  }
+  :root #header > .right > .info > div:last-child {
+    color: var(--isp-text);
+    font-weight: 600;
+  }
+  :root #header > .right > .info > .dvdr {
+    background-color: var(--isp-border);
+    margin-block: 3px;
+  }
+  :root #header > .right #pfp {
+    width: 2.5rem;
+    height: 2.5rem;
+    flex-basis: 2.5rem;
+    outline: 2px solid var(--isp-border-strong);
+  }
+  @media (hover: hover) {
+    :root #header > .right #pfp:hover {
+      outline-color: var(--isp-accent);
+    }
+  }
+
+  /* user menu popup (opened from the avatar) */
+  :root #menu-popup {
+    background: var(--isp-surface);
+    color: var(--isp-text);
+    border: 1px solid var(--isp-border);
+    box-shadow: var(--isp-shadow-lg);
+    --_link_border_radius: 8px;
+  }
+  :root #menu-popup a.item {
+    color: var(--isp-text) !important;
+  }
+  :root #menu-popup a.item:hover {
+    background: var(--isp-surface-3) !important;
+    text-decoration: none;
+  }
+  :root #menu-popup .user-info a {
+    color: var(--isp-text) !important;
+    font-weight: 600;
+  }
+  :root #menu-popup .ident {
+    color: var(--isp-muted) !important;
+  }
+  :root #menu-popup .dvdr {
+    background: var(--isp-border) !important;
+  }
+
+  /* ---------- breadcrumb bar ---------- */
+  :root nav[aria-label="breadcrumb"] {
+    background: var(--isp-surface) !important;
+    color: var(--isp-muted) !important;
+    border-bottom: 1px solid var(--isp-border);
+    min-height: 2.5rem;
+    margin-bottom: 0 !important;
+    padding-right: 1.25rem !important;
+    font-size: 0.8125rem;
+  }
+  :root nav[aria-label="breadcrumb"] ol.breadcrumb li.breadcrumb-item:first-of-type {
+    padding-left: 1.25rem !important;
+  }
+  :root nav[aria-label="breadcrumb"] ol.breadcrumb li.breadcrumb-item,
+  :root nav[aria-label="breadcrumb"] ol.breadcrumb li.breadcrumb-item > a {
+    color: var(--isp-muted) !important;
+  }
+  :root nav[aria-label="breadcrumb"] ol.breadcrumb li.breadcrumb-item > a:hover {
+    color: var(--isp-accent) !important;
+  }
+  :root nav[aria-label="breadcrumb"] ol.breadcrumb li.breadcrumb-item.active {
+    color: var(--isp-text) !important;
+    font-weight: 600 !important;
+  }
+  :root nav[aria-label="breadcrumb"] ol.breadcrumb li.breadcrumb-item + li.breadcrumb-item::before {
+    color: var(--isp-border-strong) !important;
+    opacity: 1 !important;
+    font-weight: 400 !important;
+  }
+  :root nav[aria-label="breadcrumb"] ol.breadcrumb li.breadcrumb-item > a > span[data-sysid="base-home"],
+  :root nav[aria-label="breadcrumb"] .breadcrumb-item a .uf-icon[data-sysid="base-home"] svg {
+    --uc-fill-inner: var(--isp-muted) !important;
+  }
+  :root nav[aria-label="breadcrumb"] .buttonsinbreadcrumbs [data-icon-in-crumbs] .uf-icon > svg > use {
+    --uc-fill-inner: var(--isp-muted) !important;
+  }
+  :root nav[aria-label="breadcrumb"] .buttonsinbreadcrumbs [data-icon-in-crumbs] .uf-icon > svg > use[*|href$="uc-glyph1021"] {
+    --uc-fill-inner: var(--isp-surface) !important;
+  }
+  :root nav[aria-label="breadcrumb"] ol.breadcrumb li.breadcrumb-item.dropdown > [data-dd] > .dropdown-menu {
+    background: var(--isp-surface) !important;
+    border: 1px solid var(--isp-border) !important;
+    box-shadow: var(--isp-shadow-lg) !important;
+    border-radius: var(--isp-radius-sm) !important;
+  }
+  :root nav[aria-label="breadcrumb"] ol.breadcrumb li.breadcrumb-item.dropdown > [data-dd] > .dropdown-menu > a {
+    color: var(--isp-text) !important;
+  }
+  :root nav[aria-label="breadcrumb"] ol.breadcrumb li.breadcrumb-item.dropdown > [data-dd] > .dropdown-menu > a:hover {
+    background: var(--isp-surface-3) !important;
+  }
+
+  /* ---------- page frame ---------- */
+  :root #stranka {
+    margin: 1.5rem auto 2rem;
+    padding-inline: 1.5rem;
+    max-width: 1680px;
+  }
+  :root #stranka > main,
+  :root #stranka .mainpage {
+    background: var(--isp-surface);
+    border: 1px solid var(--isp-border);
+    border-radius: var(--isp-radius);
+    box-shadow: var(--isp-shadow);
+    padding: 1.75rem 2rem 1.5rem !important;
+  }
+  :root #stranka [data-portletbar-position] > .portletbar > .portlet,
+  :root #stranka [data-portletbar-position] > .portletbar > .sideportlet {
+    background: var(--isp-surface);
+    border: 1px solid var(--isp-border);
+    border-radius: var(--isp-radius-sm);
+  }
+  :root #titulek > div {
+    font-size: 0.8125rem !important;
+    color: var(--isp-muted);
+    line-height: 1.5;
+  }
+  :root #titulek > div b {
+    color: var(--isp-text-2);
+    font-weight: 600;
+  }
+
+  /* intro paragraphs: IS fixes them at 810px and greys them */
+  :root div.small {
+    font-size: 0.875rem;
+    text-align: start;
+  }
+  :root span .small,
+  :root div .small,
+  :root div.small,
+  :root span.small {
+    width: auto !important;
+    max-width: 75ch;
+    color: var(--isp-muted);
+    text-align: start;
+    line-height: 1.55;
+  }
+  :root span.small {
+    font-size: 0.875rem;
+  }
+  :root td .small {
+    width: auto !important;
+    color: inherit;
+    text-align: start;
+  }
+  :root th .small,
+  :root tr.zahlavi .small,
+  :root td.zahlavi .small {
+    color: inherit;
+  }
+
+  /* ---------- icons ---------- */
+  /* IS draws icons from stacked SVG layers coloured by an inline custom property. */
+  :root .uf-icon {
+    --uc-fill-inner: var(--isp-icon-default);
+  }
+  :root .uf-icon > svg[style*="--uc-fill-inner:#191970"] {
+    --uc-fill-inner: var(--isp-icon) !important;
+  }
+  :root .uf-icon > svg[style*="--uc-fill-inner:#231f20"],
+  :root .uf-icon > svg[style*="--uc-fill-inner:#231F20"],
+  :root .uf-icon > svg[style*="--uc-fill-inner:#000000"] {
+    --uc-fill-inner: var(--isp-icon-default) !important;
+  }
+
+  /* ---------- tabs (table.portal_menu) ---------- */
+  /* First menu on a page = section navigation (pills); any later menu = sub-tabs (underline). */
+  :root table.portal_menu {
+    margin: 0.25rem 0 1rem;
+    border-spacing: 0;
+  }
+  :root .portal_menu td:not(.portal_menu_hole) {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    padding: 0.4rem 0.8rem !important;
+    margin: 0 4px 4px 0 !important;
+    min-height: 0 !important;
+    height: auto;
+    line-height: 1.35;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+  :root .portal_menu td:not(.portal_menu_hole):not(.active):hover {
+    margin-top: 0 !important;
+    margin-bottom: 4px !important;
+    min-height: 0 !important;
+    background: var(--isp-surface-3) !important;
+  }
+  :root .portal_menu td:not(.portal_menu_hole) a {
+    color: var(--isp-muted);
+    font-weight: 500;
+  }
+  :root .portal_menu td:not(.portal_menu_hole):hover a {
+    color: var(--isp-text);
+    text-decoration: none;
+  }
+  :root .portal_menu td:not(.portal_menu_hole):has(> b),
+  :root .portal_menu td:not(.portal_menu_hole).active {
+    background: var(--isp-accent-soft) !important;
+  }
+  :root .portal_menu td:not(.portal_menu_hole):has(> b) a,
+  :root .portal_menu td:not(.portal_menu_hole).active a {
+    color: var(--isp-accent);
+    font-weight: 650;
+  }
+  :root table.portal_menu ~ table.portal_menu {
+    border-bottom: 1px solid var(--isp-border);
+    margin-top: 0.5rem;
+  }
+  :root table.portal_menu ~ table.portal_menu td:not(.portal_menu_hole) {
+    border-radius: 0 !important;
+    padding: 0.5rem 0.1rem !important;
+    margin: 0 1.25rem -1px 0 !important;
+    border-bottom: 2px solid transparent !important;
+  }
+  :root table.portal_menu ~ table.portal_menu td:not(.portal_menu_hole):not(.active):hover {
+    margin-bottom: -1px !important;
+    background: transparent !important;
+    border-bottom-color: var(--isp-border-strong) !important;
+  }
+  :root table.portal_menu ~ table.portal_menu td:not(.portal_menu_hole):has(> b),
+  :root table.portal_menu ~ table.portal_menu td:not(.portal_menu_hole).active {
+    background: transparent !important;
+    border-bottom-color: var(--isp-accent) !important;
+  }
+  :root table.portal_menu ~ table.portal_menu td:not(.portal_menu_hole):has(> b) a,
+  :root table.portal_menu ~ table.portal_menu td:not(.portal_menu_hole).active a {
+    color: var(--isp-text);
+  }
+  :root .portal_menu td.portal_menu_hole {
+    border: 0 !important;
+    margin: 0 !important;
+    width: 0 !important;
+    min-height: 0;
+  }
+  :root .portal_menu_wrapper {
+    align-items: center;
+    gap: 0.25rem;
+  }
+  :root .portal_menu_wrapper .portal_menu_order {
+    margin-top: 0;
+    align-self: center;
+  }
+  :root .portal_menu_wrapper .portal_menu_order div {
+    border-color: var(--isp-border-strong);
+    color: var(--isp-muted);
+    font-weight: 600;
+  }
+  :root .badge {
+    background-color: var(--isp-accent-fill);
+    color: var(--isp-on-accent);
+    font-weight: 600;
+    font-size: 0.75rem;
+    padding: 1px 7px;
+  }
+
+  /* ---------- data tables ---------- */
+  :root table:has(> thead > tr.zahlavi, > tbody > tr.zahlavi, > thead.zahlavi) {
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid var(--isp-border);
+    border-radius: 10px;
+    background: var(--isp-surface);
+  }
+  :root td.zahlavi,
+  :root th.zahlavi,
+  :root tr.zahlavi > th,
+  :root tr.zahlavi > td {
+    background-color: var(--isp-surface-2) !important;
+    color: var(--isp-text-2) !important;
+    font-weight: 600;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    border-radius: 0 !important;
+    border-bottom: 1px solid var(--isp-border-strong);
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+  }
+  :root table:has(> thead > tr.zahlavi, > tbody > tr.zahlavi) > :first-child > tr:first-child > :first-child {
+    border-top-left-radius: 9px !important;
+  }
+  :root table:has(> thead > tr.zahlavi, > tbody > tr.zahlavi) > :first-child > tr:first-child > :last-child {
+    border-top-right-radius: 9px !important;
+  }
+  :root th.zahlavi a,
+  :root td.zahlavi a,
+  :root tr.zahlavi > th a,
+  :root tr.zahlavi > td a {
+    color: var(--isp-text-2) !important;
+  }
+  :root table:has(> thead > tr.zahlavi, > tbody > tr.zahlavi) > tbody > tr:not(.zahlavi) > td {
+    border-bottom: 1px solid var(--isp-border);
+  }
+  :root table:has(> thead > tr.zahlavi, > tbody > tr.zahlavi) > tbody > tr:last-child > td {
+    border-bottom: 0;
+  }
+  :root table tr > td.odsazena {
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+  }
+  :root table tr.sudy:not(.zahlavi):not([style*="background"]),
+  :root tr:not(.zahlavi):nth-child(even of .lbn:not([style*="display:none"]):not([style*="display: none"]):not(.hide-row):not([hidden]):not(.JSTFFilteredRow)):not([style*="background"]) {
+    background-color: var(--isp-zebra) !important;
+  }
+  :root table tr.uis-hl-table:hover:not([style*="background"]) {
+    background-color: var(--isp-hover) !important;
+  }
+  :root table.detailni_ramecek td {
+    border-color: var(--isp-border-strong);
+    border-radius: 6px;
+  }
+  :root table.velky_ramecek {
+    border-color: var(--isp-border);
+    border-radius: var(--isp-radius-sm);
+  }
+  /* jstm sortable/filterable tables */
+  :root .jstm-sort-header {
+    cursor: pointer;
+  }
+  :root .jstm-sort-header:hover {
+    background-color: var(--isp-surface-3) !important;
+  }
+
+  /* ---------- forms ---------- */
+  :root table.form-edit td {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+  :root input[type="text"],
+  :root input[type="password"],
+  :root input[type="search"],
+  :root input[type="number"],
+  :root input[type="email"],
+  :root input[type="tel"],
+  :root input[type="url"],
+  :root input[type="date"],
+  :root input[type="time"],
+  :root input[type="datetime-local"],
+  :root input:not([type]),
+  :root select,
+  :root textarea {
+    background-color: var(--isp-surface);
+    color: var(--isp-text);
+    border: 1px solid var(--isp-border-strong);
+    border-radius: var(--isp-radius-sm);
+    font-family: inherit;
+    font-size: 0.875rem;
+  }
+  :root select[size="1"],
+  :root select:not([size]):not([multiple]) {
+    background-image: var(--isp-select-arrow);
+    background-size: 14px 14px;
+  }
+  :root select:hover,
+  :root input[type="text"]:hover,
+  :root input[type="search"]:hover,
+  :root input[type="password"]:hover,
+  :root input[type="number"]:hover,
+  :root textarea:hover {
+    border-color: var(--isp-muted);
+  }
+  :root textarea:focus,
+  :root select:focus,
+  :root input:not([type="image"]):not([type="radio"]):not([type="checkbox"]):not([type="submit"]):not([type="reset"]):not([type="button"]):focus {
+    border-color: var(--isp-accent);
+    box-shadow: 0 0 0 3px var(--isp-accent-soft);
+  }
+  :root input::placeholder,
+  :root textarea::placeholder {
+    color: var(--isp-muted);
+  }
+  :root input[type="submit"],
+  :root input[type="button"],
+  :root input[type="reset"],
+  :root button {
+    background-color: var(--isp-surface);
+    color: var(--isp-text);
+    border: 1px solid var(--isp-border-strong);
+    border-radius: var(--isp-radius-sm);
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 550;
+    padding: 0.4rem 0.9rem;
+    box-shadow: var(--isp-shadow);
+  }
+  :root input[type="submit"]:hover,
+  :root input[type="button"]:hover,
+  :root input[type="reset"]:hover,
+  :root button:hover {
+    background-color: var(--isp-surface-3);
+    color: var(--isp-text);
+    border-color: var(--isp-muted);
+  }
+  :root input[type="submit"].important_btn,
+  :root input[type="button"].important_btn,
+  :root button.important_btn {
+    background-color: var(--isp-accent-fill);
+    border-color: var(--isp-accent-fill);
+    color: var(--isp-on-accent);
+  }
+  :root input[type="submit"].important_btn:hover,
+  :root input[type="button"].important_btn:hover,
+  :root button.important_btn:hover {
+    background-color: var(--isp-accent);
+    border-color: var(--isp-accent);
+    color: var(--isp-on-accent);
+  }
+  :root input[type="checkbox"],
+  :root input[type="radio"] {
+    background-color: var(--isp-surface);
+    border-color: var(--isp-border-strong);
+  }
+  :root input[type="checkbox"]:checked,
+  :root input[type="radio"]:checked {
+    background-color: var(--isp-accent-fill);
+    border-color: var(--isp-accent-fill);
+  }
+  :root input[type="checkbox"]:focus,
+  :root input[type="radio"]:focus {
+    border-color: var(--isp-accent);
+    box-shadow: 0 0 0 3px var(--isp-accent-soft);
+  }
+  :root input[type="file"].pseudofile + label {
+    border-radius: var(--isp-radius-sm);
+  }
+
+  /* ---------- message boxes, legends ---------- */
+  :root .uis_msg {
+    --_radius: 10px;
+    border-left-width: 4px;
+    line-height: 1.5;
+  }
+  :root .uisLegend {
+    background: var(--isp-surface-2);
+    border: 1px solid var(--isp-border);
+    border-radius: 10px;
+    padding: 0.6rem 1rem;
+    margin: 1rem 0 1.5rem;
+    max-width: fit-content;
+  }
+  :root .uisLegend > .uisLegendTitle {
+    color: var(--isp-muted);
+  }
+  :root .uisLegend > .uisLegendTitle > a {
+    font-weight: 600;
+  }
+
+  /* ---------- Portál studenta app icons ---------- */
+  :root .rada-ikon > .app-ikona {
+    border-radius: 10px;
+    padding: 0.6rem 0.5rem 0.5rem;
+    color: var(--isp-text-2);
+    transition: background-color 0.12s ease;
+    line-height: 1.3;
+  }
+  :root .rada-ikon > .app-ikona:hover {
+    background: var(--isp-surface-3);
+    color: var(--isp-text);
+  }
+  :root .rada-ikon > .app-ikona:hover > .app-ikona-text {
+    text-decoration: none;
+  }
+
+  /* ---------- timetable grid (rozvrhy_view.pl): colours and borders only, never padding ---------- */
+  :root table:has(td.rozvrh-pred, td.rozvrh-cvic) {
+    border-spacing: 2px;
+  }
+  :root td.rozvrh-pred,
+  :root td.rozvrh-cvic,
+  :root td.konzultace-akce,
+  :root td.rozvrh-blok,
+  :root td.rozvrh-akce,
+  :root td.rozvrh-reze,
+  :root td.rozvrh-zadost,
+  :root td.rozvrh-volno {
+    border-radius: 6px;
+    border-style: solid;
+    border-width: 1px;
+    line-height: 1.35;
+  }
+  :root td.rozvrh-pred {
+    background-color: var(--isp-tt-lec-bg);
+    border-color: var(--isp-tt-lec-line);
+    color: var(--isp-tt-lec-text);
+    box-shadow: inset 3px 0 0 var(--isp-tt-lec-line);
+  }
+  :root td.rozvrh-cvic {
+    background-color: var(--isp-tt-ex-bg);
+    border-color: var(--isp-tt-ex-line);
+    color: var(--isp-tt-ex-text);
+    box-shadow: inset 3px 0 0 var(--isp-tt-ex-line);
+  }
+  /* not chosen by the student (subject/room timetables): a lighter, dashed version */
+  :root td.rozvrh-pred:not(.pred-vyb),
+  :root td.rozvrh-cvic:not(.cvic-vyb) {
+    border-style: dashed;
+    box-shadow: none;
+  }
+  :root td.konzultace-akce,
+  :root td.rozvrh-akce {
+    background-color: var(--isp-tt-other-bg);
+    border-color: var(--isp-tt-other-line);
+    color: var(--isp-text);
+  }
+  :root td.rozvrh-zadost {
+    background-color: var(--isp-tt-warn-bg);
+    border-color: var(--isp-tt-warn-line);
+    color: var(--isp-text);
+  }
+  :root td.rozvrh-reze {
+    background: var(--isp-tt-bad-bg);
+    border-color: var(--isp-tt-bad-line);
+    color: var(--isp-text);
+  }
+  :root td.rozvrh-blok,
+  :root td.rozvrh-volno {
+    background: var(--isp-tt-grey-bg);
+    border-color: var(--isp-tt-grey-line);
+    color: var(--isp-text);
+  }
+  :root td.rozvrh-pred a,
+  :root td.rozvrh-cvic a,
+  :root td.konzultace-akce a,
+  :root td.rozvrh-blok a,
+  :root td.rozvrh-akce a,
+  :root td.rozvrh-reze a,
+  :root td.rozvrh-zadost a,
+  :root td.rozvrh-volno a {
+    color: inherit !important;
+  }
+  :root td[class*="rozvrh-"] a[href*="syllabus.pl"] {
+    font-weight: 650;
+  }
+  :root td[class*="rozvrh-"] i {
+    opacity: 0.8;
+  }
+  :root td[class*="rozvrh-"] sup {
+    opacity: 0.7;
+  }
+  :root tr.rozvrh-sep,
+  :root tr.rozvrh-sep > td {
+    background-color: var(--isp-border) !important;
+    border: 0 !important;
+  }
+  /* day separator rows are empty, 1px tall in IS markup */
+  :root tr.rozvrh-sep > td {
+    padding: 0 !important;
+    height: 2px;
+  }
+  :root table:has(td.rozvrh-pred, td.rozvrh-cvic) tr[bgcolor] {
+    background-color: var(--isp-border);
+  }
+  :root table:has(td.rozvrh-pred, td.rozvrh-cvic) tbody td.zahlavi {
+    border-bottom: 0;
+    border-radius: 6px !important;
+    text-align: center;
+  }
+  :root table:has(td.rozvrh-pred, td.rozvrh-cvic) thead th.zahlavi {
+    white-space: nowrap;
+    border-bottom: 0;
+    border-radius: 6px !important;
+    font-variant-numeric: tabular-nums;
+  }
+  :root table:has(td.rozvrh-pred, td.rozvrh-cvic) > tbody > tr:not(.zahlavi) > td {
+    border-bottom-color: transparent;
+  }
+  :root table:has(td.rozvrh-pred, td.rozvrh-cvic) > tbody > tr > td.rozvrh-pred,
+  :root table:has(td.rozvrh-pred, td.rozvrh-cvic) > tbody > tr > td.rozvrh-cvic {
+    border-bottom-color: inherit;
+  }
+
+  /* ---------- document server tree ---------- */
+  :root .tree .subtree,
+  :root .tree .node-container .border-top,
+  :root .tree .node-container .border-bottom {
+    border-left-color: var(--isp-border-strong);
+  }
+  :root .tree .last + .subtree {
+    border-left-color: transparent;
+  }
+  :root .tree .node-icon {
+    opacity: 0.55;
+  }
+  :root .tree .node-label {
+    color: var(--isp-muted);
+  }
+  :root .tree .node-label a {
+    color: var(--isp-accent);
+  }
+
+  /* ---------- IS home (/auth/?klasicky=1): alerts, noticeboard, app tiles ---------- */
+  :root .zasadky-container {
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  :root .zasadky-container > .zasadka {
+    flex: 1 1 auto;
+  }
+  :root .zasadky-container > .zasadka > table {
+    width: 100%;
+  }
+  :root .zasadky-container .zasadka .zasadky-info,
+  :root .zasadky-container .zasadka .zasadky-crit,
+  :root .zasadky-container .zasadka .zasadky-warning {
+    border-radius: var(--isp-radius);
+    border: 1px solid var(--isp-border);
+    background-color: var(--isp-surface);
+    box-shadow: var(--isp-shadow);
+  }
+  :root .zasadky-container .zasadka .zasadky-crit {
+    border-color: color-mix(in oklab, #d9483b 45%, var(--isp-border));
+    background-color: color-mix(in oklab, #d9483b 7%, var(--isp-surface));
+  }
+  :root .zasadky-container .zasadka .zasadky-warning {
+    border-color: color-mix(in oklab, #d99a2b 50%, var(--isp-border));
+    background-color: color-mix(in oklab, #d99a2b 8%, var(--isp-surface));
+  }
+  :root .zasadky-container .zasadka .zasadky-info {
+    border-color: color-mix(in oklab, #c9a227 40%, var(--isp-border));
+    background-color: color-mix(in oklab, #c9a227 6%, var(--isp-surface));
+  }
+  :root #menitko {
+    --menitka__bg: var(--isp-surface-2);
+    --menitka_color: var(--isp-text);
+  }
+  :root #menitko .menitko-all > #otevrit-vse > a,
+  :root #menitko .menitko-all > #zavrit-vse > a,
+  :root #menitko .menitko-all > #finder > a {
+    color: var(--isp-text);
+    border-color: var(--isp-border-strong);
+    border-radius: var(--isp-radius-sm);
+    background: var(--isp-surface);
+  }
+  :root #menitko .menitko-all > #otevrit-vse > a:hover,
+  :root #menitko .menitko-all > #zavrit-vse > a:hover,
+  :root #menitko .menitko-all > #finder > a:hover {
+    background: var(--isp-surface-3);
+    border-color: var(--isp-muted);
+  }
+  :root #menitko #vsechny-polozky {
+    gap: 0.75rem;
+  }
+  :root #menitko #vsechny-polozky > .polozky-obal {
+    border-radius: var(--isp-radius);
+    background: linear-gradient(var(--isp-surface-2) 2.1rem, transparent 2.1rem) var(--isp-surface);
+    box-shadow: 0 0 0 1px var(--isp-border) inset, var(--isp-shadow);
+    overflow: hidden;
+  }
+  :root #menitko #vsechny-polozky > .polozky-obal > .ramecek-boky > div > .polozky > .sekce-nadpis {
+    color: var(--isp-text);
+  }
+  :root #menitko #vsechny-polozky > .polozky-obal > .ramecek-boky > div > .polozky > ul > li::marker {
+    color: var(--isp-border-strong);
+  }
+
+  /* ---------- modal boxes, jQuery UI, floating help ---------- */
+  :root #uisFixedBox {
+    background-color: rgb(10 14 9 / 0.55);
+    color: var(--isp-text);
+    backdrop-filter: blur(2px);
+  }
+  :root #uisFixedBox > .obsah {
+    background-color: var(--isp-surface);
+    border: 1px solid var(--isp-border);
+    border-radius: var(--isp-radius);
+    box-shadow: var(--isp-shadow-lg);
+  }
+  :root #uisFloatingBox {
+    background-color: var(--isp-surface);
+    color: var(--isp-text);
+    border-color: var(--isp-border-strong);
+    border-radius: var(--isp-radius-sm);
+    box-shadow: var(--isp-shadow-lg);
+  }
+  :root .ui-widget {
+    font-family: var(--isp-font);
+  }
+  :root .ui-widget-content {
+    background: var(--isp-surface);
+    color: var(--isp-text);
+    border-color: var(--isp-border);
+  }
+  :root .ui-widget-header {
+    background: var(--isp-surface-2);
+    color: var(--isp-text);
+    border-color: var(--isp-border);
+  }
+  :root .ui-menu .ui-menu-item-wrapper.ui-state-active,
+  :root .ui-state-hover,
+  :root .ui-widget-content .ui-state-hover {
+    background: var(--isp-accent-soft);
+    color: var(--isp-text);
+    border-color: var(--isp-accent-line);
+  }
+  :root .ui-datepicker .ui-state-default {
+    background: var(--isp-surface-2);
+    color: var(--isp-text);
+    border-color: var(--isp-border);
+  }
+  :root .ui-datepicker .ui-state-active,
+  :root .ui-datepicker .ui-state-highlight {
+    background: var(--isp-accent-fill);
+    color: var(--isp-on-accent);
+    border-color: var(--isp-accent-fill);
+  }
+  :root #automatic-go-to-container > #automatic-back-to-home,
+  :root #automatic-go-to-container > #automatic-go-to-page-end,
+  :root #automatic-go-to-container > #automatic-go-to-marker {
+    background: var(--isp-surface);
+    border-color: var(--isp-border);
+    box-shadow: var(--isp-shadow-lg) !important;
+  }
+
+  /* ---------- mobile ---------- */
+  @media (width < 768px) {
+    /* univergo stacks logo and university name here; let the header grow with it */
+    :root #header {
+      height: auto;
+      min-height: 3.5rem;
+      padding: 0.4rem 0.75rem !important;
+    }
+    :root #header > .left {
+      gap: 0.2rem;
+    }
+    :root #header > .left > img#uis-logo {
+      height: 1.6rem;
+    }
+    :root #header > .left > div > a {
+      padding: 0 !important;
+      font-size: 0.875rem;
+    }
+    /* On a phone wide tables scroll inside the card instead of stretching the whole page.
+       Sticky table headers then stick to the card, not the viewport (accepted trade-off). */
+    :root #stranka > main,
+    :root #stranka .mainpage {
+      min-width: 0;
+      overflow-x: auto;
+    }
+    :root #stranka {
+      margin: 0.75rem auto 1rem;
+      padding-inline: 0.5rem;
+    }
+    :root #stranka > main,
+    :root #stranka .mainpage {
+      padding: 1rem 0.9rem !important;
+      border-radius: 10px;
+    }
+  }
+
+  /* ---------- dark-only fixes for colours IS hard-codes ---------- */
+  @media (prefers-color-scheme: dark) {
+    :root #header > .left > img#uis-logo {
+      filter: invert(1) hue-rotate(180deg) saturate(1.3);
+    }
+    :root .uis_msg {
+      --_bg_perc: 14%;
+      color: hsl(from hsl(var(--_main_color)) h min(s, 70%) 74%);
+    }
+    :root .uis_msg a {
+      color: hsl(from hsl(var(--_main_color)) h min(s, 80%) 82%);
+    }
+    :root .uis_msg.tip,
+    :root .uis_msg.nevim {
+      --_bg_perc: 10%;
+    }
+    :root .tree .node-icon {
+      filter: invert(1);
+      opacity: 0.5;
+    }
+    :root td .small {
+      color: inherit;
+    }
+    /* legacy inline colours that are unreadable on dark surfaces */
+    :root font[color="black"],
+    :root font[color="#000000"],
+    :root [style*="color:black"],
+    :root [style*="color: black"],
+    :root [style*="color:#000000"],
+    :root [style*="color: #000000"] {
+      color: var(--isp-text) !important;
+    }
+    :root [style*="color: blue"],
+    :root [style*="color:blue"],
+    :root font[color="blue"] {
+      color: #8fb4ff !important;
+    }
+    :root [bgcolor="#FFFFFF"],
+    :root [bgcolor="#ffffff"],
+    :root [bgcolor="white"] {
+      background-color: var(--isp-surface) !important;
+    }
+    :root [style*="background-color: white"],
+    :root [style*="background-color:white"],
+    :root [style*="background-color: #fff"],
+    :root [style*="background-color:#fff"],
+    :root [style*="background: white"],
+    :root [style*="background:#fff"] {
+      background-color: var(--isp-surface) !important;
+    }
+    :root img[src*="/img/flags/"] {
+      filter: none;
+    }
+    :root ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+  }
+}

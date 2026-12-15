@@ -27,6 +27,9 @@
       "matches": [
         "https://is.mendelu.cz/*"
       ],
+      "exclude_matches": [
+        "https://is.mendelu.cz/*/elis/ot/*"
+      ],
       "css": [
         "restyle.css"
       ],
