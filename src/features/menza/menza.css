@@ -7,7 +7,6 @@
   --mz-warn-text: color-mix(in srgb, var(--mz-warn) 78%, var(--text));
   --mz-soft: color-mix(in srgb, var(--border) 45%, var(--surface));
   --mz-radius: 12px;
-  max-width: 1280px;
   font-variant-numeric: tabular-nums;
   container: mz / inline-size;
 }
@@ -15,13 +14,7 @@
 :where(.mz) :where(h1, h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
 :where(.mz) :where(ul) { list-style: none; }
 
-/* Header */
-.mz-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; margin-bottom: 16px; }
-.mz-head h1 { font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
-.mz-sub { color: var(--muted); margin-top: 4px; font-size: 15px; }
-.mz-fresh { display: flex; align-items: baseline; gap: 6px 8px; color: var(--muted); font-size: 13px; flex-wrap: wrap; }
-.mz-fresh > span:not(:empty) + span:not(:empty)::before { content: '·'; margin-right: 8px; }
-.mz-fresh > button { margin-left: 6px; }
+/* In-text links and text actions; real buttons use the shell's .btn */
 .mz-link {
   all: unset; cursor: pointer; color: var(--mz-accent-text); font-weight: 600; font-size: 13px;
   border-radius: 4px; text-underline-offset: 3px;
@@ -210,5 +203,4 @@
 
 @media (max-width: 720px) {
   .mz-grid, .mz-grid-wide { grid-template-columns: minmax(0, 1fr); }
-  .mz-head h1 { font-size: 22px; }
 }

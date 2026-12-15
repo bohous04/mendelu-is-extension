@@ -5,18 +5,11 @@
 .kind--consultation { --k-bg: var(--con-bg); --k-fg: var(--con-fg); --k-edge: var(--con-edge); }
 .kind--exam { --k-bg: var(--exam-bg); --k-fg: var(--exam-fg); --k-edge: var(--exam-edge); }
 
-/* Header */
-.sch-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title next tools"; align-items: end; gap: 12px 20px; }
-.sch-title { grid-area: title; }
-.sch-head .nu { grid-area: next; justify-content: flex-end; }
-.sch-title h1 { margin: 0; font-size: 26px; line-height: 1.15; font-weight: 720; letter-spacing: -0.02em; }
-.sch-week { margin: 4px 0 0; display: flex; gap: 8px; color: var(--muted); font-size: 13px; }
+/* Header (layout comes from the shell's .page-head) */
+.sch > .page-head { margin-bottom: 2px; }
+.sch-week { display: flex; gap: 8px; }
 .sch-week span + span::before { content: "·"; margin-right: 8px; color: var(--faint); }
-.sch-tools { grid-area: tools; display: flex; align-items: center; gap: 8px; }
 .sch-nav { display: flex; gap: 4px; }
-.sch-fresh { color: var(--muted); font-weight: 500; font-size: 12px; padding: 0 8px; }
-.sch-fresh[data-loading] svg { animation: sch-spin 0.9s linear infinite; }
-@keyframes sch-spin { to { transform: rotate(360deg); } }
 .sch-muted { color: var(--muted); }
 .sch-notice { margin: 0; padding: 8px 12px; border-radius: 9px; background: var(--warn-bg); color: var(--warn-fg); font-size: 13px; }
 .sch-notice a { font-weight: 600; }
@@ -27,7 +20,7 @@
 .sch-empty p { margin: 0; }
 
 /* Now / next */
-.nu { display: flex; gap: 8px; flex-wrap: wrap; }
+.nu { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .nu-item {
   all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%;
   padding: 7px 12px 7px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border);
@@ -227,14 +220,12 @@
 .sk-col { display: flex; flex-direction: column; gap: 10px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .sk, .sch-fresh[data-loading] svg, .dt, .dt-backdrop { animation: none; }
+  .sk, .dt, .dt-backdrop { animation: none; }
 }
 
 @media (max-width: 760px) {
   .sch { gap: 12px; }
-  .sch-head { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "tools" "next"; align-items: stretch; gap: 10px; }
-  .sch-title h1 { font-size: 21px; }
-  .sch-tools { justify-content: space-between; }
+  .sch > .page-head { margin-bottom: 4px; }
   .nu { flex-direction: column; gap: 6px; }
   .nu-item { width: 100%; }
   .sk-grid { grid-template-columns: minmax(0, 1fr); height: 360px; }

@@ -1,0 +1,76 @@
+// How fresh the data on a view is, and the one way to reload it. Every view shows it in the same
+// place (the page header's end), with the same wording and the same button.
+import { useEffect, useState } from 'preact/hooks';
+import type { Cached } from '../lib/cache';
+import { SessionExpiredError } from '../lib/is';
+
+/** 'právě teď', 'před 5 min', 'před 3 h', 'před 2 dny'. A timestamp in the future (clock skew) reads as now. */
+export function agoText(fetchedAt: number, nowMs: number): string {
+  const min = Math.floor(Math.max(0, nowMs - fetchedAt) / 60_000);
+  if (min < 1) return 'právě teď';
+  if (min < 60) return `před ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `před ${h} h`;
+  const d = Math.floor(h / 24);
+  return `před ${d} ${d === 1 ? 'dnem' : 'dny'}`;
+}
+
+export type FreshnessState = { loading: boolean; fetchedAt?: number; error?: Error };
+
+/** The status line: loading wins over an older error, an error says how old the data on screen is. */
+export function freshnessText({ loading, fetchedAt, error }: FreshnessState, nowMs: number): string {
+  if (loading) return 'Načítám…';
+  const age = fetchedAt === undefined ? '' : agoText(fetchedAt, nowMs);
+  if (error) {
+    const what = error instanceof SessionExpiredError ? 'Přihlášení do IS vypršelo' : 'Obnovení selhalo';
+    return age ? `${what} · data ${age}` : what;
+  }
+  return age ? `Aktualizováno ${age}` : '';
+}
+
+/**
+ * Several sources shown together: loading while any loads, the age of the oldest one, the first error.
+ * A source that has never loaded has no age; while it loads or fails, the line says so instead.
+ */
+export function combine(sources: Pick<Cached<unknown>, 'loading' | 'fetchedAt' | 'error'>[]): FreshnessState {
+  const times = sources.map((s) => s.fetchedAt).filter((t): t is number => t !== undefined);
+  return {
+    loading: sources.some((s) => s.loading),
+    fetchedAt: times.length ? Math.min(...times) : undefined,
+    error: sources.find((s) => s.error)?.error,
+  };
+}
+
+const RefreshIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+    <path d="M21 4v5h-5" />
+  </svg>
+);
+
+/** onRefresh undefined (nothing to reload yet) disables the button. */
+export function Freshness(props: FreshnessState & { onRefresh?: () => void }) {
+  const [nowMs, setNowMs] = useState(Date.now);
+  useEffect(() => {
+    setNowMs(Date.now());
+    const t = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, [props.fetchedAt]);
+  const failed = !!props.error && !props.loading;
+  return (
+    <div class={`fresh${failed ? ' fresh-error' : ''}`}>
+      <span class="fresh-text" role="status" title={failed ? props.error!.message : undefined}>
+        {freshnessText(props, nowMs)}
+      </span>
+      <button class="btn" onClick={props.onRefresh} disabled={props.loading || !props.onRefresh} title="Načíst data znovu" data-loading={props.loading || undefined}>
+        <RefreshIcon />
+        Obnovit
+      </button>
+    </div>
+  );
+}
+
+/** Freshness of several cached sources, refreshing all of them (or calling onRefresh instead). */
+export function SourcesFreshness({ sources, onRefresh }: { sources: Cached<unknown>[]; onRefresh?: () => void }) {
+  return <Freshness {...combine(sources)} onRefresh={onRefresh ?? (() => sources.forEach((s) => s.refresh()))} />;
+}

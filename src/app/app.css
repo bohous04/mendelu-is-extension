@@ -102,8 +102,27 @@
 .nav-item[aria-current=page] svg { color: var(--accent); }
 .nav-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .nav-classic { margin-top: auto; font-size: 13px; }
-.main { padding: 24px 32px 40px; min-width: 0; }
+.main { padding: 24px 32px 40px; min-width: 0; max-width: 1384px; }
 .placeholder { color: var(--muted); }
+
+/* Page header shared by every view: one title scale, a subtitle line that keeps its height when
+   empty, the view's actions and the freshness control at the end, one gap to the content. */
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin: 0 0 16px; }
+.page-title { min-width: 0; }
+.page-head h1 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; }
+.page-head .page-sub { margin: 4px 0 0; min-height: 1.45em; color: var(--muted); font-size: 14px; }
+.page-middle { flex: 1 1 auto; min-width: 0; display: flex; justify-content: flex-end; }
+.page-actions { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.page-actions > .fresh { margin-left: auto; }
+
+/* Freshness: how old the data is, and the one refresh button. */
+.fresh { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fresh-text { color: var(--muted); font-size: 13px; }
+.fresh-error .fresh-text { color: var(--danger); }
+.root .fresh svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; opacity: 1; }
+.fresh .btn[data-loading] svg { animation: fresh-spin 0.9s linear infinite; }
+@keyframes fresh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fresh .btn[data-loading] svg { animation: none; } }
 
 /* Critical and warning notices from the IS home, above every view. */
 .notices { display: grid; gap: 8px; margin: 0 0 20px; }
@@ -130,6 +149,10 @@
   .nav-item { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; font-size: 11px; text-align: center; }
   .nav-classic { margin-top: 0; }
   .main { padding: 16px 16px 96px; }
+  .page-head { flex-direction: column; align-items: stretch; gap: 10px; }
+  .page-head h1 { font-size: 22px; }
+  .page-actions { margin-left: 0; justify-content: flex-start; }
+  .page-middle { order: 1; display: block; }
 }
 
 /* Buttons shared by views */
@@ -145,3 +168,7 @@
 .btn-ghost { border-color: transparent; background: transparent; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+.btn-sm { height: 28px; padding: 0 10px; border-radius: 7px; }
+/* A link styled as a button keeps the button's colour against the `a { color: inherit }` resets. */
+.root a.btn { color: var(--text); text-decoration: none; }
+.root a.btn-primary { color: var(--on-accent); }

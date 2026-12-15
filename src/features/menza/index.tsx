@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { ViewProps } from '../registry';
+import { SourcesFreshness } from '../../app/Freshness';
+import { PageHeader } from '../../app/PageHeader';
 import type { Cached } from '../../lib/cache';
 import { useWallClock, wallDate } from '../../lib/time';
 import css from './menza.css';
@@ -43,16 +45,16 @@ export function MenzaView({ param, navigate }: ViewProps) {
   return (
     <section class="mz">
       <style>{css}</style>
-      <header class="mz-head">
-        <div>
-          <h1>Menza</h1>
-          <p class="mz-sub">
+      <PageHeader
+        title="Menza"
+        sub={
+          <>
             {dayName(today)} {longDate(today)}
-            {weekday(today) >= 6 && ' · o víkendu univerzitní menzy nevaří'}
-          </p>
-        </div>
-        <Freshness sources={[skm, sklub]} />
-      </header>
+            {weekday(today) >= 6 && ' · o víkendu univerzitní menzy nevaří'} · ceny pro studenty
+          </>
+        }
+        freshness={<SourcesFreshness sources={[skm, sklub]} />}
+      />
 
       <nav class="mz-places" aria-label="Výdejny">
         <button class="mz-place-tab" aria-current={!outlet ? 'page' : undefined} onClick={() => open()}>
@@ -71,29 +73,6 @@ export function MenzaView({ param, navigate }: ViewProps) {
         <Overview today={today} now={now} skm={skm} sklub={sklub} avoided={avoided} onOpen={open} />
       )}
     </section>
-  );
-}
-
-function Freshness({ sources }: { sources: Cached<unknown>[] }) {
-  const loading = sources.some((s) => s.loading);
-  const fetched = sources.map((s) => s.fetchedAt).filter((t): t is number => t !== undefined);
-  const failedWithData = sources.some((s) => s.error && s.data !== undefined);
-  return (
-    <div class="mz-fresh">
-      <span>Ceny pro studenty</span>
-      <span aria-live="polite">
-        {loading
-          ? 'Načítám jídelníčky…'
-          : failedWithData
-            ? `Obnovení selhalo, data z ${clockTime(Math.min(...fetched))}`
-            : fetched.length
-              ? `Aktualizováno ${clockTime(Math.min(...fetched))}`
-              : ''}
-      </span>
-      <button class="mz-link" disabled={loading} onClick={() => sources.forEach((s) => s.refresh())}>
-        Obnovit
-      </button>
-    </div>
   );
 }
 
@@ -331,7 +310,7 @@ function LoadError({ menu, what }: { menu: Cached<unknown>; what: string }) {
       <p>
         {what} se nepodařilo načíst ({menu.error?.message}).
       </p>
-      <button class="mz-link" onClick={menu.refresh}>
+      <button class="btn" onClick={menu.refresh}>
         Zkusit znovu
       </button>
     </Notice>

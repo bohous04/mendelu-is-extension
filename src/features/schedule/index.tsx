@@ -1,6 +1,8 @@
 // Home view (#rozvrh): the student's real week from IS (dated occurrences) with registered exam terms.
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ViewProps } from '../registry';
+import { SourcesFreshness } from '../../app/Freshness';
+import { PageHeader } from '../../app/PageHeader';
 import { personalKey, useCached } from '../../lib/cache';
 import { SessionExpiredError } from '../../lib/is';
 import { useStudentUid } from '../../lib/student';
@@ -13,7 +15,7 @@ import { WeekGrid } from './WeekGrid';
 import { Agenda } from './Agenda';
 import { Detail } from './Detail';
 import { NextUp } from './NextUp';
-import { ChevronLeft, ChevronRight, RefreshIcon } from './icons';
+import { ChevronLeft, ChevronRight } from './icons';
 import { isPast } from './labels';
 import css from './schedule.css';
 
@@ -135,15 +137,16 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
 
   return (
     <>
-      <header class="sch-head">
-        <div class="sch-title">
-          <h1>{weekRangeLabel(monday, addDays(monday, days.length > 5 ? 6 : 4))}</h1>
-          <p class="sch-week">
+      <PageHeader
+        title={weekRangeLabel(monday, addDays(monday, days.length > 5 ? 6 : 4))}
+        sub={
+          <span class="sch-week">
             {context?.studyId && context.periodId && <TeachingWeek uid={uid} studyId={context.studyId} periodId={context.periodId} monday={monday} />}
             <span>{isoWeek(monday) % 2 ? 'lichý' : 'sudý'} týden</span>
-          </p>
-        </div>
-        <div class="sch-tools">
+          </span>
+        }
+        middle={monday === thisMonday && all && <NextUp events={events} now={now} onOpen={(e) => setSelected(eventKey(e))} />}
+        actions={
           <div class="sch-nav" role="group" aria-label="Týden">
             <button class="btn btn-icon" onClick={() => goWeek(addDays(monday, -7))} aria-label="Předchozí týden" title="Předchozí týden (←)">
               <ChevronLeft />
@@ -155,17 +158,9 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
               <ChevronRight />
             </button>
           </div>
-          <Freshness
-            fetchedAt={lessons.fetchedAt}
-            loading={lessons.loading || terms.loading}
-            onRefresh={() => {
-              lessons.refresh();
-              terms.refresh();
-            }}
-          />
-        </div>
-        {monday === thisMonday && all && <NextUp events={events} now={now} onOpen={(e) => setSelected(eventKey(e))} />}
-      </header>
+        }
+        freshness={<SourcesFreshness sources={[lessons, terms]} />}
+      />
 
       <Notices lessonsError={all ? lessons.error : undefined} examsError={terms.error} />
 
@@ -219,17 +214,6 @@ function TeachingWeek({ uid, studyId, periodId, monday }: { uid: string; studyId
   if (!weeks.data) return null;
   const w = weeks.data.find((t) => monday >= t.from && monday <= t.to);
   return <span>{w ? `${w.week}. výukový týden` : 'Mimo výukové týdny'}</span>;
-}
-
-function Freshness({ fetchedAt, loading, onRefresh }: { fetchedAt: number | undefined; loading: boolean; onRefresh: () => void }) {
-  const ago = fetchedAt ? Math.max(0, Math.round((Date.now() - fetchedAt) / MIN)) : undefined;
-  const label = loading ? 'Aktualizuji…' : ago === undefined ? '' : ago < 1 ? 'Aktuální' : ago < 60 ? `Před ${ago} min` : `Před ${Math.round(ago / 60)} h`;
-  return (
-    <button class="btn btn-ghost sch-fresh" onClick={onRefresh} disabled={loading} title="Načíst znovu z IS" data-loading={loading || undefined}>
-      <RefreshIcon />
-      <span>{label}</span>
-    </button>
-  );
 }
 
 function Notices({ lessonsError, examsError }: { lessonsError?: Error; examsError?: Error }) {
