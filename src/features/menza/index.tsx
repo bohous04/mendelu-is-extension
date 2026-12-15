@@ -5,8 +5,9 @@ import type { Cached } from '../../lib/cache';
 import css from './menza.css';
 import { useSklubMenu, useSkmMenu } from './data';
 import { addDays, dayName, dayOn, dayShort, isoDate, longDate, mondayOf, rangeLabel, shortDate, weekday } from './dates';
-import { OUTLETS, SKLUB_MENU_URL, clock, openState, outletById, type Outlet } from './outlets';
-import type { DayMenu, Dish, Pizza, Prices, SklubMenu, SkmMenu } from './types';
+import { OUTLETS, SKLUB_INSTAGRAM_URL, SKLUB_MENU_URL, clock, openState, outletById, type Outlet } from './outlets';
+import type { DayMenu, Dish, Pizza, Prices, SklubMenu, SkmMenu, SkmOutletId } from './types';
+import { extrasOver, packColumns, withoutSide } from './layout';
 import { ALLERGEN_SHORT, useAvoided, type Avoided } from './allergens';
 
 const money = (n: number) =>
@@ -68,7 +69,7 @@ export function MenzaView({ param, navigate }: ViewProps) {
       </nav>
 
       {outlet ? (
-        <OutletWeek outlet={outlet} today={today} now={now} skm={skm} sklub={sklub} avoided={avoided} />
+        <OutletWeek outlet={outlet} today={today} now={now} skm={skm} sklub={sklub} avoided={avoided} onOpen={open} />
       ) : (
         <Overview today={today} now={now} skm={skm} sklub={sklub} avoided={avoided} onOpen={open} />
       )}
@@ -101,8 +102,19 @@ function Freshness({ sources }: { sources: Cached<unknown>[] }) {
 
 type DataProps = { today: string; now: Date; skm: Cached<SkmMenu>; sklub: Cached<SklubMenu | null>; avoided: Avoided };
 
+/** "1 jídlo", "3 jídla", "6 jídel" */
+const plural = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
+
+// Rough pixel heights, only to balance the overview columns; the cards size themselves.
+const CARD_HEAD = 96;
+const dishesHeight = (dishes: Dish[]) =>
+  groupByCategory(dishes).length * 30 + dishes.reduce((h, d) => h + (d.name.length > 36 ? 58 : 36), 0);
+
+type OverviewCard = { id: string; height: number; node: (order: number) => ComponentChildren };
+
 function Overview({ today, now, skm, sklub, avoided, onOpen }: DataProps & { onOpen: (id: string) => void }) {
   const [day, setDay] = useState(() => defaultDay(today));
+  const [allergensOpen, setAllergensOpen] = useState(false);
   const days = useMemo(() => {
     const monday = mondayOf(defaultDay(today));
     const set = new Set([0, 1, 2, 3, 4].map((i) => addDays(monday, i)));
@@ -110,37 +122,147 @@ function Overview({ today, now, skm, sklub, avoided, onOpen }: DataProps & { onO
     return [...set].sort();
   }, [today, skm.data]);
 
+  const dishesOf = (id: SkmOutletId) => skm.data?.outlets[id]?.find((d) => d.date === day)?.dishes;
+  const jak = dishesOf('jak');
+  const ka = dishesOf('ka');
+  const x = dishesOf('x');
+  const kaExtras = jak && ka ? extrasOver(jak, ka) : undefined;
+  const xWithoutSide = x && jak ? withoutSide(x, jak) : [];
+
+  const card = (o: Outlet, height: number, body: ComponentChildren): OverviewCard => ({
+    id: o.id,
+    height: CARD_HEAD + height,
+    node: (order) => (
+      <OutletCard key={o.id} outlet={o} day={day} today={today} now={now} order={order} onOpen={() => onOpen(o.id)}>
+        {body}
+      </OutletCard>
+    ),
+  });
+  const skmCard = (o: Outlet, dishes: Dish[] | undefined, body?: ComponentChildren, height?: number) =>
+    card(o, height ?? (dishes?.length ? dishesHeight(dishes) : 110), body ?? <SkmDay menu={skm} outlet={o} day={day} today={today} avoided={avoided} />);
+
+  const sklubDishes = sklub.data && sklubCoverage(sklub.data, day) === 'covered' ? sklub.data.days.find((d) => d.date === day)?.dishes : undefined;
+  const pizzaCount = skm.data?.pizza?.length ?? 0;
+  const cards: OverviewCard[] = [
+    skmCard(
+      outletById('x')!,
+      x,
+      x?.length ? (
+        <>
+          <DishList dishes={x} avoided={avoided} />
+          {xWithoutSide.length > 0 && (
+            <p class="mz-card-note">
+              Přílohy tu dělají na místě a jídelníček SKM je neuvádí. Proto je třeba {lowerFirst(xWithoutSide[0].name)} levnější než
+              v JAK, kde je v ceně i příloha.
+            </p>
+          )}
+        </>
+      ) : undefined,
+      x?.length ? dishesHeight(x) + (xWithoutSide.length ? 60 : 0) : undefined,
+    ),
+    skmCard(outletById('jak')!, jak),
+    kaExtras && ka
+      ? skmCard(outletById('ka')!, ka, <SameAsJak key={day} all={ka} extras={kaExtras} isToday={day === today} avoided={avoided} />, 90 + dishesHeight(kaExtras))
+      : skmCard(outletById('ka')!, ka),
+    card(
+      outletById('sklub')!,
+      sklubDishes?.length ? dishesHeight(sklubDishes) + 30 : 130,
+      <SklubDay menu={sklub} day={day} today={today} avoided={avoided} onOpen={() => onOpen('sklub')} />,
+    ),
+    card(outletById('pizza')!, pizzaCount ? 90 + Math.ceil(pizzaCount / 2) * 30 : 110, <PizzaSummary menu={skm} avoided={avoided} onOpen={() => onOpen('pizza')} />),
+  ];
+  const columns = packColumns(
+    cards.map((c) => c.height),
+    3,
+  );
+
   return (
     <>
-      <div class="mz-days" role="group" aria-label="Den">
-        {days.map((d) => (
-          <button key={d} class="mz-day" aria-pressed={d === day} data-past={d < today ? '' : undefined} onClick={() => setDay(d)}>
-            <span class="mz-day-name">{d === today ? 'Dnes' : dayShort(d)}</span>
-            <span class="mz-day-date">{shortDate(d)}</span>
-          </button>
-        ))}
+      <div class="mz-toolbar">
+        <div class="mz-days" role="group" aria-label="Den">
+          {days.map((d) => (
+            <button key={d} class="mz-day" aria-pressed={d === day} data-past={d < today ? '' : undefined} onClick={() => setDay(d)}>
+              <span class="mz-day-name">{d === today ? 'Dnes' : dayShort(d)}</span>
+              <span class="mz-day-date">{shortDate(d)}</span>
+            </button>
+          ))}
+        </div>
+        <AllergenToggle avoided={avoided} open={allergensOpen} onToggle={() => setAllergensOpen(!allergensOpen)} />
       </div>
+      {allergensOpen && <AllergenPanel avoided={avoided} names={skm.data?.allergenNames} />}
       {day !== today && (
         <p class="mz-day-note">
           {dayName(day)} {longDate(day)}
           {day < today ? ' — tento den už proběhl.' : ''}
         </p>
       )}
-      <div class="mz-grid">
-        {OUTLETS.map((o) => (
-          <OutletCard key={o.id} outlet={o} day={day} today={today} now={now} onOpen={() => onOpen(o.id)}>
-            {o.id === 'sklub' ? (
-              <SklubDay menu={sklub} day={day} today={today} avoided={avoided} onOpen={() => onOpen('sklub')} />
-            ) : o.id === 'pizza' ? (
-              <PizzaBody menu={skm} avoided={avoided} />
-            ) : (
-              <SkmDay menu={skm} outlet={o} day={day} today={today} avoided={avoided} />
-            )}
-          </OutletCard>
+      <div class="mz-cols">
+        {columns.map((col, i) => (
+          <div class="mz-col" key={i}>
+            {col.map((index) => cards[index].node(index))}
+          </div>
         ))}
-        <AllergenCard avoided={avoided} names={skm.data?.allergenNames} />
       </div>
+      <p class="mz-foot">Názvy jídel, ceny a alergeny přebíráme beze změny z webů skm.mendelu.cz a sklubpixie.cz.</p>
     </>
+  );
+}
+
+const lowerFirst = (s: string) => s.charAt(0).toLocaleLowerCase('cs') + s.slice(1);
+
+/** Výdejna Akademie on a day it serves JAK's menu: say so and list only what it adds. */
+function SameAsJak({ all, extras, isToday, avoided }: { all: Dish[]; extras: Dish[]; isToday: boolean; avoided: Avoided }) {
+  const [full, setFull] = useState(false);
+  if (full)
+    return (
+      <>
+        <DishList dishes={all} avoided={avoided} />
+        <button class="mz-link mz-card-more" onClick={() => setFull(false)}>
+          Zkrátit na rozdíly proti JAK
+        </button>
+      </>
+    );
+  return (
+    <div class="mz-same">
+      <p>
+        <strong>{isToday ? 'Dnes stejná nabídka' : 'Stejná nabídka'} jako v Menze JAK</strong>, obědy sem vozí odtamtud.
+      </p>
+      {extras.length > 0 && (
+        <section class="mz-cat">
+          <h3>Navíc tady</h3>
+          <ul>
+            {extras.map((d) => (
+              <DishRow key={d.name} dish={d} avoided={avoided} />
+            ))}
+          </ul>
+        </section>
+      )}
+      <button class="mz-link" onClick={() => setFull(true)}>
+        Ukázat celý jídelníček ({plural(all.length, 'jídlo', 'jídla', 'jídel')})
+      </button>
+    </div>
+  );
+}
+
+function AllergenToggle({ avoided, open, onToggle }: { avoided: Avoided; open: boolean; onToggle: () => void }) {
+  const names = [...avoided.list].sort((a, b) => a - b).map((n) => ALLERGEN_SHORT[n]?.toLocaleLowerCase('cs') ?? String(n));
+  return (
+    <button class="mz-alg-toggle" aria-expanded={open} onClick={onToggle}>
+      <span class="mz-alg-toggle-label">Alergeny</span>
+      <span class="mz-alg-toggle-state" data-active={names.length ? '' : undefined}>
+        {names.length ? `Hlídám: ${names.join(', ')}` : 'Nic nehlídám'}
+      </span>
+      <Chevron />
+    </button>
+  );
+}
+
+function AllergenPanel({ avoided, names }: { avoided: Avoided; names?: Record<number, string> }) {
+  return (
+    <div class="mz-alg-panel">
+      <p class="mz-place">Označ, čemu se vyhýbáš. Jídla, která to obsahují, ztlumíme a napíšeme proč.</p>
+      <AllergenList avoided={avoided} names={names} />
+    </div>
   );
 }
 
@@ -149,11 +271,12 @@ function hoursOn(outlet: Outlet, day: string): string {
   return slot ? `Otevřeno ${clock(slot[0])}–${clock(slot[1])}` : 'Zavřeno';
 }
 
-function OutletCard(props: { outlet: Outlet; day: string; today: string; now: Date; onOpen: () => void; children: ComponentChildren }) {
+function OutletCard(props: { outlet: Outlet; day: string; today: string; now: Date; order: number; onOpen: () => void; children: ComponentChildren }) {
   const { outlet, day, today, now } = props;
   const status = openState(outlet.hours, now);
+  // order keeps the outlets in their natural sequence when narrow screens drop the columns.
   return (
-    <article class="mz-card" data-outlet={outlet.id}>
+    <article class="mz-card" data-outlet={outlet.id} style={{ order: props.order }}>
       <header class="mz-card-head">
         <h2>
           <button class="mz-title-link" onClick={props.onOpen} title={`${outlet.name}: celý týden, otevírací doba a adresa`}>
@@ -264,7 +387,7 @@ function SklubDay(props: { menu: Cached<SklubMenu | null>; day: string; today: s
         </p>
         <p>{publishedWeek(m, props.today)}</p>
         <button class="mz-link" onClick={props.onOpen}>
-          Ukázat menu {rangeLabel(m.from, m.to)}
+          Otevřít S-klub
         </button>
       </Notice>
     );
@@ -371,6 +494,42 @@ function PizzaBody({ menu, avoided }: { menu: Cached<SkmMenu>; avoided: Avoided 
   );
 }
 
+const priceRange = (values: number[]) => {
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  return lo === hi ? money(lo) : `${money(lo).replace(' Kč', '')}–${money(hi)}`;
+};
+
+/** The pizzeria's standing offer, condensed for the overview; the Pizzerie tab has the full table. */
+function PizzaSummary({ menu, avoided, onOpen }: { menu: Cached<SkmMenu>; avoided: Avoided; onOpen: () => void }) {
+  if (!menu.data) return menu.loading ? <Skeleton /> : <LoadError menu={menu} what="Nabídku pizzerie" />;
+  const pizzas = menu.data.pizza;
+  if (!pizzas) return <Notice>Na webu SKM jsme nabídku pizzerie nenašli.</Notice>;
+  if (!pizzas.length) return <Notice>Pizzerie teď nemá zveřejněnou nabídku.</Notice>;
+  const regular = pizzas.map((p) => p.prices?.student).filter((n): n is number => n !== undefined);
+  const glutenFree = pizzas.map((p) => p.glutenFree?.student).filter((n): n is number => n !== undefined);
+  return (
+    <div class="mz-dishes">
+      <p class="mz-menu-price">
+        {plural(pizzas.length, 'druh', 'druhy', 'druhů')}
+        {regular.length > 0 && ` za ${priceRange(regular)}`}
+        {glutenFree.length > 0 && `, bez lepku za ${priceRange(glutenFree)}`}
+      </p>
+      <ul class="mz-pizza-grid">
+        {pizzas.map((p) => (
+          <li key={p.name} data-avoid={p.allergens.some((n) => avoided.has(n)) ? '' : undefined}>
+            <span class="mz-dish-name">{p.name}</span>
+            {p.prices?.student !== undefined && <span class="mz-price">{money(p.prices.student)}</span>}
+          </li>
+        ))}
+      </ul>
+      <button class="mz-link" onClick={onOpen}>
+        Alergeny a ceny bez lepku
+      </button>
+    </div>
+  );
+}
+
 function PizzaRow({ pizza, avoided, showGlutenFree }: { pizza: Pizza; avoided: Avoided; showGlutenFree: boolean }) {
   const hit = pizza.allergens.some((n) => avoided.has(n));
   return (
@@ -398,6 +557,13 @@ function AllergenCard({ avoided, names }: { avoided: Avoided; names?: Record<num
         <h2>Alergeny</h2>
         <p class="mz-place">Označ, čemu se vyhýbáš, a jídla s tím ztlumíme.</p>
       </header>
+      <AllergenList avoided={avoided} names={names} />
+    </article>
+  );
+}
+
+function AllergenList({ avoided, names }: { avoided: Avoided; names?: Record<number, string> }) {
+  return (
       <ul class="mz-legend-list">
         {Object.entries(ALLERGEN_SHORT).map(([k, label]) => {
           const n = Number(k);
@@ -411,11 +577,10 @@ function AllergenCard({ avoided, names }: { avoided: Avoided; names?: Record<num
           );
         })}
       </ul>
-    </article>
   );
 }
 
-function OutletWeek({ outlet, today, now, skm, sklub, avoided }: DataProps & { outlet: Outlet }) {
+function OutletWeek({ outlet, today, now, skm, sklub, avoided, onOpen }: DataProps & { outlet: Outlet; onOpen: (id: string) => void }) {
   const status = openState(outlet.hours, now);
   return (
     <>
@@ -428,6 +593,7 @@ function OutletWeek({ outlet, today, now, skm, sklub, avoided }: DataProps & { o
           <p class="mz-place">
             {outlet.place} · {outlet.address}
           </p>
+          {outlet.note && <p class="mz-place">{outlet.note}</p>}
         </div>
         <dl class="mz-facts">
           <div>
@@ -457,7 +623,12 @@ function OutletWeek({ outlet, today, now, skm, sklub, avoided }: DataProps & { o
         </dl>
       </div>
       {outlet.id === 'sklub' ? (
-        <SklubWeek menu={sklub} today={today} avoided={avoided} />
+        <>
+          <SklubWeek menu={sklub} today={today} avoided={avoided} />
+          {sklub.data !== undefined && !(sklub.data && sklubCoverage(sklub.data, defaultDay(today)) === 'covered') && (
+            <SameBuilding skm={skm} today={today} now={now} avoided={avoided} onOpen={() => onOpen('ka')} />
+          )}
+        </>
       ) : outlet.id === 'pizza' ? (
         <div class="mz-grid mz-grid-wide">
           <article class="mz-card">
@@ -511,25 +682,65 @@ function SkmWeek({ menu, outlet, today, avoided }: { menu: Cached<SkmMenu>; outl
   return <WeekGrid days={days} today={today} avoided={avoided} />;
 }
 
+/**
+ * While S-klub has no current menu, the outlet in the same building Z (Výdejna Akademie) usually does,
+ * so the S-klub page points to it instead of ending at a warning.
+ */
+function SameBuilding({ skm, today, now, avoided, onOpen }: { skm: Cached<SkmMenu>; today: string; now: Date; avoided: Avoided; onOpen: () => void }) {
+  const day = defaultDay(today);
+  const dishes = skm.data?.outlets.ka?.find((d) => d.date === day)?.dishes;
+  if (!dishes?.length) return null;
+  const ka = outletById('ka')!;
+  return (
+    <section class="mz-nearby">
+      <h2 class="mz-section-title">
+        {day === today ? 'Dnes' : `${dayName(day)} ${shortDate(day)}`} vaří ve stejné budově Z
+      </h2>
+      <div class="mz-nearby-grid">
+        <OutletCard outlet={ka} day={day} today={today} now={now} order={0} onOpen={onOpen}>
+          <DishList dishes={dishes} avoided={avoided} />
+        </OutletCard>
+      </div>
+    </section>
+  );
+}
+
 function SklubWeek({ menu, today, avoided }: { menu: Cached<SklubMenu | null>; today: string; avoided: Avoided }) {
+  const [showOld, setShowOld] = useState(false);
   if (menu.data === undefined) return menu.loading ? <Skeleton /> : <LoadError menu={menu} what="Menu S-klubu" />;
   if (menu.data === null) return <Notice>Na webu S-klubu teď žádné denní menu nenacházíme.</Notice>;
   const m = menu.data;
-  const stale = m.to < today;
+  if (m.to >= today)
+    return (
+      <>
+        <p class="mz-week-label">Menu na {rangeLabel(m.from, m.to)}</p>
+        <WeekGrid days={m.days} today={today} avoided={avoided} />
+      </>
+    );
+  const range = rangeLabel(m.from, m.to);
   return (
     <>
-      {stale ? (
-        <div class="mz-banner" data-tone="warn" role="status">
+      <div class="mz-banner" data-tone="warn" role="status">
+        <div class="mz-banner-text">
           <p class="mz-notice-title">Menu na tento týden S-klub ještě nezveřejnil.</p>
           <p>
-            {publishedWeek(m, today)} Ukazujeme ho níže jen pro představu, na tento týden neplatí.{' '}
+            {publishedWeek(m, today)} Na tento týden neplatí. Jakmile S-klub zveřejní nové, uvidíš ho tady.
+          </p>
+          <p class="mz-banner-links">
             <SourceLink href={SKLUB_MENU_URL} label="Zkontrolovat na sklubpixie.cz" />
+            <SourceLink href={SKLUB_INSTAGRAM_URL} label="Instagram @sklub_pixie" />
           </p>
         </div>
-      ) : (
-        <p class="mz-week-label">Menu na {rangeLabel(m.from, m.to)}</p>
+        <button class="mz-button" aria-expanded={showOld} onClick={() => setShowOld(!showOld)}>
+          {showOld ? 'Skrýt staré menu' : `Ukázat staré menu (${range})`}
+        </button>
+      </div>
+      {showOld && (
+        <>
+          <p class="mz-week-label">Staré menu {range}, na tento týden neplatí</p>
+          <WeekGrid days={m.days} today={today} avoided={avoided} muted />
+        </>
       )}
-      <WeekGrid days={m.days} today={today} avoided={avoided} muted={stale} />
     </>
   );
 }

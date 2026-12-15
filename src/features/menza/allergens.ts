@@ -18,7 +18,7 @@ export const ALLERGEN_SHORT: Record<number, string> = {
   14: 'Měkkýši',
 };
 
-export type Avoided = { has: (n: number) => boolean; toggle: (n: number) => void };
+export type Avoided = { list: number[]; has: (n: number) => boolean; toggle: (n: number) => void };
 
 const KEY = 'isplus:menza:avoid';
 
@@ -35,6 +35,7 @@ function load(): number[] {
 export function useAvoided(): Avoided {
   const [list, setList] = useState<number[]>(load);
   return {
+    list,
     has: (n) => list.includes(n),
     toggle: (n) => {
       const next = list.includes(n) ? list.filter((x) => x !== n) : [...list, n];

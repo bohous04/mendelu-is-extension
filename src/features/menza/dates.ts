@@ -60,10 +60,11 @@ export function shortDate(iso: string): string {
   return `${d.getDate()}. ${d.getMonth() + 1}.`;
 }
 
-/** "7.–11. 12." or "29. 12.–2. 1.", with non-breaking spaces so it never wraps mid-range. */
+/** "7.–11. 12." or "29. 12.–2. 1.", glued with non-breaking characters so it never wraps mid-range. */
 export function rangeLabel(from: string, to: string): string {
   const a = fromIso(from);
   const b = fromIso(to);
   const label = a.getMonth() === b.getMonth() ? `${a.getDate()}.–${b.getDate()}. ${b.getMonth() + 1}.` : `${shortDate(from)}–${shortDate(to)}`;
-  return label.replace(/ /g, '\u00a0');
+  // Word joiners around the dash keep "7.–11." together too.
+  return label.replace(/ /g, '\u00a0').replace('–', '\u2060–\u2060');
 }

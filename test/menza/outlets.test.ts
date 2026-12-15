@@ -27,7 +27,7 @@ describe('dates', () => {
     expect(mondayOf('2026-03-02')).toBe('2026-03-02');
   });
   it('labels ranges', () => {
-    expect(rangeLabel('2026-12-07', '2026-12-11')).toBe('7.–11.\u00a012.');
-    expect(rangeLabel('2026-12-29', '2027-01-02')).toBe('29.\u00a012.–2.\u00a01.');
+    expect(rangeLabel('2026-12-07', '2026-12-11')).toBe('7.\u2060–\u206011.\u00a012.');
+    expect(rangeLabel('2026-12-29', '2027-01-02')).toBe('29.\u00a012.\u2060–\u20602.\u00a01.');
   });
 });

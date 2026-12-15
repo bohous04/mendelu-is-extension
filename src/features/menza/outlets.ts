@@ -1,6 +1,7 @@
 // Static facts about each outlet. The SKM opening hours come from the outlet pages under
 // skm.mendelu.cz/stravovani/28560-stravovaci-zarizeni (checked 2026-12-15); S-klub's from the contact
-// block on sklubpixie.cz. They change rarely, so they are hard-coded instead of fetched on every load.
+// block on sklubpixie.cz ("FRRMS MENDELU, tř. Gen. Píky 2005/7"). SKM places FRRMS and kolej Akademie
+// in the same building Z at that address, so S-klub and Výdejna Akademie share it. They change rarely, so they are hard-coded instead of fetched on every load.
 import { addDays, dayOn, isoDate, weekday } from './dates';
 
 export type OutletId = 'x' | 'jak' | 'ka' | 'sklub' | 'pizza';
@@ -18,6 +19,8 @@ export type Outlet = {
   hours: Hours;
   hoursLabel: string;
   source: string;
+  /** Where the food comes from, when it matters for reading the menu (from the SKM outlet pages). */
+  note?: string;
 };
 
 const h = (from: string, to: string): [number, number] => {
@@ -27,6 +30,8 @@ const h = (from: string, to: string): [number, number] => {
 
 export const SKM_MENU_URL = 'https://skm.mendelu.cz/stravovani/28603-jidelni-listek';
 export const SKLUB_MENU_URL = 'https://sklubpixie.cz/page-4';
+// Listed in the contact block on sklubpixie.cz.
+export const SKLUB_INSTAGRAM_URL = 'https://www.instagram.com/sklub_pixie/';
 
 export const OUTLETS: Outlet[] = [
   {
@@ -37,6 +42,7 @@ export const OUTLETS: Outlet[] = [
     hours: [h('11:00', '15:00'), h('11:00', '15:00'), h('11:00', '15:00'), h('11:00', '15:00'), h('11:00', '13:30')],
     hoursLabel: 'Po–Čt 11:00–15:00, Pá 11:00–13:30',
     source: SKM_MENU_URL,
+    note: 'Obědy vozí z Menzy JAK, přílohy, minutky a saláty dělají přímo tady.',
   },
   {
     id: 'jak',
@@ -56,12 +62,13 @@ export const OUTLETS: Outlet[] = [
     hours: [h('11:30', '14:00'), h('11:30', '14:00'), h('11:30', '14:00'), h('11:30', '14:00'), h('11:30', '13:30')],
     hoursLabel: 'Po–Čt 11:30–14:00, Pá 11:30–13:30',
     source: SKM_MENU_URL,
+    note: 'Obědy vozí z Menzy JAK.',
   },
   {
     id: 'sklub',
     name: 'S-klub',
     place: 'Budova Z, FRRMS',
-    address: 'tř. Generála Píky 7, Brno',
+    address: 'tř. Generála Píky 2005/7, Brno',
     hours: [h('8:00', '18:00'), h('8:00', '18:00'), h('8:00', '18:00'), h('8:00', '18:00'), h('8:00', '18:00')],
     hoursLabel: 'Po–Pá 8:00–18:00',
     source: SKLUB_MENU_URL,
