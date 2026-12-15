@@ -35,18 +35,22 @@
     --isp-icon-default: #2a3128;
     --isp-soon: #a14f00;
     --isp-soon-bg: #fdecd5;
+    --isp-danger: #b3261e;
+    --isp-warn: #8a4b00;
     --isp-shadow: 0 1px 2px rgb(20 28 18 / 0.05), 0 1px 1px rgb(20 28 18 / 0.03);
     --isp-shadow-lg: 0 12px 32px -8px rgb(20 28 18 / 0.22), 0 2px 6px rgb(20 28 18 / 0.08);
     --isp-radius: 12px;
     --isp-radius-sm: 8px;
 
-    /* timetable cells */
-    --isp-tt-link: #1d4fa8;
-    --isp-tt-lec-bg: #e5f2d8;
-    --isp-tt-lec-line: #8fbf63;
-    --isp-tt-lec-text: #1d3a0c;
-    --isp-tt-ex-bg: #e0eefa;
-    --isp-tt-ex-line: #79a9d6;
+    /* Timetable cells keep IS's convention (lectures green, exercises cyan-blue) but tell the two
+       apart by hue, lightness and a solid edge in the type colour, not by two similar pastels. */
+    --isp-tt-lec-bg: #d3ecbb;
+    --isp-tt-lec-line: #9ccb73;
+    --isp-tt-lec-edge: #3f8a12;
+    --isp-tt-lec-text: #1a360a;
+    --isp-tt-ex-bg: #e3f1fb;
+    --isp-tt-ex-line: #9fc6e8;
+    --isp-tt-ex-edge: #1d6fb8;
     --isp-tt-ex-text: #0f2c47;
     --isp-tt-other-bg: #f1eefa;
     --isp-tt-other-line: #a99bd6;
@@ -84,15 +88,18 @@
       --isp-icon-default: #d2d8cd;
       --isp-soon: #f2b66b;
       --isp-soon-bg: #3a2a14;
+      --isp-danger: #ff9488;
+      --isp-warn: #f2b66b;
       --isp-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
       --isp-shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);
 
-      --isp-tt-link: #9cc0ff;
-      --isp-tt-lec-bg: #1f3216;
-      --isp-tt-lec-line: #4f7a33;
+      --isp-tt-lec-bg: #22391a;
+      --isp-tt-lec-line: #3f6a2a;
+      --isp-tt-lec-edge: #86cc52;
       --isp-tt-lec-text: #d8ecc8;
-      --isp-tt-ex-bg: #152a3b;
-      --isp-tt-ex-line: #3c6a92;
+      --isp-tt-ex-bg: #14283a;
+      --isp-tt-ex-line: #2f587c;
+      --isp-tt-ex-edge: #5aa8ec;
       --isp-tt-ex-text: #cfe3f5;
       --isp-tt-other-bg: #262140;
       --isp-tt-other-line: #5d5296;
@@ -570,11 +577,18 @@
   :root .isp-win > .isp-win-off {
     grid-area: 2 / 1 / 3 / 3;
   }
+  :root .isp-win {
+    font-size: 0.8125rem;
+    line-height: 1.35;
+  }
   :root .isp-win > span::before {
     content: attr(data-l) "\a0";
+    color: var(--isp-text-2);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  :root .isp-win > .isp-due-past::before {
     color: var(--isp-muted);
-    font-size: 0.6875rem;
-    font-weight: 400;
   }
   :root .isp-win > .isp-win-to,
   :root .isp-win > .isp-win-off {
@@ -605,7 +619,7 @@
   :root td.odsazena .uf-icon {
     vertical-align: middle;
   }
-  :root table:has(> thead > tr.zahlavi, > tbody > tr.zahlavi) td.odsazena .uf-icon.sm {
+  :root table:has(> thead > tr.zahlavi, > tbody > tr.zahlavi):has(> tbody > tr:nth-child(4)) td.odsazena .uf-icon.sm {
     --_multiplier: 0.625;
   }
   /* Subject codes (EBC-ALG) must not break at the hyphen; restyle.ts marks those cells. */
@@ -641,6 +655,15 @@
   :root table.velky_ramecek {
     border-color: var(--isp-border);
     border-radius: var(--isp-radius-sm);
+  }
+  /* Attendance sheet (list.pl): one narrow column per teaching week. IS separates them with white
+     gutters; without column lines a tick cannot be matched to its week number by eye. */
+  :root table:has(> tbody > tr > td[id][title][style*="padding: 0.5em"]) > tbody > tr > td:not(:first-child),
+  :root table:has(> tbody > tr > td[id][title][style*="padding: 0.5em"]) > tbody > tr:not(:first-child):not(:has(> td > a[href*="syllabus.pl"])) > td:first-child {
+    border-left: 1px solid var(--isp-border);
+  }
+  :root table:has(> tbody > tr > td[id][title][style*="padding: 0.5em"]) > tbody > tr.zahlavi + tr.zahlavi > td {
+    border-bottom: 1px solid var(--isp-border-strong);
   }
   /* jstm sortable/filterable tables */
   :root .jstm-sort-header {
@@ -821,13 +844,13 @@
     background-color: var(--isp-tt-lec-bg);
     border-color: var(--isp-tt-lec-line);
     color: var(--isp-tt-lec-text);
-    box-shadow: inset 3px 0 0 var(--isp-tt-lec-line);
+    box-shadow: inset 5px 0 0 var(--isp-tt-lec-edge);
   }
   :root td.rozvrh-cvic {
     background-color: var(--isp-tt-ex-bg);
     border-color: var(--isp-tt-ex-line);
     color: var(--isp-tt-ex-text);
-    box-shadow: inset 3px 0 0 var(--isp-tt-ex-line);
+    box-shadow: inset 5px 0 0 var(--isp-tt-ex-edge);
   }
   /* not chosen by the student (subject/room timetables): a lighter, dashed version */
   :root td.rozvrh-pred:not(.pred-vyb),
@@ -857,18 +880,15 @@
     border-color: var(--isp-tt-grey-line);
     color: var(--isp-text);
   }
-  /* Every link in a cell (room, subject, teacher) is a link in IS, so all keep the link colour and
-     an underline; the subject name is the main one and is bold. IS colours them with an inline
-     "color: blue", hence !important. */
+  /* Room, subject and teacher are all links in IS, so all keep the one link colour used across the
+     restyle (no underline until hover, as in IS); the subject is the main one and is bold. IS paints
+     them blue from univergo with a longer selector, hence !important. */
   :root td[class*="rozvrh-"] a {
-    color: var(--isp-tt-link) !important;
-    text-decoration: underline;
-    text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
-    text-decoration-thickness: 1px;
-    text-underline-offset: 2px;
+    color: var(--isp-accent) !important;
+    text-decoration: none;
   }
   :root td[class*="rozvrh-"] a:hover {
-    text-decoration-color: currentColor;
+    text-decoration: underline;
   }
   :root td[class*="rozvrh-"] a[href*="syllabus.pl"] {
     font-weight: 650;
@@ -935,17 +955,60 @@
   :root .tree .node-icon {
     opacity: 0.55;
   }
+  /* Three levels that must not blur into one green: folder names are links (bold when a subfolder
+     holds new documents), document counts are quiet grey figures, and the number of new documents
+     is the one thing that stands out, as a filled badge. */
   :root .tree .node-label {
     color: var(--isp-muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
   }
   :root .tree .node-label a {
     color: var(--isp-accent);
   }
+  :root .tree .node-label a > b {
+    font-weight: 650;
+  }
+  :root .tree .node-label > b {
+    display: inline-block;
+    min-width: 1.15em;
+    padding: 0 0.35em;
+    margin-inline: 0.1em;
+    border-radius: 999px;
+    background: var(--isp-accent-fill);
+    color: var(--isp-on-accent);
+    font-size: 0.75rem;
+    font-weight: 650;
+    line-height: 1.45;
+    text-align: center;
+  }
+  /* the read-permission eye after every folder is a status mark, not a call to action */
+  :root .tree .node-label > .uf-icon[data-sysid="tree-cteni"] > svg {
+    --uc-fill-inner: var(--isp-muted) !important;
+  }
+
+  /* ---------- mail folder (posta/slozka.pl) ---------- */
+  /* IS lays the folder tree and the message area out as two shrink-to-fit cells, so an empty folder
+     leaves the alert floating mid-page and half the screen blank. Fill the width instead. */
+  :root form[name="post_slozka"] > table {
+    width: 100%;
+  }
+  :root form[name="post_slozka"] > table > tbody > tr > td:first-child {
+    width: 15rem;
+    padding-right: 1.25rem !important;
+    border-right: 1px solid var(--isp-border);
+  }
+  :root form[name="post_slozka"] > table > tbody > tr > td:last-child {
+    padding-left: 1.25rem !important;
+  }
+  :root form[name="post_slozka"] > table > tbody > tr > td:last-child > table {
+    width: 100%;
+  }
 
   /* ---------- IS home (/auth/?klasicky=1): alerts, noticeboard, app tiles ---------- */
-  /* Alerts are one-line banners (icon + text, own height) instead of cards stretched to the
-     noticeboard's height. With a noticeboard present, alerts stack on the left and the board sits on
-     the right, so the app grid starts within the first screen. */
+  /* Alerts are one-line banners (icon + text, own height) side by side in one row; the noticeboard
+     takes the full width below them and lays its items out in two columns. Nothing is stretched to
+     match a neighbour, so there is no empty block and the app grid starts on the first screen. */
   :root .zasadky-container {
     gap: 0.5rem 0.75rem;
     margin-bottom: 1rem;
@@ -954,21 +1017,8 @@
   :root .zasadky-container > .zasadka {
     flex: 1 1 18rem;
   }
-  :root .zasadky-container:has(> .zasadka.vyveska):has(> .zasadka:not(.vyveska)) {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: start;
-    row-gap: 0;
-  }
-  :root .zasadky-container:has(> .zasadka.vyveska) > .zasadka:not(.vyveska) {
-    grid-column: 1;
-    margin-bottom: 0.5rem;
-  }
-  /* Spanning many implicit rows spreads the board's extra height thinly instead of opening gaps
-     between the banners. */
-  :root .zasadky-container:has(> .zasadka.vyveska) > .zasadka.vyveska {
-    grid-column: 2;
-    grid-row: 1 / span 20;
+  :root .zasadky-container > .zasadka.vyveska {
+    flex-basis: 100%;
   }
   :root .zasadky-container > .zasadka > p:empty {
     margin: 0;
@@ -1013,9 +1063,13 @@
   }
   :root .zasadky-container .zasadka.vyveska ul {
     margin-top: 0.35rem;
+    columns: 2 22rem;
+    column-gap: 2rem;
   }
   :root .zasadky-container .zasadka.vyveska ul > li {
     line-height: 1.35;
+    break-inside: avoid;
+    margin-bottom: 0.2rem;
   }
   /* restyle.ts removes IS's literal "::" bullets; noticeboard items get a quiet dot instead */
   :root .zasadky-container .zasadka.vyveska ul > li.isp-bullet::before {
@@ -1036,6 +1090,14 @@
   :root .zasadky-container .zasadka .zasadky-warning {
     border-color: color-mix(in oklab, #d99a2b 50%, var(--isp-border));
     background-color: color-mix(in oklab, #d99a2b 8%, var(--isp-surface));
+  }
+  /* An alert's title (a link to its detail) takes the alert's colour, not the green link colour,
+     which would clash with the red/amber box. */
+  :root .zasadky-container .zasadka .zasadky-crit a {
+    color: var(--isp-danger);
+  }
+  :root .zasadky-container .zasadka .zasadky-warning a {
+    color: var(--isp-warn);
   }
   :root .zasadky-container .zasadka .zasadky-info {
     border-color: color-mix(in oklab, #c9a227 40%, var(--isp-border));
