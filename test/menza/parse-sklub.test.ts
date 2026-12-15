@@ -32,9 +32,14 @@ describe('parseSklub', () => {
     expect(menu.menuPrice).toBe(189);
   });
 
-  it('returns null when the page has no menu', () => {
+  it('returns null only when the page has no menu block', () => {
     expect(parseSklub('<html><script>{"A":["Nápojový lístek"]}</script></html>', now)).toBeNull();
-    expect(parseSklub('<html>["Menu 2.3.-6.3.2026", unterminated</html>', now)).toBeNull();
+  });
+
+  it('throws when a menu block is there but cannot be read, instead of reporting "no menu"', () => {
+    expect(() => parseSklub('<html>["Menu 2.3.-6.3.2026", unterminated</html>', now)).toThrow(/S-klub/);
+    expect(() => parseSklub('<html>["Menu 2.3.-6.3.2026", "Pondělí: x", ]</html>', now)).toThrow(/nečitelný formát/);
+    expect(() => parseSklub('<html>["Menu 14.–18.12.2026", "Pondělí: Polévka"]</html>', now)).toThrow(/nečitelný týden/);
   });
 });
 

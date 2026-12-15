@@ -11,8 +11,8 @@ import type { DayMenu, Dish, SklubMenu } from './types';
 
 const DAYS = ['pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota', 'neděle'];
 
-/** The JSON array starting at `start` (a '['), scanned with string escapes respected. */
-function jsonArrayAt(text: string, start: number): unknown[] | undefined {
+/** The JSON array starting at `start` (a '['), scanned with string escapes respected. Throws when it is not one. */
+function jsonArrayAt(text: string, start: number): unknown[] {
   let depth = 0;
   let inString = false;
   let escaped = false;
@@ -25,23 +25,24 @@ function jsonArrayAt(text: string, start: number): unknown[] | undefined {
     } else if (c === '"') inString = true;
     else if (c === '[') depth++;
     else if (c === ']' && --depth === 0) {
+      let v: unknown;
       try {
-        const v: unknown = JSON.parse(text.slice(start, i + 1));
-        return Array.isArray(v) ? v : undefined;
-      } catch {
-        return undefined; // not valid JSON: treated as "no menu found", which the UI reports as such
+        v = JSON.parse(text.slice(start, i + 1));
+      } catch (e) {
+        throw new Error(`S-klub: menu na webu má nečitelný formát (${(e as Error).message})`);
       }
+      if (!Array.isArray(v)) throw new Error('S-klub: menu na webu má nečitelný formát');
+      return v;
     }
   }
-  return undefined;
+  throw new Error('S-klub: menu na webu má nečitelný formát (neukončený seznam)');
 }
 
+/** The menu's text lines; undefined when the page has no "Menu <date>" block at all. */
 export function extractMenuLines(html: string): string[] | undefined {
   const at = html.search(/\[\s*"\s*Menu\s+\d/);
   if (at < 0) return undefined;
-  const arr = jsonArrayAt(html, at);
-  if (!arr) return undefined;
-  return arr
+  return jsonArrayAt(html, at)
     .flatMap((s) => String(s).split(/\\n|\n/))
     .map((s) => s.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
@@ -78,12 +79,15 @@ export function extractMenuPrice(html: string): number | undefined {
   return found.size === 1 ? [...found][0] : undefined;
 }
 
-/** null when the page carries no recognisable menu. */
+/**
+ * null when the page carries no menu block (nothing published). A menu block we cannot read throws,
+ * so a changed page shows up as an error and not as "no menu".
+ */
 export function parseSklub(html: string, now: Date): SklubMenu | null {
   const lines = extractMenuLines(html);
-  if (!lines?.length) return null;
-  const range = parseWeekRange(lines[0], now);
-  if (!range) return null;
+  if (!lines) return null;
+  const range = lines.length ? parseWeekRange(lines[0], now) : undefined;
+  if (!range) throw new Error(`S-klub: nečitelný týden menu „${lines[0] ?? ''}“`);
   const monday = mondayOf(range.from);
   const days: DayMenu[] = [];
   let current: DayMenu | undefined;
