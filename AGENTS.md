@@ -1,0 +1,36 @@
+# IS Mendelu+ (mendelu-is-extension)
+
+Own MV3 browser extension (Vivaldi/Chrome) for https://is.mendelu.cz, replacing the discontinued reIS
+extension. Scope: schedule/calendar, exams, subjects and grades, S-klub canteen menu, modern look of
+the whole IS. The quality bar is reIS 5.9.0, unpacked at `~/reIS-5.9.0` (minified, no source maps;
+used only as a behavioural reference — we write our own code, never copy theirs).
+
+## Layout
+
+- `src/content/app.tsx`: content script on the IS home (`/auth/`), replaces it with our dashboard in a
+  shadow root. `/auth/?klasicky=1` shows the original IS home for the tab session, `?plus` switches back.
+- `src/content/restyle.css` + `restyle.ts`: global restyle injected on every IS page at `document_start`.
+- `src/app/`: dashboard shell (nav, tabs, shared CSS tokens in `app.css`).
+- `src/features/<name>/`: one folder per feature (`schedule`, `exams`, `subjects`, `menza`), registered in
+  `src/features/registry.ts`. A feature owns everything in its folder.
+- `src/lib/is.ts`: same-origin fetch of IS pages (the browser sends the session cookie itself) with
+  session-expiry detection.
+- `src/background.ts`: service worker, proxies cross-origin text fetches for an origin allowlist (menza).
+- `.research/`: reverse-engineering and IS mapping notes (`raw/` is gitignored — it holds personal data).
+
+## Commands
+
+- `npm run build` (→ `dist/`), `node scripts/build.mjs --outdir <dir>` for a separate output,
+  `npm run typecheck`, `npm test`.
+- Screenshot on live IS: `node scripts/shot.mjs --ext <dir|none> --url <url> --out <png> [--wait ms]
+  [--steps '[{"click":"text"},{"wait":1000},{"key":"Escape"}]'] [--ready <css>] [--width --height] [--full]
+  [--scheme dark|light]`. Runs an isolated headless Chromium; prints JSON with `ms_to_ready` and console errors.
+
+## Rules
+
+- IS session cookie: `~/mendelu-cookies.txt`, used only by `shot.mjs` / `curl -b`. Never print, log or commit it.
+- Read-only against IS: GET only, never submit forms (exam registration, enrolment, settings, messages).
+- Tests use synthetic HTML fixtures in `test/fixtures/` that mirror IS structure with fake data; never commit
+  real personal data scraped from IS.
+- Perf: IS `/auth/` has ~1.2 s TTFB. The dashboard should render at `document_start` without waiting for
+  DOMContentLoaded, and show cached data instantly while refreshing in the background.

@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "IS Mendelu+",
+  "short_name": "IS+",
+  "version": "0.1.0",
+  "description": "Rychlejší a přehlednější IS Mendelu: rozvrh, zkoušky, předměty, menza a moderní vzhled celého IS.",
+  "minimum_chrome_version": "120",
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["storage"],
+  "host_permissions": ["https://is.mendelu.cz/*", "https://sklubpixie.cz/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://is.mendelu.cz/*"],
+      "css": ["restyle.css"],
+      "js": ["restyle.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://is.mendelu.cz/auth/", "https://is.mendelu.cz/auth/?*", "https://is.mendelu.cz/auth/index.pl*"],
+      "js": ["app.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

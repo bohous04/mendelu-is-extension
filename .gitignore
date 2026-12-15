@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.builds/
+.shots/
+.research/raw/
+*.cookies.txt
+mendelu-cookies.txt

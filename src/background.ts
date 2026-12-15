@@ -1,0 +1,26 @@
+// Cross-origin fetches (outside is.mendelu.cz) go through the service worker,
+// which has host_permissions; content scripts would be blocked by CORS.
+
+const ALLOWED_ORIGINS = new Set(['https://sklubpixie.cz']);
+
+type FetchTextRequest = { type: 'fetchText'; url: string };
+type FetchTextResponse = { ok: true; text: string } | { ok: false; error: string };
+
+chrome.runtime.onMessage.addListener((msg: FetchTextRequest, _sender, sendResponse: (r: FetchTextResponse) => void) => {
+  if (msg?.type !== 'fetchText') return false;
+  let url: URL;
+  try {
+    url = new URL(msg.url);
+  } catch {
+    sendResponse({ ok: false, error: 'invalid url' });
+    return false;
+  }
+  if (!ALLOWED_ORIGINS.has(url.origin)) {
+    sendResponse({ ok: false, error: `origin not allowed: ${url.origin}` });
+    return false;
+  }
+  fetch(url.href)
+    .then(async (r) => (r.ok ? sendResponse({ ok: true, text: await r.text() }) : sendResponse({ ok: false, error: `HTTP ${r.status}` })))
+    .catch((e) => sendResponse({ ok: false, error: String(e) }));
+  return true; // async response
+});
