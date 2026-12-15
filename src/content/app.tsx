@@ -28,6 +28,8 @@ if (!classic && isHome) {
 
   const host = document.createElement('div');
   host.id = 'isplus-root';
+  // Inline, so page-wide IS (or restyle) rules on div/html cannot reach the host box.
+  host.setAttribute('style', 'all:initial!important;display:block!important;min-height:100vh!important');
   document.documentElement.append(host);
   const shadow = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
