@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Data } from './index';
-import { assessmentFacts, attendance, daysUntil, isoDeadline, subjectStatus, syllabusHref, type Subject } from './data';
-import { resultState, type Obligation, type Submission } from './parse';
+import { assessmentFacts, attendance, creditSummary, daysUntil, grantedBeforeEindex, isoDeadline, subjectStatus, syllabusHref, type Subject } from './data';
+import type { Obligation, Submission } from './parse';
 import {
   ago,
   AttendanceDots,
@@ -10,7 +10,6 @@ import {
   ErrorNote,
   IconBook,
   IconChart,
-  IconChevron,
   IconExternal,
   IconFolder,
   IconInbox,
@@ -57,17 +56,17 @@ export function SubjectList({ data, open }: { data: Data; open: (id: string) => 
       </header>
       {data.coreState.error && <ErrorNote error={data.coreState.error} onRetry={data.coreState.refresh} />}
       <Credits data={data} />
-      <section class="sj-card" style="padding: 14px 8px 6px" aria-label="Zapsané předměty">
+      <section class="sj-card sj-tcard" aria-label="Zapsané předměty">
         <table class="sj-table">
           <thead>
             <tr>
               <th>Předmět</th>
-              <th>Kredity</th>
+              <th>Kr.</th>
               <th>Ukončení</th>
               <th class="sj-hide-md">Průběžné hodnocení</th>
               <th class="sj-hide-sm">Docházka na cvičení</th>
               <th>Co teď</th>
-              <th class="sj-hide-sm" aria-label="Odkazy" />
+              <th class="sj-hide-sm">V IS</th>
             </tr>
           </thead>
           <tbody>
@@ -136,87 +135,85 @@ function Freshness({ data, busy }: { data: Data; busy: boolean }) {
 
 function Credits({ data }: { data: Data }) {
   const { core } = data;
-  const enrolled = core.stats.enrolled;
-  const obtained = core.stats.obtained;
-  const perSubject = core.subjects.map((s) => ({ s, credits: creditsOf(data, s), state: resultState(s) }));
-  const known = perSubject.every((p) => p.credits !== null);
-  const pendingBy = (kind: Subject['completion']) =>
-    perSubject.filter((p) => p.s.completion === kind && p.state !== 'passed').reduce((a, p) => a + (p.credits ?? 0), 0);
-  const kinds = (['zk', 'zap', 'kz', 'zak', 'other'] as const).map((k) => ({ k, credits: pendingBy(k) })).filter((x) => x.credits > 0);
-  const remaining = enrolled !== null && obtained !== null ? enrolled - obtained : null;
+  const items = core.subjects.map((s) => ({ subject: s, credits: creditsOf(data, s), granted: grantedBeforeEindex(s, assessmentOf(data, s)) }));
+  const known = items.every((i) => i.credits !== null);
+  const sum = creditSummary(items, core.stats);
+  const { enrolled, obtained, granted, remaining } = sum;
+  const pct = (n: number) => (enrolled ? `${Math.min(100, (n / enrolled) * 100)}%` : '0%');
   const required = core.info.requiredCredits;
   const totalObtained = core.info.obtainedTotal;
   return (
     <section class="sj-card sj-credits" aria-label="Kredity">
-      <div>
-        <div class="sj-label">Kredity za tento semestr</div>
+      <div class="sj-cr-sem">
         <div class="sj-big">
-          <strong>{obtained ?? '–'}</strong>
-          <span>z {enrolled ?? '–'} kr. získáno</span>
+          <span class="sj-label">Kredity za semestr</span>
+          <strong>
+            {obtained ?? '–'}
+            <span> / {enrolled ?? '–'}</span>
+          </strong>
+          <span>získáno</span>
         </div>
-        {known ? (
-          <div class="sj-bar" role="img" aria-label={`Získáno ${obtained} z ${enrolled} kreditů`}>
-            {perSubject
-              .filter((p) => p.credits! > 0)
-              .map((p) => (
-                <span class="sj-seg" style={`--w:${p.credits}`} title={`${p.s.name}: ${p.credits} kr. · ${p.state === 'passed' ? 'splněno' : 'zatím nesplněno'}`}>
-                  <i data-state={p.state} />
-                  <small>{p.credits! >= 2 ? p.s.code.replace(/^.*-/, '') : ''}</small>
-                </span>
-              ))}
+        <div class="sj-cr-detail">
+          <div class="sj-meter" role="img" aria-label={`Získáno ${obtained ?? 0} z ${enrolled ?? '?'} kreditů${granted ? `, ${granted} uznané a čekají na zápis` : ''}`}>
+            <i data-k="obtained" style={`width:${pct(obtained ?? 0)}`} />
+            <i data-k="granted" style={`width:${pct(granted)}`} />
           </div>
-        ) : (
-          <div class="sj-bar">
-            <span class="sj-seg" style="--w:1">
-              <i />
-            </span>
+          <div class="sj-legend">
+            {remaining === 0 && !granted ? (
+              <div>Všechny zapsané kredity máš získané.</div>
+            ) : (
+              <>
+                {granted > 0 && (
+                  <div title={sum.grantedSubjects.join(', ')}>
+                    <i class="sj-key" data-k="granted" />
+                    <b>{granted} kr. máš jisté:</b>{' '}
+                    {sum.grantedSubjects.length === 1 ? `zápočet z předmětu ${sum.grantedSubjects[0]} je uznaný` : 'zápočty jsou uznané'}, jen ještě
+                    {sum.grantedSubjects.length === 1 ? ' není' : ' nejsou'} v e-indexu
+                  </div>
+                )}
+                <div>
+                  <i class="sj-key" />
+                  <b>Zbývá {remaining ?? '–'} kr.</b>
+                  {known
+                    ? sum.byKind.length > 0 &&
+                      ': ' +
+                        sum.byKind
+                          .map((k) => `${k.credits} kr. za ${k.subjects > 1 ? `${k.subjects} ` : ''}${plural(k.subjects, ...KIND_WORDS[k.kind])}`)
+                          .join(', ')
+                    : data.syllabi.error && <span class="sj-inline-err"> Kredity jednotlivých předmětů se nepodařilo načíst.</span>}
+                </div>
+              </>
+            )}
           </div>
-        )}
-        <div class="sj-legend">
-          {remaining === 0 ? (
-            <span>Všechny zapsané kredity máš získané.</span>
-          ) : known ? (
-            <>
-              <span>Zbývá {remaining ?? '–'} kr.:</span>
-              {kinds.map((x) => (
-                <span>
-                  <b>{x.credits} kr.</b> {LEFT_BY[x.k]}
-                </span>
-              ))}
-            </>
-          ) : data.syllabi.error ? (
-            <span class="sj-inline-err">Kredity jednotlivých předmětů se nepodařilo načíst.</span>
-          ) : (
-            <span>Zbývá {remaining ?? '–'} kr.</span>
-          )}
         </div>
       </div>
-      <div>
-        <div class="sj-label">Celé studium</div>
+      <div class="sj-cr-all">
         <div class="sj-big">
-          <strong>{totalObtained ?? '–'}</strong>
-          <span>z {required ?? '–'} kr.</span>
+          <span class="sj-label">Celé studium</span>
+          <strong>
+            {totalObtained ?? '–'}
+            <span> / {required ?? '–'}</span>
+          </strong>
         </div>
         {required && totalObtained !== null ? (
-          <div class="sj-total-bar">
-            <i style={`width:${Math.min(100, (totalObtained / required) * 100)}%`} />
+          <div class="sj-meter sj-meter-thin">
+            <i data-k="obtained" style={`width:${Math.min(100, (totalObtained / required) * 100)}%`} />
           </div>
         ) : null}
         <div class="sj-small sj-muted">
-          {totalObtained === 0 ? 'Zatím žádné získané kredity. ' : ''}
-          {core.stats.average ? `Průměr za semestr ${core.stats.average.toLocaleString('cs-CZ')}` : 'Průměr se počítá po první známce.'}
+          {core.stats.average ? `Průměr za semestr ${core.stats.average.toLocaleString('cs-CZ')}` : 'Průměr se spočítá po první známce.'}
         </div>
       </div>
     </section>
   );
 }
 
-const LEFT_BY: Record<Subject['completion'], string> = {
-  zk: 'za zkoušky',
-  zap: 'za zápočty',
-  kz: 'za klasifikované zápočty',
-  zak: 'za zakončení kurzu',
-  other: 'za jiné ukončení',
+const KIND_WORDS: Record<Subject['completion'], [string, string, string]> = {
+  zk: ['zkoušku', 'zkoušky', 'zkoušek'],
+  zap: ['zápočet', 'zápočty', 'zápočtů'],
+  kz: ['klasifikovaný zápočet', 'klasifikované zápočty', 'klasifikovaných zápočtů'],
+  zak: ['zakončení kurzu', 'zakončení kurzu', 'zakončení kurzu'],
+  other: ['jiné ukončení', 'jiná ukončení', 'jiných ukončení'],
 };
 
 function Row({ data, s, open }: { data: Data; s: Subject; open: (id: string) => void }) {
@@ -232,7 +229,7 @@ function Row({ data, s, open }: { data: Data; s: Subject; open: (id: string) => 
       }}
     >
       <td>
-        <a class="sj-name" href={`#predmety:${s.id}`}>
+        <a class="sj-name" href={`#predmety:${s.id}`} title={s.name}>
           {s.name}
         </a>
         <span class="sj-code">{s.code}</span>
@@ -268,18 +265,19 @@ function Row({ data, s, open }: { data: Data; s: Subject; open: (id: string) => 
         <StatusPill status={status} now={data.now} termsLoading={!data.terms.data && data.terms.loading} />
       </td>
       <td class="sj-hide-sm">
-        <div class="sj-icons">
-          {s.folderHref && (
-            <a class="sj-icon" href={s.folderHref} target="_blank" title="Soubory předmětu v IS" aria-label={`Soubory: ${s.name}`}>
-              <IconFolder />
+        <div class="sj-rlinks">
+          {s.folderHref ? (
+            <a href={s.folderHref} target="_blank" title={`Složka s dokumenty předmětu ${s.name} v IS`}>
+              <IconFolder /> Soubory
             </a>
+          ) : (
+            <span class="sj-muted" title="Předmět nemá v IS složku s dokumenty">
+              <IconFolder /> –
+            </span>
           )}
-          <a class="sj-icon" href={syllabusHref(s.id)} target="_blank" title="Sylabus" aria-label={`Sylabus: ${s.name}`}>
-            <IconBook />
+          <a href={syllabusHref(s.id)} target="_blank" title={`Sylabus předmětu ${s.name} v katalogu IS`}>
+            <IconBook /> Sylabus
           </a>
-          <span class="sj-icon sj-chev" aria-hidden="true">
-            <IconChevron />
-          </span>
         </div>
       </td>
     </tr>
@@ -295,13 +293,17 @@ function AssessmentCell({ data, s }: { data: Data; s: Subject }) {
   if (!facts.length) return <span class="sj-muted sj-small">Zatím nic zapsáno</span>;
   return (
     <div>
-      {facts.slice(0, 2).map((f) => (
+      {facts.slice(0, 2).map((f, i) => (
         <div class="sj-fact">
           <span title={f.label}>{f.label}</span>
           <b>{f.value}</b>
+          {i === 1 && facts.length > 2 && (
+            <span class="sj-muted" title={facts.slice(2).map((x) => `${x.label}: ${x.value}`).join('\n')}>
+              +{facts.length - 2}
+            </span>
+          )}
         </div>
       ))}
-      {facts.length > 2 && <div class="sj-small sj-muted">a další {facts.length - 2}</div>}
     </div>
   );
 }
@@ -380,7 +382,7 @@ export function ListSkeleton() {
           <p class="sj-sub">Načítám zapsané předměty z IS…</p>
         </div>
       </header>
-      <section class="sj-card" style="margin-bottom:20px;height:132px">
+      <section class="sj-card" style="margin-bottom:16px;height:140px">
         <span class="sj-skel" style="width:30%;height:28px;margin-bottom:16px" />
         <span class="sj-skel" style="height:14px" />
       </section>

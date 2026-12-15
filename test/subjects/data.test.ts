@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { assessmentFacts, attendance, daysUntil, fmtTermDate, isoDeadline, joinSubjects, prettyEvent, subjectStatus, type Subject } from '../../src/features/subjects/data';
+import {
+  assessmentFacts,
+  attendance,
+  creditSummary,
+  daysUntil,
+  fmtTermDate,
+  isoDeadline,
+  joinSubjects,
+  prettyEvent,
+  subjectStatus,
+  subjectTerms,
+  termKind,
+  urgency,
+  type Subject,
+} from '../../src/features/subjects/data';
 import type { EindexRow, NotebookSubject, Term } from '../../src/features/subjects/parse';
 
 const row = (over: Partial<EindexRow> = {}): EindexRow => ({
@@ -71,6 +85,72 @@ describe('subjectStatus', () => {
   it('waits when nothing is listed (or terms are not loaded yet)', () => {
     expect(subjectStatus(subject(), [], NOW)).toEqual({ kind: 'waiting' });
     expect(subjectStatus(subject(), undefined, NOW)).toEqual({ kind: 'waiting' });
+  });
+});
+
+describe('subjectTerms', () => {
+  it('hides other dates of a test the student already has a term for, but keeps them as alternatives', () => {
+    const mine = term({ list: 'registered', kind: 'průběžný test 1', start: '2030-12-22T18:00' });
+    const sameTest = [16, 17, 18].map((d) => term({ kind: 'průběžný test 1', start: `2030-12-${d}T09:00` }));
+    const exam = term({ kind: 'zkouška(písemná)', start: '2031-01-07T09:00' });
+    const out = subjectTerms('1', [exam, mine, ...sameTest, term({ list: 'closed' }), term({ start: '2030-12-01T09:00' })], NOW);
+    expect(out.registered).toEqual([mine]);
+    expect(out.open).toEqual([exam]);
+    expect(out.alternatives.map((t) => t.start)).toEqual(['2030-12-16T09:00', '2030-12-17T09:00', '2030-12-18T09:00']);
+    expect(out.closed).toHaveLength(1);
+  });
+  it('treats exam forms as one kind', () => {
+    expect(termKind('zkouška(e-test)')).toBe('zkouška');
+    expect(termKind('Zkouška (písemná)')).toBe('zkouška');
+    expect(termKind('zápočet - průběžný')).toBe('zápočet - průběžný');
+    const out = subjectTerms('1', [term({ list: 'registered', kind: 'zkouška' }), term({ kind: 'zkouška(e-test)', start: '2030-12-21T09:00' })], NOW);
+    expect(out.open).toEqual([]);
+    expect(out.alternatives).toHaveLength(1);
+  });
+});
+
+describe('urgency', () => {
+  it.each([
+    [0, 'now'],
+    [2, 'now'],
+    [3, 'soon'],
+    [7, 'soon'],
+    [8, 'later'],
+    [23, 'later'],
+  ] as const)('%i days → %s', (d, u) => expect(urgency(d)).toBe(u));
+});
+
+describe('creditSummary', () => {
+  const stats = { enrolled: 14, obtained: 0, average: null };
+  it('does not count a granted credit as still to earn', () => {
+    const out = creditSummary(
+      [
+        { subject: subject({ id: '1', name: 'A' }), credits: 6, granted: false },
+        { subject: subject({ id: '2', name: 'B' }), credits: 5, granted: false },
+        { subject: subject({ id: '3', name: 'K', completion: 'zap' }), credits: 2, granted: true },
+        { subject: subject({ id: '4', name: 'S', completion: 'zak' }), credits: 1, granted: false },
+        { subject: subject({ id: '5', name: 'Sport', completion: 'zak' }), credits: 0, granted: false },
+      ],
+      stats,
+    );
+    expect(out).toMatchObject({ granted: 2, grantedSubjects: ['K'], remaining: 12 });
+    expect(out.byKind).toEqual([
+      { kind: 'zk', credits: 11, subjects: 2 },
+      { kind: 'zak', credits: 1, subjects: 1 },
+    ]);
+  });
+  it('leaves passed subjects out (their credits are in "obtained")', () => {
+    const out = creditSummary(
+      [
+        { subject: subject({ id: '1', result: 'výborně (A)', grade: 'A' }), credits: 6, granted: false },
+        { subject: subject({ id: '2' }), credits: 8, granted: false },
+      ],
+      { enrolled: 14, obtained: 6, average: 1 },
+    );
+    expect(out).toMatchObject({ granted: 0, remaining: 8, byKind: [{ kind: 'zk', credits: 8, subjects: 1 }] });
+  });
+  it('remaining is unknown without e-index totals', () => {
+    expect(creditSummary([], { enrolled: null, obtained: 0, average: null }).remaining).toBeNull();
   });
 });
 

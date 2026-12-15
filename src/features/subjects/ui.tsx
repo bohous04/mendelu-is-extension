@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { SessionExpiredError } from '../../lib/is';
 import type { Completion, Obligation } from './parse';
-import { daysUntil, fmtTermDate, type AttendanceSummary, type Status } from './data';
+import { daysUntil, fmtTermDate, urgency, type AttendanceSummary, type Status } from './data';
 
 const svg = (d: ComponentChildren) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -75,17 +75,19 @@ export function StatusPill({ status, now, termsLoading }: { status: Status; now:
           <b>{status.result}</b>
         </span>
       );
-    case 'registered':
+    case 'registered': {
+      const d = daysUntil(status.term.start, now);
       return (
-        <span class="sj-status" data-tone="info">
+        <span class="sj-status" data-tone="info" data-urgency={urgency(d)}>
           <b>
-            {status.retry ? 'Opravný termín' : 'Máš termín'} {inDays(daysUntil(status.term.start, now))}
+            {status.retry ? 'Opravný termín' : 'Máš termín'} {inDays(d)}
           </b>
           <span title={status.more ? `a ${status.more} ${plural(status.more, 'další', 'další', 'dalších')}` : undefined}>
             {fmtTermDate(status.term.start)} · {status.term.kind.replace(/\s*\(.*\)$/, '').replace(' - ', ' – ')}
           </span>
         </span>
       );
+    }
     case 'open':
       return (
         <span class="sj-status" data-tone="warn">

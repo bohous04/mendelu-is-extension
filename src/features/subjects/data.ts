@@ -143,6 +143,11 @@ export function creditGranted(a: Assessment | undefined): boolean {
   return !!a?.sheets?.some((s) => s.kind === 'result' && /zápočet/i.test(s.name) && /^započteno/i.test(s.result));
 }
 
+/** A credit-only subject is effectively done once the sheet says so, even before the e-index entry. */
+export function grantedBeforeEindex(subject: Subject, a: Assessment | undefined): boolean {
+  return subject.completion === 'zap' && resultState(subject) === 'pending' && creditGranted(a);
+}
+
 /** The one thing the student should know about a subject right now. `now` is local "YYYY-MM-DDTHH:MM". */
 export function subjectStatus(subject: Subject, terms: Term[] | undefined, now: string, assessment?: Assessment): Status {
   const state = resultState(subject);
@@ -152,14 +157,85 @@ export function subjectStatus(subject: Subject, terms: Term[] | undefined, now: 
   if (registered.length) return { kind: 'registered', term: registered[0], more: registered.length - 1, retry: state === 'failed' };
   if (state === 'failed') return { kind: 'failed', result: subject.result, grade: subject.grade, attempt: subject.attempt, date: subject.resultDate };
   if (state === 'other') return { kind: 'result', result: subject.result };
-  // A credit-only subject is effectively done once the sheet says so, even before the e-index entry.
-  if (subject.completion === 'zap' && creditGranted(assessment)) return { kind: 'granted' };
+  if (grantedBeforeEindex(subject, assessment)) return { kind: 'granted' };
   const open = upcoming.filter((t) => t.list === 'open');
   if (open.length) return { kind: 'open', next: open[0], count: open.length };
   return { kind: 'waiting' };
 }
 
-export type AttendanceSummary = { attended: number; absent: number; excused: number; recorded: number; total: number; dots: { date: string; status: AttendanceStatus; event: string }[] };
+/** "zkouška(písemná)", "zkouška (e-test)" → "zkouška": the kind of a term without its form. */
+export const termKind = (kind: string) => kind.replace(/\s*\(.*\)\s*$/, '').trim().toLowerCase();
+
+export type SubjectTerms = {
+  registered: Term[];
+  /** Open terms of kinds the student is not registered for yet. */
+  open: Term[];
+  /** Open terms of a kind the student already has a term for (other dates of the same test). */
+  alternatives: Term[];
+  closed: Term[];
+};
+
+/** Upcoming terms of one subject, sorted, split by what the student can do with them. */
+export function subjectTerms(subjectId: string, terms: Term[], now: string): SubjectTerms {
+  const upcoming = terms.filter((t) => t.subjectId === subjectId && t.start >= now).sort((a, b) => a.start.localeCompare(b.start));
+  const registered = upcoming.filter((t) => t.list === 'registered');
+  const have = new Set(registered.map((t) => termKind(t.kind)));
+  const open = upcoming.filter((t) => t.list === 'open');
+  return {
+    registered,
+    open: open.filter((t) => !have.has(termKind(t.kind))),
+    alternatives: open.filter((t) => have.has(termKind(t.kind))),
+    closed: upcoming.filter((t) => t.list === 'closed'),
+  };
+}
+
+/** How loudly a date should be shown: today to 2 days → now, within a week → soon, else later. */
+export function urgency(days: number): 'now' | 'soon' | 'later' {
+  return days <= 2 ? 'now' : days <= 7 ? 'soon' : 'later';
+}
+
+export type CreditSummary = {
+  enrolled: number | null;
+  obtained: number | null;
+  /** Credits of credit-only subjects the teacher already marked "započteno", not yet in the e-index. */
+  granted: number;
+  grantedSubjects: string[];
+  /** Still to earn: enrolled − obtained − granted. */
+  remaining: number | null;
+  /** Remaining credits by completion type, with how many subjects carry them (0-credit subjects left out). */
+  byKind: { kind: Subject['completion']; credits: number; subjects: number }[];
+};
+
+/**
+ * Semester credits as the student experiences them mid-semester. `credits` is per subject from the
+ * syllabus (null while unknown); `granted` says whether the subject's credit is already given.
+ */
+export function creditSummary(
+  items: { subject: Subject; credits: number | null; granted: boolean }[],
+  stats: Core['stats'],
+): CreditSummary {
+  const open = items.filter((i) => resultState(i.subject) !== 'passed');
+  const grantedItems = open.filter((i) => i.granted);
+  const granted = grantedItems.reduce((a, i) => a + (i.credits ?? 0), 0);
+  const left = open.filter((i) => !i.granted && (i.credits ?? 0) > 0);
+  const byKind = (['zk', 'kz', 'zap', 'zak', 'other'] as const)
+    .map((kind) => {
+      const of = left.filter((i) => i.subject.completion === kind);
+      return { kind, credits: of.reduce((a, i) => a + i.credits!, 0), subjects: of.length };
+    })
+    .filter((k) => k.credits > 0);
+  const { enrolled, obtained } = stats;
+  return {
+    enrolled,
+    obtained,
+    granted,
+    grantedSubjects: grantedItems.map((i) => i.subject.name),
+    remaining: enrolled !== null && obtained !== null ? Math.max(0, enrolled - obtained - granted) : null,
+    byKind,
+  };
+}
+
+export type AttendanceSummary ={ attended: number; absent: number; excused: number; recorded: number; total: number; dots: { date: string; status: AttendanceStatus; event: string }[] };
 
 const ATTENDED: AttendanceStatus[] = ['present', 'late', 'early', 'elsewhere'];
 

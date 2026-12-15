@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useCached } from '../../lib/cache';
 import type { Data } from './index';
-import { attendance, daysUntil, fetchFolder, fmtNum, fmtTermDate, isoDeadline, MAX_AGE, prettyEvent, subjectStatus, syllabusHref, type Subject } from './data';
+import { attendance, daysUntil, fetchFolder, fmtNum, fmtTermDate, isoDeadline, MAX_AGE, prettyEvent, subjectStatus, subjectTerms, syllabusHref, type Subject } from './data';
 import { resultState, type FileEntry, type Sheet, type Syllabus, type Term, type TestResult } from './parse';
 import { assessmentOf, creditsOf } from './List';
 import {
@@ -87,7 +87,7 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
       <div class="sj-grid">
         <div class="sj-col">
           <ResultCard data={data} subject={subject} />
-          <AssessmentCard data={data} subject={subject} />
+          <TermsCard data={data} subject={subject} />
           <FilesCard subject={subject} />
         </div>
         <div class="sj-col">
@@ -129,18 +129,11 @@ const PENDING_TEXT: Record<Subject['completion'], string> = {
 
 function ResultCard({ data, subject }: { data: Data; subject: Subject }) {
   const state = resultState(subject);
-  const status = subjectStatus(subject, data.terms.data, data.now, assessmentOf(data, subject));
-  const terms = (data.terms.data ?? [])
-    .filter((t) => t.subjectId === subject.id && t.start >= data.now)
-    .sort((a, b) => a.start.localeCompare(b.start));
-  const registered = terms.filter((t) => t.list === 'registered');
-  const open = terms.filter((t) => t.list === 'open');
-  const closed = terms.filter((t) => t.list === 'closed');
-  const granted = status.kind === 'granted';
+  const granted = subjectStatus(subject, data.terms.data, data.now, assessmentOf(data, subject)).kind === 'granted';
   const tone = state === 'passed' || granted ? 'ok' : state === 'failed' ? 'bad' : undefined;
   return (
     <section class="sj-card">
-      <h2>Výsledek a termíny</h2>
+      <h2>Výsledek a průběžné hodnocení</h2>
       <div class="sj-hero">
         <div class="sj-grade" data-tone={tone}>
           {subject.grade ?? (state === 'passed' || granted ? <IconCheck /> : state === 'pending' ? <IconClock /> : '!')}
@@ -172,44 +165,70 @@ function ResultCard({ data, subject }: { data: Data; subject: Subject }) {
           )}
         </div>
       </div>
-      <div class="sj-terms">
-        {data.terms.error && !data.terms.data ? (
-          <p class="sj-inline-err">Termíny se nepodařilo načíst.</p>
-        ) : !data.terms.data ? (
-          <span class="sj-skel" style="width:50%" />
-        ) : !registered.length && (status.kind === 'passed' || !open.length) ? (
-          <p class="sj-muted">
-            {state === 'passed' ? 'Hotovo, žádné další termíny tě nečekají.' : 'K předmětu zatím nejsou vypsané žádné termíny.'}
-          </p>
-        ) : (
-          <>
-            {registered.length > 0 && <div class="sj-subh">Máš termín</div>}
-            {registered.map((t) => (
-              <TermRow t={t} now={data.now} />
-            ))}
-            {open.length > 0 && status.kind !== 'passed' && (
-              <div class="sj-subh">
-                Můžeš se přihlásit · {open.length} {plural(open.length, 'termín', 'termíny', 'termínů')}
-              </div>
-            )}
-            {status.kind !== 'passed' && open.slice(0, OPEN_SHOWN).map((t) => <TermRow t={t} now={data.now} />)}
-            {status.kind !== 'passed' && open.length > OPEN_SHOWN && (
-              <p class="sj-small sj-muted">a {open.length - OPEN_SHOWN} {plural(open.length - OPEN_SHOWN, 'další', 'další', 'dalších')} v přihlašování na zkoušky</p>
-            )}
-            {closed.length > 0 && (
-              <p class="sj-small sj-muted" style="margin-top:8px">
-                {closed.length === 1
-                  ? '1 další termín je vypsaný, ale teď se na něj přihlásit nejde.'
-                  : `${closed.length} ${plural(closed.length, '', 'další termíny jsou vypsané', 'dalších termínů je vypsaných')}, ale teď se na ně přihlásit nejde.`}
-              </p>
-            )}
-            <div class="sj-links" style="margin-top:14px">
-              <a class="sj-link" href="/auth/student/terminy_seznam.pl?lang=cz">
-                <IconExternal /> Přihlašování na zkoušky v IS
-              </a>
+      <Assessment data={data} subject={subject} />
+    </section>
+  );
+}
+
+function TermsCard({ data, subject }: { data: Data; subject: Subject }) {
+  const [showAlt, setShowAlt] = useState(false);
+  const [showAllOpen, setShowAllOpen] = useState(false);
+  const passed = resultState(subject) === 'passed';
+  const t = data.terms.data ? subjectTerms(subject.id, data.terms.data, data.now) : null;
+  const open = passed || !t ? [] : t.open;
+  const alternatives = passed || !t ? [] : t.alternatives;
+  const altKinds = [...new Set(alternatives.map((x) => x.kind.replace(/\s*\(.*\)$/, '').replace(' - ', ' – ')))];
+  return (
+    <section class="sj-card">
+      <h2>Termíny</h2>
+      {data.terms.error && !t ? (
+        <p class="sj-inline-err">Termíny se nepodařilo načíst.</p>
+      ) : !t ? (
+        <span class="sj-skel" style="width:50%" />
+      ) : !t.registered.length && !open.length && !alternatives.length ? (
+        <p class="sj-empty">{passed ? 'Hotovo, žádné další termíny tě nečekají.' : 'K předmětu zatím nejsou vypsané žádné termíny.'}</p>
+      ) : (
+        <>
+          {t.registered.length > 0 && <div class="sj-subh" style="margin-top:0">Máš termín</div>}
+          {t.registered.map((x) => (
+            <TermRow t={x} now={data.now} />
+          ))}
+          {alternatives.length > 0 && (
+            <p class="sj-small sj-muted sj-alt">
+              Termín už máš ({altKinds.join(', ')}).{' '}
+              {plural(alternatives.length, 'Je ještě 1 jiný volný termín', `Jsou ještě ${alternatives.length} jiné volné termíny`, `Je ještě ${alternatives.length} jiných volných termínů`)}.{' '}
+              <button class="sj-more" style="margin:0" onClick={() => setShowAlt(!showAlt)} aria-expanded={showAlt}>
+                {showAlt ? 'Skrýt' : 'Ukázat'}
+              </button>
+            </p>
+          )}
+          {showAlt && alternatives.map((x) => <TermRow t={x} now={data.now} />)}
+          {open.length > 0 && (
+            <div class="sj-subh" style={t.registered.length ? undefined : 'margin-top:0'}>
+              Můžeš se přihlásit · {open.length} {plural(open.length, 'termín', 'termíny', 'termínů')}
             </div>
-          </>
-        )}
+          )}
+          {(showAllOpen ? open : open.slice(0, OPEN_SHOWN)).map((x) => (
+            <TermRow t={x} now={data.now} />
+          ))}
+          {open.length > OPEN_SHOWN && (
+            <button class="sj-more" style="margin-top:4px" onClick={() => setShowAllOpen(!showAllOpen)} aria-expanded={showAllOpen}>
+              {showAllOpen ? 'Zobrazit méně' : `Zobrazit další ${open.length - OPEN_SHOWN}`}
+            </button>
+          )}
+          {t.closed.length > 0 && !passed && (
+            <p class="sj-small sj-muted" style="margin-top:8px">
+              {t.closed.length === 1
+                ? '1 další termín je vypsaný, ale teď se na něj přihlásit nejde.'
+                : `${t.closed.length} ${plural(t.closed.length, '', 'další termíny jsou vypsané', 'dalších termínů je vypsaných')}, ale teď se na ně přihlásit nejde.`}
+            </p>
+          )}
+        </>
+      )}
+      <div class="sj-links" style="margin-top:14px">
+        <a class="sj-link" href="/auth/student/terminy_seznam.pl?lang=cz">
+          <IconExternal /> Přihlašování na zkoušky v IS
+        </a>
       </div>
     </section>
   );
@@ -272,39 +291,33 @@ function TermRow({ t, now }: { t: Term; now: string }) {
   );
 }
 
-function AssessmentCard({ data, subject }: { data: Data; subject: Subject }) {
-  if (!subject.assessmentHref && !subject.testsHref)
-    return (
-      <section class="sj-card">
-        <h2>Průběžné hodnocení</h2>
-        <p class="sj-empty">Vyučující k tomuto předmětu nevede hodnoticí archy ani testy v IS.</p>
-      </section>
-    );
+function Assessment({ data, subject }: { data: Data; subject: Subject }) {
   const entry = data.assessments.data?.[subject.id];
   const sheets = entry && 'ok' in entry ? entry.ok.sheets ?? [] : [];
   const tests = entry && 'ok' in entry ? entry.ok.tests ?? [] : [];
   const sections = [...new Set(sheets.map((s) => s.section))];
   return (
-    <section class="sj-card">
-      <h2>Průběžné hodnocení</h2>
-      {!entry ? (
+    <div class="sj-assess">
+      {!subject.assessmentHref && !subject.testsHref ? (
+        <p class="sj-empty">Vyučující k tomuto předmětu nevede v IS hodnoticí archy ani testy, body tu proto nebudou.</p>
+      ) : !entry ? (
         data.assessments.loading ? <span class="sj-skel" style="width:60%" /> : <p class="sj-empty">Nenačteno.</p>
       ) : 'error' in entry ? (
         <p class="sj-inline-err">Hodnoticí archy se nepodařilo načíst ({entry.error}).</p>
       ) : !sheets.length && !tests.length ? (
-        <p class="sj-empty">Zatím nemáš nic zapsáno.</p>
+        <p class="sj-empty">Vyučující ti zatím nic nezapsal.</p>
       ) : (
         <>
           {sections.map((sec) => (
             <>
-              <div class="sj-subh" style="margin-top:0">{sec.replace(/^Archy ze cvičení - /, 'Cvičení: ')}</div>
+              <div class="sj-subh">{sec.replace(/^Archy ze cvičení - /, 'Hodnoticí archy ze cvičení: ')}</div>
               {sheets.filter((s) => s.section === sec).map((s) => <SheetView s={s} />)}
             </>
           ))}
           {tests.length > 0 && <TestsView tests={tests} />}
         </>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -322,10 +335,11 @@ function SheetView({ s }: { s: Sheet }) {
         )}
         {s.kind === 'empty' && <span class="sj-muted sj-small">zatím nic zapsáno</span>}
       </div>
-      {(s.kind === 'points' || s.kind === 'table') && s.items.length > 0 && (
+      {(s.kind === 'table' || (s.kind === 'points' && !onlyTotal(s))) && s.items.length > 0 && (
         <div class="sj-cells">
+          {s.kind === 'points' && <span class="sj-small sj-muted">Rozpis bodů</span>}
           {s.items.map((it) => (
-            <span class="sj-cell">
+            <span class="sj-cell" title={`${it.label}: ${it.value}`}>
               <span>{it.label}</span>
               <b>{it.value}</b>
             </span>
@@ -334,6 +348,11 @@ function SheetView({ s }: { s: Sheet }) {
       )}
     </div>
   );
+}
+
+/** A point sheet with one column says nothing beyond its total ("Bonusy 5 b." vs a lone "V / 5" box). */
+function onlyTotal(s: Extract<Sheet, { kind: 'points' }>): boolean {
+  return s.items.length === 1 && s.total !== null && Number(s.items[0].value.replace(',', '.')) === s.total;
 }
 
 function TestsView({ tests }: { tests: TestResult[] }) {
