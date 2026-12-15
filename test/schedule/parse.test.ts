@@ -18,7 +18,7 @@ describe('parseTimetableJson', () => {
       room: 'Q01',
       roomId: '501',
       campus: undefined,
-      teachers: [{ name: 'Ing. Jan Novák, Ph.D.', id: '700001' }],
+      teachers: [{ name: 'Ing. Jan Novák, Ph.D.', short: 'J. Novák', id: '700001' }],
       studyId: '123456',
       periodId: '999',
     });

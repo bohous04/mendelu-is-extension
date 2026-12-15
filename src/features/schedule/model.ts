@@ -1,6 +1,7 @@
 import type { DateKey } from './time';
 
-export type Person = { name: string; id?: string };
+/** `short` is IS's "J. Novák" form, shown where a full name with titles does not fit. */
+export type Person = { name: string; short?: string; id?: string };
 
 /** One dated timetable occurrence, as IS lists it (free days and odd/even weeks already applied). */
 export type Lesson = {

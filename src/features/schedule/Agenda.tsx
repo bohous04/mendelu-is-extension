@@ -29,9 +29,7 @@ export function Agenda({ days, day, setDay, events, now, onOpen }: Props) {
               <span class="ag-dow">{weekdayShort(d)}</span>
               <span class="ag-num">{dayNum(d)}</span>
               <span class="ag-dots" aria-hidden="true">
-                {Array.from({ length: Math.min(n, 4) }, (_, i) => (
-                  <i key={i} />
-                ))}
+                {n > 6 ? <small>{n}</small> : Array.from({ length: n }, (_, i) => <i key={i} />)}
               </span>
             </button>
           );

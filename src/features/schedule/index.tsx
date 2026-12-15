@@ -173,9 +173,8 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
             }}
           />
         </div>
+        {monday === thisMonday && all && <NextUp events={events} now={now} onOpen={(e) => setSelected(eventKey(e))} />}
       </header>
-
-      {monday === thisMonday && all && <NextUp events={events} now={now} onOpen={(e) => setSelected(eventKey(e))} />}
 
       <Notices lessonsError={all ? lessons.error : undefined} examsError={exams.error} />
 

@@ -61,7 +61,7 @@ export function parseTimetableJson(json: unknown): Lesson[] {
       room: raw.roomStructured?.name || raw.room || '',
       roomId: raw.roomStructured?.id || undefined,
       campus: raw.isDefaultCampus === 'false' && raw.campus ? raw.campus : undefined,
-      teachers: (raw.teachers ?? []).map((t) => ({ name: t.fullName || t.shortName || '', id: t.id })),
+      teachers: (raw.teachers ?? []).map((t) => ({ name: t.fullName || t.shortName || '', short: t.shortName || undefined, id: t.id })),
       studyId: raw.studyId || undefined,
       periodId: raw.periodId || undefined,
     };
