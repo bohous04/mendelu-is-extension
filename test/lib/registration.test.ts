@@ -92,7 +92,7 @@ describe.skipIf(typeof b === 'string')('changeRegistration in Chromium', () => {
 
   it('reports a failure when the re-read list does not show the term, whatever IS answered', async () => {
     const r = await call('run', terminy, '1003', 'register', ok, { body: terminy });
-    expect(r.outcome).toMatchObject({ kind: 'failed', isMessage: undefined, registered: ['1001', '1002'] });
+    expect(r.outcome).toMatchObject({ kind: 'failed', isMessage: undefined, registered: ['1001', '1002'], answered: true });
     expect(r.stored).toEqual(['1001', '1002']);
   });
 
@@ -110,7 +110,8 @@ describe.skipIf(typeof b === 'string')('changeRegistration in Chromium', () => {
   it('never retries: a lost answer is one request, and the list decides', async () => {
     const lost = await call('run', terminy, '1003', 'register', { throws: true }, { body: terminy });
     expect(mutations(lost.sent)).toHaveLength(1);
-    expect(lost.outcome).toMatchObject({ kind: 'failed' });
+    // Without an answer the request most likely never left, which the dialog says instead of "IS refused".
+    expect(lost.outcome).toMatchObject({ kind: 'failed', answered: false });
     const server = await call('run', terminy, '1003', 'register', { status: 500 }, { body: poPrihlaseni });
     expect(mutations(server.sent)).toHaveLength(1);
     expect(server.outcome).toMatchObject({ kind: 'done' });

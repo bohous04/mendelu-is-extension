@@ -162,7 +162,9 @@ function Result(props: {
         {ok
           ? `${t.doneText}, ověřeno v seznamu termínů.`
           : o?.kind === 'failed'
-            ? t.failedText
+            ? o.answered
+              ? t.failedText
+              : `Požadavek se nejspíš neodeslal, IS na něj neodpověděl. ${t.failedText}`
             : o?.kind === 'expired'
               ? 'IS nic nezměnil. Přihlas se do IS znovu, obnov stránku a zkus to ještě jednou.'
               : o?.kind === 'unverified'

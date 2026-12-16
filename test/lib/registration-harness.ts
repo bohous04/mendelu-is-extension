@@ -49,6 +49,7 @@ function summary(o: RegistrationOutcome | { thrown: string; busy: boolean; chang
     isMessage: 'isMessage' in o ? o.isMessage : undefined,
     registered: 'list' in o ? o.list.registered.map((t) => t.id) : undefined,
     signedOut: 'signedOut' in o ? o.signedOut : undefined,
+    answered: 'answered' in o ? o.answered : undefined,
   };
 }
 

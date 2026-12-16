@@ -20,8 +20,11 @@ export type RegistrationAction = OneClick['action'];
 export type RegistrationOutcome =
   /** The re-read list confirms it. */
   | { kind: 'done'; list: TermList }
-  /** The re-read list shows it did not happen; isMessage is IS's own explanation when it gave one. */
-  | { kind: 'failed'; list: TermList; isMessage: string | undefined }
+  /**
+   * The re-read list shows it did not happen; isMessage is IS's own explanation when it gave one.
+   * answered: false when no answer to the link came at all, so the request most likely never left.
+   */
+  | { kind: 'failed'; list: TermList; isMessage: string | undefined; answered: boolean }
   /** IS asked for a new sign-in: nothing changed. */
   | { kind: 'expired' }
   /**
@@ -127,8 +130,10 @@ export async function changeRegistration(uid: string, term: Term, action: Regist
     }
 
     let message: string | undefined;
+    let answered = false;
     try {
       const res = await fetch(link.url, { credentials: 'include', cache: 'no-store' });
+      answered = true;
       // An expired session answers 403 with the login form: IS did nothing.
       if (res.status === 403) return { kind: 'expired' };
       const html = await res.text();
@@ -146,7 +151,7 @@ export async function changeRegistration(uid: string, term: Term, action: Regist
     }
     await store(uid, list);
     const registered = list.registered.some((t) => t.id === term.id);
-    return registered === (action === 'register') ? { kind: 'done', list } : { kind: 'failed', list, isMessage: message };
+    return registered === (action === 'register') ? { kind: 'done', list } : { kind: 'failed', list, isMessage: message, answered };
   } finally {
     inFlight = false;
   }
