@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseHash } from '../../src/app/route';
+import { hashOf, parseHash, pushesHistory } from '../../src/app/route';
 
 const IDS = ['rozvrh', 'predmety'] as const;
 
@@ -19,5 +19,28 @@ describe('parseHash', () => {
     expect(parseHash('#%', IDS)).toBeUndefined();
     expect(parseHash('#rozvrh:%', IDS)).toBeUndefined();
     expect(parseHash('#x%E0', IDS)).toBeUndefined();
+  });
+});
+
+describe('pushesHistory', () => {
+  const r = (tab: 'rozvrh' | 'predmety', param?: string) => ({ tab, param });
+
+  it('gives a link into another view its own entry, so Back returns', () => {
+    expect(pushesHistory(r('rozvrh'), r('predmety', '12345'))).toBe(true);
+  });
+
+  it('replaces the entry for a plain tab switch and for moves within a view', () => {
+    expect(pushesHistory(r('rozvrh'), r('predmety'))).toBe(false);
+    expect(pushesHistory(r('predmety', '1'), r('predmety', '2'))).toBe(false);
+  });
+
+  it('pushes within a view when asked, never for the same place', () => {
+    expect(pushesHistory(r('predmety', '1'), r('predmety', '2'), { push: true })).toBe(true);
+    expect(pushesHistory(r('predmety', '1'), r('predmety', '1'), { push: true })).toBe(false);
+  });
+
+  it('writes the hash the way parseHash reads it', () => {
+    expect(hashOf(r('predmety', 'a:b'))).toBe('#predmety:a%3Ab');
+    expect(parseHash(hashOf(r('predmety', 'b-D_old')), IDS)).toEqual(r('predmety', 'b-D_old'));
   });
 });

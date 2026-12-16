@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { FEATURES, type FeatureId } from '../features/registry';
 import type { Notice } from './home';
 import { ClassicIcon, NAV_ICONS } from './icons';
-import { parseHash, type Route } from './route';
+import { hashOf, parseHash, pushesHistory, type NavigateOptions, type Route } from './route';
 
 const TAB_KEY = 'isplus:tab';
 const FEATURE_IDS = FEATURES.map((f) => f.id);
@@ -19,7 +19,7 @@ export function App({ notices }: { notices?: Notice[] }) {
   const [route, setRoute] = useState<Route<FeatureId>>(initialRoute);
   useEffect(() => {
     localStorage.setItem(TAB_KEY, route.tab);
-    const hash = `#${route.tab}${route.param ? `:${encodeURIComponent(route.param)}` : ''}`;
+    const hash = hashOf(route);
     if (location.hash !== hash) history.replaceState(null, '', hash);
   }, [route]);
   useEffect(() => {
@@ -27,10 +27,20 @@ export function App({ notices }: { notices?: Notice[] }) {
       const r = parseHash(location.hash, FEATURE_IDS);
       if (r) setRoute(r);
     };
+    // Back/Forward between entries made by pushState fire popstate; a typed or linked hash fires hashchange.
     addEventListener('hashchange', onHash);
-    return () => removeEventListener('hashchange', onHash);
+    addEventListener('popstate', onHash);
+    return () => {
+      removeEventListener('hashchange', onHash);
+      removeEventListener('popstate', onHash);
+    };
   }, []);
-  const navigate = (tab: FeatureId, param?: string) => setRoute({ tab, param });
+  const navigate = (tab: FeatureId, param?: string, opts?: NavigateOptions) => {
+    const next = { tab, param };
+    // The effect above replaces the entry otherwise.
+    if (pushesHistory(route, next, opts)) history.pushState(null, '', hashOf(next));
+    setRoute(next);
+  };
   const active = FEATURES.find((f) => f.id === route.tab) ?? FEATURES[0];
   const View = active.View;
   return (

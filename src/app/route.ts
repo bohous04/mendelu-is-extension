@@ -13,3 +13,19 @@ export function parseHash<Id extends string>(hash: string, ids: readonly Id[]): 
   if (!ids.includes(tab as Id)) return undefined;
   return { tab: tab as Id, param: rest.length ? rest.join(':') : undefined };
 }
+
+/** "#predmety:12345" for { tab: 'predmety', param: '12345' }. */
+export const hashOf = <Id extends string>(r: Route<Id>) => `#${r.tab}${r.param ? `:${encodeURIComponent(r.param)}` : ''}`;
+
+/** push: a new browser history entry, so Back returns to the previous view. */
+export type NavigateOptions = { push?: boolean };
+
+/**
+ * Whether a navigation gets its own history entry. A link into another view (a room from Rozvrh to
+ * Mapa) does, so Back returns where the student came from; a plain tab switch replaces the entry.
+ * A view can ask for an entry explicitly (picking a building or a room on the map).
+ */
+export function pushesHistory<Id extends string>(from: Route<Id>, to: Route<Id>, opts?: NavigateOptions): boolean {
+  if (hashOf(from) === hashOf(to)) return false;
+  return opts?.push ?? (to.tab !== from.tab && to.param !== undefined);
+}
