@@ -58,18 +58,21 @@ export function assertIsUrlWithoutMutation(url: URL): void {
   if (bad) throw new UnsafeIsUrlError(`mutating parameter: ${bad}`);
 }
 
-async function fetchIs(pathAndQuery: string, signal?: AbortSignal): Promise<Response> {
+/** `cache: 'no-store'` for a read that must show IS as it is now, past the HTTP cache. */
+export type IsFetchOptions = { cache?: RequestCache };
+
+async function fetchIs(pathAndQuery: string, signal?: AbortSignal, opts: IsFetchOptions = {}): Promise<Response> {
   const url = new URL(pathAndQuery, 'https://is.mendelu.cz/');
   assertSafeIsUrl(url);
-  const res = await fetch(url.href, { credentials: 'include', signal });
+  const res = await fetch(url.href, { credentials: 'include', signal, ...(opts.cache && { cache: opts.cache }) });
   // An expired session answers 403 with the login form (no redirect).
   if (res.status === 403) throw new SessionExpiredError();
   if (!res.ok) throw new Error(`IS ${url.pathname}: HTTP ${res.status}`);
   return res;
 }
 
-export async function fetchIsText(pathAndQuery: string, signal?: AbortSignal): Promise<string> {
-  return (await fetchIs(pathAndQuery, signal)).text();
+export async function fetchIsText(pathAndQuery: string, signal?: AbortSignal, opts?: IsFetchOptions): Promise<string> {
+  return (await fetchIs(pathAndQuery, signal, opts)).text();
 }
 
 /** A file IS serves for download (dok_server/slozka.pl?download=), e.g. a PDF to preview. */
@@ -80,8 +83,8 @@ export async function fetchIsBlob(pathAndQuery: string, signal?: AbortSignal): P
   return res.blob();
 }
 
-export async function fetchIsDocument(pathAndQuery: string, signal?: AbortSignal): Promise<Document> {
-  const doc = new DOMParser().parseFromString(await fetchIsText(pathAndQuery, signal), 'text/html');
+export async function fetchIsDocument(pathAndQuery: string, signal?: AbortSignal, opts?: IsFetchOptions): Promise<Document> {
+  const doc = new DOMParser().parseFromString(await fetchIsText(pathAndQuery, signal, opts), 'text/html');
   if (doc.querySelector('form[action="/system/login.pl"], input[name="credential_1"]')) throw new SessionExpiredError();
   return doc;
 }

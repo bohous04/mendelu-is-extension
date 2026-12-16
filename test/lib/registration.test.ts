@@ -86,6 +86,8 @@ describe.skipIf(typeof b === 'string')('changeRegistration in Chromium', () => {
     expect(r.outcome).toMatchObject({ kind: 'done', registered: ['1001', '1003', '1002'] });
     expect(r.sent).toEqual([`${IS}?termin=1003;studium=111111;obdobi=222;prihlasit_ihned=1;lang=cz`, `${IS}?lang=cz`]);
     expect(r.stored).toEqual(['1001', '1003', '1002']);
+    // Past the HTTP cache: a cached list would say nothing about what IS did.
+    expect(r.caches).toEqual(['no-store', 'no-store']);
   });
 
   it('reports a failure when the re-read list does not show the term, whatever IS answered', async () => {

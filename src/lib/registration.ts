@@ -71,7 +71,7 @@ export async function changeRegistration(uid: string, term: Term, action: Regist
 
     let list: TermList;
     try {
-      list = await fetchTermList(new AbortController().signal);
+      list = await fetchTermList(new AbortController().signal, { cache: 'no-store' });
     } catch (e) {
       return e instanceof SessionExpiredError ? { kind: 'expired' } : { kind: 'unverified', isMessage: message };
     }

@@ -17,11 +17,15 @@ const store: Record<string, unknown> = {};
 export type Reply = { status?: number; body?: string; throws?: boolean; wait?: number };
 
 let sent: string[] = [];
+/** The cache mode of each request, in the order of `sent`. */
+let caches: string[] = [];
 function stub(mutation: Reply, list: Reply) {
   sent = [];
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
+  caches = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     sent.push(url);
+    caches.push(init?.cache ?? 'default');
     const r = /_ihned=1/.test(url) ? mutation : list;
     if (r.wait) await new Promise((ok) => setTimeout(ok, r.wait));
     if (r.throws) throw new TypeError('Failed to fetch');
@@ -35,7 +39,7 @@ const termIn = (html: string, id: string): Term => {
 };
 
 const UID = '123';
-type Result = { outcome: Record<string, unknown>; sent: string[]; stored: string[] | undefined };
+type Result = { outcome: Record<string, unknown>; sent: string[]; caches: string[]; stored: string[] | undefined };
 
 function summary(o: RegistrationOutcome | { thrown: string; busy: boolean }): Record<string, unknown> {
   if ('thrown' in o) return o;
@@ -53,6 +57,7 @@ async function attempt(term: Term, action: RegistrationAction) {
 const result = async (outcome: Record<string, unknown>): Promise<Result> => ({
   outcome,
   sent: [...sent],
+  caches: [...caches],
   stored: (store[termsKey(UID)] as { data: { registered: Term[] } } | undefined)?.data.registered.map((t) => t.id),
 });
 

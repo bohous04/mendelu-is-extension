@@ -11,7 +11,7 @@
 // oneClickLink accepted its exact shape, and only src/lib/registration.ts may read that field and send it.
 import { personalKey, useCached } from './cache';
 import { cellLines, norm, param, readTable, type IsTable } from './html';
-import { fetchIsDocument, IsPageError } from './is';
+import { fetchIsDocument, IsPageError, type IsFetchOptions } from './is';
 import { parseIsDateTime } from './time';
 
 export type TermSection = 'registered' | 'available' | 'blocked';
@@ -245,7 +245,7 @@ export function parseTermList(doc: Document): TermList {
   return out;
 }
 
-export const fetchTermList = (signal: AbortSignal): Promise<TermList> => fetchIsDocument(TERMS_PAGE, signal).then(parseTermList);
+export const fetchTermList = (signal: AbortSignal, opts?: IsFetchOptions): Promise<TermList> => fetchIsDocument(TERMS_PAGE, signal, opts).then(parseTermList);
 
 // Short: a registration made in IS should show up in all three tabs on the next visit.
 const MAX_AGE = 5 * 60_000;
