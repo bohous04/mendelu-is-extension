@@ -12,6 +12,7 @@
 /* While searching, the results take the whole column on a desktop: the card below is hidden anyway. */
 .mp-body--searching { grid-template-areas: "search map" "search map"; }
 .mp-body--searching .mp-panel { display: none; }
+.mp-body--pending { visibility: hidden; }
 .mp-panel { grid-area: panel; }
 .mp-map { grid-area: map; }
 .mp-panel { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding: 2px; margin: -2px; }

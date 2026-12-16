@@ -59,6 +59,8 @@ export function MapView({ param, navigate }: ViewProps) {
   const fromMap = useRef(false);
   const body = useFitToWindow();
   const panel = useRef<HTMLElement>(null);
+  const now = useWallClock(60_000);
+  const next = useNextClass(now);
 
   const codeOf = (id: string | undefined) => buildings?.find((b) => b.id === id)?.code;
   const selectedCode = roomId ? (roomBuilding?.roomId === roomId ? codeOf(roomBuilding.buildingId) : undefined) : building;
@@ -96,9 +98,12 @@ export function MapView({ param, navigate }: ViewProps) {
         }
         freshness={<SourcesFreshness sources={[campus, index]} />}
       />
-      <div class={`mp-body${query.trim() ? ' mp-body--searching' : ''}`} ref={body}>
+      {/* Hidden until the shortcut is known (a frame or two after the tab opens), so it never pushes the search and the map down. */}
+      <div class={`mp-body${query.trim() ? ' mp-body--searching' : ''}${next === undefined ? ' mp-body--pending' : ''}`} ref={body}>
         <div class="mp-top">
-          <NextClass current={roomId} onOpen={openRoomId} />
+          {next && (
+            <NextClassLink event={next.event} running={next.running} today={now.date} active={next.event.roomId === roomId} onOpen={openRoomId} />
+          )}
           <Search
             query={query}
             onQuery={setQuery}
@@ -163,34 +168,32 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * The student's next lesson or exam with a room, today or tomorrow, from what the schedule and the exam
- * list last stored (the map never fetches the schedule; exams only from a fresh list, see cachedEvents). undefined while the student is not known yet,
- * when nothing is stored, or when nothing with a room is coming.
+ * list last stored (the map never fetches the schedule; exams only from a fresh list, see cachedEvents).
+ * undefined until that is known: the student identified and the store read; null when there is none.
  */
-function useNextClass(now: WallTime): ReturnType<typeof nextClass> {
-  const { uid } = useStudentUid();
-  const [events, setEvents] = useState<CalEvent[]>();
+function useNextClass(now: WallTime): NonNullable<ReturnType<typeof nextClass>> | null | undefined {
+  const { uid, error } = useStudentUid();
+  const [events, setEvents] = useState<CalEvent[] | null>();
   // Re-read every minute (now.iso): the exam list ages out, and the other tabs may have stored fresher data.
   useEffect(() => {
     if (!uid) return;
     let alive = true;
     cachedEvents(uid, [now.date, addDays(now.date, 1)]).then(
-      (e) => alive && setEvents(e),
-      // The shortcut is optional; the Rozvrh tab reports storage problems where they matter.
-      (e: unknown) => console.warn('IS Mendelu+: rozvrh z úložiště nejde přečíst', e),
+      (e) => alive && setEvents(e ?? null),
+      (e: unknown) => {
+        // The shortcut is optional; the Rozvrh tab reports storage problems where they matter.
+        console.warn('IS Mendelu+: rozvrh z úložiště nejde přečíst', e);
+        if (alive) setEvents(null);
+      },
     );
     return () => {
       alive = false;
     };
   }, [uid, now.iso]);
-  return events && nextClass(events, { today: now.date, min: now.min });
-}
-
-/** The shortcut for the student's next lesson or exam; nothing when there is none. */
-function NextClass({ current, onOpen }: { current: string | undefined; onOpen: (roomId: string) => void }) {
-  const now = useWallClock(60_000);
-  const found = useNextClass(now);
-  if (!found?.event.roomId) return null;
-  return <NextClassLink event={found.event} running={found.running} today={now.date} active={found.event.roomId === current} onOpen={onOpen} />;
+  // Without a known student there is no schedule to read.
+  if (error) return null;
+  if (events === undefined) return undefined;
+  return (events && nextClass(events, { today: now.date, min: now.min })) ?? null;
 }
 
 /**
