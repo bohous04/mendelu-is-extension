@@ -363,11 +363,17 @@ function Search(props: {
                 return (
                   <li key={r.id}>
                     <button class="mp-row" onClick={() => openRoom(r)}>
+                      {/* The building in the slot where building rows have their chip, so all rows line up. */}
+                      {code ? (
+                        <span class="mp-chip mp-chip-room" title={`Budova ${labelOf(code)}`}>
+                          {labelOf(code)}
+                        </span>
+                      ) : (
+                        <span class="mp-chip-slot" aria-hidden="true" />
+                      )}
                       <span class="mp-row-text">
                         <span class="mp-row-name">{r.code}</span>
-                        <span class="mp-row-meta">
-                          {[code && `Budova ${labelOf(code)}`, r.floor, r.capacity !== undefined && seats(r.capacity)].filter(Boolean).join(' · ')}
-                        </span>
+                        <span class="mp-row-meta">{[r.floor, r.capacity !== undefined && seats(r.capacity)].filter(Boolean).join(' · ')}</span>
                       </span>
                     </button>
                   </li>
