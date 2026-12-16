@@ -18,6 +18,8 @@ export type FolderFile = {
   view: string | null;
   /** File extension as IS labels the icon: 'pdf', 'pptx', ... */
   type: string | undefined;
+  /** Set on an attachment (a second download of a document, `pril=1`): the name of its document. */
+  attachmentOf?: string;
 };
 
 /**
@@ -44,8 +46,9 @@ export function parseFolderPage(doc: Document): Omit<Folder, 'capped'> & { pages
     const cell = (row: HTMLTableRowElement, name: string) => (t.col(name) >= 0 ? norm(row.cells[t.col(name)].textContent) : '');
     for (const row of t.rows) {
       if (row.cells.length !== t.headers.length) throw new IsPageError('Složka: řádek tabulky neodpovídá záhlaví');
-      const download = row.querySelector('a[href*="download="]');
-      files.push({
+      const download = row.querySelector('a[href*="download="]:not([href*="pril="])');
+      const mime = (a: Element | null) => a?.querySelector('[data-mime]')?.getAttribute('data-mime')?.toLowerCase() || undefined;
+      const doc: FolderFile = {
         name: cell(row, 'Název'),
         comment: cell(row, 'Komentář'),
         author: cell(row, 'Vložil'),
@@ -53,8 +56,22 @@ export function parseFolderPage(doc: Document): Omit<Folder, 'capped'> & { pages
         modified: optionalDate(cell(row, 'Modifikace')),
         href: isPath(download?.getAttribute('href'), '/auth/dok_server/slozka.pl'),
         view: isPath(row.querySelector('a[href*="dokumenty_cteni.pl"]')?.getAttribute('href'), '/auth/dok_server/slozka.pl'),
-        type: download?.querySelector('[data-mime]')?.getAttribute('data-mime')?.toLowerCase() || undefined,
-      });
+        type: mime(download),
+      };
+      files.push(doc);
+      // Attachments: further downloads of the same document (e.g. slides as HTML next to the PDF). IS names
+      // each one on its icon; one it does not name is labelled after its document, never left out.
+      for (const a of row.querySelectorAll('a[href*="download="][href*="pril="]')) {
+        const named = a.querySelector('[data-mime]');
+        const name = norm(named?.getAttribute('title') || named?.getAttribute('aria-label') || '');
+        files.push({
+          ...doc,
+          name: name || `Příloha k „${doc.name}“`,
+          href: isPath(a.getAttribute('href'), '/auth/dok_server/slozka.pl'),
+          type: mime(a),
+          attachmentOf: doc.name,
+        });
+      }
     }
   }
   const sub = tables.find((t) => t.col('Název') >= 0 && t.col('Vstup do složky') >= 0);
@@ -133,7 +150,9 @@ export function newestFirst(files: FolderFile[]): FolderFile[] {
   const byNumber = files.length > 1 && kinds.size === 1 && !kinds.has(undefined);
   const num = (a: FolderFile, b: FolderFile) => (no.get(b)?.n ?? 0) - (no.get(a)?.n ?? 0);
   const date = (a: FolderFile, b: FolderFile) => (fileDate(b) ?? '').localeCompare(fileDate(a) ?? '');
-  return [...files].sort((a, b) => (byNumber ? num(a, b) || date(a, b) : date(a, b) || num(a, b)) || a.name.localeCompare(b.name, 'cs'));
+  // An attachment sorts as its document; the stable sort then keeps it right after it, in IS order.
+  const key = (f: FolderFile) => f.attachmentOf ?? f.name;
+  return [...files].sort((a, b) => (byNumber ? num(a, b) || date(a, b) : date(a, b) || num(a, b)) || key(a).localeCompare(key(b), 'cs'));
 }
 
 /** A subfolder name without the "EBC-TZI / " IS puts in front; another subject's code is kept as a tag. */
@@ -158,8 +177,14 @@ export function openGroups(root: Folder, subs: { id: string; folder: Folder }[])
   return new Set(best ? [best] : []);
 }
 
-/** Documents in the given folders as IS counts them (or as fetched, when IS states no count). */
-export const folderCount = (folders: Folder[]) => folders.reduce((n, f) => n + (f.total ?? f.files.length), 0);
+/** Files in the given folders: documents as IS counts them (or as fetched, when IS states no count), plus
+ * the attachments fetched, each of which the panel lists as a file. */
+export function folderCount(folders: Folder[]): number {
+  return folders.reduce((n, f) => {
+    const attachments = f.files.filter((x) => x.attachmentOf).length;
+    return n + (f.total ?? f.files.length - attachments) + attachments;
+  }, 0);
+}
 
 /** The IS page of a record without a file (dokumenty_cteni.pl), for a link the user opens. */
 export function recordUrl(href: string): URL {
@@ -173,8 +198,10 @@ export function recordUrl(href: string): URL {
 export const filesWord = (n: number) => `${n} ${n === 1 ? 'soubor' : n >= 2 && n <= 4 ? 'soubory' : 'souborů'}`;
 
 /** How much of a folder was fetched, when not all of it was (past MAX_PAGES); `total` when IS states it. */
+/** IS counts documents, so attachments are left out of `shown`. */
 export function incomplete(f: Folder): { shown: number; total: number | undefined } | undefined {
-  return f.capped || (f.total ?? 0) > f.files.length ? { shown: f.files.length, total: f.total } : undefined;
+  const shown = f.files.filter((x) => !x.attachmentOf).length;
+  return f.capped || (f.total ?? 0) > shown ? { shown, total: f.total } : undefined;
 }
 
 /** The absolute URL of a file download, checked like every IS fetch; throws for anything but a slozka.pl download. */
@@ -186,4 +213,4 @@ export function fileUrl(href: string): URL {
 }
 
 export const useFolder = (uid: string, folderHref: string) =>
-  useCached(personalKey(uid, `folder:v2:${folderHref}`), (signal) => fetchFolder(folderHref, signal), 60 * 60_000);
+  useCached(personalKey(uid, `folder:v3:${folderHref}`), (signal) => fetchFolder(folderHref, signal), 60 * 60_000);

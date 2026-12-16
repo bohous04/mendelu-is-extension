@@ -14,6 +14,16 @@ export class SessionExpiredError extends Error {
 
 export class UnsafeIsUrlError extends Error {}
 
+/** IS answered with an error status (other than the 403 of an expired session). */
+export class IsHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 /** An IS page is not what the parser expects (IS changed its layout): shown as an error, never as empty data. */
 export class IsPageError extends Error {}
 
@@ -67,7 +77,7 @@ async function fetchIs(pathAndQuery: string, signal?: AbortSignal, opts: IsFetch
   const res = await fetch(url.href, { credentials: 'include', signal, ...(opts.cache && { cache: opts.cache }) });
   // An expired session answers 403 with the login form (no redirect).
   if (res.status === 403) throw new SessionExpiredError();
-  if (!res.ok) throw new Error(`IS ${url.pathname}: HTTP ${res.status}`);
+  if (!res.ok) throw new IsHttpError(`IS ${url.pathname}: HTTP ${res.status}`, res.status);
   return res;
 }
 
@@ -78,8 +88,10 @@ export async function fetchIsText(pathAndQuery: string, signal?: AbortSignal, op
 /** A file IS serves for download (dok_server/slozka.pl?download=), e.g. a PDF to preview. */
 export async function fetchIsBlob(pathAndQuery: string, signal?: AbortSignal): Promise<Blob> {
   const res = await fetchIs(pathAndQuery, signal);
-  // IS answers a missing or forbidden file with an HTML page, never with the file.
-  if (res.headers.get('content-type')?.startsWith('text/html')) throw new IsPageError('IS místo souboru vrátil stránku');
+  // IS answers a missing or forbidden file with an HTML page. An uploaded HTML file is text/html too, but IS
+  // sends every real file with `Content-Disposition: attachment`, and its own pages never.
+  const page = res.headers.get('content-type')?.startsWith('text/html') && !/^\s*attachment/i.test(res.headers.get('content-disposition') ?? '');
+  if (page) throw new IsPageError('IS místo souboru vrátil stránku');
   return res.blob();
 }
 

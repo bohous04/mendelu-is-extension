@@ -200,7 +200,7 @@ function MapLink({ roomId, navigate, children }: { roomId: string; navigate: Vie
   );
 }
 
-function Materials({ uid, subjectId, code }: { uid: string; subjectId: string; code: string | undefined }) {
+function Materials({ uid, subjectId, code }: { uid: string; subjectId: string; code: string }) {
   const notebook = useNotebook(uid);
   const folderHref = notebook.data?.find((s) => s.id === subjectId)?.folderHref;
   return (

@@ -5,6 +5,7 @@ import { assertSafeIsUrl } from '../../src/lib/is';
 import { openBundle } from './browser';
 import paged from './fixtures/slozka-strankovana.html?raw';
 import withSubfolders from './fixtures/slozka-podslozky.html?raw';
+import withAttachments from './fixtures/slozka-prilohy.html?raw';
 
 const b = await openBundle('src/lib/folder.ts');
 afterAll(() => (typeof b === 'string' ? undefined : b.close()));
@@ -18,6 +19,23 @@ describe.skipIf(typeof b === 'string')('parseFolderPage in Chromium', () => {
     if ('error' in r) throw new Error(r.error);
     return r;
   };
+
+  it('lists each attachment (pril=1) as its own file right after its document, under the name IS gives it', async () => {
+    const f = await page(withAttachments);
+    expect(f.total).toBe(3);
+    expect(f.files.map((x) => [x.name, x.type, x.attachmentOf ?? null, x.href?.replace(/;id=.*/, '')])).toEqual([
+      ['Přednáška 2 -- Řazení', 'pdf', null, '/auth/dok_server/slozka.pl?download=800021'],
+      ['02_sort.html', 'html', 'Přednáška 2 -- Řazení', '/auth/dok_server/slozka.pl?download=90021'],
+      ['Přednáška 3 -- Grafy', 'html', null, '/auth/dok_server/slozka.pl?download=800031'],
+      ['03_graphs.pdf', 'pdf', 'Přednáška 3 -- Grafy', '/auth/dok_server/slozka.pl?download=90031'],
+      ['03_graf.png', 'png', 'Přednáška 3 -- Grafy', '/auth/dok_server/slozka.pl?download=90032'],
+      ['Přednáška 4 -- Stromy', 'pdf', null, '/auth/dok_server/slozka.pl?download=800041'],
+      ['Příloha k „Přednáška 4 -- Stromy“', 'pdf', 'Přednáška 4 -- Stromy', '/auth/dok_server/slozka.pl?download=90041'],
+    ]);
+    // An attachment belongs to its document: same comment (lesson number), author, dates and record page.
+    expect(f.files[3]).toMatchObject({ comment: 'Přednáška 3', author: 'P. Druhý', date: '2030-10-19', view: f.files[2].view });
+    expect(f.files[3].href).toContain('pril=1');
+  });
 
   it('reads files, download links, the document count and the page count', async () => {
     const f = await page(paged);
@@ -81,7 +99,24 @@ const file = (name: string, date?: string, modified?: string, comment = ''): Fol
 });
 const folder = (files: FolderFile[], total?: number, capped = false): Folder => ({ files, total, capped, subfolders: [] });
 
+describe('incomplete with attachments', () => {
+  it('compares the document count IS states with documents only, not their attachments', () => {
+    const withAtt = [file('A'), { ...file('a.html'), attachmentOf: 'A' }, file('B'), { ...file('b.html'), attachmentOf: 'B' }];
+    expect(incomplete(folder(withAtt, 4))).toEqual({ shown: 2, total: 4 });
+    expect(incomplete(folder(withAtt, 2))).toBeUndefined();
+  });
+});
+
 describe('newestFirst', () => {
+  it('keeps an attachment right after its document', () => {
+    const doc = (n: number) => file(`Přednáška ${n}`, `2030-10-0${n}`, undefined, `Přednáška ${n}`);
+    const att = (n: number, name: string) => ({ ...doc(n), name, attachmentOf: `Přednáška ${n}` });
+    const files = [doc(1), att(1, 'a_slides.html'), doc(2), att(2, '02.html'), att(2, 'Z.png')];
+    expect(newestFirst(files).map((f) => f.name)).toEqual(['Přednáška 2', '02.html', 'Z.png', 'Přednáška 1', 'a_slides.html']);
+    const dated = [file('Úvod', '2030-10-01'), { ...file('úvod.html', '2030-10-01'), attachmentOf: 'Úvod' }, file('Ámos', '2030-10-01')];
+    expect(newestFirst(dated).map((f) => f.name)).toEqual(['Ámos', 'Úvod', 'úvod.html']);
+  });
+
   it('orders by document date, then modification date, undated last, ties by name', () => {
     const files = [
       file('Bez data'),
@@ -118,6 +153,12 @@ describe('counts', () => {
   it('says a capped folder without a stated total is incomplete', () => {
     const f = folder([file('a'), file('b')], undefined, true);
     expect(incomplete(f)).toEqual({ shown: 2, total: undefined });
+  });
+
+  it('counts each fetched attachment as a file on top of the documents IS counts', () => {
+    const att = { ...file('a.html'), attachmentOf: 'a' };
+    expect(folderCount([folder([file('a'), att], 5)])).toBe(6);
+    expect(folderCount([folder([file('a'), att])])).toBe(2);
   });
 
   it('sums the folder and its loaded subfolders', () => {
