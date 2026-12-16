@@ -37,6 +37,13 @@ describe.skipIf(typeof b === 'string')('useCached in Chromium', () => {
     expect(await call('externalWrite')).toMatchObject({ newer: { data: 'f-newer', loading: false }, older: { data: 'f-newer' }, fetches: 0 });
   });
 
+  it('never lets a fetch that started earlier overwrite a newer stored entry', async () => {
+    expect(await call('staleFetchLoses')).toEqual({
+      stale: { data: 'g-registered', loading: false, stored: 'g-registered' },
+      later: { data: 'g-later', stored: 'g-later' },
+    });
+  });
+
   it('keeps freshly fetched data when storing it fails', async () => {
     expect(await call('writeFails')).toMatchObject({ data: 'e-fresh', loading: false, error: undefined, stored: false });
   });

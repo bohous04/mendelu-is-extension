@@ -102,3 +102,29 @@ export async function externalWrite() {
   await settle();
   return { newer, older: snap(), fetches };
 }
+
+/**
+ * A fetch that started before another writer stored a newer entry (a registration's re-read list)
+ * must not replace it, on screen or in storage; a fetch started afterwards does.
+ */
+export async function staleFetchLoses() {
+  let resolve!: (v: string) => void;
+  let next = () => new Promise<string>((r) => (resolve = r));
+  let last: Cached<string>;
+  function P() {
+    last = useCached('G', () => next(), 60_000);
+    return null;
+  }
+  const root = document.createElement('div');
+  render(<P />, root);
+  await settle();
+  await chrome.storage.local.set({ G: { data: 'g-registered', fetchedAt: Date.now() } });
+  await settle();
+  resolve('g-stale');
+  await settle();
+  const stale = { data: last!.data, loading: last!.loading, stored: (store.G as { data: string }).data };
+  next = async () => 'g-later';
+  last!.refresh();
+  await settle();
+  return { stale, later: { data: last!.data, stored: (store.G as { data: string }).data } };
+}

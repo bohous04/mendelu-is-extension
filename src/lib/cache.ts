@@ -61,11 +61,25 @@ export function useCached<T>(key: string, fetcher: (signal: AbortSignal) => Prom
         return;
       }
       update({ entry: cached, loading: true });
+      const startedAt = Date.now();
       let fresh: Entry<T>;
       try {
         fresh = { data: await fetcher(ctrl.signal), fetchedAt: Date.now() };
       } catch (e) {
         update({ error: asError(e), loading: false });
+        return;
+      }
+      // Another writer may have stored a newer entry while this fetch ran (a registration re-reads the
+      // term list): data fetched from before that must not replace it.
+      let stored: Entry<T> | undefined;
+      try {
+        stored = (await chrome.storage.local.get(key))[key] as Entry<T> | undefined;
+      } catch (e) {
+        update({ entry: fresh, error: new StorageError(`Úložiště rozšíření nejde přečíst (${asError(e).message}). Obnov stránku.`), loading: false });
+        return;
+      }
+      if (stored && stored.fetchedAt > startedAt) {
+        update({ entry: stored, error: undefined, loading: false });
         return;
       }
       update({ entry: fresh, error: undefined, loading: false });
