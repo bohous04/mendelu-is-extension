@@ -124,6 +124,9 @@
 .mp-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .root a.mp-is { font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); }
 .root a.mp-is:hover { color: var(--text); }
+/* Tap targets: 24px at least, 44px on touch screens. */
+.mp-links a.mp-is { display: inline-flex; align-items: center; min-height: 24px; }
+@media (pointer: coarse) { .mp-links a.mp-is { min-height: 44px; } }
 
 .mp-skel { display: grid; gap: 8px; }
 .mp-sk { height: 18px; border-radius: 6px; background: var(--surface-2); animation: mp-pulse 1.4s ease-in-out infinite; }
