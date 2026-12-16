@@ -1,6 +1,6 @@
 /* Campus map view. Colours come from the shell tokens, so light and dark follow the shell. */
-.mp { --mp-b: #3d7a0c; --mp-b-on: #d9411e; --mp-next-ink: #356b0a; }
-@media (prefers-color-scheme: dark) { .mp { --mp-b: #9bd649; --mp-b-on: #ff6b3d; --mp-next-ink: var(--accent); } }
+.mp { --mp-b: #3d7a0c; --mp-b-on: #1f4a04; --mp-next-ink: #356b0a; --mp-sum-h: 40px; }
+@media (prefers-color-scheme: dark) { .mp { --mp-b: #9bd649; --mp-b-on: #cdf28f; --mp-next-ink: var(--accent); } }
 .mp h2, .mp h3, .mp h4, .mp p, .mp dl, .mp ul { margin: 0; }
 
 .mp-body {
@@ -139,8 +139,8 @@
 .mp-map-error { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; color: var(--danger); text-align: center; }
 .mp-map .mp-b { fill: var(--mp-b); fill-opacity: 0.16; stroke: var(--mp-b); stroke-opacity: 0.7; cursor: pointer; }
 .mp-map .mp-b:hover { fill-opacity: 0.28; }
-/* Opaque enough to hide the OSM name printed under the building's chip. */
-.mp-map .mp-b--on, .mp-map .mp-b--on:hover { fill: var(--mp-b-on); fill-opacity: 0.9; stroke: var(--mp-b-on); stroke-opacity: 1; stroke-width: 2.5; }
+/* A strong outline and a light fill: the OSM names and paths under the building stay readable. */
+.mp-map .mp-b--on, .mp-map .mp-b--on:hover { fill: var(--mp-b); fill-opacity: 0.3; stroke: var(--mp-b-on); stroke-opacity: 1; stroke-width: 3; }
 .mp-map .mp-label { cursor: pointer; }
 .mp-map .mp-label span {
   position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
@@ -151,6 +151,7 @@
 /* One-line summary of the selection over the bottom of the map; only on a phone, where the card is below. */
 .mp-sum {
   all: unset; box-sizing: border-box; position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 1000; display: none;
+  min-height: var(--mp-sum-h);
   align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; cursor: pointer;
   background: var(--surface); color: var(--text); box-shadow: var(--shadow); border: 1px solid var(--border); font-size: 14px;
 }
@@ -175,7 +176,8 @@
   /* Cards grow as IS details arrive; anchoring the scroll to them would push the map out of view. */
   .mp-panel { overflow: visible; scroll-margin-top: 12px; overflow-anchor: none; }
   .mp-sum { display: flex; }
-  .mp-map--sum .leaflet-bottom { bottom: 50px; }
+  /* Clear of the summary: its 8 px offset, its height and 8 px of air. */
+  .mp-map--sum .leaflet-bottom { bottom: calc(8px + var(--mp-sum-h) + 8px); }
 }
 /* Finger-sized hit area around the small building chips. */
 @media (max-width: 760px), (pointer: coarse) {
