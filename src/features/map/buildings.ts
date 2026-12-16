@@ -4,7 +4,8 @@
 import data from './buildings.json';
 import type { LonLat } from './geometry';
 
-export type Footprint = { code: string; label: string; caption: string | undefined; ring: LonLat[] };
+/** label: what the map's chip shows; title: the building's name for tooltips. */
+export type Footprint = { code: string; label: string; title: string; ring: LonLat[] };
 /** label: the code students know ("D" for IS's "D_old"); about: the building's IS description. */
 export type BuildingMeta = { code: string; label: string; caption: string | undefined; about: string };
 
@@ -21,11 +22,16 @@ export const BUILDINGS: BuildingMeta[] = (data.buildings as RawBuilding[]).map((
 export const metaOf = (code: string) => BUILDINGS.find((b) => b.code === code);
 /** What to show for an IS building code: its known label, or IS's code itself. */
 export const labelOf = (code: string) => metaOf(code)?.label ?? code;
+/** "Q · Provozně ekonomická fakulta"; "Budova M" where IS does not describe the building. */
+export const titleOf = (code: string) => {
+  const caption = metaOf(code)?.caption;
+  return caption ? `${labelOf(code)} · ${caption}` : `Budova ${labelOf(code)}`;
+};
 
 export const FOOTPRINTS: Footprint[] = data.features.map((f) => ({
   code: f.properties.code,
   label: labelOf(f.properties.code),
-  caption: metaOf(f.properties.code)?.caption,
+  title: titleOf(f.properties.code),
   ring: f.geometry.coordinates[0] as LonLat[],
 }));
 

@@ -1,16 +1,17 @@
-// Campus map (#mapa, #mapa:<roomId>): OSM map with the Černá Pole buildings, a room search over the IS
+// Campus map (#mapa, #mapa:<roomId>, #mapa:b-<building code>): OSM map with the Černá Pole buildings, a room search over the IS
 // room catalogue and cards for a building and a room. IS has no room positions inside a building, so a
 // room is shown by highlighting its building.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ViewProps } from '../registry';
 import { SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
-import { FOOTPRINTS, footprintOf } from './buildings';
+import { BUILDINGS, FOOTPRINTS, footprintOf, labelOf, metaOf, titleOf } from './buildings';
+import { labelPoint } from './geometry';
 import type { Cached } from '../../lib/cache';
 import { CAMPUS_ID, buildingHref, roomHref, useBuildingInfo, useCampus, useRoomIndex, useRoomInfo, type IndexedRoom } from './data';
 import type { CampusMap } from './leaflet-map';
-import type { CampusBuilding } from './parse';
-import { equipmentItems, searchRooms } from './rooms';
+import type { CampusBuilding, RoomInfo } from './parse';
+import { equipmentItems, searchBuildings, searchRooms } from './rooms';
 import css from './map.css';
 
 type Chunk = typeof import('./leaflet-map');
@@ -19,6 +20,22 @@ let chunk: Promise<Chunk> | undefined;
 const loadChunk = () => (chunk ??= import(chrome.runtime.getURL('map.js')) as Promise<Chunk>);
 
 const RESULTS = 8;
+const BUILDING = 'b-';
+
+/** The hash param: "431" is a room, "b-Q" a building (by its IS code). */
+function parseParam(param: string | undefined): { roomId?: string; building?: string } {
+  if (param && /^\d+$/.test(param)) return { roomId: param };
+  if (param?.startsWith(BUILDING) && param.length > BUILDING.length) return { building: param.slice(BUILDING.length) };
+  return {};
+}
+
+/** Directions to the building in the student's map app (Google Maps opens the app on a phone). */
+const directionsHref = (code: string) => {
+  const f = footprintOf(code);
+  if (!f) return undefined;
+  const [lon, lat] = labelPoint(f.ring);
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lon.toFixed(6)}&travelmode=walking`;
+};
 
 /** "1 místo", "3 místa", "170 míst" */
 const seats = (n: number) => `${n} ${n === 1 ? 'místo' : n >= 2 && n <= 4 ? 'místa' : 'míst'}`;
@@ -28,27 +45,29 @@ export function MapView({ param, navigate }: ViewProps) {
   const campus = useCampus();
   const index = useRoomIndex();
   const buildings = campus.data?.buildings;
-  const roomId = param && /^\d+$/.test(param) ? param : undefined;
-  // A building picked on the map or in the list; a room in the hash wins over it.
-  const [picked, setPicked] = useState<string>();
-  // The building of the room in the hash, from its IS detail (also for rooms the index does not have yet).
-  const [roomBuilding, setRoomBuilding] = useState<{ roomId: string; buildingId: string | undefined }>();
+  const { roomId, building } = parseParam(param);
+  // The room in the hash: its building (from the index on a click, else from its IS detail) and, once the
+  // card has loaded it, its IS detail.
+  const [roomBuilding, setRoomBuilding] = useState<{ roomId: string; buildingId: string | undefined; info?: RoomInfo }>();
   const [query, setQuery] = useState('');
   const fromMap = useRef(false);
   const body = useFitToWindow();
+  const panel = useRef<HTMLElement>(null);
 
   const codeOf = (id: string | undefined) => buildings?.find((b) => b.id === id)?.code;
-  const selectedCode = roomId ? (roomBuilding?.roomId === roomId ? codeOf(roomBuilding.buildingId) : undefined) : picked;
+  const selectedCode = roomId ? (roomBuilding?.roomId === roomId ? codeOf(roomBuilding.buildingId) : undefined) : building;
+  // Every place on the map gets its own history entry, so Back steps through what the student opened.
+  const go = (p?: string) => navigate('mapa', p, { push: true });
 
   const openRoom = (r: IndexedRoom) => {
     // The index already knows the building, so the map need not wait for the room's detail page.
     setRoomBuilding({ roomId: r.id, buildingId: r.buildingId });
     setQuery('');
-    navigate('mapa', r.id);
+    go(r.id);
   };
   const openBuilding = (code: string) => {
-    setPicked(code);
-    navigate('mapa');
+    setQuery('');
+    go(`${BUILDING}${code}`);
   };
 
   return (
@@ -64,32 +83,48 @@ export function MapView({ param, navigate }: ViewProps) {
         freshness={<SourcesFreshness sources={[campus, index]} />}
       />
       <div class="mp-body" ref={body}>
-        <aside class="mp-panel">
-          <Search query={query} onQuery={setQuery} rooms={index} codeOf={codeOf} campusName={campus.data?.name} onOpen={openRoom} />
+        <Search
+          query={query}
+          onQuery={setQuery}
+          rooms={index}
+          buildings={buildings}
+          codeOf={codeOf}
+          campusName={campus.data?.name}
+          onRoom={openRoom}
+          onBuilding={openBuilding}
+        />
+        <aside class="mp-panel" ref={panel}>
           {query.trim() ? null : roomId ? (
             <RoomCard
               key={roomId}
               roomId={roomId}
               codeOf={buildings && codeOf}
-              onBuilding={(buildingId) => setRoomBuilding({ roomId, buildingId })}
-              onBack={() => {
-                setPicked(selectedCode);
-                navigate('mapa');
-              }}
-              backLabel={selectedCode ? `Budova ${selectedCode}` : 'Všechny budovy'}
+              onLoaded={(info) => setRoomBuilding({ roomId, buildingId: info.building?.id, info })}
+              onBack={() => go(selectedCode && `${BUILDING}${selectedCode}`)}
+              backLabel={selectedCode ? `Budova ${labelOf(selectedCode)}` : 'Všechny budovy'}
             />
-          ) : picked ? (
+          ) : building ? (
             <BuildingCard
-              key={picked}
-              building={buildings?.find((b) => b.code === picked)}
-              code={picked}
+              key={building}
+              building={buildings?.find((b) => b.code === building)}
+              code={building}
+              campusLoaded={!!buildings}
               rooms={index.data}
               roomsError={index.error}
               onRoom={openRoom}
-              onBack={() => setPicked(undefined)}
+              onBack={() => go()}
             />
           ) : (
-            <BuildingList buildings={buildings} error={campus.error} onPick={openBuilding} />
+            <BuildingList
+              buildings={buildings}
+              error={campus.error}
+              onPick={(code) => {
+                openBuilding(code);
+                // On a phone the list is below the map: bring the map (and the summary over it) back into view.
+                // After the render that swaps the long list for the card, which would cut a smooth scroll short.
+                if (matchMedia('(max-width: 760px)').matches) requestAnimationFrame(() => body.current?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' }));
+              }}
+            />
           )}
         </aside>
         <MapBox
@@ -99,10 +134,28 @@ export function MapView({ param, navigate }: ViewProps) {
             fromMap.current = code !== selectedCode;
             openBuilding(code);
           }}
+          summary={summaryOf(roomId ? (roomBuilding?.roomId === roomId ? roomBuilding.info : undefined) : null, selectedCode, buildings)}
+          onSummary={() => panel.current?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' })}
         />
       </div>
     </section>
   );
+}
+
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * One line about the selection, shown over the bottom of the map on a phone, where the card is below
+ * the map: "Q02 · Budova Q · přízemí · 170 míst", "Q · Provozně ekonomická fakulta · 42 místností".
+ */
+function summaryOf(room: RoomInfo | undefined | null, code: string | undefined, buildings: CampusBuilding[] | undefined) {
+  // null: no room is open; undefined: its detail is still loading.
+  if (room !== null) {
+    return room && [room.code, code && `Budova ${labelOf(code)}`, room.floor, room.capacity !== undefined && seats(room.capacity)].filter(Boolean).join(' · ');
+  }
+  const building = buildings?.find((b) => b.code === code);
+  if (!building) return undefined;
+  return [titleOf(building.code), building.roomCount !== undefined && roomsWord(building.roomCount)].filter(Boolean).join(' · ');
 }
 
 /**
@@ -128,7 +181,14 @@ function useFitToWindow() {
   return ref;
 }
 
-function MapBox({ selected, fromMap, onPick }: { selected: string | undefined; fromMap: { current: boolean }; onPick: (code: string) => void }) {
+function MapBox(props: {
+  selected: string | undefined;
+  fromMap: { current: boolean };
+  onPick: (code: string) => void;
+  summary: string | undefined;
+  onSummary: () => void;
+}) {
+  const { selected, fromMap, onPick } = props;
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<CampusMap | undefined>(undefined);
   const [error, setError] = useState<string>();
@@ -142,7 +202,7 @@ function MapBox({ selected, fromMap, onPick }: { selected: string | undefined; f
     loadChunk().then(
       (m) => {
         if (!alive || !host.current) return;
-        // Leaflet owns everything inside the host; Preact renders no children there.
+        // Leaflet owns this div; Preact renders only the summary next to it.
         const style = document.createElement('style');
         style.textContent = m.leafletCss;
         const el = document.createElement('div');
@@ -170,8 +230,16 @@ function MapBox({ selected, fromMap, onPick }: { selected: string | undefined; f
   }, [selected]);
 
   return (
-    <div class="mp-map" ref={host}>
+    <div class={`mp-map${props.summary ? ' mp-map--sum' : ''}`} ref={host}>
       {error && <p class="mp-map-error">{error}</p>}
+      {props.summary && (
+        <button class="mp-sum" onClick={props.onSummary} title="Podrobnosti pod mapou">
+          <span class="mp-sum-text">{props.summary}</span>
+          <span class="mp-sum-more" aria-hidden="true">
+            ↓
+          </span>
+        </button>
+      )}
     </div>
   );
 }
@@ -180,47 +248,85 @@ function Search(props: {
   query: string;
   onQuery: (q: string) => void;
   rooms: Cached<IndexedRoom[]>;
+  buildings: CampusBuilding[] | undefined;
   codeOf: (buildingId: string) => string | undefined;
   campusName: string | undefined;
-  onOpen: (r: IndexedRoom) => void;
+  onRoom: (r: IndexedRoom) => void;
+  onBuilding: (code: string) => void;
 }) {
-  const { query, onQuery, rooms, codeOf, onOpen } = props;
-  const results = useMemo(() => (rooms.data ? searchRooms(rooms.data, query, RESULTS) : []), [rooms.data, query]);
+  const { query, onQuery, rooms, codeOf } = props;
+  const input = useRef<HTMLInputElement>(null);
+  const roomHits = useMemo(() => (rooms.data ? searchRooms(rooms.data, query, RESULTS) : []), [rooms.data, query]);
+  // Only buildings of this campus: the captions cover IS codes the campus list may have dropped.
+  const buildingHits = useMemo(
+    () => searchBuildings(BUILDINGS, query).flatMap((m) => props.buildings?.filter((b) => b.code === m.code) ?? []),
+    [props.buildings, query],
+  );
+  // Closes a phone's keyboard, so the map and the summary are in view; a desktop keeps the focus.
+  const closeKeyboard = () => matchMedia('(pointer: coarse)').matches && input.current?.blur();
+  const openRoom = (r: IndexedRoom) => {
+    closeKeyboard();
+    props.onRoom(r);
+  };
+  const openBuilding = (code: string) => {
+    closeKeyboard();
+    props.onBuilding(code);
+  };
   return (
     <div class="mp-search">
       <input
+        ref={input}
         type="search"
         class="mp-input"
-        placeholder="Najít místnost, např. Q02"
-        aria-label="Najít místnost"
+        placeholder="Najít místnost nebo budovu, např. Q02"
+        aria-label="Najít místnost nebo budovu"
         value={query}
         onInput={(e) => onQuery(e.currentTarget.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && results[0]) onOpen(results[0]);
+          if (e.key === 'Enter') {
+            if (buildingHits[0]) openBuilding(buildingHits[0].code);
+            else if (roomHits[0]) openRoom(roomHits[0]);
+          }
           if (e.key === 'Escape') onQuery('');
         }}
       />
       {query.trim() && (
         <div class="mp-results">
-          {!rooms.data ? (
-            <p class="mp-muted">{rooms.error ? 'Seznam místností se nepodařilo načíst.' : 'Načítám seznam místností z IS…'}</p>
-          ) : results.length ? (
+          {buildingHits.length > 0 && (
             <ul class="mp-list">
-              {results.map((r) => (
-                <li key={r.id}>
-                  <button class="mp-row" onClick={() => onOpen(r)}>
-                    <span class="mp-row-code">{r.code}</span>
-                    <span class="mp-row-meta">
-                      {[codeOf(r.buildingId) && `Budova ${codeOf(r.buildingId)}`, r.floor, r.capacity !== undefined && seats(r.capacity)].filter(Boolean).join(' · ')}
-                    </span>
-                  </button>
-                </li>
+              {buildingHits.map((b) => (
+                <BuildingRow key={b.id} building={b} onPick={openBuilding} />
               ))}
             </ul>
+          )}
+          {!rooms.data ? (
+            <p class="mp-muted">{rooms.error ? 'Seznam místností se nepodařilo načíst.' : 'Načítám seznam místností z IS…'}</p>
+          ) : roomHits.length ? (
+            <ul class="mp-list">
+              {roomHits.map((r) => {
+                const code = codeOf(r.buildingId);
+                return (
+                  <li key={r.id}>
+                    <button class="mp-row" onClick={() => openRoom(r)}>
+                      <span class="mp-row-text">
+                        <span class="mp-row-name">{r.code}</span>
+                        <span class="mp-row-meta">
+                          {[code && `Budova ${labelOf(code)}`, r.floor, r.capacity !== undefined && seats(r.capacity)].filter(Boolean).join(' · ')}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
-            <p class="mp-muted">
-              {props.campusName ? `V areálu ${props.campusName}` : 'V areálu'} není místnost „{query.trim()}“.
-            </p>
+            // Without the campus's buildings, a building could still match.
+            !buildingHits.length &&
+            props.buildings && (
+              <p class="mp-muted">
+                {props.campusName ? `V areálu ${props.campusName}` : 'V areálu'} není místnost ani budova „{query.trim()}“.
+              </p>
+            )
           )}
         </div>
       )}
@@ -228,24 +334,46 @@ function Search(props: {
   );
 }
 
+/** A building with what is in it and its room count; "poloha neznámá" for one nobody could place. */
+function BuildingRow({ building: b, onPick }: { building: CampusBuilding; onPick: (code: string) => void }) {
+  return (
+    <li>
+      <button class="mp-row" onClick={() => onPick(b.code)}>
+        <span class="mp-chip">{labelOf(b.code)}</span>
+        <span class="mp-row-text">
+          <span class="mp-row-name">{metaOf(b.code)?.caption ?? `Budova ${labelOf(b.code)}`}</span>
+          <span class="mp-row-meta">
+            {b.roomCount !== undefined && roomsWord(b.roomCount)}
+            {!footprintOf(b.code) && <span class="mp-unknown">{b.roomCount !== undefined && ' · '}poloha neznámá</span>}
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
 function BuildingList({ buildings, error, onPick }: { buildings: CampusBuilding[] | undefined; error: Error | undefined; onPick: (code: string) => void }) {
   if (!buildings) return error ? <p class="mp-muted">Seznam budov se nepodařilo načíst.</p> : <Skeleton />;
+  const placed = buildings.filter((b) => footprintOf(b.code));
+  const unplaced = buildings.filter((b) => !footprintOf(b.code));
+  const rows = (list: CampusBuilding[]) => (
+    <ul class="mp-list">
+      {list.map((b) => (
+        <BuildingRow key={b.id} building={b} onPick={onPick} />
+      ))}
+    </ul>
+  );
   return (
     <div class="mp-card">
       <h2 class="mp-h">Budovy</h2>
-      <ul class="mp-list">
-        {buildings.map((b) => (
-          <li key={b.id}>
-            <button class="mp-row" onClick={() => onPick(b.code)}>
-              <span class="mp-chip">{b.code}</span>
-              <span class="mp-row-meta">
-                {b.roomCount !== undefined && roomsWord(b.roomCount)}
-                {!footprintOf(b.code) && <span class="mp-unknown"> · poloha neznámá</span>}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {rows(placed)}
+      {unplaced.length > 0 && (
+        <>
+          <h3 class="mp-h">Mimo mapu</h3>
+          {rows(unplaced)}
+        </>
+      )}
+      <p class="mp-muted mp-foot">Ostatní budovy na mapě (třeba O nebo V) IS v areálu nevede, takže u nich místnosti nenajdeš.</p>
     </div>
   );
 }
@@ -253,6 +381,7 @@ function BuildingList({ buildings, error, onPick }: { buildings: CampusBuilding[
 function BuildingCard(props: {
   building: CampusBuilding | undefined;
   code: string;
+  campusLoaded: boolean;
   rooms: IndexedRoom[] | undefined;
   roomsError: Error | undefined;
   onRoom: (r: IndexedRoom) => void;
@@ -264,10 +393,9 @@ function BuildingCard(props: {
       <button class="mp-back" onClick={props.onBack}>
         ← Všechny budovy
       </button>
-      <h2 class="mp-title">
-        <span class="mp-chip mp-chip-lg">{code}</span> {building ? building.name : null}
-      </h2>
-      {!footprintOf(code) && <p class="mp-unknown">Poloha budovy na mapě neznámá.</p>}
+      <h2 class="mp-title">{titleOf(code)}</h2>
+      {props.campusLoaded && !building && <p class="mp-muted">V areálu není budova {code}.</p>}
+      {building && !footprintOf(code) && <p class="mp-unknown">Poloha budovy na mapě neznámá.</p>}
       {building ? (
         <BuildingDetails
           building={building}
@@ -276,7 +404,7 @@ function BuildingCard(props: {
           onRoom={props.onRoom}
         />
       ) : (
-        <Skeleton />
+        !props.campusLoaded && <Skeleton />
       )}
     </div>
   );
@@ -294,7 +422,7 @@ function BuildingDetails({ building, rooms, roomsError, onRoom }: { building: Ca
     <>
       {i ? (
         <div class="mp-info">
-          {i.photo && <img class="mp-photo" src={`https://is.mendelu.cz${i.photo}`} alt={`Budova ${i.code}`} loading="lazy" />}
+          {i.photo && <img class="mp-photo" src={`https://is.mendelu.cz${i.photo}`} alt={`Budova ${labelOf(i.code)}`} loading="lazy" />}
           <dl class="mp-facts">
             {i.address && (
               <>
@@ -333,9 +461,7 @@ function BuildingDetails({ building, rooms, roomsError, onRoom }: { building: Ca
           </div>
         </section>
       ))}
-      <a class="mp-is" href={buildingHref(building.id)} target="_blank" rel="noopener">
-        Budova v IS ↗
-      </a>
+      <Links code={building.code} isHref={buildingHref(building.id)} isLabel="Budova v IS" />
     </>
   );
 }
@@ -344,7 +470,7 @@ function RoomCard(props: {
   roomId: string;
   /** IS building id → code on the map's campus; undefined until the campus's buildings are known. */
   codeOf: ((buildingId: string | undefined) => string | undefined) | undefined;
-  onBuilding: (buildingId: string | undefined) => void;
+  onLoaded: (room: RoomInfo) => void;
   onBack: () => void;
   backLabel: string;
 }) {
@@ -352,10 +478,12 @@ function RoomCard(props: {
   const room = useRoomInfo(roomId);
   const r = room.data;
   useEffect(() => {
-    if (r) props.onBuilding(r.building?.id);
+    if (r) props.onLoaded(r);
   }, [r]);
+  // undefined for a building of another campus (and until the campus's buildings are known).
+  const code = r && props.codeOf?.(r.building?.id);
   // A building of another campus, or one nobody could place, has no footprint.
-  const unknown = r && props.codeOf && !footprintOf(props.codeOf(r.building?.id));
+  const unknown = r && props.codeOf && !footprintOf(code);
   const equipment = r ? equipmentItems(r.equipment) : [];
   return (
     <div class="mp-card">
@@ -372,8 +500,9 @@ function RoomCard(props: {
           <dl class="mp-facts">
             <dt>Budova</dt>
             <dd>
-              {r.building?.name ?? '—'}
+              {code ? titleOf(code) : (r.building?.name ?? '—')}
               {r.campus && r.campus.id !== CAMPUS_ID && <span class="mp-note">{r.campus.name}</span>}
+              {code && r.building && <Address buildingId={r.building.id} />}
             </dd>
             <dt>Podlaží</dt>
             <dd>{r.floor ?? <span class="mp-note">IS neuvádí</span>}</dd>
@@ -409,10 +538,30 @@ function RoomCard(props: {
           {unknown && <p class="mp-unknown">Poloha budovy na mapě neznámá.</p>}
         </>
       )}
-      <a class="mp-is" href={roomHref(roomId)} target="_blank" rel="noopener">
-        Místnost v IS ↗
-      </a>
+      <Links code={code} isHref={roomHref(roomId)} isLabel="Místnost v IS" />
     </div>
+  );
+}
+
+/** The building's address from its IS detail, under its name; nothing while it loads or if it fails. */
+function Address({ buildingId }: { buildingId: string }) {
+  const address = useBuildingInfo(buildingId).data?.address;
+  return address ? <span class="mp-addr">{address}</span> : null;
+}
+
+function Links({ code, isHref, isLabel }: { code: string | undefined; isHref: string; isLabel: string }) {
+  const directions = code && directionsHref(code);
+  return (
+    <p class="mp-links">
+      {directions && (
+        <a class="mp-is" href={directions} target="_blank" rel="noopener">
+          Navigovat ↗
+        </a>
+      )}
+      <a class="mp-is" href={isHref} target="_blank" rel="noopener">
+        {isLabel} ↗
+      </a>
+    </p>
   );
 }
 

@@ -29,10 +29,14 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], onPick
   const shapes = new Map<string, { polygon: L.Polygon; label: L.Marker }>();
   for (const f of footprints) {
     const polygon = L.polygon(f.ring.map(latLng), { className: 'mp-b', weight: 1.5 }).addTo(map);
+    // An SVG path has no title attribute; a <title> child is its tooltip.
+    const tip = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+    tip.textContent = f.title;
+    polygon.getElement()?.append(tip);
     const label = L.marker(latLng(labelPoint(f.ring)), {
-      icon: L.divIcon({ className: 'mp-label', html: `<span>${escape(f.code)}</span>`, iconSize: [0, 0] }),
+      icon: L.divIcon({ className: 'mp-label', html: `<span>${escape(f.label)}</span>`, iconSize: [0, 0] }),
       keyboard: false,
-      title: `Budova ${f.code}`,
+      title: f.title,
     }).addTo(map);
     polygon.on('click', () => onPick(f.code));
     label.on('click', () => onPick(f.code));

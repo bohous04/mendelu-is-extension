@@ -3,7 +3,14 @@
 @media (prefers-color-scheme: dark) { .mp { --mp-b: #9bd649; --mp-b-on: #ff6b3d; } }
 .mp h2, .mp h3, .mp h4, .mp p, .mp dl, .mp ul { margin: 0; }
 
-.mp-body { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; height: calc(100vh - var(--mp-top, 150px) - 24px); min-height: 460px; }
+.mp-body {
+  display: grid; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "search map" "panel map"; gap: 12px 16px;
+  height: calc(100vh - var(--mp-top, 150px) - 24px); min-height: 460px;
+}
+.mp-search { grid-area: search; }
+.mp-panel { grid-area: panel; }
+.mp-map { grid-area: map; }
 .mp-panel { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding: 2px; margin: -2px; }
 
 /* Search */
@@ -14,25 +21,27 @@
 }
 .mp-input::placeholder { color: var(--faint); }
 .mp-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.mp-results { display: grid; gap: 2px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
+.mp-results { display: grid; gap: 2px; max-height: 60vh; overflow-y: auto; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
 .mp-results .mp-muted { padding: 6px; }
 
 /* Rows and chips */
 .mp-row {
-  all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: 10px; width: 100%;
+  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%;
   padding: 7px 8px; border-radius: 8px; cursor: pointer; font-size: 14px;
 }
 .mp-row:hover { background: var(--surface-2); }
 .mp-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.mp-row-code { font-weight: 650; min-width: 4.5em; }
+.mp-row-text { display: grid; min-width: 0; }
+.mp-row-name { font-weight: 600; overflow-wrap: anywhere; }
 .mp-row-meta { color: var(--muted); font-size: 13px; }
+.mp-row-meta:empty { display: none; }
 .mp-chip {
   display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 6px;
   background: var(--accent-bg); color: var(--text); font-weight: 700; font-size: 12.5px;
 }
-.mp-chip-lg { min-width: 32px; height: 28px; font-size: 15px; vertical-align: 2px; }
 .mp-list { list-style: none; padding: 0; display: grid; gap: 1px; }
-.mp-card .mp-list .mp-row { align-items: center; }
+.mp-row .mp-chip { flex: none; min-width: 30px; }
+.mp-foot { font-size: 12.5px; }
 
 /* Cards */
 .mp-card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
@@ -45,12 +54,13 @@
 .mp-facts { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 7px 12px; font-size: 14px; }
 .mp-facts dt { color: var(--muted); }
 .mp-facts dd { margin: 0; font-weight: 520; }
+.mp-addr { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
 .mp-note { margin-left: 6px; color: var(--muted); font-weight: 400; font-size: 13px; }
 .mp-muted { color: var(--muted); font-size: 13.5px; }
 .mp-unknown { color: var(--warn-fg); font-size: 13.5px; }
 .mp-row-meta .mp-unknown { font-size: inherit; }
 .mp-info { display: grid; gap: 12px; }
-.mp-photo { display: block; width: 100%; max-height: 180px; object-fit: cover; border-radius: 8px; background: var(--surface-2); }
+.mp-photo { display: block; width: 100%; height: 180px; object-fit: cover; border-radius: 8px; background: var(--surface-2); }
 .mp-floor { display: grid; gap: 6px; }
 .mp-floor h4 { font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .mp-rooms { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -62,7 +72,8 @@
 .mp-room:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .mp-equip { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .mp-equip li { padding: 3px 9px; border-radius: 999px; background: var(--surface-2); font-size: 13px; }
-.root a.mp-is { justify-self: start; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); }
+.mp-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.root a.mp-is { font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); }
 .root a.mp-is:hover { color: var(--text); }
 
 .mp-skel { display: grid; gap: 8px; }
@@ -73,31 +84,51 @@
 @media (prefers-reduced-motion: reduce) { .mp-sk { animation: none; } }
 
 /* Map */
-.mp-map { position: relative; min-height: 0; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
+/* isolation: Leaflet's panes (z-index 400+) must stay under the phone's bottom tab bar. */
+.mp-map { position: relative; isolation: isolate; min-height: 0; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
 .mp-leaflet { position: absolute; inset: 0; font: 12px/1.4 system-ui, sans-serif; background: var(--surface-2); }
 .mp-map-error { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; color: var(--danger); text-align: center; }
 .mp-map .mp-b { fill: var(--mp-b); fill-opacity: 0.16; stroke: var(--mp-b); stroke-opacity: 0.7; cursor: pointer; }
 .mp-map .mp-b:hover { fill-opacity: 0.28; }
-.mp-map .mp-b--on { fill: var(--mp-b-on); fill-opacity: 0.32; stroke: var(--mp-b-on); stroke-opacity: 1; stroke-width: 2.5; }
+/* Opaque enough to hide the OSM name printed under the building's chip. */
+.mp-map .mp-b--on, .mp-map .mp-b--on:hover { fill: var(--mp-b-on); fill-opacity: 0.9; stroke: var(--mp-b-on); stroke-opacity: 1; stroke-width: 2.5; }
 .mp-map .mp-label { cursor: pointer; }
 .mp-map .mp-label span {
   position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
   padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border-strong);
   background: var(--surface); color: var(--text); font: 700 12.5px/1.35 system-ui, sans-serif; box-shadow: var(--shadow);
 }
-.mp-map .mp-label--on span { background: var(--mp-b-on); border-color: var(--mp-b-on); color: #fff; }
+.mp-map .mp-label--on span { background: var(--surface); border-color: var(--mp-b-on); color: var(--text); box-shadow: 0 0 0 1.5px var(--mp-b-on); }
+/* One-line summary of the selection over the bottom of the map; only on a phone, where the card is below. */
+.mp-sum {
+  all: unset; box-sizing: border-box; position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 1000; display: none;
+  align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; cursor: pointer;
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow); border: 1px solid var(--border); font-size: 14px;
+}
+.mp-sum:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.mp-sum-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.mp-sum-more { flex: none; color: var(--muted); font-size: 15px; }
 @media (prefers-color-scheme: dark) {
-  .mp-map .mp-label--on span { color: #1a0d07; }
   /* OSM has no dark tiles; inverting keeps streets and their names readable on a dark page. */
   .mp-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.6); }
   /* Leaflet's own stylesheet comes later in the shadow root, so these need one more class to win. */
-  .mp-map .leaflet-container .leaflet-control-attribution, .mp-map .leaflet-container .leaflet-bar a { background: var(--surface); color: var(--muted); border-color: var(--border); }
+  .mp-map .leaflet-container .leaflet-control-attribution { background: var(--surface); color: var(--muted); }
+  .mp-map .leaflet-container .leaflet-bar a { background: var(--surface); color: var(--text); border-color: var(--border); }
   .mp-map .leaflet-container .leaflet-control-attribution a { color: var(--text); }
   .mp-map .leaflet-container .leaflet-bar a:hover { background: var(--surface-2); color: var(--text); }
+  .mp-map .leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--surface); color: var(--faint); }
 }
 
 @media (max-width: 760px) {
-  .mp-body { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; }
-  .mp-map { order: -1; height: 46vh; min-height: 280px; }
-  .mp-panel { overflow: visible; }
+  /* Search first: with the phone's keyboard open the results sit right under the input. */
+  .mp-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "search" "map" "panel"; height: auto; min-height: 0; }
+  .mp-map { height: 38vh; min-height: 240px; }
+  /* Cards grow as IS details arrive; anchoring the scroll to them would push the map out of view. */
+  .mp-panel { overflow: visible; scroll-margin-top: 12px; overflow-anchor: none; }
+  .mp-sum { display: flex; }
+  .mp-map--sum .leaflet-bottom { bottom: 50px; }
+}
+/* Finger-sized hit area around the small building chips. */
+@media (max-width: 760px), (pointer: coarse) {
+  .mp-map .mp-label span::after { content: ''; position: absolute; inset: -8px -6px; }
 }

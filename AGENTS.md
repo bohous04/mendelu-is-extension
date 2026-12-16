@@ -22,7 +22,9 @@ used only as a behavioural reference — we write our own code, never copy their
   `leaflet-map.ts`, web-accessible) that the Mapa tab imports on demand, so it must not import Preact or
   `buildings.json`. Building footprints are baked into `buildings.json` by `node scripts/campus-buildings.mjs`
   (OSM data, ODbL: keep the "© OpenStreetMap contributors" attribution on the map); every IS building code there
-  is placed with recorded evidence or listed as unplaced. The campus and room lists are public (`mapa:campus:`, `mapa:rooms:` keys survive a student switch); the
+  is placed with recorded evidence or listed as unplaced, and carries its IS description, a short caption and the
+  label students know (`D` for IS's `D_old`; lookups and URLs keep the IS code). Routes: `#mapa:<roomId>`,
+  `#mapa:b-<IS building code>`; every pick on the map pushes a history entry. The campus and room lists are public (`mapa:campus:`, `mapa:rooms:` keys survive a student switch); the
   details of rooms and buildings a student opened are purged with the personal data.
 - `src/lib/is.ts`: same-origin fetch of IS pages (the browser sends the session cookie itself) with
   session-expiry detection.
@@ -34,7 +36,7 @@ used only as a behavioural reference — we write our own code, never copy their
 - `npm run build` (→ `dist/`), `node scripts/build.mjs --outdir <dir>` for a separate output,
   `npm run typecheck`, `npm test`.
 - Screenshot on live IS: `node scripts/shot.mjs --ext <dir|none> --url <url> --out <png> [--wait ms]
-  [--steps '[{"click":"text"},{"css":".sel"},{"type":"Q02"},{"wait":1000},{"key":"Escape"}]'] [--ready <css>] [--width --height] [--full]
+  [--steps '[{"click":"text"},{"css":".sel"},{"type":"Q02"},{"wait":1000},{"key":"Escape"},{"back":true}]'] [--ready <css>] [--width --height] [--full]
   [--scheme dark|light]`. Runs an isolated headless Chromium; prints JSON with `ms_to_ready` and console errors.
 
 ## Rules
