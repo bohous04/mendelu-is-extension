@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attemptsLabel, groupBySubject, shortCode, summarize } from '../../src/features/exams/overview';
+import { attemptIcon, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
 import type { Term, TermList } from '../../src/lib/terms';
 
 const now = new Date(2030, 11, 15, 21, 0); // 15. 12. 2030 21:00 local
@@ -56,19 +56,61 @@ describe('summarize', () => {
   });
 });
 
-describe('groupBySubject', () => {
-  it('keeps the order of first appearance and falls back to the name when IS gives no code', () => {
-    const groups = groupBySubject([
-      term({ id: '1', code: 'EBC-BBB' }),
-      term({ id: '2', code: 'EBC-AAA' }),
-      term({ id: '3', code: 'EBC-BBB' }),
-      term({ id: '4', code: '', subject: 'Bez kódu' }),
+describe('subjectsWithTerms', () => {
+  const list: TermList = {
+    registered: [term({ id: 'r1', code: 'EBC-BBB', subject: 'Biologie', start: '2030-12-18T09:00', subjectId: '20' })],
+    available: [
+      term({ id: 'a1', code: 'EBC-BBB', subject: 'Biologie', start: '2030-12-17T09:00', subjectId: '20' }),
+      term({ id: 'a2', code: 'EBC-AAA', subject: 'Čeština', start: '2030-12-16T09:00', subjectId: '10' }),
+      term({ id: 'a3', code: '', subject: 'Bez kódu', start: '2030-12-16T10:00' }),
+    ],
+    blocked: [term({ id: 'b1', code: 'EBC-BBB', subject: 'Biologie', start: '2030-12-16T08:00', subjectId: '20' })],
+    studium: undefined,
+    obdobi: undefined,
+  };
+
+  it('puts every term of a subject in one list by date, whatever section it comes from', () => {
+    const s = subjectsWithTerms(list);
+    expect(s.map((x) => x.key)).toEqual(['Bez kódu', 'EBC-BBB', 'EBC-AAA']);
+    expect(s[1].entries.map((e) => [e.t.id, e.section])).toEqual([
+      ['b1', 'blocked'],
+      ['a1', 'available'],
+      ['r1', 'registered'],
     ]);
-    expect(groups.map((g) => [g.key, g.terms.map((t) => t.id)])).toEqual([
-      ['EBC-BBB', ['1', '3']],
-      ['EBC-AAA', ['2']],
-      ['Bez kódu', ['4']],
-    ]);
+    expect(s[1].subjectId).toBe('20');
+  });
+
+  it('orders subjects by Czech alphabet and keys a subject without code by its name', () => {
+    // 'Bez kódu' < 'Biologie' < 'Čeština' (Č sorts after C, not after Z).
+    expect(subjectsWithTerms(list).map((x) => x.subject)).toEqual(['Bez kódu', 'Biologie', 'Čeština']);
+    expect(subjectsWithTerms(list)[0].key).toBe('Bez kódu');
+  });
+
+  it('flags a subject only when one of its open terms closes within 24 hours', () => {
+    const soon = { ...list, available: [term({ id: 'x', regTo: '2030-12-16T08:00' })], registered: [], blocked: [term({ id: 'y', regTo: '2030-12-16T08:00' })] };
+    expect(subjectClosesSoon(subjectsWithTerms(soon)[0], now)).toBe(true);
+    const blockedOnly = { ...soon, available: [] };
+    expect(subjectClosesSoon(subjectsWithTerms(blockedOnly)[0], now)).toBe(false);
+  });
+});
+
+describe('subjectEnding', () => {
+  const rows = [
+    { id: '10', completion: 'zk' as const, completionCode: 'zk' },
+    { id: '11', completion: 'kz' as const, completionCode: 'kz' },
+    { id: '12', completion: 'other' as const, completionCode: 'ZkOst' },
+    { id: '13', completion: 'other' as const, completionCode: '' },
+  ];
+  it('labels the e-index completion of the matching subject id', () => {
+    expect(subjectEnding('10', rows)).toBe('Zkouška');
+    expect(subjectEnding('11', rows)).toBe('Klasifikovaný zápočet');
+    expect(subjectEnding('12', rows)).toBe('ZkOst');
+  });
+  it('shows nothing rather than a guess', () => {
+    expect(subjectEnding('13', rows)).toBeUndefined();
+    expect(subjectEnding('99', rows)).toBeUndefined();
+    expect(subjectEnding(undefined, rows)).toBeUndefined();
+    expect(subjectEnding('10', undefined)).toBeUndefined();
   });
 });
 
@@ -78,9 +120,9 @@ describe('labels', () => {
     expect(shortCode('ALG')).toBe('ALG');
     expect(shortCode('')).toBe('');
   });
-  it('attemptsLabel abbreviates only lists', () => {
-    expect(attemptsLabel(['1. opravný'])).toBe('1. opravný');
-    expect(attemptsLabel(['řádný', '1. opravný', '2. opravný'])).toBe('řádný, 1. opr., 2. opr.');
-    expect(attemptsLabel([])).toBe('');
+  it('attemptIcon covers řádný, 1. and 2. opravný; other attempts stay text', () => {
+    expect(['řádný', '1. opravný', '2. opravný'].map(attemptIcon)).toEqual(['radny', 'opravny1', 'opravny2']);
+    expect(attemptIcon('3. opravný')).toBeUndefined();
+    expect(attemptIcon('povinný')).toBeUndefined();
   });
 });
