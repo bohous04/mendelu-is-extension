@@ -4,8 +4,11 @@ import { useCached, type Cached } from '../../src/lib/cache';
 
 const store: Record<string, unknown> = {};
 const fail = { get: false, set: false };
+type Listener = (changes: Record<string, { newValue?: unknown }>, area: string) => void;
+const listeners = new Set<Listener>();
 (globalThis as any).chrome = {
   storage: {
+    onChanged: { addListener: (l: Listener) => listeners.add(l), removeListener: (l: Listener) => listeners.delete(l) },
     local: {
       get: async (k: string) => {
         if (fail.get) throw new Error('Extension context invalidated.');
@@ -14,6 +17,8 @@ const fail = { get: false, set: false };
       set: async (o: Record<string, unknown>) => {
         if (fail.set) throw new Error('QUOTA_BYTES quota exceeded');
         Object.assign(store, o);
+        const changes = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { newValue: v }]));
+        for (const l of listeners) l(changes, 'local');
       },
     },
   },
@@ -77,4 +82,23 @@ export async function writeFails() {
   await settle();
   fail.set = false;
   return { ...snap(), stored: 'E' in store };
+}
+
+/** Another writer stores a newer entry under the key: it shows without a fetch; an older one does not. */
+export async function externalWrite() {
+  store.F = { data: 'f', fetchedAt: Date.now() };
+  const root = document.createElement('div');
+  let fetches = 0;
+  const fetcher = async () => {
+    fetches++;
+    return 'f-fetched';
+  };
+  render(<Probe k="F" fetcher={fetcher} />, root);
+  await settle();
+  await chrome.storage.local.set({ F: { data: 'f-newer', fetchedAt: Date.now() + 1000 } });
+  await settle();
+  const newer = snap();
+  await chrome.storage.local.set({ F: { data: 'f-older', fetchedAt: 1 } });
+  await settle();
+  return { newer, older: snap(), fetches };
 }

@@ -33,6 +33,10 @@ describe.skipIf(typeof b === 'string')('useCached in Chromium', () => {
     expect(await call('readFails')).toMatchObject({ loading: false, data: undefined, fetched: false, error: { name: 'StorageError' } });
   });
 
+  it('shows a newer entry another writer stored under the key, and ignores an older one', async () => {
+    expect(await call('externalWrite')).toMatchObject({ newer: { data: 'f-newer', loading: false }, older: { data: 'f-newer' }, fetches: 0 });
+  });
+
   it('keeps freshly fetched data when storing it fails', async () => {
     expect(await call('writeFails')).toMatchObject({ data: 'e-fresh', loading: false, error: undefined, stored: false });
   });

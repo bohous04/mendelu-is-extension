@@ -86,8 +86,25 @@ describe.skipIf(typeof b === 'string')('parseTermList in Chromium', () => {
     expect(s.blocked).toEqual([]);
   });
 
-  it('never keeps the URLs of mutating links', async () => {
-    for (const html of [terminy, subjectTerms, rozvrhTerms]) expect(JSON.stringify(await list(html))).not.toMatch(/ihned|aktivace|terminy_prihlaseni|href/);
+  it('keeps only IS’s validated one-click links, never other mutating links', async () => {
+    for (const html of [terminy, subjectTerms, rozvrhTerms]) {
+      const l = await list(html);
+      const withoutOneClick = [...l.registered, ...l.available, ...l.blocked].map(({ oneClick, ...t }) => t);
+      expect(JSON.stringify(withoutOneClick)).not.toMatch(/ihned|aktivace|terminy_prihlaseni|href/);
+      expect(JSON.stringify(l)).not.toMatch(/aktivace|terminy_prihlaseni|zobraz_duvod/);
+    }
+    const l = await list(terminy);
+    expect(l.registered.map((t) => t.oneClick?.action)).toEqual([undefined, 'unregister']);
+    expect(l.available.map((t) => t.oneClick?.action)).toEqual(['register', undefined]);
+    expect(l.blocked.map((t) => t.oneClick)).toEqual([undefined]);
+    expect(l.available[0].oneClick?.url).toBe('https://is.mendelu.cz/auth/student/terminy_seznam.pl?termin=1003;studium=111111;obdobi=222;prihlasit_ihned=1;lang=cz');
+  });
+
+  it('drops a one-click link for the wrong action of its section', async () => {
+    const swapped = terminy.replace('termin=1003;studium=111111;obdobi=222;prihlasit_ihned=1', 'termin=1003;studium=111111;obdobi=222;odhlasit_ihned=1');
+    expect(swapped).not.toBe(terminy);
+    const l = await list(swapped);
+    expect(l.available[0]).toMatchObject({ id: '1003', canActNow: true, oneClick: undefined });
   });
 
   it('treats a section without a table as empty', async () => {

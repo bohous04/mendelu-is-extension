@@ -6,14 +6,18 @@
 // position or table id. A data row that cannot be read fails the whole page (IsPageError): a term
 // that silently disappears would read as "no term" to the student.
 //
-// Mutating links (prihlasit_ihned, odhlasit_ihned, aktivace) are only checked for presence; their URLs
-// are never stored, so nothing downstream can fetch or render them.
+// Mutating links: the URLs of aktivace (watchdog) and terminy_prihlaseni.pl (swap app) are never stored.
+// IS's own one-click link of a row (prihlasit_ihned / odhlasit_ihned) is kept in Term.oneClick only after
+// oneClickLink accepted its exact shape, and only src/lib/registration.ts may read that field and send it.
 import { personalKey, useCached } from './cache';
 import { cellLines, norm, param, readTable, type IsTable } from './html';
 import { fetchIsDocument, IsPageError } from './is';
 import { parseIsDateTime } from './time';
 
 export type TermSection = 'registered' | 'available' | 'blocked';
+
+/** IS's one-click (un)registration link of a term row (see oneClickLink). */
+export type OneClick = { action: 'register' | 'unregister'; url: string };
 
 export type Term = {
   id: string;
@@ -41,6 +45,8 @@ export type Term = {
   hasApp: boolean;
   /** IS offers a one-click register/unregister link right now. */
   canActNow: boolean;
+  /** That one-click link, validated (absent in lists cached before it existed). Read only by src/lib/registration.ts. */
+  oneClick?: OneClick;
   /** "Stav" in the available table: false = IS marks the term as not suitable for you right now. */
   suitable: boolean | undefined;
   /** IS offers "Zobrazit důvod" (why you cannot register). */
@@ -59,6 +65,39 @@ export function termQuery(list: Pick<TermList, 'studium' | 'obdobi'>, termId: st
 }
 
 export const termInfoUrl = (list: Pick<TermList, 'studium' | 'obdobi'>, id: string) => `${IS}/auth/student/terminy_info.pl?${termQuery(list, id)}`;
+
+const ONE_CLICK_PATH = '/auth/student/terminy_seznam.pl';
+const ONE_CLICK_PARAMS = new Set(['termin', 'studium', 'obdobi', 'lang', 'prihlasit_ihned', 'odhlasit_ihned']);
+
+/**
+ * IS's own one-click link of a term row, accepted only in the exact shape IS writes it: the term list
+ * script on IS, this row's term id, exactly one of prihlasit_ihned=1 / odhlasit_ihned=1, and nothing
+ * else but the study ids and the language, each once. Any other link is no link: the row then offers
+ * the IS page instead of a one-click action.
+ */
+export function oneClickLink(href: string | null | undefined, termId: string): OneClick | undefined {
+  if (!href || !/^\d+$/.test(termId)) return undefined;
+  let url: URL;
+  try {
+    url = new URL(href, `${IS}${ONE_CLICK_PATH}`);
+  } catch {
+    return undefined;
+  }
+  if (url.origin !== IS || url.pathname !== ONE_CLICK_PATH || url.hash || url.username || url.password) return undefined;
+  const params = new Map<string, string>();
+  for (const pair of url.search.replace(/^\?/, '').split(/[;&]/).filter(Boolean)) {
+    const [name, value = '', ...rest] = pair.split('=');
+    if (rest.length || !ONE_CLICK_PARAMS.has(name) || params.has(name)) return undefined;
+    params.set(name, value);
+  }
+  const digits = (name: string) => !params.has(name) || /^\d+$/.test(params.get(name)!);
+  if (params.get('termin') !== termId || !digits('studium') || !digits('obdobi')) return undefined;
+  if (params.has('lang') && !/^(cz|en)$/.test(params.get('lang')!)) return undefined;
+  const register = params.get('prihlasit_ihned');
+  const unregister = params.get('odhlasit_ihned');
+  if ((register === undefined) === (unregister === undefined) || (register ?? unregister) !== '1') return undefined;
+  return { action: register ? 'register' : 'unregister', url: url.href };
+}
 
 const HEADINGS: Record<string, TermSection> = {
   'Kde jsem přihlášen?': 'registered',
@@ -107,6 +146,7 @@ function parseRow(row: HTMLTableRowElement, table: IsTable): Term {
   // The subject cell also holds the favourite-star icon; only the syllabus link is the subject.
   const subjectLink = cell('Předmět')?.querySelector('a[href*="syllabus.pl"]');
   const capacity = /(\d+)\s*\/\s*(\d+)/.exec(norm(cell('Přihlášeno')?.textContent));
+  const oneClickHrefs = hrefs.filter((h) => /prihlasit_ihned|odhlasit_ihned/.test(h));
 
   return {
     id,
@@ -127,7 +167,8 @@ function parseRow(row: HTMLTableRowElement, table: IsTable): Term {
     regTo: optionalDateTime(reg[1]),
     unregTo: optionalDateTime(reg[2]),
     hasApp: hrefs.some((h) => h.includes('terminy_prihlaseni.pl')),
-    canActNow: hrefs.some((h) => /prihlasit_ihned|odhlasit_ihned/.test(h)),
+    canActNow: oneClickHrefs.length > 0,
+    oneClick: oneClickHrefs.length === 1 ? oneClickLink(oneClickHrefs[0], id) : undefined,
     suitable: stav === 'termin-vhodny' ? true : stav === 'termin-nevhodny' ? false : undefined,
     hasReason: hrefs.some((h) => h.includes('zobraz_duvod')),
   };
@@ -151,7 +192,12 @@ export function parseTermList(doc: Document): TermList {
     }
     const table = current && readTable(el as HTMLTableElement);
     if (!current || !table || table.col('Datum termínu') < 0 || table.col('Předmět') < 0) continue;
-    for (const row of table.rows) out[current].push(parseRow(row, table));
+    for (const row of table.rows) {
+      const t = parseRow(row, table);
+      // A registered term can only be left, any other only joined: a link for the other action is not used.
+      if (t.oneClick && t.oneClick.action !== (current === 'registered' ? 'unregister' : 'register')) t.oneClick = undefined;
+      out[current].push(t);
+    }
   }
   if (seen.size === 0) throw new IsPageError('Stránka se zkouškami nemá očekávané sekce.');
 

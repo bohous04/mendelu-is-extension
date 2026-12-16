@@ -79,6 +79,17 @@ export function useCached<T>(key: string, fetcher: (signal: AbortSignal) => Prom
     return () => ctrl.abort();
   }, [key, tick]);
 
+  // A newer entry stored by someone else (a confirmed registration re-reads the term list) shows at once.
+  useEffect(() => {
+    const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      const next = changes[key]?.newValue as Entry<T> | undefined;
+      if (area !== 'local' || !next) return;
+      setState((s) => (s.key === key && (!s.entry || next.fetchedAt > s.entry.fetchedAt) ? { ...s, entry: next, error: undefined } : s));
+    };
+    chrome.storage.onChanged.addListener(onChanged);
+    return () => chrome.storage.onChanged.removeListener(onChanged);
+  }, [key]);
+
   const s: State<T> = state.key === key ? state : { key, loading: true };
   return { data: s.entry?.data, fetchedAt: s.entry?.fetchedAt, loading: s.loading, error: s.error, refresh: () => setTick((t) => t + 1) };
 }

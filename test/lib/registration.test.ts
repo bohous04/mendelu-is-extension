@@ -1,0 +1,127 @@
+// Registration: which IS links are accepted at parse time, and how one confirmed change is sent and
+// judged (in Chromium, against a fetch stub; nothing reaches IS).
+import { afterAll, describe, expect, it } from 'vitest';
+import { oneClickLink } from '../../src/lib/terms';
+import { openBundle } from './browser';
+import terminy from '../exams/fixtures/terminy.html?raw';
+import poPrihlaseni from '../exams/fixtures/terminy_po_prihlaseni.html?raw';
+import prazdne from '../exams/fixtures/terminy_prazdne.html?raw';
+import type { Reply } from './registration-harness';
+
+const IS = 'https://is.mendelu.cz/auth/student/terminy_seznam.pl';
+
+describe('oneClickLink', () => {
+  it('accepts IS’s own one-click links of the row, relative or absolute', () => {
+    expect(oneClickLink('terminy_seznam.pl?termin=1003;studium=111111;obdobi=222;prihlasit_ihned=1;lang=cz', '1003')).toEqual({
+      action: 'register',
+      url: `${IS}?termin=1003;studium=111111;obdobi=222;prihlasit_ihned=1;lang=cz`,
+    });
+    expect(oneClickLink(`${IS}?termin=7;odhlasit_ihned=1`, '7')).toEqual({ action: 'unregister', url: `${IS}?termin=7;odhlasit_ihned=1` });
+    expect(oneClickLink('/auth/student/terminy_seznam.pl?termin=7&studium=1&obdobi=2&prihlasit_ihned=1&lang=en', '7')?.action).toBe('register');
+  });
+
+  it.each([
+    ['another term id', 'terminy_seznam.pl?termin=1004;prihlasit_ihned=1'],
+    ['no term id', 'terminy_seznam.pl?prihlasit_ihned=1'],
+    ['both actions', 'terminy_seznam.pl?termin=1003;prihlasit_ihned=1;odhlasit_ihned=1'],
+    ['no action', 'terminy_seznam.pl?termin=1003;studium=1'],
+    ['action not 1', 'terminy_seznam.pl?termin=1003;prihlasit_ihned=0'],
+    ['a watchdog too', 'terminy_seznam.pl?termin=1003;prihlasit_ihned=1;aktivace=1'],
+    ['an unknown parameter', 'terminy_seznam.pl?termin=1003;prihlasit_ihned=1;x=1'],
+    ['a repeated parameter', 'terminy_seznam.pl?termin=1003;termin=1003;prihlasit_ihned=1'],
+    ['a repeated action', 'terminy_seznam.pl?termin=1003;prihlasit_ihned=1;prihlasit_ihned=1'],
+    ['an encoded parameter name', 'terminy_seznam.pl?termin=1003;prihlasit%5Fihned=1'],
+    ['a non-numeric study id', 'terminy_seznam.pl?termin=1003;studium=abc;prihlasit_ihned=1'],
+    ['an unknown language', 'terminy_seznam.pl?termin=1003;prihlasit_ihned=1;lang=de'],
+    ['the swap app', 'terminy_prihlaseni.pl?termin=1003;prihlasit_ihned=1'],
+    ['another script path', '/auth/student/../ucitel/terminy_seznam.pl?termin=1003;prihlasit_ihned=1'],
+    ['another origin', 'https://example.com/auth/student/terminy_seznam.pl?termin=1003;prihlasit_ihned=1'],
+    ['plain http', 'http://is.mendelu.cz/auth/student/terminy_seznam.pl?termin=1003;prihlasit_ihned=1'],
+    ['a fragment', 'terminy_seznam.pl?termin=1003;prihlasit_ihned=1#x'],
+    ['credentials in the url', 'https://a:b@is.mendelu.cz/auth/student/terminy_seznam.pl?termin=1003;prihlasit_ihned=1'],
+    ['a javascript url', 'javascript:alert(1)'],
+  ])('rejects %s', (_, href) => {
+    expect(oneClickLink(href, '1003')).toBeUndefined();
+  });
+
+  it('rejects a missing link and a non-numeric row id', () => {
+    expect(oneClickLink(undefined, '1003')).toBeUndefined();
+    expect(oneClickLink('terminy_seznam.pl?termin=abc;prihlasit_ihned=1', 'abc')).toBeUndefined();
+  });
+});
+
+const b = await openBundle('test/lib/registration-harness.ts');
+afterAll(() => (typeof b === 'string' ? undefined : b.close()));
+
+describe.skipIf(typeof b === 'string')('changeRegistration in Chromium', () => {
+  const call = (fn: string, ...args: unknown[]) => (b as Exclude<typeof b, string>).call<any>(fn, ...args);
+  const ok: Reply = { body: '<html><body>ok</body></html>' };
+  const mutations = (sent: string[]) => sent.filter((u) => /_ihned=1/.test(u));
+
+  it('sends IS’s link once, then re-reads the list and stores it for the other tabs', async () => {
+    const r = await call('run', terminy, '1003', 'register', ok, { body: poPrihlaseni });
+    expect(r.outcome).toMatchObject({ kind: 'done', registered: ['1001', '1003', '1002'] });
+    expect(r.sent).toEqual([`${IS}?termin=1003;studium=111111;obdobi=222;prihlasit_ihned=1;lang=cz`, `${IS}?lang=cz`]);
+    expect(r.stored).toEqual(['1001', '1003', '1002']);
+  });
+
+  it('reports a failure when the re-read list does not show the term, whatever IS answered', async () => {
+    const r = await call('run', terminy, '1003', 'register', ok, { body: terminy });
+    expect(r.outcome).toMatchObject({ kind: 'failed', isMessage: undefined, registered: ['1001', '1002'] });
+    expect(r.stored).toEqual(['1001', '1002']);
+  });
+
+  it('quotes IS’s own failure message', async () => {
+    const answer = { body: '<div class="uis_msg info">Nápověda</div><div class="uis_msg ko">  Termín je již plný. </div>' };
+    const r = await call('run', terminy, '1003', 'register', answer, { body: terminy });
+    expect(r.outcome).toMatchObject({ kind: 'failed', isMessage: 'Termín je již plný.' });
+  });
+
+  it('judges unregistering by the list too', async () => {
+    expect((await call('run', terminy, '1002', 'unregister', ok, { body: prazdne })).outcome).toMatchObject({ kind: 'done', registered: [] });
+    expect((await call('run', terminy, '1002', 'unregister', ok, { body: terminy })).outcome).toMatchObject({ kind: 'failed' });
+  });
+
+  it('never retries: a lost answer is one request, and the list decides', async () => {
+    const lost = await call('run', terminy, '1003', 'register', { throws: true }, { body: terminy });
+    expect(mutations(lost.sent)).toHaveLength(1);
+    expect(lost.outcome).toMatchObject({ kind: 'failed' });
+    const server = await call('run', terminy, '1003', 'register', { status: 500 }, { body: poPrihlaseni });
+    expect(mutations(server.sent)).toHaveLength(1);
+    expect(server.outcome).toMatchObject({ kind: 'done' });
+  });
+
+  it('maps a 403 or the login form to an expired session, without re-reading', async () => {
+    const r = await call('run', terminy, '1003', 'register', { status: 403 }, { body: poPrihlaseni });
+    expect(r.outcome).toEqual({ kind: 'expired' });
+    expect(r.sent).toHaveLength(1);
+    const login = await call('run', terminy, '1003', 'register', { body: '<form action="/system/login.pl"></form>' }, { body: poPrihlaseni });
+    expect(login.outcome).toEqual({ kind: 'expired' });
+    const later = await call('run', terminy, '1003', 'register', ok, { status: 403 });
+    expect(later.outcome).toEqual({ kind: 'expired' });
+  });
+
+  it('says it cannot tell when the list cannot be read again', async () => {
+    const r = await call('run', terminy, '1003', 'register', { body: '<div class="uis_msg ko">Chyba</div>' }, { status: 500 });
+    expect(r.outcome).toEqual({ kind: 'unverified', isMessage: 'Chyba' });
+    expect(r.stored).toBeUndefined();
+  });
+
+  it('sends nothing for a term without a link for that action, or with a changed link', async () => {
+    for (const [id, action] of [['1003', 'unregister'], ['1004', 'register'], ['1005', 'register'], ['1001', 'unregister']]) {
+      const r = await call('run', terminy, id, action, ok, { body: terminy });
+      expect(r.outcome).toMatchObject({ thrown: expect.stringMatching(/platný odkaz/) });
+      expect(r.sent).toEqual([]);
+    }
+    const t = await call('tampered', terminy, '1003', 'register');
+    expect(t.outcome).toMatchObject({ thrown: expect.stringMatching(/platný odkaz/) });
+    expect(t.sent).toEqual([]);
+  });
+
+  it('refuses a second change while one is running', async () => {
+    const r = await call('twice', terminy, '1003', poPrihlaseni);
+    expect(r.second).toMatchObject({ busy: true });
+    expect(r.first).toMatchObject({ kind: 'done' });
+    expect(mutations(r.sent)).toHaveLength(1);
+  });
+});
