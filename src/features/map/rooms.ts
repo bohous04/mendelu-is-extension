@@ -9,7 +9,10 @@ export const fold = (s: string) =>
     .toLowerCase()
     .replace(/\s+/g, '');
 
-/** Rooms whose name contains the query: exact name first, then names starting with it, then the rest; alphabetical within each. */
+/**
+ * Rooms whose name contains the query: exact name first, then names starting with it, then the rest.
+ * Within each group shorter names first ("Q0" lists Q01–Q09 before Q01.01), then alphabetically.
+ */
 export function searchRooms<R extends { code: string }>(rooms: R[], query: string, limit: number): R[] {
   const q = fold(query);
   if (!q) return [];
@@ -20,9 +23,21 @@ export function searchRooms<R extends { code: string }>(rooms: R[], query: strin
   return rooms
     .map((r) => ({ r, k: rank(r) }))
     .filter((x) => x.k >= 0)
-    .sort((a, b) => a.k - b.k || a.r.code.localeCompare(b.r.code, 'cs', { numeric: true }))
+    .sort((a, b) => a.k - b.k || a.r.code.length - b.r.code.length || a.r.code.localeCompare(b.r.code, 'cs', { numeric: true }))
     .slice(0, limit)
     .map((x) => x.r);
+}
+
+// Shorter queries would match half the descriptions ("a", "ce").
+const MIN_TEXT_QUERY = 3;
+
+/** Buildings whose code or label is the query, or (for 3+ letters) whose caption or IS description contains it. */
+export function searchBuildings<B extends { code: string; label: string; caption: string | undefined; about: string }>(buildings: B[], query: string): B[] {
+  const q = fold(query);
+  if (!q) return [];
+  const byCode = buildings.filter((b) => fold(b.code) === q || fold(b.label) === q);
+  const byText = q.length < MIN_TEXT_QUERY ? [] : buildings.filter((b) => !byCode.includes(b) && fold(`${b.caption ?? ''} ${b.about}`).includes(q));
+  return [...byCode, ...byText];
 }
 
 // IS labels every count as "Počet <genitive plural>"; the card names the thing itself.

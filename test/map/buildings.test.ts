@@ -2,7 +2,7 @@
 // evidence, and where the map puts their labels.
 import { describe, expect, it } from 'vitest';
 import data from '../../src/features/map/buildings.json';
-import { FOOTPRINTS, footprintOf } from '../../src/features/map/buildings';
+import { BUILDINGS, FOOTPRINTS, footprintOf, labelOf, metaOf } from '../../src/features/map/buildings';
 import { labelPoint, type LonLat } from '../../src/features/map/geometry';
 
 // The buildings IS lists for Brno - Černá Pole (/auth/mistnosti/index.pl?areal=1), December 2026.
@@ -57,6 +57,26 @@ describe('building footprints', () => {
 
   it('puts each label inside its building', () => {
     for (const { code, ring } of FOOTPRINTS) expect(inside(labelPoint(ring), ring), code).toBe(true);
+  });
+});
+
+describe('building captions', () => {
+  it('describes every IS building and records where each description comes from', () => {
+    expect(BUILDINGS.map((b) => b.code).sort()).toEqual([...IS_CODES].sort());
+    for (const b of data.buildings) expect(b.source, b.code).toMatch(/IS|OSM/);
+  });
+
+  it('shows D for IS\'s D_old and keeps every other code', () => {
+    expect(labelOf('D_old')).toBe('D');
+    expect(labelOf('Q')).toBe('Q');
+    expect(labelOf('Z99')).toBe('Z99');
+    expect(footprintOf('D_old')?.label).toBe('D');
+  });
+
+  it('captions the buildings IS describes, and leaves the undescribed ones without a guess', () => {
+    expect(metaOf('Q')?.caption).toBe('Provozně ekonomická fakulta');
+    expect(metaOf('A')?.caption).toMatch(/knihovna/);
+    for (const code of ['M', 'X']) expect(metaOf(code)?.caption, code).toBeUndefined();
   });
 });
 

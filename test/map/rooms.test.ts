@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { equipmentItems, fold, searchRooms } from '../../src/features/map/rooms';
+import { equipmentItems, fold, searchBuildings, searchRooms } from '../../src/features/map/rooms';
+import { BUILDINGS } from '../../src/features/map/buildings';
 
 const rooms = ['Q01', 'Q02', 'Q10', 'Q102', 'A02', 'Studovna PEF', 'Velká zasedačka PEF', 'Q2'].map((code) => ({ code }));
 const codes = (q: string, limit = 10) => searchRooms(rooms, q, limit).map((r) => r.code);
@@ -10,6 +11,11 @@ describe('searchRooms', () => {
     expect(codes('q1')).toEqual(['Q10', 'Q102']);
     expect(codes('02')).toEqual(['A02', 'Q02', 'Q102']);
     expect(codes('q2')).toEqual(['Q2']);
+  });
+
+  it('lists shorter names first within a group, so "Q0" shows Q02 before the Q0x.yy rooms', () => {
+    const many = ['Q01.01', 'Q01.02', 'Q01.03', 'Q01.04', 'Q01.05', 'Q01.06', 'Q01.07', 'Q01.08', 'Q02', 'Q01'].map((code) => ({ code }));
+    expect(searchRooms(many, 'Q0', 3).map((r) => r.code)).toEqual(['Q01', 'Q02', 'Q01.01']);
   });
 
   it('ignores case, spaces and diacritics', () => {
@@ -25,6 +31,28 @@ describe('searchRooms', () => {
 
   it('folds text for matching', () => {
     expect(fold('Velká  Zasedačka')).toBe('velkazasedacka');
+  });
+});
+
+describe('searchBuildings', () => {
+  const labels = (q: string) => searchBuildings(BUILDINGS, q).map((b) => b.label);
+
+  it('finds a building by what is in it, from its caption or its IS description', () => {
+    expect(labels('knihovna')).toEqual(['A']);
+    expect(labels('PEF')).toContain('Q');
+    expect(labels('Provozně ekonomická')).toEqual(['Q']);
+    expect(labels('chemie')).toEqual(['D']);
+  });
+
+  it('finds a building by its code or by the label students know', () => {
+    expect(labels('q')).toEqual(['Q']);
+    expect(labels('D')).toEqual(['D']);
+    expect(labels('d_old')).toEqual(['D']);
+  });
+
+  it('does not match descriptions on one or two letters', () => {
+    expect(labels('ce')).toEqual([]);
+    expect(labels('')).toEqual([]);
   });
 });
 

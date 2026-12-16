@@ -49,6 +49,61 @@ const UNPLACED = [
   },
 ];
 
+// What each building is, for the list, the map tooltip and the search ("knihovna", "PEF"). `about` is the
+// building's "Popis" in IS (/auth/mistnosti/index.pl?budovapodrobne=1;klic=<id>, read 2026-12-16), verbatim;
+// `caption` is a short form of it (or of the named source). `label` is the code students know, where IS
+// uses an internal one. Buildings IS leaves without a description get no caption rather than a guess.
+const IS_POPIS = 'IS Popis of the building';
+const BUILDINGS = [
+  {
+    code: 'A',
+    caption: 'Rektorát, aula, knihovna, studovna',
+    about:
+      'Rektorát, aula, auditorium maximum, Ústav výpočetní techniky, knihovna, ediční středisko, audiovizuální centrum, informační centrum, studovna, ústavy Agronomické fakulty, posluchárny A.',
+    source: IS_POPIS,
+  },
+  {
+    code: 'B',
+    caption: 'Děkanát LDF, ústav matematiky, ústav jazyků',
+    about: 'Děkanát Lesnické a dřevařské fakulty, ústavy lesnických sborů, ústav matematiky, ústav jazyků, posluchárny B.',
+    source: IS_POPIS,
+  },
+  {
+    code: 'C',
+    caption: 'Děkanát Agronomické fakulty, ústavy AF a PEF',
+    about: 'AVC, Děkanát Agronomické fakulty, ústavy agronomické fakulty a provozně ekonomické fakulty, posluchárny C.',
+    source: IS_POPIS,
+  },
+  {
+    code: 'D_old',
+    label: 'D',
+    caption: 'Ústav chemie a biochemie',
+    about: 'Ústav chemie a biochemie, ASŘ, posluchárny D, výměníková stanice. - v pasportizaci vedena společně s budovou J',
+    source: `${IS_POPIS}; label D from the official campus map and IS "posluchárny D"`,
+  },
+  { code: 'E', caption: 'ICŽV, ÚJKS, posluchárny E', about: 'ICŽV, ÚJKS, sklad MTZ, posluchárny E.', source: IS_POPIS },
+  { code: 'F10', caption: 'Design lab MENDELU', about: '', source: 'IS room list of building F10: its only room is "Design lab MENDELU" (IS Popis: nezadán)' },
+  {
+    code: 'J',
+    caption: 'Agronomická fakulta, strojní hala',
+    about: 'Agronomická fakulta, strojní hala - v pasportizaci vedena společně s budovou D',
+    source: IS_POPIS,
+  },
+  { code: 'M', about: '', source: 'IS Popis: nezadán' },
+  { code: 'N', caption: 'AF – technologie potravin', about: 'AF (technologie potravin)', source: IS_POPIS },
+  { code: 'P', caption: 'LDF – dřevařské dílny', about: 'LDF (dřevařské dílny).', source: IS_POPIS },
+  {
+    code: 'Q',
+    caption: 'Provozně ekonomická fakulta',
+    about: 'PEF, AF, UIKT, IC, ES, archívy',
+    source: `OSM name of way/51743869 ("Q: Provozně ekonomická fakulta"); ${IS_POPIS}`,
+  },
+  { code: 'R', caption: 'AF – provoz techniky, hala mechanizace', about: 'AF (provoz tecniky), Hala mechanizace.', source: IS_POPIS },
+  { code: 'T', caption: 'Lesnická a dřevařská fakulta', about: 'Lesnická a dřevařská fakulta, dřevařské a nábytkářské obory, posluchárny I.', source: IS_POPIS },
+  { code: 'X', about: '', source: 'IS Popis: nezadán' },
+];
+for (const { code } of [...PLACED, ...UNPLACED]) if (!BUILDINGS.some((b) => b.code === code)) throw new Error(`${code}: no BUILDINGS entry`);
+
 const res = await fetch(API, { headers: { 'User-Agent': 'isplus-campus-buildings/1.0 (one-off footprint extraction)' } });
 if (!res.ok) throw new Error(`OSM API: HTTP ${res.status}`);
 const osm = await res.json();
@@ -85,6 +140,7 @@ const out = {
   generated: new Date().toISOString().slice(0, 10),
   campus: 'Brno - Černá Pole (IS areál 1)',
   unplaced: UNPLACED,
+  buildings: BUILDINGS,
   features,
 };
 // One [lon,lat] pair per line keeps the file reviewable.

@@ -11,6 +11,91 @@
    "reason": "IS \"Budova F\" holds only the room \"Design lab MENDELU\". OSM has no building named F; the official campus map marks \"dl.\" near building T, but two unnamed OSM buildings sit there (ways 1396081978 and 51743887), so the footprint is not certain."
   }
  ],
+ "buildings": [
+  {
+   "code": "A",
+   "caption": "Rektorát, aula, knihovna, studovna",
+   "about": "Rektorát, aula, auditorium maximum, Ústav výpočetní techniky, knihovna, ediční středisko, audiovizuální centrum, informační centrum, studovna, ústavy Agronomické fakulty, posluchárny A.",
+   "source": "IS Popis of the building"
+  },
+  {
+   "code": "B",
+   "caption": "Děkanát LDF, ústav matematiky, ústav jazyků",
+   "about": "Děkanát Lesnické a dřevařské fakulty, ústavy lesnických sborů, ústav matematiky, ústav jazyků, posluchárny B.",
+   "source": "IS Popis of the building"
+  },
+  {
+   "code": "C",
+   "caption": "Děkanát Agronomické fakulty, ústavy AF a PEF",
+   "about": "AVC, Děkanát Agronomické fakulty, ústavy agronomické fakulty a provozně ekonomické fakulty, posluchárny C.",
+   "source": "IS Popis of the building"
+  },
+  {
+   "code": "D_old",
+   "label": "D",
+   "caption": "Ústav chemie a biochemie",
+   "about": "Ústav chemie a biochemie, ASŘ, posluchárny D, výměníková stanice. - v pasportizaci vedena společně s budovou J",
+   "source": "IS Popis of the building; label D from the official campus map and IS \"posluchárny D\""
+  },
+  {
+   "code": "E",
+   "caption": "ICŽV, ÚJKS, posluchárny E",
+   "about": "ICŽV, ÚJKS, sklad MTZ, posluchárny E.",
+   "source": "IS Popis of the building"
+  },
+  {
+   "code": "F10",
+   "caption": "Design lab MENDELU",
+   "about": "",
+   "source": "IS room list of building F10: its only room is \"Design lab MENDELU\" (IS Popis: nezadán)"
+  },
+  {
+   "code": "J",
+   "caption": "Agronomická fakulta, strojní hala",
+   "about": "Agronomická fakulta, strojní hala - v pasportizaci vedena společně s budovou D",
+   "source": "IS Popis of the building"
+  },
+  {
+   "code": "M",
+   "about": "",
+   "source": "IS Popis: nezadán"
+  },
+  {
+   "code": "N",
+   "caption": "AF – technologie potravin",
+   "about": "AF (technologie potravin)",
+   "source": "IS Popis of the building"
+  },
+  {
+   "code": "P",
+   "caption": "LDF – dřevařské dílny",
+   "about": "LDF (dřevařské dílny).",
+   "source": "IS Popis of the building"
+  },
+  {
+   "code": "Q",
+   "caption": "Provozně ekonomická fakulta",
+   "about": "PEF, AF, UIKT, IC, ES, archívy",
+   "source": "OSM name of way/51743869 (\"Q: Provozně ekonomická fakulta\"); IS Popis of the building"
+  },
+  {
+   "code": "R",
+   "caption": "AF – provoz techniky, hala mechanizace",
+   "about": "AF (provoz tecniky), Hala mechanizace.",
+   "source": "IS Popis of the building"
+  },
+  {
+   "code": "T",
+   "caption": "Lesnická a dřevařská fakulta",
+   "about": "Lesnická a dřevařská fakulta, dřevařské a nábytkářské obory, posluchárny I.",
+   "source": "IS Popis of the building"
+  },
+  {
+   "code": "X",
+   "about": "",
+   "source": "IS Popis: nezadán"
+  }
+ ],
  "features": [
   {
    "type": "Feature",
