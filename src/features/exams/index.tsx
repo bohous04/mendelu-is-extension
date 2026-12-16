@@ -16,7 +16,7 @@ import css from './exams.css';
 import { ConfirmDialog, type ConfirmRequest } from './Confirm';
 import { appUrl, extrasBasis, fetchExtras, type Extras } from './data';
 import { addMinutes, buildIcs } from './ics';
-import { attemptIcon, closesSoon, examGroups, groupClosesSoon, isFull, isOpenNow, termState, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
+import { attemptIcon, chipRows, closesSoon, examGroups, holdsTerm, isFull, isOpenNow, needsTerm, termState, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
 import type { TermDetail } from './parse';
 import { reasonItems } from './reasons';
 import { dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel } from './time';
@@ -101,26 +101,33 @@ function Attempts({ attempts }: { attempts: string[] }) {
   );
 }
 
-const STATE: Record<TermState, string> = { registered: 'zapsáno', open: 'volno', full: 'plno', closed: 'nelze' };
+const STATE: Record<TermState, string> = { registered: 'zapsáno', open: 'volno', held: 'volno, máš jiný', full: 'plno', closed: 'nelze' };
 
+/** What the chips and icons mean; on phones it opens from a small "?" button. */
 function Legend() {
+  const [open, setOpen] = useState(false);
   return (
-    <p class="ex-legend">
-      <span class="ex-sr">Vysvětlivky: </span>
-      {(Object.keys(ATTEMPT) as AttemptIcon[]).map((k) => (
-        <span key={k} class={`ex-legend-item ex-att-${k}`}>
-          {ATTEMPT[k].svg}
-          {ATTEMPT[k].label.replace(' termín', '')}
-        </span>
-      ))}
-      <span class="ex-legend-sep" aria-hidden="true" />
-      {(Object.keys(STATE) as TermState[]).map((k) => (
-        <span key={k} class={`ex-chip is-${k} ex-legend-chip`}>
-          {k === 'registered' && Icon.check}
-          <span class="ex-chip-d">{STATE[k]}</span>
-        </span>
-      ))}
-    </p>
+    <>
+      <button class="ex-legend-toggle" aria-expanded={open} aria-controls="ex-legend" onClick={() => setOpen(!open)} aria-label="Vysvětlivky" title="Vysvětlivky">
+        ?
+      </button>
+      <p class={`ex-legend${open ? ' is-open' : ''}`} id="ex-legend">
+        <span class="ex-sr">Vysvětlivky: </span>
+        {(['registered', 'open', 'held', 'full', 'closed'] as TermState[]).map((k) => (
+          <span key={k} class={`ex-chip is-${k} ex-legend-chip`}>
+            {k === 'registered' && Icon.check}
+            {STATE[k]}
+          </span>
+        ))}
+        <span class="ex-legend-sep" aria-hidden="true" />
+        {(Object.keys(ATTEMPT) as AttemptIcon[]).map((k) => (
+          <span key={k} class={`ex-legend-item ex-att-${k}`}>
+            {ATTEMPT[k].svg}
+            {ATTEMPT[k].label.replace(' termín', '')}
+          </span>
+        ))}
+      </p>
+    </>
   );
 }
 
@@ -288,7 +295,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
 
   const ex = extras.data?.basis === basis ? extras.data : undefined;
   const extrasStatus: ExtrasStatus = ex ? 'ready' : extras.loading ? 'pending' : 'failed';
-  const groups = examGroups(list);
+  const groups = examGroups(list, now);
   const groupOf = (t: Term) => groups.find((g) => g.entries.some((e) => e.t === t))!;
   const chosen = list.registered.find((t) => t.id === selected);
 
@@ -300,7 +307,16 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
     });
 
   const ask = (t: Term, action: 'register' | 'unregister') =>
-    setConfirm({ term: t, action, what: termTitle(t), when: termWhen(t), isHref: termInfoUrl(list, t.id), groupKey: groupOf(t).key });
+    setConfirm({
+      term: t,
+      action,
+      what: termTitle(t),
+      when: termWhen(t),
+      attempt: t.attempts.join(', ') || undefined,
+      unregUntil: t.unregTo ? momentLabel(toDate(t.unregTo), now) : undefined,
+      isHref: termInfoUrl(list, t.id),
+      groupKey: groupOf(t).key,
+    });
 
   const downloadIcs = () => {
     const blob = new Blob([buildIcs(list.registered, ex?.details ?? {}, new Date())], { type: 'text/calendar;charset=utf-8' });
@@ -379,14 +395,15 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
   );
 }
 
-/** One registered term in the strip; it opens its details below the strip. */
+/** One registered term in the strip, all cards one height; it opens its details below the strip. */
 function MyCard(props: { t: Term; now: Date; selected: boolean; onSelect: () => void }) {
   const { t, now } = props;
   const start = toDate(t.start);
   const past = start < now;
   const unreg = t.unregTo ? toDate(t.unregTo) : undefined;
-  const unregSoon = !past && unreg && soonLabel(unreg, now);
-  const cls = ['ex-card', props.selected && 'is-selected', past && 'is-past', isImminent(start, now) && 'is-soon'].filter(Boolean).join(' ');
+  const unregSoon = !past && unreg ? soonLabel(unreg, now) : undefined;
+  const meta = [kindText(t.kind), t.room].filter(Boolean).join(' · ');
+  const cls = ['ex-card', props.selected && 'is-selected', past && 'is-past', isImminent(start, now) && 'is-soon', unregSoon && 'is-unreg-soon'].filter(Boolean).join(' ');
   return (
     <li class="ex-card-li">
       <button id={domId('ex-card', t.id)} class={cls} aria-expanded={props.selected} aria-controls={props.selected ? 'ex-detail' : undefined} onClick={props.onSelect}>
@@ -394,14 +411,14 @@ function MyCard(props: { t: Term; now: Date; selected: boolean; onSelect: () => 
           <span class="ex-card-when">
             {dayLabel(start)} <b>{hm(start)}</b>
           </span>
-          <span class="ex-until">{untilLabel(start, now)}</span>
+          <span class="ex-until">{unregSoon ? `odhlásit ${unregSoon}` : untilLabel(start, now)}</span>
         </span>
-        <span class="ex-card-subj">{t.subject}</span>
-        <span class="ex-card-meta">
-          {kindText(t.kind)}
-          {t.room && ` · ${t.room}`}
+        <span class="ex-card-subj" title={t.subject}>
+          {t.subject}
         </span>
-        {unregSoon && <span class="ex-card-warn">Odhlášení končí {unregSoon}</span>}
+        <span class="ex-card-meta" title={meta}>
+          {meta}
+        </span>
       </button>
     </li>
   );
@@ -501,21 +518,13 @@ function MyDetail(props: { t: Term; list: TermList; now: Date; detail: TermDetai
   );
 }
 
-function Chip({ e, now }: { e: SubjectEntry; now: Date }) {
-  const state = termState(e, now);
+function Chip({ e, state, now }: { e: SubjectEntry; state: TermState; now: Date }) {
   const d = toDate(e.t.start);
-  const past = d < now;
   return (
-    <span class={`ex-chip is-${state}${past ? ' is-past' : ''}`}>
-      <Attempts attempts={e.t.attempts.filter(attemptIcon)} />
+    <span class={`ex-chip is-${state}${d < now ? ' is-past' : ''}`}>
       {state === 'registered' && Icon.check}
-      <span class="ex-chip-d">
-        {d.getDate()}. {d.getMonth() + 1}. {hm(d)}
-      </span>
-      <span class="ex-sr">
-        , {STATE[state]}
-        {e.t.attempts.length ? `, ${e.t.attempts.join(', ')}` : ''};
-      </span>
+      {d.getDate()}. {d.getMonth() + 1}. {hm(d)}
+      <span class="ex-sr">, {STATE[state]};</span>
     </span>
   );
 }
@@ -532,9 +541,10 @@ function GroupRow(props: {
 }) {
   const { g, now } = props;
   const id = domId('ex-g', g.key);
-  const urgent = groupClosesSoon(g, now);
-  const regTo = urgent ? g.entries.filter((e) => e.section === 'available' && closesSoon(e.t, now)).map((e) => toDate(e.t.regTo!))[0] : undefined;
-  const mine = g.entries.some((e) => e.section === 'registered');
+  const holds = holdsTerm(g);
+  const need = needsTerm(g, now);
+  const soonest = firstSoon(g, now);
+  const chips = chipRows(g, now);
   return (
     <li class={`ex-g${props.open ? ' is-open' : ''}`}>
       <button id={id} class="ex-g-toggle" aria-expanded={props.open} aria-controls={props.open ? `${id}-terms` : undefined} onClick={props.onToggle}>
@@ -542,46 +552,80 @@ function GroupRow(props: {
         <span class="ex-g-title">
           <span class="ex-g-subj">{g.subject}</span>
           <span class="ex-g-kind">
-            {' · '}
             {kindLabel(g)}
+            {need && <span class="ex-pill">{soonest ? `nemáš zapsáno · končí ${soonest}` : 'nemáš zapsáno'}</span>}
           </span>
-          {urgent && regTo ? (
-            <span class="ex-badge">přihlašování končí {soonLabel(regTo, now)}</span>
-          ) : (
-            !mine && g.entries.some((e) => toDate(e.t.start) > now) && <span class="ex-badge ex-badge-quiet">nemáš zapsáno</span>
-          )}
         </span>
-        <span class="ex-chips">
-          <span class="ex-sr">Termíny: </span>
-          {g.entries.map((e) => (
-            <Chip key={`${e.section}-${e.t.id}`} e={e} now={now} />
-          ))}
-        </span>
+        {!props.open && (
+          <span class="ex-chips">
+            <span class="ex-sr">Termíny: </span>
+            {chips.groups.map((cg) => (
+              <span key={cg.label ?? ''} class="ex-chip-group">
+                {cg.label && <span class="ex-chip-label">{cg.label}</span>}
+                {cg.chips.map((e) => (
+                  <Chip key={`${e.section}-${e.t.id}`} e={e} state={termState(e, now, holds)} now={now} />
+                ))}
+              </span>
+            ))}
+            {chips.more > 0 && <span class="ex-chip is-more">+{chips.more} {plural(chips.more, 'další', 'další', 'dalších')}</span>}
+          </span>
+        )}
       </button>
       {props.open && (
-        <ul class="ex-lines" id={`${id}-terms`}>
-          {g.entries.map((e) => (
-            <TermLine
-              key={`${e.section}-${e.t.id}`}
-              e={e}
-              mixedForms={!g.form && g.entries.some((x) => x.t.form)}
-              swap={mine}
-              list={props.list}
-              now={now}
-              reason={props.reasons?.[e.t.id]}
-              status={props.status}
-              onAct={props.onAct}
-            />
-          ))}
-        </ul>
+        <div class="ex-g-body" id={`${id}-terms`}>
+          {holds && <HeldLine g={g} now={now} soonest={soonest} />}
+          <ul class="ex-lines">
+            {g.entries.map((e) => (
+              <TermLine
+                key={`${e.section}-${e.t.id}`}
+                e={e}
+                state={termState(e, now, holds)}
+                holds={holds}
+                mixedForms={!g.form && g.entries.some((x) => x.t.form)}
+                list={props.list}
+                now={now}
+                reason={props.reasons?.[e.t.id]}
+                status={props.status}
+                onAct={props.onAct}
+              />
+            ))}
+          </ul>
+        </div>
       )}
     </li>
+  );
+}
+
+/** 'za 4 h' when registration for a free term of the row ends within 24 hours. */
+function firstSoon(g: ExamGroup, now: Date): string | undefined {
+  const ends = g.entries.filter((e) => e.section === 'available' && isOpenNow(e.t, now) && e.t.regTo).map((e) => toDate(e.t.regTo!));
+  const first = ends.sort((a, b) => a.getTime() - b.getTime())[0];
+  return first && soonLabel(first, now);
+}
+
+/** Said once for a kind the student already holds, instead of on every term. */
+function HeldLine({ g, now, soonest }: { g: ExamGroup; now: Date; soonest: string | undefined }) {
+  const mine = g.entries.filter((e) => e.section === 'registered').map((e) => toDate(e.t.start));
+  return (
+    <p class="ex-held">
+      Máš {mine.map((d) => `${d.getDate()}. ${d.getMonth() + 1}. ${hm(d)}`).join(', ')}
+      {g.entries.some((e) => e.section === 'available' && isOpenNow(e.t, now)) && (
+        <>
+          {' · '}
+          <ExternalLink class="ex-link" href={TERMS_PAGE}>
+            přehlásit se dá jen v IS
+          </ExternalLink>
+        </>
+      )}
+      {soonest && <span class="ex-warn-text"> · přihlašování končí {soonest}</span>}
+    </p>
   );
 }
 
 /** Free seats as one signal: 'zapsáno', '12 volných', 'poslední 2', 'plno'. */
 function Seats({ e, state }: { e: SubjectEntry; state: TermState }) {
   const t = e.t;
+  if (state === 'closed') return <span class="ex-seats" />;
   if (state === 'registered')
     return (
       <span class="ex-seats is-mine">
@@ -613,19 +657,19 @@ function Seats({ e, state }: { e: SubjectEntry; state: TermState }) {
 
 function TermLine(props: {
   e: SubjectEntry;
+  state: TermState;
+  holds: boolean;
   mixedForms: boolean;
-  swap: boolean;
   list: TermList;
   now: Date;
   reason: string[] | null | undefined;
   status: ExtrasStatus;
   onAct: (t: Term, action: 'register' | 'unregister') => void;
 }) {
-  const { e, now, list } = props;
+  const { e, now, list, state } = props;
   const { t, section } = e;
   const start = toDate(t.start);
   const past = start < now;
-  const state = termState(e, now);
   const one = oneClickAction(t);
   const unreg = t.unregTo ? toDate(t.unregTo) : undefined;
   const canLeave = section === 'registered' && !past && (!unreg || unreg > now);
@@ -640,14 +684,15 @@ function TermLine(props: {
       </button>
     );
   // IS also offers its one-click link while you hold another term of the row; what it then does with the
-  // held term is unknown, so that case (a swap) stays in IS.
-  else if (canJoin && one === 'register' && !props.swap)
+  // held term is unknown, so that case (a swap) stays in IS, said once in the row's HeldLine.
+  else if (canJoin && one === 'register' && !props.holds)
     action = (
       <button class={`btn btn-sm${closesSoon(t, now) ? ' btn-primary' : ''}`} onClick={() => props.onAct(t, 'register')} aria-label={`Přihlásit se: ${what}`}>
         Přihlásit
       </button>
     );
-  else if (!past)
+  // In a held row the line above the terms links IS once.
+  else if (!past && !(props.holds && section !== 'registered'))
     action = (
       <ExternalLink class="btn btn-sm btn-ghost" href={(canJoin || canLeave) && t.hasApp ? appUrl(list, t.id) : termInfoUrl(list, t.id)} label={`Otevřít v IS: ${what}`}>
         V IS
@@ -677,7 +722,7 @@ function TermLine(props: {
 /** The one quiet line under a term: why it is closed, when registration opens or ends, or until when to leave. */
 function LineNote(props: {
   e: SubjectEntry;
-  swap: boolean;
+  holds: boolean;
   now: Date;
   reason: string[] | null | undefined;
   status: ExtrasStatus;
@@ -687,7 +732,7 @@ function LineNote(props: {
 }) {
   const { e, now } = props;
   const t = e.t;
-  let text: ComponentChildren;
+  let text: string | undefined;
   let warn = false;
   if (props.past) text = e.section === 'registered' ? 'proběhl' : undefined;
   else if (e.section === 'registered') {
@@ -697,12 +742,17 @@ function LineNote(props: {
       text = props.unreg > now ? `odhlásit do ${momentLabel(props.unreg, now)}${soon ? `, končí ${soon}` : ''}` : 'odhlášení skončilo';
     } else if (!t.hasApp) text = 'odhlásit se nejde';
   } else if (props.canJoin) {
-    const soon = t.regTo ? soonLabel(toDate(t.regTo), now) : undefined;
+    // A held kind says the swap and the deadline once, above the terms.
+    const soon = !props.holds && t.regTo ? soonLabel(toDate(t.regTo), now) : undefined;
     warn = !!soon;
-    text = [props.swap && 'máš jiný termín stejného druhu, přehlásit se jde v IS', soon && `přihlašování končí ${soon}`].filter(Boolean).join(' · ');
+    text = soon && `přihlašování končí ${soon}`;
   } else if (t.hasReason) {
-    // "Plno" is already the seats column.
-    if (props.reason) text = reasonItems(props.reason).map((r) => r.label).filter((l) => !(l === 'Plno' && isFull(t))).join(' · ');
+    if (props.reason)
+      text = reasonItems(props.reason)
+        .map((r) => r.label)
+        // "Plno" is the seats column, the other held term the line above the terms.
+        .filter((l) => !(l === 'Plno' && isFull(t)) && !(props.holds && l.startsWith('Máš jiný termín')))
+        .join(' · ');
     else text = props.reason === undefined && props.status === 'pending' ? 'načítám důvod z IS…' : 'důvod se nepodařilo načíst, je v IS';
   } else {
     const win = registrationWindow(t.regFrom, t.regTo, now);
@@ -713,7 +763,7 @@ function LineNote(props: {
   if (!text) return null;
   return (
     <span class={`ex-line-note${warn ? ' ex-warn-text' : ''}`} title={props.reason?.join(' ')}>
-      {typeof text === 'string' ? text.charAt(0).toUpperCase() + text.slice(1) : text}
+      {text.charAt(0).toUpperCase() + text.slice(1)}
     </span>
   );
 }

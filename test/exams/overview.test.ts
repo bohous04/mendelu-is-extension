@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attemptIcon, examGroups, firstMatch, groupClosesSoon, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
+import { attemptIcon, attemptLabel, chipRows, examGroups, firstMatch, groupClosesSoon, needsTerm, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
 import type { Term, TermList } from '../../src/lib/terms';
 
 const now = new Date(2030, 11, 15, 21, 0); // 15. 12. 2030 21:00 local
@@ -158,7 +158,7 @@ describe('examGroups', () => {
   };
 
   it('makes one row per subject and kind, ordered by subject then kind, terms by start', () => {
-    const g = examGroups(list);
+    const g = examGroups(list, now);
     expect(g.map((x) => [x.subject, x.kind, x.entries.map((e) => e.t.id)])).toEqual([
       ['Algoritmizace', 'průběžný test 1', ['a2', 'a1']],
       ['Teorie', 'zápočet - průběžný', ['a3']],
@@ -168,17 +168,23 @@ describe('examGroups', () => {
   });
 
   it('keeps the form only when every term of the row shares it', () => {
-    expect(examGroups(list).map((x) => x.form)).toEqual(['e-test', undefined, undefined]);
+    expect(examGroups(list, now).map((x) => x.form)).toEqual(['e-test', undefined, undefined]);
   });
 
   it('flags a row only while the student holds none of its terms', () => {
     const soon = { ...list, available: list.available.map((t) => ({ ...t, regTo: '2030-12-16T08:00' })) };
-    expect(examGroups(soon).map((g) => groupClosesSoon(g, now))).toEqual([true, true, false]);
+    expect(examGroups(soon, now).map((g) => groupClosesSoon(g, now))).toEqual([true, true, false]);
   });
 });
 
 describe('termState', () => {
-  const at = (section: 'registered' | 'available' | 'blocked', over: Partial<Term>) => termState({ section, t: term(over) }, now);
+  const at = (section: 'registered' | 'available' | 'blocked', over: Partial<Term>, holds = false) => termState({ section, t: term(over) }, now, holds);
+  it('marks an open term of a kind the student already holds as held, never volno', () => {
+    expect(at('available', {}, true)).toBe('held');
+    expect(at('available', { taken: 10 }, true)).toBe('full');
+    expect(at('blocked', {}, true)).toBe('closed');
+    expect(at('registered', {}, true)).toBe('registered');
+  });
   it('reads zapsáno, volno, plno and nelze', () => {
     expect(at('registered', { taken: 10 })).toBe('registered');
     expect(at('available', {})).toBe('open');
@@ -187,5 +193,57 @@ describe('termState', () => {
     expect(at('available', { regFrom: '2030-12-17T08:00' })).toBe('closed');
     expect(at('available', { suitable: false })).toBe('closed');
     expect(at('blocked', {})).toBe('closed');
+  });
+});
+
+describe('row order and chips', () => {
+  const t = (id: string, over: Partial<Term>) => term({ id, code: 'EBC-A', subject: 'A', ...over });
+  const list: TermList = {
+    registered: [t('r1', { subject: 'Biologie', code: 'EBC-B', start: '2030-12-22T18:00' })],
+    available: [
+      t('b2', { subject: 'Biologie', code: 'EBC-B', start: '2030-12-17T13:00' }),
+      t('z1', { subject: 'Zoologie', code: 'EBC-Z', start: '2030-12-18T09:00' }),
+      t('a1', { start: '2030-12-20T09:00', taken: 10 }), // full: Algebra has nothing free
+      t('c1', { subject: 'Chemie', code: 'EBC-C', start: '2031-01-07T09:00', attempts: ['řádný'] }),
+      t('c2', { subject: 'Chemie', code: 'EBC-C', start: '2031-01-14T09:00', attempts: ['řádný', '1. opravný'] }),
+      t('c3', { subject: 'Chemie', code: 'EBC-C', start: '2031-01-21T09:00', attempts: ['řádný', '1. opravný'], taken: 10 }),
+      t('c4', { subject: 'Chemie', code: 'EBC-C', start: '2031-01-28T09:00', attempts: ['1. opravný', '2. opravný'], regFrom: '2031-01-20T08:00' }),
+    ],
+    blocked: [t('c5', { subject: 'Chemie', code: 'EBC-C', start: '2030-12-10T09:00', attempts: ['řádný'] })],
+    studium: undefined,
+    obdobi: undefined,
+  };
+
+  it('puts kinds without a registration that still have free terms first, each part by subject', () => {
+    const g = examGroups(list, now);
+    expect(g.map((x) => [x.subject, needsTerm(x, now)])).toEqual([
+      ['Chemie', true],
+      ['Zoologie', true],
+      ['A', false],
+      ['Biologie', false],
+    ]);
+  });
+
+  it('groups visible chips by attempt and counts past, full and closed terms as more', () => {
+    const chem = examGroups(list, now)[0];
+    const rows = chipRows(chem, now);
+    expect(rows.groups.map((x) => [x.label, x.chips.map((e) => e.t.id)])).toEqual([
+      ['řádný', ['c1']],
+      ['řádný + 1. opr.', ['c2']],
+    ]);
+    expect(rows.more).toBe(3); // c3 full, c4 not open yet, c5 past and blocked
+  });
+
+  it('needs no attempt label when the row has one attempt group', () => {
+    const bio = examGroups(list, now).find((g) => g.subject === 'Biologie')!;
+    const rows = chipRows(bio, now);
+    expect(rows.groups.map((x) => [x.label, x.chips.map((e) => [e.t.id, termState(e, now, true)])])).toEqual([[undefined, [['b2', 'held'], ['r1', 'registered']]]]);
+    expect(rows.more).toBe(0);
+  });
+
+  it('shortens attempt labels', () => {
+    expect(attemptLabel(['řádný', '1. opravný', '2. opravný'])).toBe('řádný + 1. opr. + 2. opr.');
+    expect(attemptLabel(['3. opravný'])).toBe('3. opr.');
+    expect(attemptLabel([])).toBe('bez určení');
   });
 });

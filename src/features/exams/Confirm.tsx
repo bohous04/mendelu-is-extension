@@ -12,6 +12,10 @@ export type ConfirmRequest = {
   what: string;
   /** 'čt 17. 12. 13:00, Q07 (ČP)' */
   when: string;
+  /** 'řádný, 1. opravný' as IS names the attempts the term is for. */
+  attempt: string | undefined;
+  /** 'po 21. 12. 23:00', the unregistration deadline IS gives. */
+  unregUntil: string | undefined;
   /** The term in IS, for a failure or an unknown result. */
   isHref: string;
 };
@@ -19,8 +23,26 @@ export type ConfirmRequest = {
 type Phase = { s: 'ask' } | { s: 'busy' } | { s: 'result'; outcome: RegistrationOutcome } | { s: 'error'; message: string };
 
 const TEXT = {
-  register: { title: 'Přihlásit se na termín?', go: 'Přihlásit se', busy: 'Přihlašuji…', done: 'Přihlášeno', doneText: 'IS tě má na termínu', failed: 'IS tě nepřihlásil', failedText: 'V seznamu termínů v IS na něm pořád nejsi.' },
-  unregister: { title: 'Odhlásit se z termínu?', go: 'Odhlásit se', busy: 'Odhlašuji…', done: 'Odhlášeno', doneText: 'IS tě z termínu odhlásil', failed: 'IS tě neodhlásil', failedText: 'V seznamu termínů v IS jsi na něm pořád přihlášený.' },
+  register: {
+    title: 'Přihlásit se na termín?',
+    go: 'Přihlásit se',
+    busy: 'Přihlašuji…',
+    note: 'Přihlásíme tě v IS a hned ověříme, že to prošlo.',
+    done: 'Přihlášeno',
+    doneText: 'IS tě má na termínu',
+    failed: 'Přihlášení se nepovedlo',
+    failedText: 'V seznamu termínů v IS na něm pořád nejsi.',
+  },
+  unregister: {
+    title: 'Odhlásit se z termínu?',
+    go: 'Odhlásit se',
+    busy: 'Odhlašuji…',
+    note: 'Odhlásíme tě v IS a hned ověříme, že to prošlo.',
+    done: 'Odhlášeno',
+    doneText: 'IS tě z termínu odhlásil',
+    failed: 'Odhlášení se nepovedlo',
+    failedText: 'V seznamu termínů v IS jsi na něm pořád přihlášený.',
+  },
 };
 
 export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose: () => void; refocus: () => void }) {
@@ -70,9 +92,11 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
           <h2 id="ex-dlg-h">{t.title}</h2>
           <p class="ex-dlg-what">{req.what}</p>
           <p class="ex-dlg-when">{req.when}</p>
+          {req.attempt && <p class="ex-dlg-when">Pokus: {req.attempt}</p>}
+          {req.action === 'register' && req.unregUntil && <p class="ex-dlg-when">Odhlásit se půjde do {req.unregUntil}.</p>}
           {req.action === 'unregister' && <p class="ex-dlg-warn">Tvoje místo se uvolní a může ho hned obsadit někdo jiný.</p>}
           <p class="ex-dlg-note" role="status">
-            {busy ? 'Čekám na IS a pak si to ověřím v seznamu termínů…' : 'IS+ to provede v IS a hned ověří v seznamu termínů.'}
+            {busy ? 'Čekám na IS a pak ověřím seznam termínů…' : t.note}
           </p>
           <div class="ex-dlg-acts">
             <button class="btn" onClick={props.onClose} disabled={busy}>

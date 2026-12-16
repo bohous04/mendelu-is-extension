@@ -53,10 +53,10 @@ export type ExamGroup = {
 
 /**
  * One row per subject and kind of term, with every term IS lists for it (registered, available and
- * blocked together) sorted by start. Rows are ordered by subject, then kind, so the list does not
- * reshuffle when a term is registered.
+ * blocked together) sorted by start. Kinds the student holds no term of while some are still free come
+ * first; within each part rows are ordered by subject, then kind.
  */
-export function examGroups(list: TermList): ExamGroup[] {
+export function examGroups(list: TermList, now: Date): ExamGroup[] {
   const map = new Map<string, ExamGroup>();
   for (const section of ['registered', 'available', 'blocked'] as const) {
     for (const t of list[section]) {
@@ -69,16 +69,57 @@ export function examGroups(list: TermList): ExamGroup[] {
   }
   const out = [...map.values()];
   for (const g of out) g.entries.sort((a, b) => a.t.start.localeCompare(b.t.start));
-  return out.sort((a, b) => a.subject.localeCompare(b.subject, 'cs') || a.kind.localeCompare(b.kind, 'cs'));
+  const need = new Map(out.map((g) => [g, needsTerm(g, now)]));
+  return out.sort((a, b) => Number(need.get(b)) - Number(need.get(a)) || a.subject.localeCompare(b.subject, 'cs') || a.kind.localeCompare(b.kind, 'cs'));
 }
 
-/** zapsáno / volno / plno / nelze, as each term chip shows it. */
-export type TermState = 'registered' | 'open' | 'full' | 'closed';
+export const holdsTerm = (g: ExamGroup) => g.entries.some((e) => e.section === 'registered');
 
-export function termState(e: SubjectEntry, now: Date): TermState {
+/** The student holds no term of this kind and some are still free to register. */
+export const needsTerm = (g: ExamGroup, now: Date) => !holdsTerm(g) && g.entries.some((e) => e.section === 'available' && isOpenNow(e.t, now) && wallStart(e) > now);
+
+const wallStart = (e: SubjectEntry) => toDate(e.t.start);
+
+/**
+ * zapsáno / volno / plno / nelze as each term chip shows it, and 'held': free, but the student holds
+ * another term of the kind, so moving there is a swap in IS.
+ */
+export type TermState = 'registered' | 'open' | 'held' | 'full' | 'closed';
+
+export function termState(e: SubjectEntry, now: Date, holds: boolean): TermState {
   if (e.section === 'registered') return 'registered';
   if (isFull(e.t)) return 'full';
-  return e.section === 'available' && isOpenNow(e.t, now) ? 'open' : 'closed';
+  if (e.section !== 'available' || !isOpenNow(e.t, now)) return 'closed';
+  return holds ? 'held' : 'open';
+}
+
+const SHORT_ATTEMPT: Record<string, string> = { 'řádný': 'řádný', '1. opravný': '1. opr.', '2. opravný': '2. opr.', '3. opravný': '3. opr.' };
+
+/** 'řádný + 1. opr.' */
+export const attemptLabel = (attempts: string[]) => (attempts.length ? attempts.map((a) => SHORT_ATTEMPT[a] ?? a).join(' + ') : 'bez určení');
+
+export type ChipRows = {
+  /** The chips shown in the collapsed row, by attempt; the label is left out when there is one group. */
+  groups: { label: string | undefined; chips: SubjectEntry[] }[];
+  /** Past, full and closed terms, shown only as "+N dalších". */
+  more: number;
+};
+
+export function chipRows(g: ExamGroup, now: Date): ChipRows {
+  const holds = holdsTerm(g);
+  const byAttempt = new Map<string, SubjectEntry[]>();
+  let more = 0;
+  for (const e of g.entries) {
+    const state = termState(e, now, holds);
+    if (wallStart(e) <= now || state === 'full' || state === 'closed') {
+      more++;
+      continue;
+    }
+    const label = attemptLabel(e.t.attempts);
+    byAttempt.set(label, [...(byAttempt.get(label) ?? []), e]);
+  }
+  const groups = [...byAttempt].map(([label, chips]) => ({ label: byAttempt.size > 1 ? label : undefined, chips }));
+  return { groups, more };
 }
 
 /** Registration for a term of the row ends within 24 hours, and the student holds no term of it yet. */

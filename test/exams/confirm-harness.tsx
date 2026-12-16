@@ -18,7 +18,7 @@ export async function scenario(listHtml: string, id: string, press: 'none' | 'ca
   sent = [];
   const list = parseTermList(new DOMParser().parseFromString(listHtml, 'text/html'));
   const term = [...list.registered, ...list.available].find((t) => t.id === id)!;
-  const req: ConfirmRequest = { term, action: 'register', what: 'Předmět · Zkouška', when: 'čt 17. 12. 13:00', isHref: 'https://is.mendelu.cz/' };
+  const req: ConfirmRequest = { term, action: 'register', what: 'Předmět · Zkouška', when: 'čt 17. 12. 13:00', attempt: 'řádný', unregUntil: undefined, isHref: 'https://is.mendelu.cz/' };
   const host = document.createElement('div');
   document.body.append(host);
   const opener = document.createElement('button');
