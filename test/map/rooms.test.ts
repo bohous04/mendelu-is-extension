@@ -39,7 +39,9 @@ describe('searchBuildings', () => {
 
   it('finds a building by what is in it, from its caption or its IS description', () => {
     expect(labels('knihovna')).toEqual(['A']);
-    expect(labels('PEF')).toContain('Q');
+    expect(labels('PEF')).toEqual(['Q']);
+    // Captions first (C and J name the faculty), then descriptions (A houses some of its institutes).
+    expect(labels('agronomick')).toEqual(['C', 'J', 'A']);
     expect(labels('Provozně ekonomická')).toEqual(['Q']);
     expect(labels('chemie')).toEqual(['D']);
   });

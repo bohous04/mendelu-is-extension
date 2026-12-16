@@ -31,13 +31,19 @@ export function searchRooms<R extends { code: string }>(rooms: R[], query: strin
 // Shorter queries would match half the descriptions ("a", "ce").
 const MIN_TEXT_QUERY = 3;
 
-/** Buildings whose code or label is the query, or (for 3+ letters) whose caption or IS description contains it. */
+/**
+ * Buildings whose code or label is the query, then (for 3+ letters) those whose caption contains it,
+ * then those whose IS description does, so a building named by the query comes before one that merely houses it.
+ */
 export function searchBuildings<B extends { code: string; label: string; caption: string | undefined; about: string }>(buildings: B[], query: string): B[] {
   const q = fold(query);
   if (!q) return [];
   const byCode = buildings.filter((b) => fold(b.code) === q || fold(b.label) === q);
-  const byText = q.length < MIN_TEXT_QUERY ? [] : buildings.filter((b) => !byCode.includes(b) && fold(`${b.caption ?? ''} ${b.about}`).includes(q));
-  return [...byCode, ...byText];
+  if (q.length < MIN_TEXT_QUERY) return byCode;
+  const rest = buildings.filter((b) => !byCode.includes(b));
+  const byCaption = rest.filter((b) => fold(b.caption ?? '').includes(q));
+  const byAbout = rest.filter((b) => !byCaption.includes(b) && fold(b.about).includes(q));
+  return [...byCode, ...byCaption, ...byAbout];
 }
 
 // IS labels every count as "Počet <genitive plural>"; the card names the thing itself.

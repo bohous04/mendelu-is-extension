@@ -74,7 +74,7 @@ describe('building captions', () => {
   });
 
   it('captions the buildings IS describes, and leaves the undescribed ones without a guess', () => {
-    expect(metaOf('Q')?.caption).toBe('Provozně ekonomická fakulta');
+    expect(metaOf('Q')?.caption).toBe('Provozně ekonomická fakulta (PEF)');
     expect(metaOf('A')?.caption).toMatch(/knihovna/);
     for (const code of ['M', 'X']) expect(metaOf(code)?.caption, code).toBeUndefined();
   });

@@ -70,7 +70,7 @@ const BUILDINGS = [
   },
   {
     code: 'C',
-    caption: 'Děkanát Agronomické fakulty, ústavy AF a PEF',
+    caption: 'Děkanát Agronomické fakulty',
     about: 'AVC, Děkanát Agronomické fakulty, ústavy agronomické fakulty a provozně ekonomické fakulty, posluchárny C.',
     source: IS_POPIS,
   },
@@ -94,7 +94,7 @@ const BUILDINGS = [
   { code: 'P', caption: 'LDF – dřevařské dílny', about: 'LDF (dřevařské dílny).', source: IS_POPIS },
   {
     code: 'Q',
-    caption: 'Provozně ekonomická fakulta',
+    caption: 'Provozně ekonomická fakulta (PEF)',
     about: 'PEF, AF, UIKT, IC, ES, archívy',
     source: `OSM name of way/51743869 ("Q: Provozně ekonomická fakulta"); ${IS_POPIS}`,
   },
