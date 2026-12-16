@@ -311,7 +311,9 @@ function Search(props: {
 }) {
   const { query, onQuery, rooms, codeOf } = props;
   const input = useRef<HTMLInputElement>(null);
-  const roomHits = useMemo(() => (rooms.data ? searchRooms(rooms.data, query, RESULTS) : []), [rooms.data, query]);
+  const allRooms = useMemo(() => (rooms.data ? searchRooms(rooms.data, query, Infinity) : []), [rooms.data, query]);
+  const roomHits = allRooms.slice(0, RESULTS);
+  const more = allRooms.length - roomHits.length;
   // Only buildings of this campus: the captions cover IS codes the campus list may have dropped.
   const buildingHits = useMemo(
     () => searchBuildings(BUILDINGS, query).flatMap((m) => props.buildings?.filter((b) => b.code === m.code) ?? []),
@@ -379,6 +381,11 @@ function Search(props: {
                   </li>
                 );
               })}
+              {more > 0 && (
+                <li class="mp-more">
+                  a {more >= 5 ? 'dalších' : 'další'} {roomsWord(more)} – upřesni hledání
+                </li>
+              )}
             </ul>
           ) : (
             // Without the campus's buildings, a building could still match.
