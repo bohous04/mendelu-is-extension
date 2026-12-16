@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attemptIcon, attemptLabel, chipRows, examGroups, firstMatch, groupClosesSoon, holdsTerm, needsTerm, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
+import { attemptIcon, attemptLabel, chipRows, examGroups, firstMatch, groupClosesSoon, holdsTerm, kindLabel, needsTerm, termTitle, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
 import type { Term, TermList } from '../../src/lib/terms';
 
 const now = new Date(2030, 11, 15, 21, 0); // 15. 12. 2030 21:00 local
@@ -262,5 +262,15 @@ describe('row order and chips', () => {
     expect(attemptLabel(['řádný', '1. opravný', '2. opravný'])).toBe('řádný + 1. opr. + 2. opr.');
     expect(attemptLabel(['3. opravný'])).toBe('3. opr.');
     expect(attemptLabel([])).toBe('bez určení');
+  });
+});
+
+describe('term titles', () => {
+  it('joins subject, kind and form, leaving out what IS does not state', () => {
+    expect(termTitle(term({ kind: 'zápočet - průběžný' }))).toBe('Předmět A · Zápočet – průběžný');
+    expect(termTitle(term({ kind: '' }))).toBe('Předmět A');
+    expect(kindLabel({ kind: 'zkouška', form: 'písemná' })).toBe('Zkouška, písemná');
+    expect(kindLabel({ kind: '', form: 'písemná' })).toBe('Písemná');
+    expect(kindLabel({ kind: '', form: undefined })).toBe('');
   });
 });

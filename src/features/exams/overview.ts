@@ -16,6 +16,18 @@ export const closesSoon = (t: Term, now: Date) => isOpenNow(t, now) && !!t.regTo
 
 export const subjectKey = (t: Pick<Term, 'code' | 'subject'>) => t.code || t.subject;
 
+/** 'zápočet - průběžný' → 'Zápočet – průběžný' */
+export function kindText(kind: string): string {
+  const k = kind.replace(/\s+-\s+/g, ' – ');
+  return k.charAt(0).toUpperCase() + k.slice(1);
+}
+
+/** 'Zkouška, písemná'; a part IS does not state is left out. */
+export const kindLabel = (t: Pick<Term, 'kind' | 'form'>) => kindText([t.kind, t.form].filter(Boolean).join(', '));
+
+/** 'Algoritmizace · Průběžný test 1', or the subject alone when IS gives no kind. */
+export const termTitle = (t: Pick<Term, 'subject' | 'kind'>) => [t.subject, kindText(t.kind)].filter(Boolean).join(' · ');
+
 export type SubjectEntry = { t: Term; section: TermSection };
 export type SubjectTerms = { key: string; code: string; subject: string; subjectId: string | undefined; entries: SubjectEntry[] };
 

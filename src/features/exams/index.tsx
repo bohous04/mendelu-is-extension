@@ -16,7 +16,7 @@ import css from './exams.css';
 import { ConfirmDialog, type ConfirmRequest } from './Confirm';
 import { appUrl, extrasBasis, fetchExtras, type Extras } from './data';
 import { addMinutes, buildIcs } from './ics';
-import { attemptIcon, chipRows, closesSoon, examGroups, holdsTerm, isFull, isOpenNow, needsTerm, termState, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
+import { attemptIcon, chipRows, closesSoon, examGroups, holdsTerm, isFull, isOpenNow, kindLabel, kindText, needsTerm, termState, termTitle, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
 import type { TermDetail } from './parse';
 import { reasonItems } from './reasons';
 import { dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel } from './time';
@@ -85,14 +85,15 @@ function Attempts({ attempts }: { attempts: string[] }) {
   if (!attempts.length) return null;
   return (
     <span class="ex-atts">
-      {attempts.map((a) => {
+      {attempts.map((a, i) => {
         const icon = attemptIcon(a);
+        // The list never reorders, so the position is a stable key, unique even if a name repeats.
         return icon ? (
-          <span key={a} class={`ex-att ex-att-${icon}`} title={ATTEMPT[icon].label}>
+          <span key={i} class={`ex-att ex-att-${icon}`} title={ATTEMPT[icon].label}>
             {ATTEMPT[icon].svg}
           </span>
         ) : (
-          <span key={a} class="ex-att-text">
+          <span key={i} class="ex-att-text">
             {a}
           </span>
         );
@@ -130,14 +131,6 @@ function Legend() {
     </>
   );
 }
-
-/** 'zápočet - průběžný' → 'Zápočet – průběžný' */
-function kindText(kind: string): string {
-  const k = kind.replace(/\s+-\s+/g, ' – ');
-  return k.charAt(0).toUpperCase() + k.slice(1);
-}
-
-const kindLabel = (t: Pick<Term, 'kind' | 'form'>) => (t.form ? `${kindText(t.kind)}, ${t.form}` : kindText(t.kind));
 
 function errorText(e: Error): string {
   if (e instanceof SessionExpiredError) return 'Přihlášení do IS vypršelo. Přihlas se znovu a obnov stránku.';
@@ -259,7 +252,6 @@ type ExtrasStatus = 'ready' | 'pending' | 'failed';
 const domId = (prefix: string, key: string) => `${prefix}-${key.replace(/[^\w-]/g, '_')}`;
 
 /** 'Algoritmizace · Průběžný test 1', the words the confirm dialog and the labels use. */
-const termTitle = (t: Term) => `${t.subject} · ${kindText(t.kind)}`;
 const termWhen = (t: Term) => {
   const d = toDate(t.start);
   return `${dayLabel(d)} ${hm(d)}${t.room ? `, ${t.room}` : ''}`;
@@ -437,7 +429,7 @@ function MyDetail(props: { t: Term; list: TermList; now: Date; detail: TermDetai
     <div class="ex-detail" id="ex-detail" role="region" aria-labelledby="ex-detail-h">
       <div class="ex-detail-head">
         <h3 id="ex-detail-h">
-          {t.subject} <span class="ex-detail-kind">· {kindLabel(t)}</span>
+          {t.subject} {kindLabel(t) && <span class="ex-detail-kind">· {kindLabel(t)}</span>}
         </h3>
         <button class="btn btn-icon btn-sm btn-ghost" onClick={props.onClose} aria-label="Zavřít podrobnosti" title="Zavřít">
           {Icon.close}
