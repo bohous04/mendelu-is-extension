@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attemptIcon, firstMatch, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
+import { attemptIcon, examGroups, firstMatch, groupClosesSoon, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
 import type { Term, TermList } from '../../src/lib/terms';
 
 const now = new Date(2030, 11, 15, 21, 0); // 15. 12. 2030 21:00 local
@@ -26,6 +26,7 @@ const term = (over: Partial<Term>): Term => ({
   canActNow: true,
   suitable: true,
   hasReason: false,
+  oneClick: undefined,
   ...over,
 });
 
@@ -139,5 +140,52 @@ describe('labels', () => {
     expect(['řádný', '1. opravný', '2. opravný'].map(attemptIcon)).toEqual(['radny', 'opravny1', 'opravny2']);
     expect(attemptIcon('3. opravný')).toBeUndefined();
     expect(attemptIcon('povinný')).toBeUndefined();
+  });
+});
+
+describe('examGroups', () => {
+  const list: TermList = {
+    registered: [term({ id: 'r1', subject: 'Teorie', code: 'EBC-TZI', kind: 'zkouška', start: '2030-12-21T15:00' })],
+    available: [
+      term({ id: 'a1', subject: 'Algoritmizace', code: 'EBC-ALG', kind: 'průběžný test 1', start: '2030-12-18T13:00', form: 'e-test' }),
+      term({ id: 'a2', subject: 'Algoritmizace', code: 'EBC-ALG', kind: 'průběžný test 1', start: '2030-12-17T13:00', form: 'e-test' }),
+      term({ id: 'a3', subject: 'Teorie', code: 'EBC-TZI', kind: 'zápočet - průběžný', start: '2030-12-17T17:40' }),
+      term({ id: 'a4', subject: 'Teorie', code: 'EBC-TZI', kind: 'zkouška', start: '2031-01-05T09:00', form: 'písemná' }),
+    ],
+    blocked: [term({ id: 'b1', subject: 'Teorie', code: 'EBC-TZI', kind: 'zkouška', start: '2031-01-20T09:00', form: 'ústní' })],
+    studium: undefined,
+    obdobi: undefined,
+  };
+
+  it('makes one row per subject and kind, ordered by subject then kind, terms by start', () => {
+    const g = examGroups(list);
+    expect(g.map((x) => [x.subject, x.kind, x.entries.map((e) => e.t.id)])).toEqual([
+      ['Algoritmizace', 'průběžný test 1', ['a2', 'a1']],
+      ['Teorie', 'zápočet - průběžný', ['a3']],
+      ['Teorie', 'zkouška', ['r1', 'a4', 'b1']],
+    ]);
+    expect(g[2].entries.map((e) => e.section)).toEqual(['registered', 'available', 'blocked']);
+  });
+
+  it('keeps the form only when every term of the row shares it', () => {
+    expect(examGroups(list).map((x) => x.form)).toEqual(['e-test', undefined, undefined]);
+  });
+
+  it('flags a row only while the student holds none of its terms', () => {
+    const soon = { ...list, available: list.available.map((t) => ({ ...t, regTo: '2030-12-16T08:00' })) };
+    expect(examGroups(soon).map((g) => groupClosesSoon(g, now))).toEqual([true, true, false]);
+  });
+});
+
+describe('termState', () => {
+  const at = (section: 'registered' | 'available' | 'blocked', over: Partial<Term>) => termState({ section, t: term(over) }, now);
+  it('reads zapsáno, volno, plno and nelze', () => {
+    expect(at('registered', { taken: 10 })).toBe('registered');
+    expect(at('available', {})).toBe('open');
+    expect(at('available', { taken: 10 })).toBe('full');
+    expect(at('blocked', { taken: 10 })).toBe('full');
+    expect(at('available', { regFrom: '2030-12-17T08:00' })).toBe('closed');
+    expect(at('available', { suitable: false })).toBe('closed');
+    expect(at('blocked', {})).toBe('closed');
   });
 });

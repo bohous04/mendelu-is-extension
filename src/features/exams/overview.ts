@@ -39,6 +39,52 @@ export function subjectsWithTerms(list: TermList): SubjectTerms[] {
   return out.sort((a, b) => a.subject.localeCompare(b.subject, 'cs'));
 }
 
+/** One row of the view: a subject and one kind of term (zkouška, zápočet, průběžný test 1, ...). */
+export type ExamGroup = {
+  key: string;
+  code: string;
+  subject: string;
+  /** 'zkouška', 'průběžný test 1', ... as IS names it. */
+  kind: string;
+  /** The form when every term of the group states the same one. */
+  form: string | undefined;
+  entries: SubjectEntry[];
+};
+
+/**
+ * One row per subject and kind of term, with every term IS lists for it (registered, available and
+ * blocked together) sorted by start. Rows are ordered by subject, then kind, so the list does not
+ * reshuffle when a term is registered.
+ */
+export function examGroups(list: TermList): ExamGroup[] {
+  const map = new Map<string, ExamGroup>();
+  for (const section of ['registered', 'available', 'blocked'] as const) {
+    for (const t of list[section]) {
+      const key = `${subjectKey(t)}|${t.kind}`;
+      let g = map.get(key);
+      if (!g) map.set(key, (g = { key, code: t.code, subject: t.subject, kind: t.kind, form: t.form, entries: [] }));
+      else if (g.form !== t.form) g.form = undefined;
+      g.entries.push({ t, section });
+    }
+  }
+  const out = [...map.values()];
+  for (const g of out) g.entries.sort((a, b) => a.t.start.localeCompare(b.t.start));
+  return out.sort((a, b) => a.subject.localeCompare(b.subject, 'cs') || a.kind.localeCompare(b.kind, 'cs'));
+}
+
+/** zapsáno / volno / plno / nelze, as each term chip shows it. */
+export type TermState = 'registered' | 'open' | 'full' | 'closed';
+
+export function termState(e: SubjectEntry, now: Date): TermState {
+  if (e.section === 'registered') return 'registered';
+  if (isFull(e.t)) return 'full';
+  return e.section === 'available' && isOpenNow(e.t, now) ? 'open' : 'closed';
+}
+
+/** Registration for a term of the row ends within 24 hours, and the student holds no term of it yet. */
+export const groupClosesSoon = (g: ExamGroup, now: Date) =>
+  !g.entries.some((e) => e.section === 'registered') && g.entries.some((e) => e.section === 'available' && closesSoon(e.t, now));
+
 /** A term of the subject the student could register for now, with registration ending within 24 hours. */
 export const subjectClosesSoon = (s: SubjectTerms, now: Date) => s.entries.some((e) => e.section === 'available' && closesSoon(e.t, now));
 
