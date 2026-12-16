@@ -2,7 +2,7 @@
 // (IS pages them 10 at a time) and its subfolders. Rozvrh and Předměty show the same folder from here.
 import { personalKey, useCached } from './cache';
 import { isPath, norm, param, readTable, type IsTable } from './html';
-import { assertSafeIsUrl, fetchIsDocument, IsPageError, UnsafeIsUrlError } from './is';
+import { assertIsUrlWithoutMutation, assertSafeIsUrl, fetchIsDocument, IsPageError, UnsafeIsUrlError } from './is';
 import { parseIsDate } from './time';
 
 export type FolderFile = {
@@ -12,8 +12,10 @@ export type FolderFile = {
   /** 'YYYY-MM-DD' of "Datum dokumentu" and "Modifikace", when IS fills them. */
   date: string | undefined;
   modified: string | undefined;
-  /** Same-origin download path. */
+  /** Same-origin download path; null for a record without a file. */
   href: string | null;
+  /** Same-origin path of the record's page in IS (dokumenty_cteni.pl), the only way to read a record without a file. */
+  view: string | null;
   /** File extension as IS labels the icon: 'pdf', 'pptx', ... */
   type: string | undefined;
 };
@@ -50,6 +52,7 @@ export function parseFolderPage(doc: Document): Omit<Folder, 'capped'> & { pages
         date: optionalDate(cell(row, 'Datum dokumentu')),
         modified: optionalDate(cell(row, 'Modifikace')),
         href: isPath(download?.getAttribute('href'), '/auth/dok_server/slozka.pl'),
+        view: isPath(row.querySelector('a[href*="dokumenty_cteni.pl"]')?.getAttribute('href'), '/auth/dok_server/slozka.pl'),
         type: download?.querySelector('[data-mime]')?.getAttribute('data-mime')?.toLowerCase() || undefined,
       });
     }
@@ -112,13 +115,59 @@ export const subfolderHref = (id: string) => `/auth/dok_server/slozka.pl?id=${id
 /** The date a file is listed under: the document date, else the modification date. */
 export const fileDate = (f: FolderFile) => f.date ?? f.modified;
 
-/** Newest first; undated files last; files of one day by name. */
+/** A lesson number teachers put in the comment ("Přednáška 10", "Cvičení 3"), with its short label. */
+export function lessonLabel(comment: string): { kind: 'Př.' | 'Cv.'; n: number; label: string } | undefined {
+  const m = /^(Přednáška|Cvičení)\s*(\d+)$/.exec(comment.trim());
+  if (!m) return undefined;
+  const kind = m[1] === 'Přednáška' ? 'Př.' : 'Cv.';
+  return { kind, n: Number(m[2]), label: `${kind} ${m[2]}` };
+}
+
+/**
+ * Newest first; undated files last; files of one day by lesson number, then by name. A folder where every
+ * file is a numbered lesson of one kind goes by the number alone: teachers often upload several at once.
+ */
 export function newestFirst(files: FolderFile[]): FolderFile[] {
-  return [...files].sort((a, b) => (fileDate(b) ?? '').localeCompare(fileDate(a) ?? '') || a.name.localeCompare(b.name, 'cs'));
+  const no = new Map(files.map((f) => [f, lessonLabel(f.comment)]));
+  const kinds = new Set([...no.values()].map((l) => l?.kind));
+  const byNumber = files.length > 1 && kinds.size === 1 && !kinds.has(undefined);
+  const num = (a: FolderFile, b: FolderFile) => (no.get(b)?.n ?? 0) - (no.get(a)?.n ?? 0);
+  const date = (a: FolderFile, b: FolderFile) => (fileDate(b) ?? '').localeCompare(fileDate(a) ?? '');
+  return [...files].sort((a, b) => (byNumber ? num(a, b) || date(a, b) : date(a, b) || num(a, b)) || a.name.localeCompare(b.name, 'cs'));
+}
+
+/** A subfolder name without the "EBC-TZI / " IS puts in front; another subject's code is kept as a tag. */
+export function folderName(name: string, code: string | undefined): { name: string; tag?: string } {
+  const m = /^([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+) \/ (.+)$/.exec(name);
+  if (!m) return { name };
+  return m[1] === code ? { name: m[2] } : { name: m[2], tag: m[1] };
+}
+
+// Up to this many files the whole folder is shown open; beyond it only the subfolder with the newest file.
+const OPEN_ALL_UP_TO = 25;
+
+/** The subfolders to show open once all of them are loaded. */
+export function openGroups(root: Folder, subs: { id: string; folder: Folder }[]): Set<string> {
+  if (folderCount([root, ...subs.map((s) => s.folder)]) <= OPEN_ALL_UP_TO) return new Set(subs.map((s) => s.id));
+  const newest = (f: Folder) => f.files.map((x) => fileDate(x) ?? '').reduce((a, b) => (a > b ? a : b), '');
+  let best: string | undefined;
+  let date = newest(root);
+  for (const s of subs) {
+    if (newest(s.folder) > date) [best, date] = [s.id, newest(s.folder)];
+  }
+  return new Set(best ? [best] : []);
 }
 
 /** Documents in the given folders as IS counts them (or as fetched, when IS states no count). */
 export const folderCount = (folders: Folder[]) => folders.reduce((n, f) => n + (f.total ?? f.files.length), 0);
+
+/** The IS page of a record without a file (dokumenty_cteni.pl), for a link the user opens. */
+export function recordUrl(href: string): URL {
+  const url = new URL(href, 'https://is.mendelu.cz/');
+  assertIsUrlWithoutMutation(url);
+  if (url.pathname !== '/auth/dok_server/dokumenty_cteni.pl') throw new UnsafeIsUrlError(`not a record page: ${url.pathname}`);
+  return url;
+}
 
 /** "1 soubor", "3 soubory", "5 souborů". */
 export const filesWord = (n: number) => `${n} ${n === 1 ? 'soubor' : n >= 2 && n <= 4 ? 'soubory' : 'souborů'}`;

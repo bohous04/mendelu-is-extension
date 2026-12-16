@@ -1,6 +1,6 @@
 // The one parser of slozka.pl (document folder), against synthetic IS pages.
 import { afterAll, describe, expect, it } from 'vitest';
-import { filesWord, fileUrl, folderCount, limited, newestFirst, incomplete, subfolderHref, type Folder, type FolderFile } from '../../src/lib/folder';
+import { filesWord, fileUrl, folderCount, folderName, lessonLabel, limited, newestFirst, incomplete, openGroups, recordUrl, subfolderHref, type Folder, type FolderFile } from '../../src/lib/folder';
 import { assertSafeIsUrl } from '../../src/lib/is';
 import { openBundle } from './browser';
 import paged from './fixtures/slozka-strankovana.html?raw';
@@ -32,6 +32,7 @@ describe.skipIf(typeof b === 'string')('parseFolderPage in Chromium', () => {
         date: '2030-09-21',
         modified: '2030-09-22',
         href: '/auth/dok_server/slozka.pl?download=800001;id=700001;z=1;lang=cz',
+        view: '/auth/dok_server/dokumenty_cteni.pl?id=700001;dok=1;lang=cz',
         type: 'pdf',
       },
       {
@@ -41,6 +42,7 @@ describe.skipIf(typeof b === 'string')('parseFolderPage in Chromium', () => {
         date: '2030-10-05',
         modified: '2030-10-05',
         href: '/auth/dok_server/slozka.pl?download=800002;id=700001;z=1;lang=cz',
+        view: null,
         type: 'docx',
       },
     ]);
@@ -67,13 +69,14 @@ describe.skipIf(typeof b === 'string')('parseFolderPage in Chromium', () => {
   });
 });
 
-const file = (name: string, date?: string, modified?: string): FolderFile => ({
+const file = (name: string, date?: string, modified?: string, comment = ''): FolderFile => ({
   name,
-  comment: '',
+  comment,
   author: 'A. Autor',
   date,
   modified,
   href: `/auth/dok_server/slozka.pl?download=${name.length};id=1;z=1;lang=cz`,
+  view: null,
   type: 'pdf',
 });
 const folder = (files: FolderFile[], total?: number, capped = false): Folder => ({ files, total, capped, subfolders: [] });
@@ -201,4 +204,78 @@ describe('filesWord', () => {
     [0, '0 souborů'],
     [21, '21 souborů'],
   ])('%i → %s', (n, word) => expect(filesWord(n)).toBe(word));
+});
+
+describe('lessons numbered in the comment', () => {
+  it('reads "Přednáška N" and "Cvičení N" as a short label, nothing else', () => {
+    expect(lessonLabel('Přednáška 10')).toEqual({ kind: 'Př.', n: 10, label: 'Př. 10' });
+    expect(lessonLabel('Cvičení3')).toEqual({ kind: 'Cv.', n: 3, label: 'Cv. 3' });
+    expect(lessonLabel(' Cvičení 3 ')).toEqual({ kind: 'Cv.', n: 3, label: 'Cv. 3' });
+    expect(lessonLabel('Přednáška 3 a 4')).toBeUndefined();
+    expect(lessonLabel('Stručný úvod na první přednášku')).toBeUndefined();
+    expect(lessonLabel('')).toBeUndefined();
+  });
+
+  it('orders a folder of numbered lessons by number, highest first, whatever the dates', () => {
+    const files = [
+      file('Vnitřní reprezentace dat I', '2030-10-03', undefined, 'Přednáška 3'),
+      file('Přenos a kódování dat', '2030-10-03', undefined, 'Přednáška 5'),
+      file('Úvod', '2030-09-21', undefined, 'Přednáška 1'),
+      file('Vnitřní reprezentace dat II', '2030-10-03', undefined, 'Přednáška 4'),
+      file('Teorie informace', '2030-10-04', undefined, 'Přednáška 2'),
+    ];
+    expect(newestFirst(files).map((f) => f.comment)).toEqual(['Přednáška 5', 'Přednáška 4', 'Přednáška 3', 'Přednáška 2', 'Přednáška 1']);
+  });
+
+  it('keeps date order in a mixed folder, numbers breaking ties of one day', () => {
+    const files = [
+      file('Sylabus', '2030-09-17'),
+      file('Kódování', '2030-09-17', undefined, 'Cvičení 4'),
+      file('Organizace dat', '2030-09-17', undefined, 'Cvičení 1'),
+      file('Hamming', '2030-12-04'),
+    ];
+    expect(newestFirst(files).map((f) => f.name)).toEqual(['Hamming', 'Kódování', 'Organizace dat', 'Sylabus']);
+  });
+});
+
+describe('folderName', () => {
+  it('drops the subject code IS puts in front of a subfolder name', () => {
+    expect(folderName('EBC-TZI / Materiály z přednášek', 'EBC-TZI')).toEqual({ name: 'Materiály z přednášek' });
+  });
+  it('keeps another subject code as a tag', () => {
+    expect(folderName('EBC-ALG / Cvičení', 'EBC-TZI')).toEqual({ name: 'Cvičení', tag: 'EBC-ALG' });
+  });
+  it('leaves names without a code prefix alone', () => {
+    expect(folderName('Materiály / 2026', 'EBC-TZI')).toEqual({ name: 'Materiály / 2026' });
+    expect(folderName('Cvičení', undefined)).toEqual({ name: 'Cvičení' });
+  });
+});
+
+describe('openGroups', () => {
+  const sub = (id: string, files: FolderFile[], total?: number) => ({ id, folder: folder(files, total) });
+
+  it('opens every subfolder when the whole folder has at most 25 files', () => {
+    const subs = [sub('1', [file('a', '2030-01-01')], 10), sub('2', [file('b', '2030-02-01')], 14)];
+    expect(openGroups(folder([file('r', '2030-03-01')]), subs)).toEqual(new Set(['1', '2']));
+  });
+
+  it('opens only the subfolder with the newest file in a bigger folder', () => {
+    const subs = [sub('1', [file('a', '2030-01-01')], 20), sub('2', [file('b', '2030-02-01')], 20)];
+    expect(openGroups(folder([file('r', '2029-12-01')]), subs)).toEqual(new Set(['2']));
+  });
+
+  it('opens none when the newest file of a bigger folder is in the folder itself', () => {
+    const subs = [sub('1', [file('a', '2030-01-01')], 30)];
+    expect(openGroups(folder([file('r', '2030-03-01')]), subs)).toEqual(new Set());
+  });
+});
+
+describe('recordUrl', () => {
+  it('accepts the IS page of a record without a file', () => {
+    expect(recordUrl('/auth/dok_server/dokumenty_cteni.pl?id=1;dok=2;lang=cz').href).toBe('https://is.mendelu.cz/auth/dok_server/dokumenty_cteni.pl?id=1;dok=2;lang=cz');
+  });
+  it.each(['https://example.com/auth/dok_server/dokumenty_cteni.pl?id=1', '/auth/dok_server/slozka.pl?id=1', '/auth/dok_server/dokumenty_cteni.pl?id=1;smazat=1'])(
+    'rejects %s',
+    (href) => expect(() => recordUrl(href)).toThrow(),
+  );
 });

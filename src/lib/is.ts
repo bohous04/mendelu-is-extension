@@ -47,8 +47,13 @@ function paramNames(search: string): string[] {
 }
 
 export function assertSafeIsUrl(url: URL): void {
-  if (url.origin !== 'https://is.mendelu.cz') throw new UnsafeIsUrlError(`not an IS url: ${url.origin}`);
   if (!ALLOWED_SCRIPTS.has(url.pathname)) throw new UnsafeIsUrlError(`script not allow-listed: ${url.pathname}`);
+  assertIsUrlWithoutMutation(url);
+}
+
+/** An IS url without a mutating parameter: for links the user opens, whose script need not be fetchable. */
+export function assertIsUrlWithoutMutation(url: URL): void {
+  if (url.origin !== 'https://is.mendelu.cz') throw new UnsafeIsUrlError(`not an IS url: ${url.origin}`);
   const bad = paramNames(url.search).find((p) => FORBIDDEN_PARAMS.some((f) => p.includes(f)));
   if (bad) throw new UnsafeIsUrlError(`mutating parameter: ${bad}`);
 }
