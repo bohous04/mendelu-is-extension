@@ -94,12 +94,13 @@ try {
   }
   await page.waitForTimeout(wait);
   // --steps '[{"click":"Teď ne"},{"wait":1500},{"key":"Escape"},{"type":"Q02"}]' — clicks search every frame by
-  // visible text; type types into the focused element.
+  // visible text; type types into the focused element; back is the browser's Back button.
   const steps = typeof arg('steps') === 'string' ? JSON.parse(arg('steps')) : [];
   for (const s of steps) {
     if (s.wait) await page.waitForTimeout(s.wait);
     if (s.key) await page.keyboard.press(s.key);
     if (s.type) await page.keyboard.type(s.type, { delay: 30 });
+    if (s.back) await page.goBack({ waitUntil: 'commit' }).catch((e) => errors.push(`step back: ${e.message.slice(0, 120)}`));
     if (s.click) {
       let done = false;
       for (const f of page.frames()) {
