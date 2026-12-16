@@ -3,7 +3,7 @@
 import type { Term, TermList, TermSection } from '../../lib/terms';
 import type { EindexRow } from '../subjects/parse';
 import { COMPLETION } from '../subjects/parse';
-import { registrationWindow, soonLabel, toDate } from './time';
+import { hm, registrationWindow, soonLabel, toDate } from './time';
 
 export const isFull = (t: Term) => t.capacity !== undefined && t.taken !== undefined && t.taken >= t.capacity;
 
@@ -85,13 +85,28 @@ export function examGroups(list: TermList, now: Date): ExamGroup[] {
   return out.sort((a, b) => Number(need.get(b)) - Number(need.get(a)) || a.subject.localeCompare(b.subject, 'cs') || a.kind.localeCompare(b.kind, 'cs'));
 }
 
-/** The student is registered for a term of this kind that has not started yet; one already written does not count. */
-export const holdsTerm = (g: ExamGroup, now: Date) => g.entries.some((e) => e.section === 'registered' && wallStart(e) > now);
+/**
+ * The student is registered for a term of this kind, upcoming or already written: what IS's one-click
+ * link does next to a written (maybe not yet graded) term is unknown, so either one keeps it in IS.
+ */
+export const holdsTerm = (g: ExamGroup) => g.entries.some((e) => e.section === 'registered');
 
 /** The student holds no term of this kind and some are still free to register. */
-export const needsTerm = (g: ExamGroup, now: Date) => !holdsTerm(g, now) && g.entries.some((e) => e.section === 'available' && isOpenNow(e.t, now) && wallStart(e) > now);
+export const needsTerm = (g: ExamGroup, now: Date) => !holdsTerm(g) && g.entries.some((e) => e.section === 'available' && isOpenNow(e.t, now) && wallStart(e) > now);
 
 const wallStart = (e: SubjectEntry) => toDate(e.t.start);
+
+/**
+ * The line said once for a held kind: the upcoming terms the student has, or, when all of them are
+ * over, that they were written, and what the link to IS is for.
+ */
+export function heldLine(g: ExamGroup, now: Date): { text: string; link: string } {
+  const mine = g.entries.filter((e) => e.section === 'registered').map(wallStart);
+  const upcoming = mine.filter((d) => d > now);
+  if (upcoming.length) return { text: `Máš ${upcoming.map((d) => `${d.getDate()}. ${d.getMonth() + 1}. ${hm(d)}`).join(', ')}`, link: 'přehlásit se dá jen v IS' };
+  const days = mine.map((d) => `${d.getDate()}. ${d.getMonth() + 1}.`).join(', ');
+  return { text: mine.length > 1 ? `Zapsané termíny ${days} už proběhly` : `Zapsaný termín ${days} už proběhl`, link: 'na další se přihlásíš v IS' };
+}
 
 /**
  * zapsáno / volno / plno / nelze as each term chip shows it, and 'held': free, but the student holds
@@ -119,7 +134,7 @@ export type ChipRows = {
 };
 
 export function chipRows(g: ExamGroup, now: Date): ChipRows {
-  const holds = holdsTerm(g, now);
+  const holds = holdsTerm(g);
   const byAttempt = new Map<string, SubjectEntry[]>();
   let more = 0;
   for (const e of g.entries) {

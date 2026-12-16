@@ -4,7 +4,8 @@
 //
 // The list the student confirmed on may be minutes old, so the list is first read fresh from IS: the
 // link is sent only when the term still sits where it was with the same link and, for registering, no
-// upcoming term of the same subject and kind is held (what IS does with a second one is unknown).
+// term of the same subject and kind is held, upcoming or already written (what IS's link does then is
+// unknown: it might swap away a term the student already sat).
 //
 // Whether it worked is decided by the term list read again afterwards, never by IS's answer to the
 // link: that answer is only searched for IS's message, to explain a failure. The fresh list goes into
@@ -13,7 +14,7 @@
 // Never retried (a lost answer may still have registered you), never prefetched, one at a time.
 import { SessionExpiredError } from './is';
 import { fetchTermList, oneClickLink, termsKey, type OneClick, type Term, type TermList, type TermSection } from './terms';
-import { pragueNow, wallDate } from './time';
+import { wallDate } from './time';
 
 export type RegistrationAction = OneClick['action'];
 
@@ -82,12 +83,9 @@ function staleReason(now: TermList, term: Term, link: OneClick): string | undefi
   if (!fresh.oneClick) return `IS u termínu teď ${link.action === 'register' ? 'přihlášení' : 'odhlášení'} jedním kliknutím nenabízí.`;
   if (fresh.oneClick.url !== link.url) return 'IS u termínu teď nabízí jiný odkaz než předtím.';
   if (link.action === 'register') {
-    // The rule of holdsTerm in features/exams/overview.ts: a term that already started does not count.
-    const at = wallDate(pragueNow().iso);
-    const held = now.registered.find(
-      (r) => (r.code || r.subject) === (term.code || term.subject) && r.kind === term.kind && wallDate(r.start) > at,
-    );
-    if (held) return `Mezitím máš jiný termín téhož druhu (${shortStart(held.start)}). Přehlásit se dá jen v IS.`;
+    // The rule of holdsTerm in features/exams/overview.ts: any registered term of the kind, past or upcoming.
+    const held = now.registered.find((r) => (r.code || r.subject) === (term.code || term.subject) && r.kind === term.kind);
+    if (held) return `Máš zapsaný jiný termín téhož druhu (${shortStart(held.start)}). Na tento se přihlásíš jen v IS.`;
   }
   return undefined;
 }

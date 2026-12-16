@@ -168,10 +168,10 @@ describe.skipIf(typeof b === 'string')('changeRegistration in Chromium', () => {
       expect(r.stored).toEqual(['1001', '1002']);
     });
 
-    it('lets a held term that is already over pass, like the view does', async () => {
+    it('counts a held term that is already over too: what IS does with the link then is unknown', async () => {
       const r = await call('run', terminy, '1003', 'register', ok, { body: poPrihlaseni }, { body: heldNow.replace('16.12.2030 15:00', '16.12.2020 15:00') });
-      expect(r.outcome).toMatchObject({ kind: 'done' });
-      expect(mutations(r.sent)).toHaveLength(1);
+      expect(r.outcome).toMatchObject({ changed: true, thrown: expect.stringMatching(/jiný termín/) });
+      expect(mutations(r.sent)).toEqual([]);
     });
 
     it('sends nothing when the term moved, is gone or its link changed', async () => {

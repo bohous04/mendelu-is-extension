@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attemptIcon, attemptLabel, chipRows, examGroups, firstMatch, groupClosesSoon, holdsTerm, kindLabel, needsTerm, termTitle, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
+import { attemptIcon, attemptLabel, chipRows, examGroups, firstMatch, groupClosesSoon, heldLine, holdsTerm, kindLabel, needsTerm, termTitle, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
 import type { Term, TermList } from '../../src/lib/terms';
 
 const now = new Date(2030, 11, 15, 21, 0); // 15. 12. 2030 21:00 local
@@ -241,8 +241,9 @@ describe('row order and chips', () => {
     expect(rows.more).toBe(0);
   });
 
-  it('counts only an upcoming registration as holding the kind, not one that is over', () => {
-    // A řádný term already written (failed) and a free opravný term: the student needs the new one.
+  it('counts any registration of the kind as held, also one that is over, and says which', () => {
+    // A řádný term already written (maybe not graded yet) and a free opravný term: what IS's one-click
+    // link does then is unknown (it might swap away the written one), so the kind stays held.
     const past: TermList = {
       registered: [t('p1', { start: '2030-12-10T09:00' })],
       available: [t('p2', { start: '2030-12-20T09:00', attempts: ['1. opravný'] })],
@@ -251,11 +252,14 @@ describe('row order and chips', () => {
       obdobi: undefined,
     };
     const [g] = examGroups(past, now);
-    expect(holdsTerm(g, now)).toBe(false);
-    expect(needsTerm(g, now)).toBe(true);
-    expect(chipRows(g, now).groups.map((x) => x.chips.map((e) => [e.t.id, termState(e, now, holdsTerm(g, now))]))).toEqual([[['p2', 'open']]]);
-    const upcoming = { ...past, registered: [t('p1', { start: '2030-12-16T09:00' })] };
-    expect(holdsTerm(examGroups(upcoming, now)[0], now)).toBe(true);
+    expect(holdsTerm(g)).toBe(true);
+    expect(needsTerm(g, now)).toBe(false);
+    expect(chipRows(g, now).groups.map((x) => x.chips.map((e) => [e.t.id, termState(e, now, holdsTerm(g))]))).toEqual([[['p2', 'held']]]);
+    expect(heldLine(g, now)).toEqual({ text: 'Zapsaný termín 10. 12. už proběhl', link: 'na další se přihlásíš v IS' });
+    const two = { ...past, registered: [t('p0', { start: '2030-12-03T09:00' }), ...past.registered] };
+    expect(heldLine(examGroups(two, now)[0], now).text).toBe('Zapsané termíny 3. 12., 10. 12. už proběhly');
+    const upcoming = { ...past, registered: [...past.registered, t('p3', { start: '2030-12-16T09:00' })] };
+    expect(heldLine(examGroups(upcoming, now)[0], now)).toEqual({ text: 'Máš 16. 12. 9:00', link: 'přehlásit se dá jen v IS' });
   });
 
   it('shortens attempt labels', () => {

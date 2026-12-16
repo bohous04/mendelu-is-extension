@@ -16,7 +16,7 @@ import css from './exams.css';
 import { ConfirmDialog, type ConfirmRequest } from './Confirm';
 import { appUrl, extrasBasis, fetchExtras, type Extras } from './data';
 import { addMinutes, buildIcs } from './ics';
-import { attemptIcon, chipRows, closesSoon, examGroups, holdsTerm, isFull, isOpenNow, kindLabel, kindText, needsTerm, termState, termTitle, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
+import { attemptIcon, chipRows, closesSoon, examGroups, heldLine, holdsTerm, isFull, isOpenNow, kindLabel, kindText, needsTerm, termState, termTitle, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
 import type { TermDetail } from './parse';
 import { reasonItems } from './reasons';
 import { dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel } from './time';
@@ -534,7 +534,7 @@ function GroupRow(props: {
 }) {
   const { g, now } = props;
   const id = domId('ex-g', g.key);
-  const holds = holdsTerm(g, now);
+  const holds = holdsTerm(g);
   const need = needsTerm(g, now);
   const soonest = firstSoon(g, now);
   const chips = chipRows(g, now);
@@ -598,15 +598,15 @@ function firstSoon(g: ExamGroup, now: Date): string | undefined {
 
 /** Said once for a kind the student already holds, instead of on every term. */
 function HeldLine({ g, now, soonest }: { g: ExamGroup; now: Date; soonest: string | undefined }) {
-  const mine = g.entries.filter((e) => e.section === 'registered').map((e) => toDate(e.t.start)).filter((d) => d > now);
+  const line = heldLine(g, now);
   return (
     <p class="ex-held">
-      Máš {mine.map((d) => `${d.getDate()}. ${d.getMonth() + 1}. ${hm(d)}`).join(', ')}
+      {line.text}
       {g.entries.some((e) => e.section === 'available' && isOpenNow(e.t, now)) && (
         <>
           {' · '}
           <ExternalLink class="ex-link" href={TERMS_PAGE}>
-            přehlásit se dá jen v IS
+            {line.link}
           </ExternalLink>
         </>
       )}
