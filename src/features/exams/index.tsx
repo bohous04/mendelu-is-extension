@@ -231,6 +231,16 @@ function Loading() {
   );
 }
 
+/** The room on the campus map (the Mapa tab follows the hash); plain text when IS gives no room id. */
+function RoomLink({ t }: { t: Term }) {
+  if (!t.roomId) return <>{t.room}</>;
+  return (
+    <a class="ex-room" href={`#mapa:${t.roomId}`} title="Ukázat na mapě">
+      {t.room}
+    </a>
+  );
+}
+
 /** 'failed' = no extras for the current terms and none are loading. */
 type ExtrasStatus = 'ready' | 'pending' | 'failed';
 
@@ -448,7 +458,7 @@ function MyTerm(props: { t: Term; list: TermList; now: Date; detail: TermDetail 
             {end && `–${hm(end)}`}
           </strong>
           <span class="ex-dot">·</span>
-          {t.room}
+          <RoomLink t={t} />
         </p>
         <p class="ex-line ex-muted" title={[detail?.teacher ?? t.teacher, t.attempts.join(', ')].filter(Boolean).join(' · ')}>
           <span class="ex-kind-mine">{kindLabel(t)}</span>
@@ -555,7 +565,7 @@ function TermRow(props: { e: SubjectEntry; list: TermList; now: Date; reason: st
   const free = t.capacity !== undefined ? t.capacity - (t.taken ?? 0) : undefined;
   const cls = ['ex-row', `is-${section}`, canRegister && 'is-ready', full && !mine && 'is-full', past && 'is-past', props.flash && 'is-flash'].filter(Boolean).join(' ');
   const what = `${t.subject}, ${dayLabel(start)} ${hm(start)}`;
-  const sub = [t.room, t.teacher].filter(Boolean);
+  const sub = [t.room && <RoomLink t={t} />, t.teacher].filter(Boolean);
 
   return (
     <li class={cls} id={rowId(props.e)}>
