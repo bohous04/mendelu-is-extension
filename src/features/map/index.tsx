@@ -166,7 +166,7 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  * list last stored (the map never fetches the schedule; exams only from a fresh list, see cachedEvents). undefined while the student is not known yet,
  * when nothing is stored, or when nothing with a room is coming.
  */
-function useNextClass(now: WallTime): CalEvent | undefined {
+function useNextClass(now: WallTime): ReturnType<typeof nextClass> {
   const { uid } = useStudentUid();
   const [events, setEvents] = useState<CalEvent[]>();
   // Re-read every minute (now.iso): the exam list ages out, and the other tabs may have stored fresher data.
@@ -185,12 +185,16 @@ function useNextClass(now: WallTime): CalEvent | undefined {
   return events && nextClass(events, { today: now.date, min: now.min });
 }
 
-/** "Příští hodina: Algoritmizace · Q01 · dnes 15:00", opening the room like #mapa:<id>; nothing when there is none. */
+/**
+ * "Příští hodina: Algoritmizace · Q01 · dnes 15:00" ("Právě probíhá" for a lesson that has just begun),
+ * opening the room like #mapa:<id>; nothing when there is none.
+ */
 function NextClass({ onOpen }: { onOpen: (roomId: string) => void }) {
   const now = useWallClock(60_000);
-  const next = useNextClass(now);
-  if (!next?.roomId) return null;
-  const roomId = next.roomId;
+  const found = useNextClass(now);
+  if (!found?.event.roomId) return null;
+  const next = found.event;
+  const roomId = found.event.roomId;
   return (
     <a
       class="mp-next"
@@ -200,7 +204,7 @@ function NextClass({ onOpen }: { onOpen: (roomId: string) => void }) {
         onOpen(roomId);
       }}
     >
-      <span class="mp-next-label">Příští hodina</span>
+      <span class="mp-next-label">{found.running ? 'Právě probíhá' : 'Příští hodina'}</span>
       <span class="mp-next-text">
         <b>{next.name}</b> · {next.room} · {next.date === now.date ? 'dnes' : 'zítra'} {hm(next.start)}
       </span>

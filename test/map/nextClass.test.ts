@@ -29,7 +29,7 @@ const exam = (date: string, start: number, roomId: string): ExamEvent => ({
 
 // Wednesday 16 December 2026, 12:00 Prague time.
 const now = { today: '2026-12-16', min: 12 * 60 };
-const pick = (events: CalEvent[]) => nextClass(events, now);
+const pick = (events: CalEvent[]) => nextClass(events, now)?.event;
 
 describe('nextClass', () => {
   it('picks the earliest event with a room that starts later today', () => {
@@ -38,12 +38,21 @@ describe('nextClass', () => {
     expect(pick([later, soon])).toBe(soon);
   });
 
-  it('skips events that have started, ended or have no room', () => {
-    const running = lesson('2026-12-16', 11 * 60, '431');
+  it('skips events without a room, lessons that started over 15 minutes ago and exams that started', () => {
+    const longRunning = lesson('2026-12-16', 11 * 60 + 45, '431');
     const noRoom = lesson('2026-12-16', 13 * 60, undefined);
     const next = lesson('2026-12-16', 17 * 60, '432');
-    expect(pick([running, noRoom, next])).toBe(next);
-    expect(pick([lesson('2026-12-16', 12 * 60, '431')])).toBeUndefined();
+    expect(pick([longRunning, noRoom, next])).toBe(next);
+    expect(pick([exam('2026-12-16', 12 * 60, '659')])).toBeUndefined();
+  });
+
+  it('keeps a lesson for 15 minutes after its start, marked as running', () => {
+    const justStarted = lesson('2026-12-16', 11 * 60 + 46, '431');
+    expect(nextClass([justStarted, lesson('2026-12-16', 13 * 60, '432')], now)).toEqual({ event: justStarted, running: true });
+    const atStart = lesson('2026-12-16', 12 * 60, '431');
+    expect(nextClass([atStart], now)).toEqual({ event: atStart, running: true });
+    const later = lesson('2026-12-16', 12 * 60 + 1, '431');
+    expect(nextClass([later], now)).toEqual({ event: later, running: false });
   });
 
   it('looks into tomorrow, but no further and never into the past', () => {
@@ -54,7 +63,7 @@ describe('nextClass', () => {
 
   it('crosses the month and year boundary for tomorrow', () => {
     const newYear = lesson('2027-01-01', 8 * 60, '431');
-    expect(nextClass([newYear], { today: '2026-12-31', min: 20 * 60 })).toBe(newYear);
+    expect(nextClass([newYear], { today: '2026-12-31', min: 20 * 60 })).toEqual({ event: newYear, running: false });
   });
 
   it('returns nothing for no events', () => {

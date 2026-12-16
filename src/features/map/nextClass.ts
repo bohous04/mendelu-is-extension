@@ -2,10 +2,20 @@
 import type { CalEvent } from '../schedule/model';
 import { addDays, type DateKey } from '../schedule/time';
 
-/** The earliest event with a room that starts later today (Prague wall time) or tomorrow; undefined when none. */
-export function nextClass(events: CalEvent[], now: { today: DateKey; min: number }): CalEvent | undefined {
+// A student running late still wants the way to a lesson that has just begun.
+const LATE_MIN = 15;
+
+/**
+ * The earliest event with a room that starts later today (Prague wall time) or tomorrow, or a lesson
+ * that began less than LATE_MIN minutes ago (running). IS gives exams no end, so a started exam is over
+ * for this purpose. undefined when none.
+ */
+export function nextClass(events: CalEvent[], now: { today: DateKey; min: number }): { event: CalEvent; running: boolean } | undefined {
   const tomorrow = addDays(now.today, 1);
-  return events
-    .filter((e) => e.roomId && ((e.date === now.today && e.start > now.min) || e.date === tomorrow))
+  const upcoming = (e: CalEvent) =>
+    e.date === tomorrow || (e.date === now.today && (e.start > now.min || (e.kind !== 'exam' && now.min - e.start < LATE_MIN)));
+  const event = events
+    .filter((e) => e.roomId && upcoming(e))
     .sort((a, b) => (a.date === b.date ? a.start - b.start : a.date < b.date ? -1 : 1))[0];
+  return event && { event, running: event.date === now.today && event.start <= now.min };
 }
