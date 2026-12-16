@@ -14,7 +14,7 @@ import { isImminent, useWallClock } from '../../lib/time';
 import css from './exams.css';
 import { appUrl, extrasBasis, fetchExtras, type Extras } from './data';
 import { addMinutes, buildIcs } from './ics';
-import { attemptIcon, isFull, isOpenNow, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize, type AttemptIcon, type SubjectEntry, type SubjectTerms, type Summary } from './overview';
+import { attemptIcon, closesSoon, firstMatch, isFull, isOpenNow, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize, type AttemptIcon, type SubjectEntry, type SubjectTerms, type Summary } from './overview';
 import type { TermDetail } from './parse';
 import { reasonItems } from './reasons';
 import { dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel, weekday } from './time';
@@ -54,11 +54,11 @@ const Icon = {
   ),
 };
 
-/** Retry arrow with the attempt's number next to it. */
-const retry = (n: string) => (
-  <svg viewBox="0 0 20 16" aria-hidden="true" class="ex-att-svg ex-att-wide">
-    <path d="M10 8a4 4 0 1 1-1.17-2.83M10 4v2.2H7.8" />
-    <text x="16" y="12.4" text-anchor="middle">
+/** A round badge with the retake's number; each retake is one step darker. */
+const retake = (n: string) => (
+  <svg viewBox="0 0 16 16" aria-hidden="true" class="ex-att-svg">
+    <circle cx="8" cy="8" r="7" class="ex-att-badge" />
+    <text x="8" y="11.6" text-anchor="middle">
       {n}
     </text>
   </svg>
@@ -69,13 +69,13 @@ const ATTEMPT: Record<AttemptIcon, { label: string; svg: preact.JSX.Element }> =
     label: 'řádný termín',
     svg: (
       <svg viewBox="0 0 16 16" aria-hidden="true" class="ex-att-svg">
-        <circle cx="8" cy="8" r="5" />
-        <circle cx="8" cy="8" r="2" class="ex-att-fill" />
+        <circle cx="8" cy="8" r="6.2" />
+        <circle cx="8" cy="8" r="2.2" class="ex-att-fill" />
       </svg>
     ),
   },
-  opravny1: { label: '1. opravný termín', svg: retry('1') },
-  opravny2: { label: '2. opravný termín', svg: retry('2') },
+  opravny1: { label: '1. opravný termín', svg: retake('1') },
+  opravny2: { label: '2. opravný termín', svg: retake('2') },
 };
 
 /** The attempts a term is for: icons for řádný / 1. / 2. opravný, any other attempt IS names as text. */
@@ -235,15 +235,20 @@ function Loading() {
 type ExtrasStatus = 'ready' | 'pending' | 'failed';
 
 const subjectId = (key: string) => `ex-s-${key.replace(/[^\w-]/g, '_')}`;
+const rowId = (e: SubjectEntry) => `ex-t-${e.section}-${e.t.id.replace(/[^\w-]/g, '_')}`;
 
 function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermList>; now: Date }) {
   const { list, now } = props;
   const basis = extrasBasis(list);
   const extras = useCached<Extras>(personalKey(props.uid, 'exams:extras:v1'), (signal) => fetchExtras(list, signal), EXTRAS_MAX_AGE);
-  // Only for how each subject ends ("Uk." in the e-index); the term list does not carry it.
+  // Only for how each subject ends ("Uk." in the e-index); the term list does not carry it. A secondary
+  // source: it stays out of the header's freshness, and while it is missing the types are just not shown.
   const core = useCached<Core>(coreKey(props.uid), fetchCore, SUBJECTS_MAX_AGE.core);
   const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [flash, setFlash] = useState<string>();
+  const flashTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
 
   // Extras belong to a set of term ids; when IS lists different terms, fetch them again.
   useEffect(() => {
@@ -278,12 +283,17 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
       return next;
     });
 
-  /** Unfolds the given subjects and scrolls to the first of them (or to the list), inside our shadow root. */
-  const reveal = (keys: string[]) => {
-    if (keys.length) setOpen((prev) => new Set([...prev, ...keys]));
+  /** Unfolds the subject of the earliest matching term, scrolls to that term and marks it for a moment. */
+  const reveal = (match: (e: SubjectEntry) => boolean) => {
+    const hit = firstMatch(subjects, match);
+    if (!hit) return;
+    const id = rowId(hit.e);
+    setOpen((prev) => new Set([...prev, hit.s.key]));
+    setFlash(id);
+    clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlash(undefined), 2600);
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const target = keys.length ? `#${subjectId(keys[0])}` : '#ex-subjects';
-    requestAnimationFrame(() => root.current?.querySelector(target)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' }));
+    requestAnimationFrame(() => root.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' }));
   };
 
   const downloadIcs = () => {
@@ -298,7 +308,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
   return (
     <div ref={root}>
       <ExamsHeader
-        freshness={<SourcesFreshness sources={[props.listState, extras, core]} onRefresh={refresh} />}
+        freshness={<SourcesFreshness sources={[props.listState, extras]} onRefresh={refresh} />}
         onCalendar={list.registered.length > 0 ? downloadIcs : undefined}
       />
 
@@ -308,12 +318,8 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
         closingSubjects={closing.map((s) => shortCode(s.code) || s.subject)}
         now={now}
         onJump={(where) =>
-          reveal(
-            where === 'closing'
-              ? closing.slice(0, 1).map((s) => s.key)
-              : where === 'blocked'
-                ? subjects.filter((s) => s.entries.some((e) => e.section === 'blocked')).map((s) => s.key)
-                : [],
+          reveal((e) =>
+            where === 'blocked' ? e.section === 'blocked' : e.section === 'available' && (where === 'closing' ? closesSoon(e.t, now) : isOpenNow(e.t, now)),
           )
         }
       />
@@ -355,6 +361,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
                   reasons={ex?.reasons}
                   status={extrasStatus}
                   open={open.has(s.key)}
+                  flash={flash}
                   onToggle={() => toggle(s.key)}
                 />
               ))}
@@ -489,6 +496,7 @@ function SubjectItem(props: {
   reasons: Record<string, string[] | null> | undefined;
   status: ExtrasStatus;
   open: boolean;
+  flash: string | undefined;
   onToggle: () => void;
 }) {
   const { s, now } = props;
@@ -498,7 +506,7 @@ function SubjectItem(props: {
   return (
     <li class={`ex-s${props.open ? ' is-open' : ''}`} id={id}>
       <h3>
-        <button class="ex-s-toggle" aria-expanded={props.open} aria-controls={`${id}-terms`} onClick={props.onToggle} title={s.code ? `${s.subject} (${s.code})` : undefined}>
+        <button class="ex-s-toggle" aria-expanded={props.open} aria-controls={props.open ? `${id}-terms` : undefined} onClick={props.onToggle} title={s.code ? `${s.subject} (${s.code})` : undefined}>
           {Icon.chevron}
           <span class="ex-s-name">
             {s.subject}
@@ -514,7 +522,16 @@ function SubjectItem(props: {
       {props.open && (
         <ul class="ex-rows" id={`${id}-terms`}>
           {s.entries.map((e) => (
-            <TermRow key={`${e.section}:${e.t.id}`} e={e} list={props.list} now={now} reason={props.reasons?.[e.t.id]} status={props.status} swap={mineKinds.has(e.t.kind)} />
+            <TermRow
+              key={rowId(e)}
+              e={e}
+              list={props.list}
+              now={now}
+              reason={props.reasons?.[e.t.id]}
+              status={props.status}
+              swap={mineKinds.has(e.t.kind)}
+              flash={props.flash === rowId(e)}
+            />
           ))}
         </ul>
       )}
@@ -522,7 +539,7 @@ function SubjectItem(props: {
   );
 }
 
-function TermRow(props: { e: SubjectEntry; list: TermList; now: Date; reason: string[] | null | undefined; status: ExtrasStatus; swap: boolean }) {
+function TermRow(props: { e: SubjectEntry; list: TermList; now: Date; reason: string[] | null | undefined; status: ExtrasStatus; swap: boolean; flash: boolean }) {
   const { now, list } = props;
   const { t, section } = props.e;
   const start = toDate(t.start);
@@ -536,12 +553,12 @@ function TermRow(props: { e: SubjectEntry; list: TermList; now: Date; reason: st
   const canUnregister = mine && !past && t.hasApp && (!unreg || unreg > now);
   const pct = t.capacity ? Math.min(100, Math.round(((t.taken ?? 0) / t.capacity) * 100)) : 0;
   const free = t.capacity !== undefined ? t.capacity - (t.taken ?? 0) : undefined;
-  const cls = ['ex-row', `is-${section}`, canRegister && 'is-ready', full && !mine && 'is-full', past && 'is-past'].filter(Boolean).join(' ');
+  const cls = ['ex-row', `is-${section}`, canRegister && 'is-ready', full && !mine && 'is-full', past && 'is-past', props.flash && 'is-flash'].filter(Boolean).join(' ');
   const what = `${t.subject}, ${dayLabel(start)} ${hm(start)}`;
   const sub = [t.room, t.teacher].filter(Boolean);
 
   return (
-    <li class={cls}>
+    <li class={cls} id={rowId(props.e)}>
       <div class="c-when">
         <span class="ex-when-d">{dayLabel(start)}</span>
         <span class="ex-when-t">{hm(start)}</span>
@@ -550,14 +567,14 @@ function TermRow(props: { e: SubjectEntry; list: TermList; now: Date; reason: st
         <span class="ex-kind">
           <Attempts attempts={t.attempts} />
           <span>{kindLabel(t)}</span>
+        </span>
+        <span class="ex-sub">
           {mine && (
             <span class="ex-mine-badge">
               {Icon.check}
               Zapsáno
             </span>
           )}
-        </span>
-        <span class="ex-sub">
           {sub.flatMap((part, i) => [
             i > 0 ? ' · ' : '',
             <span key={i} class="ex-nw">

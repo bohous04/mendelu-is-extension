@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attemptIcon, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
+import { attemptIcon, firstMatch, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
 import type { Term, TermList } from '../../src/lib/terms';
 
 const now = new Date(2030, 11, 15, 21, 0); // 15. 12. 2030 21:00 local
@@ -91,6 +91,21 @@ describe('subjectsWithTerms', () => {
     expect(subjectClosesSoon(subjectsWithTerms(soon)[0], now)).toBe(true);
     const blockedOnly = { ...soon, available: [] };
     expect(subjectClosesSoon(subjectsWithTerms(blockedOnly)[0], now)).toBe(false);
+  });
+});
+
+describe('firstMatch', () => {
+  it('finds the earliest matching term across subjects, with its subject', () => {
+    const subjects = subjectsWithTerms({
+      registered: [],
+      available: [term({ id: 'a1', code: 'EBC-AAA', start: '2030-12-20T09:00' }), term({ id: 'b1', code: 'EBC-BBB', subject: 'B', start: '2030-12-18T09:00' })],
+      blocked: [term({ id: 'x1', code: 'EBC-AAA', start: '2030-12-10T09:00' })],
+      studium: undefined,
+      obdobi: undefined,
+    });
+    const hit = firstMatch(subjects, (e) => e.section === 'available');
+    expect([hit?.s.key, hit?.e.t.id]).toEqual(['EBC-BBB', 'b1']);
+    expect(firstMatch(subjects, (e) => e.section === 'registered')).toBeUndefined();
   });
 });
 

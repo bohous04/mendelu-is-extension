@@ -90,6 +90,7 @@ button.ex-stat:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .ex-sec-head .ex-legend { margin-left: auto; }
 .ex-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12px; color: var(--muted); }
 .ex-legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ex-legend-item svg { color: var(--text); }
 .ex-slist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--ex-radius); background: var(--surface); overflow: hidden; }
 .ex-s + .ex-s { border-top: 1px solid var(--ex-line); }
 .ex-s { scroll-margin-top: 12px; }
@@ -108,13 +109,17 @@ button.ex-stat:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .ex-s-dot { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--ex-warn); vertical-align: 2px; }
 .ex-s-type { font-size: 13px; color: var(--muted); text-align: right; white-space: nowrap; }
 
-/* Attempt icons: řádný = ring with a centre, opravný = retry arrow with its number */
-.ex-atts { display: inline-flex; align-items: center; gap: 3px; color: color-mix(in oklab, var(--text) 72%, var(--surface)); }
+/* Attempt icons, one tint step each: řádný = open ring with a centre, 1. opravný = light badge with 1,
+   2. opravný = solid badge with 2. Derived from --text/--surface, so the steps hold in both themes. */
+.ex-atts { display: inline-flex; align-items: center; gap: 3px; color: var(--text); }
 .ex-att { display: inline-flex; }
 .ex .ex-att-svg { width: 16px; height: 16px; stroke-width: 1.6; }
-.ex .ex-att-wide { width: 20px; }
-.ex-att-svg text { fill: currentColor; stroke: none; font: 700 11px/1 ui-sans-serif, system-ui, sans-serif; }
+.ex-att-svg text { stroke: none; font: 700 10px/1 ui-sans-serif, system-ui, sans-serif; }
 .ex-att-fill { fill: currentColor; stroke: none; }
+.ex-att-opravny1 .ex-att-badge { fill: color-mix(in oklab, currentColor 20%, var(--surface)); stroke: color-mix(in oklab, currentColor 55%, var(--surface)); stroke-width: 1; }
+.ex-att-opravny1 text { fill: currentColor; }
+.ex-att-opravny2 .ex-att-badge { fill: currentColor; stroke: none; }
+.ex-att-opravny2 text { fill: var(--surface); }
 .ex-att-text { font-size: 11px; line-height: 16px; padding: 0 5px; border: 1px solid var(--border); border-radius: 999px; white-space: nowrap; }
 
 /* Terms of an unfolded subject */
@@ -129,7 +134,8 @@ button.ex-stat:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .ex-when-t { font-size: 13px; color: var(--muted); }
 .ex-row.is-ready .ex-when-t, .ex-row.is-registered .ex-when-t { color: var(--text); }
 .ex-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 13px; font-weight: 500; }
-.ex-mine-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--ex-ok); white-space: nowrap; }
+.ex-mine-badge { display: inline-flex; align-items: center; gap: 3px; margin-right: 8px; font-weight: 600; color: var(--ex-ok); white-space: nowrap; vertical-align: top; }
+.ex .ex-mine-badge svg { width: 12px; height: 12px; stroke-width: 2; }
 .ex-sub { font-size: 12px; color: var(--muted); }
 .ex-nw { white-space: nowrap; }
 .c-cap { gap: 4px; }
@@ -153,6 +159,11 @@ button.ex-stat:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .ex-row.is-available.is-full .ex-kind { color: var(--muted); font-weight: 500; }
 .ex-row.is-blocked .ex-meter::after { background: var(--muted); }
 .ex-row.is-blocked .ex-atts { color: var(--muted); }
+/* A stat card jumped here: mark the row for a moment */
+.ex-row { scroll-margin: 80px 0; }
+.ex-row.is-flash { animation: ex-flash 2.6s ease-out; }
+@keyframes ex-flash { 0%, 50% { background: color-mix(in oklab, var(--accent) 22%, var(--surface)); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .ex-row.is-flash { animation: none; background: color-mix(in oklab, var(--accent) 16%, var(--surface)); } }
 
 /* Narrower main area: stack the columns, then let rows wrap */
 @container (max-width: 1100px) {

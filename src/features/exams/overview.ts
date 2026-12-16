@@ -42,6 +42,16 @@ export function subjectsWithTerms(list: TermList): SubjectTerms[] {
 /** A term of the subject the student could register for now, with registration ending within 24 hours. */
 export const subjectClosesSoon = (s: SubjectTerms, now: Date) => s.entries.some((e) => e.section === 'available' && closesSoon(e.t, now));
 
+/** The earliest term (by start) that matches, with its subject. */
+export function firstMatch(subjects: SubjectTerms[], match: (e: SubjectEntry) => boolean): { s: SubjectTerms; e: SubjectEntry } | undefined {
+  let best: { s: SubjectTerms; e: SubjectEntry } | undefined;
+  for (const s of subjects) {
+    const e = s.entries.find(match);
+    if (e && (!best || e.t.start < best.e.t.start)) best = { s, e };
+  }
+  return best;
+}
+
 /** 'EBC-ALG' → 'ALG'. The faculty prefix is the same for all of a student's subjects. */
 export function shortCode(code: string): string {
   const m = code.match(/^[A-Z]{2,4}-(.+)$/);
