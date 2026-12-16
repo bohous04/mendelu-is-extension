@@ -5,7 +5,7 @@ import type { ViewProps } from '../registry';
 import { useFolder } from '../../lib/folder';
 import { useNotebook } from '../../lib/notebook';
 import { eventKey, type CalEvent } from './model';
-import { folderHref, isPast, kindLabel, personHref, roomHref, syllabusHref, termInfoHref, timeLabel } from './labels';
+import { folderHref, isPast, kindLabel, personHref, syllabusHref, termInfoHref, timeLabel } from './labels';
 import { dayMonth, durationLabel, fromKey, hm, weekday, weekdayShort } from './time';
 import { CloseIcon, ExternalIcon, FolderIcon } from './icons';
 import type { Now } from '.';
@@ -66,7 +66,7 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
                 {hm(e.start)} <span class="dt-note">IS konec termínu neuvádí</span>
               </dd>
               <dt>Místo</dt>
-              <dd>{e.roomId ? <IsLink href={roomHref(e.roomId)}>{e.room}</IsLink> : e.room || '—'}</dd>
+              <dd>{e.roomId ? <MapLink roomId={e.roomId} navigate={navigate}>{e.room}</MapLink> : e.room || '—'}</dd>
               <dt>Druh</dt>
               <dd>
                 {e.type}
@@ -101,7 +101,7 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
               </dd>
               <dt>Místnost</dt>
               <dd>
-                {e.roomId ? <IsLink href={roomHref(e.roomId)}>{e.room}</IsLink> : e.room || '—'}
+                {e.roomId ? <MapLink roomId={e.roomId} navigate={navigate}>{e.room}</MapLink> : e.room || '—'}
                 {e.campus && <span class="dt-note">{e.campus}</span>}
               </dd>
               <dt>{e.teachers.length > 1 ? 'Vyučují' : 'Vyučuje'}</dt>
@@ -163,6 +163,23 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
 function IsLink({ href, children }: { href: string; children: ComponentChildren }) {
   return (
     <a href={href} target="_blank" rel="noopener" class="dt-link">
+      {children}
+    </a>
+  );
+}
+
+/** The room on the campus map (#mapa:<roomId>); the map's room card links on to the room in IS. */
+function MapLink({ roomId, navigate, children }: { roomId: string; navigate: ViewProps['navigate']; children: ComponentChildren }) {
+  return (
+    <a
+      href={`#mapa:${roomId}`}
+      class="dt-link"
+      title="Ukázat na mapě"
+      onClick={(ev) => {
+        ev.preventDefault();
+        navigate('mapa', roomId);
+      }}
+    >
       {children}
     </a>
   );

@@ -31,6 +31,8 @@ const ALLOWED_SCRIPTS = new Set([
   '/auth/student/hodnoceni.pl',
   '/auth/student/studijni_povinnosti.pl',
   '/auth/dok_server/slozka.pl',
+  // Public room catalogue (campuses, buildings, floors, rooms): display pages only.
+  '/auth/mistnosti/index.pl',
 ]);
 
 const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email_on', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit'];

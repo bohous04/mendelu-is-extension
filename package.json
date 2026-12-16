@@ -14,6 +14,7 @@
   "type": "module",
   "devDependencies": {
     "@types/chrome": "^0.3.10",
+    "@types/leaflet": "1.9.21",
     "esbuild": "^0.28.2",
     "playwright": "^1.66.0",
     "rea-agents": "^7.1.0",
@@ -21,6 +22,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "leaflet": "1.9.4",
     "preact": "^11.3.0"
   },
   "private": true

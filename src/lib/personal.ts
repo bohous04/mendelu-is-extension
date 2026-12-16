@@ -4,11 +4,11 @@
 /** Where the id of the student the stored data belongs to is kept. */
 export const UID_KEY = 'isplus:uid';
 
-// The menza menus are public. Every other stored entry is about the signed-in student, including
-// entries written by older versions under keys without the student id.
-const isPublicKey = (key: string) => key.startsWith('menza:');
+// The menza menus and the room catalogue (map) are public. Every other stored entry is about the
+// signed-in student, including entries written by older versions under keys without the student id.
+const isPublicKey = (key: string) => key.startsWith('menza:') || key.startsWith('mapa:');
 
-/** Deletes everything stored about a student (all entries but the public menza menus). */
+/** Deletes everything stored about a student (all entries but the public menza menus and room catalogue). */
 export async function purgePersonalData(): Promise<void> {
   const keys = Object.keys(await chrome.storage.local.get(null)).filter((k) => !isPublicKey(k));
   if (keys.length) await chrome.storage.local.remove(keys);

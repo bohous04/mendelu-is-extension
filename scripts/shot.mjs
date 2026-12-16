@@ -93,11 +93,13 @@ try {
     }
   }
   await page.waitForTimeout(wait);
-  // --steps '[{"click":"Teď ne"},{"wait":1500},{"key":"Escape"}]' — clicks search every frame by visible text.
+  // --steps '[{"click":"Teď ne"},{"wait":1500},{"key":"Escape"},{"type":"Q02"}]' — clicks search every frame by
+  // visible text; type types into the focused element.
   const steps = typeof arg('steps') === 'string' ? JSON.parse(arg('steps')) : [];
   for (const s of steps) {
     if (s.wait) await page.waitForTimeout(s.wait);
     if (s.key) await page.keyboard.press(s.key);
+    if (s.type) await page.keyboard.type(s.type, { delay: 30 });
     if (s.click) {
       let done = false;
       for (const f of page.frames()) {
