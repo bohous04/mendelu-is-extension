@@ -58,7 +58,21 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
         </h2>
         {e.code && <p class="dt-code">{e.code}</p>}
 
-        <dl class="dt-facts">
+        {e.kind !== 'exam' && (
+          // Narrow screens: the facts on one line, so the files start above the fold.
+          <p class="dt-line">
+            {timeLabel(e)}
+            {(e.roomId || e.room) && ' · '}
+            {e.roomId ? <MapLink roomId={e.roomId} navigate={navigate}>{e.room}</MapLink> : e.room}
+            {e.teachers.map((t) => (
+              <span key={t.id ?? t.name}>
+                {' · '}
+                {t.id ? <IsLink href={personHref(t.id)}>{t.short ?? t.name}</IsLink> : (t.short ?? t.name)}
+              </span>
+            ))}
+          </p>
+        )}
+        <dl class={`dt-facts${e.kind === 'exam' ? '' : ' dt-facts--lesson'}`}>
           {e.kind === 'exam' ? (
             <>
               <dt>Začátek</dt>
@@ -132,6 +146,8 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
           )}
         </div>
 
+        {subjectId && <Materials uid={uid} subjectId={subjectId} code={e.code} />}
+
         {(lessons.length > 0 || terms.length > 0) && (
           <section class="dt-sec">
             <h3>Co tě v předmětu čeká</h3>
@@ -154,7 +170,6 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
           </section>
         )}
 
-        {subjectId && <Materials uid={uid} subjectId={subjectId} />}
       </div>
     </div>
   );
@@ -185,13 +200,13 @@ function MapLink({ roomId, navigate, children }: { roomId: string; navigate: Vie
   );
 }
 
-function Materials({ uid, subjectId }: { uid: string; subjectId: string }) {
+function Materials({ uid, subjectId, code }: { uid: string; subjectId: string; code: string | undefined }) {
   const notebook = useNotebook(uid);
   const folderHref = notebook.data?.find((s) => s.id === subjectId)?.folderHref;
   return (
     <section class="dt-sec">
       {folderHref ? (
-        <FolderFiles key={folderHref} uid={uid} href={folderHref} heading="h3" />
+        <FolderFiles key={folderHref} uid={uid} href={folderHref} heading="h3" code={code} />
       ) : (
         <>
           <h3>Soubory</h3>

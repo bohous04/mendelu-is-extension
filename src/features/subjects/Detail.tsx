@@ -14,7 +14,6 @@ import {
   IconChart,
   IconClock,
   IconExternal,
-  IconFolder,
   IconInbox,
   initials,
   plural,
@@ -64,11 +63,6 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
           </div>
         </div>
         <div class="sj-links" style="justify-content:flex-end;max-width:620px">
-          {subject.folderHref && (
-            <a class="sj-link" href={subject.folderHref} target="_blank">
-              <IconFolder /> Soubory v IS
-            </a>
-          )}
           <a class="sj-link" href={syllabusHref(subject.id)} target="_blank">
             <IconBook /> Sylabus
           </a>
@@ -366,7 +360,7 @@ function FilesCard({ uid, subject }: { uid: string; subject: Subject }) {
   return (
     <section class="sj-card">
       {subject.folderHref ? (
-        <FolderFiles key={subject.folderHref} uid={uid} href={subject.folderHref} heading="h2" />
+        <FolderFiles key={subject.folderHref} uid={uid} href={subject.folderHref} heading="h2" code={subject.code} />
       ) : (
         <>
           <h2>Soubory</h2>

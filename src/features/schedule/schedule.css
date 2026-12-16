@@ -160,6 +160,7 @@
 .dt-title { margin: 0; font-size: 23px; line-height: 1.2; font-weight: 720; letter-spacing: -0.015em; }
 .dt-code { margin: -12px 0 0; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .dt-facts { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 9px 16px; margin: 0; padding: 14px 0; border-block: 1px solid var(--border); }
+.dt-line { display: none; margin: 0; font-weight: 550; font-variant-numeric: tabular-nums; }
 .dt-facts dt { color: var(--muted); }
 .dt-facts dd { margin: 0; font-weight: 550; font-variant-numeric: tabular-nums; }
 .dt-note { margin-left: 6px; color: var(--muted); font-weight: 400; font-size: 13px; }
@@ -209,6 +210,8 @@
     border-left: 0; border-top: 1px solid var(--border); border-radius: 18px 18px 0 0; animation-name: dt-up;
   }
   .dt-facts { grid-template-columns: 104px minmax(0, 1fr); }
+  .dt-line { display: block; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .dt-facts--lesson { display: none; }
   .dt-row { grid-template-columns: 74px 86px minmax(0, 1fr); gap: 8px; }
   .dt-row-room { display: none; }
 }

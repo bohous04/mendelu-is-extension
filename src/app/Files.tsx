@@ -1,30 +1,62 @@
 // The files of a subject's IS folder, shared by the Rozvrh lesson panel and the Předměty detail: every
 // fetched file newest first, its subfolders as collapsible groups, download and PDF preview per file,
 // and several files downloaded at once.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { fileDate, filesWord, fileUrl, folderCount, newestFirst, incomplete, subfolderHref, useFolder, type Folder, type FolderFile } from '../lib/folder';
+import {
+  fileDate,
+  filesWord,
+  fileUrl,
+  folderCount,
+  folderName,
+  incomplete,
+  lessonLabel,
+  newestFirst,
+  openGroups,
+  recordUrl,
+  subfolderHref,
+  useFolder,
+  type Folder,
+  type FolderFile,
+} from '../lib/folder';
 import { fetchIsBlob } from '../lib/is';
 
-type Props = { uid: string; href: string; heading: 'h2' | 'h3' };
+type Props = { uid: string; href: string; heading: 'h2' | 'h3'; /** The subject's code, dropped from subfolder names. */ code?: string };
 
-export function FolderFiles({ uid, href, heading: H }: Props) {
+/** The checked download URLs of a folder's files, skipping records without a file. */
+const downloadable = (f: Folder | undefined) => (f?.files ?? []).flatMap((x) => (x.href && urlOf(x).url ? [x.href] : []));
+
+export function FolderFiles({ uid, href, heading: H, code }: Props) {
   const root = useFolder(uid, href);
-  const [subs, setSubs] = useState<Record<string, Folder>>({});
+  const [subs, setSubs] = useState<Record<string, Folder | Error>>({});
   const [selected, setSelected] = useState<string[]>([]);
+  const [override, setOverride] = useState<Record<string, boolean>>({});
   const f = root.data;
-  const loadedSubs = f ? f.subfolders.flatMap((s) => subs[s.id] ?? []) : [];
-  const selectable = [f, ...loadedSubs].flatMap((x) => x?.files ?? []).flatMap((x) => (urlOf(x).url ? [x.href!] : []));
+  const loaded = (f?.subfolders ?? []).flatMap((s) => (subs[s.id] && !(subs[s.id] instanceof Error) ? [{ id: s.id, folder: subs[s.id] as Folder }] : []));
+  const selectable = [f, ...loaded.map((s) => s.folder)].flatMap(downloadable);
   const multi = selectable.length > 1;
-  const toggle = (h: string) => setSelected((s) => (s.includes(h) ? s.filter((x) => x !== h) : [...s, h]));
-  const onLoad = (id: string, sub: Folder) => setSubs((s) => (s[id] === sub ? s : { ...s, [id]: sub }));
+  const chosen = selected.filter((h) => selectable.includes(h));
+  // Groups open themselves only once every subfolder has answered, so they do not jump while loading.
+  const auto = f && f.subfolders.every((s) => subs[s.id]) ? openGroups(f, loaded) : new Set<string>();
+  const isOpen = (id: string) => override[id] ?? auto.has(id);
+
+  /** Selects `next`; a group holding selected files opens, so nothing is selected out of sight. */
+  const select = (next: string[]) => {
+    setSelected(next);
+    const opened = loaded.filter((s) => downloadable(s.folder).some((h) => next.includes(h))).map((s) => [s.id, true]);
+    if (opened.length) setOverride((o) => ({ ...o, ...Object.fromEntries(opened) }));
+  };
+  const sel: Selection | undefined = multi
+    ? { chosen, toggle: (hrefs, on) => select(on ? [...new Set([...chosen, ...hrefs])] : chosen.filter((h) => !hrefs.includes(h))) }
+    : undefined;
+  const onSettle = (id: string, r: Folder | Error) => setSubs((s) => (s[id] === r ? s : { ...s, [id]: r }));
 
   return (
     <div class="fl">
       <div class="fl-top">
         <H class="fl-head">
           Soubory
-          {f && <span class="fl-count">{folderCount([f, ...loadedSubs])}</span>}
+          {f && <span class="fl-count">{folderCount([f, ...loaded.map((s) => s.folder)])}</span>}
         </H>
         <a class="fl-is" href={href} target="_blank" rel="noopener">
           Otevřít v IS <ExternalIcon />
@@ -39,10 +71,19 @@ export function FolderFiles({ uid, href, heading: H }: Props) {
       ) : (
         <>
           {!f.files.length && !f.subfolders.length && <p class="fl-muted">Složka je zatím prázdná.</p>}
-          {multi && <Toolbar all={selectable} selected={selected.filter((h) => selectable.includes(h))} setSelected={setSelected} />}
-          <FileList folder={f} href={href} selected={selected} toggle={multi ? toggle : undefined} />
+          {multi && <Toolbar all={selectable} chosen={chosen} select={select} />}
+          <FileList folder={f} href={href} sel={sel} />
           {f.subfolders.map((s) => (
-            <Subfolder key={s.id} uid={uid} id={s.id} name={s.name} open={!f.files.length} selected={selected} toggle={multi ? toggle : undefined} onLoad={onLoad} />
+            <Subfolder
+              key={s.id}
+              uid={uid}
+              id={s.id}
+              name={folderName(s.name, code)}
+              open={isOpen(s.id)}
+              setOpen={(on) => setOverride((o) => ({ ...o, [s.id]: on }))}
+              onSettle={onSettle}
+              sel={sel}
+            />
           ))}
         </>
       )}
@@ -50,64 +91,105 @@ export function FolderFiles({ uid, href, heading: H }: Props) {
   );
 }
 
-/** No `toggle` when there is nothing to choose between (a single downloadable file). */
-type Selection = { selected: string[]; toggle?: (href: string) => void };
+/** Absent when there is nothing to choose between (at most one downloadable file). */
+type Selection = { chosen: string[]; toggle: (hrefs: string[], on: boolean) => void };
+
+/** A checkbox that also shows "some selected". */
+function TriCheck({ on, mixed, onChange, label }: { on: boolean; mixed: boolean; onChange: () => void; label?: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = mixed;
+  });
+  return <input ref={ref} type="checkbox" class="fl-check" checked={on} onChange={onChange} aria-label={label} />;
+}
 
 /** Only one level of subfolders is fetched: each one costs up to six IS requests, and the subject folders
  * seen in IS nest one level (Přednášky, Cvičení). Deeper folders are linked to IS, never dropped. */
-function Subfolder({ uid, id, name, open, onLoad, ...sel }: Selection & { uid: string; id: string; name: string; open: boolean; onLoad: (id: string, f: Folder) => void }) {
-  const href = subfolderHref(id);
-  const sub = useFolder(uid, href);
-  useEffect(() => {
-    if (sub.data) onLoad(id, sub.data);
-  }, [sub.data]);
+function Subfolder(p: {
+  uid: string;
+  id: string;
+  name: { name: string; tag?: string };
+  open: boolean;
+  setOpen: (on: boolean) => void;
+  onSettle: (id: string, r: Folder | Error) => void;
+  sel: Selection | undefined;
+}) {
+  const href = subfolderHref(p.id);
+  const sub = useFolder(p.uid, href);
   const f = sub.data;
+  const failed = !f ? sub.error : undefined;
+  useEffect(() => {
+    if (f) p.onSettle(p.id, f);
+    else if (failed) p.onSettle(p.id, failed);
+  }, [f, failed]);
+  const mine = downloadable(f);
+  const some = p.sel ? mine.filter((h) => p.sel!.chosen.includes(h)).length : 0;
+  const bodyId = `fl-sub-${p.id}`;
+
   return (
-    <details class="fl-group" open={open}>
-      <summary>
-        <ChevronIcon />
-        <FolderIcon />
-        <span class="fl-group-name">{name}</span>
-        <span class="fl-group-count">{f ? folderCount([f]) : sub.error ? 'chyba' : '…'}</span>
-      </summary>
-      {f ? (
-        <>
-          {!f.files.length && !f.subfolders.length && <p class="fl-muted">Podsložka je prázdná.</p>}
-          <FileList folder={f} href={href} {...sel} />
-          {f.subfolders.length > 0 && (
-            <ul class="fl-deeper">
-              {f.subfolders.map((d) => (
-                <li key={d.id}>
-                  <a href={subfolderHref(d.id)} target="_blank" rel="noopener">
-                    <FolderIcon /> {d.name} <ExternalIcon />
-                  </a>
-                </li>
-              ))}
-            </ul>
+    <div class="fl-group" data-open={p.open ? '' : undefined}>
+      <div class="fl-group-head">
+        <label class="fl-pick">
+          {p.sel && !mine.length && <span class="fl-check-gap" />}
+          {p.sel && mine.length > 0 && (
+            <TriCheck
+              on={some === mine.length}
+              mixed={some > 0 && some < mine.length}
+              onChange={() => p.sel!.toggle(mine, some < mine.length)}
+              label={`Vybrat vše ve složce ${p.name.name}`}
+            />
           )}
-        </>
-      ) : sub.error ? (
-        <p class="fl-err">
-          Podsložku se nepodařilo načíst ({sub.error.message}).{' '}
-          <a href={href} target="_blank" rel="noopener">
-            Otevřít v IS
-          </a>
-        </p>
-      ) : (
-        <Skeleton />
+        </label>
+        <button type="button" class="fl-group-toggle" aria-expanded={p.open} aria-controls={bodyId} onClick={() => p.setOpen(!p.open)}>
+          <ChevronIcon />
+          <FolderIcon />
+          <span class="fl-group-name">{p.name.name}</span>
+          {p.name.tag && <span class="fl-group-tag">{p.name.tag}</span>}
+        </button>
+        <span class="fl-group-count">{f ? folderCount([f]) : failed ? 'chyba' : '…'}</span>
+      </div>
+      {p.open && (
+        <div id={bodyId}>
+          {f ? (
+            <>
+              {!f.files.length && !f.subfolders.length && <p class="fl-muted">Podsložka je prázdná.</p>}
+              <FileList folder={f} href={href} sel={p.sel} />
+              {f.subfolders.length > 0 && (
+                <ul class="fl-deeper">
+                  {f.subfolders.map((d) => (
+                    <li key={d.id}>
+                      <a href={subfolderHref(d.id)} target="_blank" rel="noopener">
+                        <FolderIcon /> {d.name} <ExternalIcon />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : failed ? (
+            <p class="fl-err">
+              Podsložku se nepodařilo načíst ({failed.message}).{' '}
+              <a href={href} target="_blank" rel="noopener">
+                Otevřít v IS
+              </a>
+            </p>
+          ) : (
+            <Skeleton />
+          )}
+        </div>
       )}
-    </details>
+    </div>
   );
 }
 
-function FileList({ folder, href, ...sel }: Selection & { folder: Folder; href: string }) {
+function FileList({ folder, href, sel }: { folder: Folder; href: string; sel: Selection | undefined }) {
   const cut = incomplete(folder);
   return (
     <>
       {folder.files.length > 0 && (
         <ul class="fl-list">
           {newestFirst(folder.files).map((file, i) => (
-            <FileRow key={file.href ?? i} file={file} folderHref={href} {...sel} />
+            <FileRow key={file.href ?? file.view ?? i} file={file} folderHref={href} sel={sel} />
           ))}
         </ul>
       )}
@@ -124,9 +206,8 @@ function FileList({ folder, href, ...sel }: Selection & { folder: Folder; href: 
 }
 
 /** The checked download URL of a file, or why the file offers none. */
-function urlOf(file: FolderFile): { url: URL; problem?: undefined } | { url?: undefined; problem: string } {
-  // IS documents without an attachment are a text record that only IS shows (and marks as read).
-  if (!file.href) return { problem: 'Jen záznam v IS, bez souboru ke stažení.' };
+function urlOf(file: FolderFile): { url?: URL; problem?: string } {
+  if (!file.href) return {};
   try {
     return { url: fileUrl(file.href) };
   } catch (e) {
@@ -134,15 +215,29 @@ function urlOf(file: FolderFile): { url: URL; problem?: undefined } | { url?: un
   }
 }
 
+/** The IS page of a record without a file, or why its link is refused. */
+function recordOf(file: FolderFile): { url?: URL; problem?: string } {
+  if (file.href || !file.view) return {};
+  try {
+    return { url: recordUrl(file.view) };
+  } catch (e) {
+    return { problem: `Odkaz na záznam neprošel kontrolou bezpečnosti (${(e as Error).message}).` };
+  }
+}
+
 const TYPE_LABEL: Record<string, string> = { pdf: 'PDF', pptx: 'PPTX', ppt: 'PPT', docx: 'DOCX', doc: 'DOC', xlsx: 'XLSX', xls: 'XLS', zip: 'ZIP', txt: 'TXT' };
 const czDate = (iso: string) => iso.split('-').reverse().map(Number).join('. ');
 
-function FileRow({ file, folderHref, selected, toggle }: Selection & { file: FolderFile; folderHref: string }) {
+function FileRow({ file, folderHref, sel }: { file: FolderFile; folderHref: string; sel: Selection | undefined }) {
   const [problem, setProblem] = useState<string>();
   const [opening, setOpening] = useState(false);
-  const { url, problem: linkProblem } = urlOf(file);
+  const download = urlOf(file);
+  const record = recordOf(file);
+  const url = download.url;
   const pdf = file.type === 'pdf';
   const when = fileDate(file);
+  const lesson = lessonLabel(file.comment);
+  const checked = !!url && !!sel?.chosen.includes(file.href!);
 
   const preview = async (u: URL) => {
     if (opening) return;
@@ -164,31 +259,32 @@ function FileRow({ file, folderHref, selected, toggle }: Selection & { file: Fol
       setOpening(false);
     }
   };
-  const label = TYPE_LABEL[file.type ?? ''] ?? (file.type ? file.type.toUpperCase().slice(0, 4) : '—');
+  const label = !file.href ? 'ZÁZNAM' : (TYPE_LABEL[file.type ?? ''] ?? (file.type ? file.type.toUpperCase().slice(0, 4) : '—'));
+  const chip = (
+    <span class="fl-type" data-t={file.href ? (file.type ?? '') : 'record'} aria-hidden="true">
+      {label}
+    </span>
+  );
 
   return (
-    <li class="fl-row" data-checked={url && selected.includes(file.href!) ? '' : undefined}>
-      {url && toggle ? (
-        <input
-          type="checkbox"
-          class="fl-check"
-          checked={selected.includes(file.href!)}
-          onChange={() => toggle(file.href!)}
-          aria-label={`Vybrat: ${file.name}`}
-        />
+    <li class="fl-row" data-checked={checked ? '' : undefined} data-inert={!url && !record.url ? '' : undefined}>
+      {url && sel ? (
+        <label class="fl-pick">
+          <input type="checkbox" class="fl-check" checked={checked} onChange={() => sel.toggle([file.href!], !checked)} aria-label={`Vybrat: ${file.name}`} />
+          {chip}
+        </label>
       ) : (
-        <span class="fl-check" />
+        <span class="fl-pick">
+          {sel && <span class="fl-check-gap" />}
+          {chip}
+        </span>
       )}
-      <span class="fl-type" data-t={file.type ?? ''} aria-hidden="true">
-        {label}
-      </span>
       <div class="fl-main">
         {url ? (
           <a
             class="fl-name"
             href={url.href}
             download=""
-            title={pdf ? `Otevřít náhled: ${file.name}` : `Stáhnout: ${file.name}`}
             onClick={
               pdf
                 ? (ev) => {
@@ -200,38 +296,50 @@ function FileRow({ file, folderHref, selected, toggle }: Selection & { file: Fol
           >
             {file.name}
           </a>
+        ) : record.url ? (
+          <a class="fl-name" href={record.url.href} target="_blank" rel="noopener" title="Záznam bez souboru ke stažení, otevře se v IS">
+            {file.name}
+          </a>
         ) : (
           <span class="fl-name">{file.name}</span>
         )}
         <span class="fl-meta">
+          {lesson && <span class="fl-lesson">{lesson.label}</span>}
+          {lesson && (when || file.author) && ' · '}
           {when && czDate(when)}
           {when && file.author && ' · '}
           {file.author}
           <span class="fl-sr"> ({label})</span>
         </span>
-        {file.comment && <span class="fl-comment">{file.comment}</span>}
-        {problem && <span class="fl-err">{problem}</span>}
-        {linkProblem && (
-          <span class="fl-note-row">
-            {linkProblem}{' '}
-            <a href={folderHref} target="_blank" rel="noopener">
-              Otevřít složku v IS
-            </a>
+        {file.comment && !lesson && (
+          <span class="fl-comment" title={file.comment}>
+            {file.comment}
           </span>
         )}
+        {(problem ?? download.problem ?? record.problem) && <span class="fl-err">{problem ?? download.problem ?? record.problem}</span>}
       </div>
-      {url && (
-        <div class="fl-acts">
-          {pdf && (
-            <button type="button" class="fl-act" tabIndex={-1} onClick={() => preview(url)} disabled={opening} title="Otevřít náhled" aria-label={`Otevřít náhled: ${file.name}`}>
-              {opening ? <SpinnerIcon /> : <EyeIcon />}
-            </button>
-          )}
+      <div class="fl-acts">
+        {url && pdf && (
+          <button type="button" class="fl-act" tabIndex={-1} onClick={() => preview(url)} disabled={opening} title="Náhled" aria-label={`Náhled: ${file.name}`}>
+            {opening ? <SpinnerIcon /> : <EyeIcon />}
+          </button>
+        )}
+        {url && (
           <a class="fl-act" href={url.href} download="" title="Stáhnout" aria-label={`Stáhnout: ${file.name}`}>
             <DownloadIcon />
           </a>
-        </div>
-      )}
+        )}
+        {record.url && (
+          <a class="fl-act" href={record.url.href} target="_blank" rel="noopener" tabIndex={-1} title="Otevřít v IS" aria-label={`Otevřít v IS: ${file.name}`}>
+            <ExternalIcon size={16} />
+          </a>
+        )}
+        {!url && !record.url && !file.href && (
+          <a class="fl-act" href={folderHref} target="_blank" rel="noopener" title="Otevřít složku v IS" aria-label={`Otevřít složku v IS: ${file.name}`}>
+            <ExternalIcon size={16} />
+          </a>
+        )}
+      </div>
     </li>
   );
 }
@@ -239,12 +347,12 @@ function FileRow({ file, folderHref, selected, toggle }: Selection & { file: Fol
 // Pause between the downloads of one batch; Chromium can drop downloads started in the same instant.
 const DOWNLOAD_GAP_MS = 600;
 
-function Toolbar({ all, selected, setSelected }: { all: string[]; selected: string[]; setSelected: (s: string[]) => void }) {
+function Toolbar({ all, chosen, select }: { all: string[]; chosen: string[]; select: (s: string[]) => void }) {
   const [status, setStatus] = useState<{ done: number; total: number; finished: boolean }>();
-  const allOn = selected.length === all.length;
+  const allOn = chosen.length === all.length;
 
   const download = async () => {
-    const hrefs = [...selected];
+    const hrefs = [...chosen];
     setStatus({ done: 0, total: hrefs.length, finished: false });
     for (const [i, h] of hrefs.entries()) {
       if (i) await new Promise((r) => setTimeout(r, DOWNLOAD_GAP_MS));
@@ -260,18 +368,11 @@ function Toolbar({ all, selected, setSelected }: { all: string[]; selected: stri
   return (
     <div class="fl-bar">
       <label class="fl-all">
-        <input
-          type="checkbox"
-          checked={allOn}
-          ref={(el) => {
-            if (el) el.indeterminate = selected.length > 0 && !allOn;
-          }}
-          onChange={() => setSelected(allOn ? [] : all)}
-        />
+        <TriCheck on={allOn} mixed={chosen.length > 0 && !allOn} onChange={() => select(allOn ? [] : all)} />
         Vybrat vše
       </label>
-      <button type="button" class={`btn btn-sm fl-dl${selected.length ? ' btn-primary' : ''}`} disabled={!selected.length || running} onClick={download}>
-        <DownloadIcon /> {selected.length ? `Stáhnout vybrané (${selected.length})` : 'Stáhnout vybrané'}
+      <button type="button" class={`btn btn-sm fl-dl${chosen.length ? ' btn-primary' : ''}`} disabled={!chosen.length || running} onClick={download}>
+        <DownloadIcon /> {chosen.length ? `Stáhnout vybrané (${chosen.length})` : 'Stáhnout vybrané'}
       </button>
       {/* Always in the DOM, so screen readers announce the text when it changes. */}
       <p class="fl-note" role="status">
@@ -324,8 +425,8 @@ const ChevronIcon = () => (
     <path class="fl-chev" d="M9 6l6 6-6 6" />
   </Svg>
 );
-const ExternalIcon = () => (
-  <Svg size={13}>
+const ExternalIcon = ({ size = 13 }: { size?: number }) => (
+  <Svg size={size}>
     <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
   </Svg>
 );

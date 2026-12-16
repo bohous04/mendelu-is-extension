@@ -34,8 +34,8 @@
   --con-bg: #ebe5f5; --con-fg: #3a2862; --con-edge: #7859b7;
   --exam-bg: #fde3d2; --exam-fg: #6a2207; --exam-edge: #d8521c;
 
-  /* File type chips: solid fills, readable at a glance in a long list. */
-  --ft-pdf: #c8321f; --ft-slides: #b85300; --ft-doc: #2560c4; --ft-sheet: #1d7a3f; --ft-other: #5e6658; --ft-fg: #ffffff;
+  /* File type chips: coloured text on a tint of the same colour. */
+  --ft-pdf: #b4291a; --ft-slides: #9a4a00; --ft-doc: #1f56b3; --ft-sheet: #176b38; --ft-other: #5b6354; --ft-tint: 14%;
 
   font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -75,7 +75,7 @@
     --con-bg: #2a2142; --con-fg: #e4daf8; --con-edge: #9d80e2;
     --exam-bg: #3e2115; --exam-fg: #ffdac6; --exam-edge: #f2763c;
 
-    --ft-pdf: #ff7a66; --ft-slides: #f5a04a; --ft-doc: #6fa6ff; --ft-sheet: #5fcf86; --ft-other: #a0a897; --ft-fg: #10140d;
+    --ft-pdf: #ff8f7f; --ft-slides: #f2a85e; --ft-doc: #86b4ff; --ft-sheet: #74d69a; --ft-other: #a0a897; --ft-tint: 20%;
   }
 }
 
@@ -184,8 +184,9 @@
 .root a.btn { color: var(--text); text-decoration: none; }
 .root a.btn-primary { color: var(--on-accent); }
 
-/* Files of an IS folder (src/app/Files.tsx), in the Rozvrh panel and the Předměty detail. */
-/* `.fl` prefixes beat the hosts' own heading, details and summary rules (.dt-sec h3, .sj-card h2, .sj summary). */
+/* Files of an IS folder (src/app/Files.tsx), in the Rozvrh panel and the Předměty detail.
+   `.fl` prefixes beat the hosts' own heading rules (.dt-sec h3, .sj-card h2). */
+.fl { --fl-edge: color-mix(in oklab, var(--muted) 60%, var(--surface)); --fl-hit: 32px; }
 .fl-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .fl .fl-head { display: flex; align-items: center; gap: 8px; margin: 0; }
 .fl-count {
@@ -197,41 +198,61 @@
 .fl-muted { margin: 4px 0; color: var(--muted); font-size: 13px; }
 .fl-err { display: block; margin: 4px 0; color: var(--danger); font-size: 13px; }
 .fl-err a, .fl-capped a { color: inherit; }
+.fl-capped { padding: 0 8px; }
 .fl-capped a { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
 
+/* Checkboxes drawn on the theme's surface: the browser's own are a grey block in dark mode. */
+.fl input[type=checkbox] {
+  appearance: none; flex: none; display: grid; place-content: center; width: 18px; height: 18px; margin: 0;
+  border: 1.5px solid var(--fl-edge); border-radius: 5px; background: var(--surface); cursor: pointer;
+}
+.fl input[type=checkbox]::before { content: ''; }
+.fl input[type=checkbox]:checked, .fl input[type=checkbox]:indeterminate { background: var(--accent); border-color: var(--accent); }
+.fl input[type=checkbox]:checked::before {
+  width: 5px; height: 9px; margin-top: -2px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.fl input[type=checkbox]:indeterminate::before { width: 8px; height: 2px; border: 0; margin: 0; transform: none; background: var(--on-accent); }
+.fl input[type=checkbox]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fl-check-gap { flex: none; width: 18px; }
+
 .fl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0 8px 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
-.fl-all { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; cursor: pointer; }
+.fl-all { display: inline-flex; align-items: center; gap: 12px; min-height: var(--fl-hit); color: var(--muted); font-size: 13px; cursor: pointer; }
 .fl-dl { margin-left: auto; }
+.fl .fl-dl:disabled { opacity: 1; color: var(--faint); border-color: var(--fl-edge); background: transparent; }
 .fl-note:empty { display: contents; }
 .fl-note { flex-basis: 100%; margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); font-size: 12.5px; line-height: 1.4; }
 
 .fl-list { list-style: none; margin: 0; padding: 0; }
-.fl-row {
-  display: grid; grid-template-columns: auto 44px minmax(0, 1fr) auto; align-items: center; gap: 12px;
-  padding: 8px; border-radius: 9px;
-}
-.fl-row:hover, .fl-row[data-checked] { background: var(--surface-2); }
-.fl-check, .fl-all input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.fl-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 8px; border-radius: 9px; }
+.fl-row:not([data-inert]):hover { background: var(--surface-2); }
+.fl-row[data-checked], .fl-row[data-checked]:hover { background: var(--accent-bg); box-shadow: inset 2px 0 0 var(--accent); }
+/* The checkbox and the type chip together are the selection's hit area. */
+.fl-pick { display: flex; align-items: center; gap: 12px; align-self: stretch; padding: 8px 0; }
+label.fl-pick { cursor: pointer; }
 .fl-type {
-  display: grid; place-items: center; height: 22px; border-radius: 6px; background: var(--ft-other); color: var(--ft-fg);
+  --c: var(--ft-other);
+  display: grid; place-items: center; width: 54px; height: 22px; border-radius: 6px;
+  background: color-mix(in oklab, var(--c) var(--ft-tint), var(--surface)); color: var(--c);
   font-size: 10px; font-weight: 750; letter-spacing: 0.03em;
 }
-.fl-type[data-t=pdf] { background: var(--ft-pdf); }
-.fl-type[data-t=""] { background: var(--surface-2); color: var(--muted); }
-.fl-type[data-t=pptx], .fl-type[data-t=ppt], .fl-type[data-t=odp] { background: var(--ft-slides); }
-.fl-type[data-t=docx], .fl-type[data-t=doc], .fl-type[data-t=odt], .fl-type[data-t=txt] { background: var(--ft-doc); }
-.fl-type[data-t=xlsx], .fl-type[data-t=xls], .fl-type[data-t=ods], .fl-type[data-t=csv] { background: var(--ft-sheet); }
-.fl-main { display: flex; flex-direction: column; min-width: 0; }
+.fl-type[data-t=pdf] { --c: var(--ft-pdf); }
+.fl-type[data-t=pptx], .fl-type[data-t=ppt], .fl-type[data-t=odp] { --c: var(--ft-slides); }
+.fl-type[data-t=docx], .fl-type[data-t=doc], .fl-type[data-t=odt], .fl-type[data-t=txt] { --c: var(--ft-doc); }
+.fl-type[data-t=xlsx], .fl-type[data-t=xls], .fl-type[data-t=ods], .fl-type[data-t=csv] { --c: var(--ft-sheet); }
+.fl-type[data-t=record] { background: transparent; box-shadow: inset 0 0 0 1px var(--fl-edge); color: var(--muted); font-size: 9px; }
+.fl-main { display: flex; flex-direction: column; min-width: 0; padding: 8px 0; }
 .fl-name { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; text-decoration: none; }
 a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 .fl-meta { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.fl-note-row { margin-top: 2px; color: var(--muted); font-size: 12.5px; }
-.fl-note-row a { color: inherit; font-weight: 600; }
-.fl-comment { margin-top: 2px; font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.fl-lesson { font-weight: 650; }
+.fl-comment {
+  margin-top: 2px; color: var(--muted); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .fl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.fl-acts { display: flex; gap: 2px; }
+.fl-acts { display: flex; justify-content: flex-end; gap: 2px; }
 .fl-act {
-  all: unset; box-sizing: border-box; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px;
+  all: unset; box-sizing: border-box; display: grid; place-items: center; width: var(--fl-hit); height: var(--fl-hit); border-radius: 8px;
   color: var(--muted); cursor: pointer;
 }
 .root a.fl-act { color: var(--muted); }
@@ -241,20 +262,22 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 .fl-spin { transform-origin: 12px 12px; animation: fl-spin 0.9s linear infinite; }
 @keyframes fl-spin { to { transform: rotate(360deg); } }
 
-.fl .fl-group { margin-top: 6px; border-top: 1px solid var(--border); }
-.fl .fl-group > summary {
-  display: flex; align-items: center; gap: 8px; padding: 10px 8px; border-radius: 9px; list-style: none; cursor: pointer;
-  font-weight: 600; color: var(--text); font-size: 14px;
+.fl-group { margin-top: 4px; border-top: 1px solid var(--border); }
+.fl-group-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 8px; border-radius: 9px; }
+.fl-group-head:hover { background: var(--surface-2); }
+.fl-group-head > .fl-pick { padding: 0; }
+.fl-group-toggle {
+  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 40px; padding: 6px 0;
+  color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer;
 }
-.fl-group > summary::-webkit-details-marker { display: none; }
-.fl-group > summary:hover { background: var(--surface-2); }
-.fl-group > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.fl-group > summary > svg { flex: none; color: var(--muted); }
+.fl-group-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.fl-group-toggle > svg { flex: none; color: var(--muted); }
 .fl-chev { transition: transform 0.15s ease-out; transform-origin: 12px 12px; }
-.fl-group[open] .fl-chev { transform: rotate(90deg); }
+.fl-group[data-open] .fl-chev { transform: rotate(90deg); }
 .fl-group-name { min-width: 0; overflow-wrap: anywhere; }
-.fl-group-count { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.fl-group > :not(summary) { margin-left: 22px; }
+.fl-group-tag { flex: none; padding: 1px 6px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11px; font-weight: 600; }
+/* Same width as one action button, so the count sits in the action column. */
+.fl-group-count { min-width: var(--fl-hit); text-align: center; color: var(--muted); font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .fl-deeper { list-style: none; margin: 4px 0 0; padding: 0; }
 .fl-deeper a { display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px; color: var(--muted); font-size: 13px; text-decoration: none; }
 .fl-deeper a:hover { color: var(--text); text-decoration: underline; }
@@ -263,13 +286,14 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 .fl-skel div { height: 36px; border-radius: 8px; background: var(--surface-2); animation: fl-pulse 1.4s ease-in-out infinite; }
 @keyframes fl-pulse { 50% { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .fl-spin, .fl-skel div { animation: none; } .fl-chev { transition: none; } }
-/* Narrow: the type chip moves into the date line, so the name keeps the width. */
+
+/* Narrow: 40 px touch targets; the checkbox sits above the chip so the name keeps the width. */
 @media (max-width: 520px) {
-  .fl-row { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 2px 8px; }
-  .fl-main { display: contents; }
-  .fl-row > .fl-check { grid-column: 1; grid-row: 1 / span 4; margin-right: 2px; }
-  .fl-name, .fl-comment, .fl-note-row, .fl-main > .fl-err { grid-column: 2 / 4; }
-  .fl-type { grid-column: 2; grid-row: 2; height: 18px; padding: 0 6px; font-size: 9.5px; }
-  .fl-meta { grid-column: 3; grid-row: 2; }
-  .fl-acts { grid-column: 4; grid-row: 1 / span 4; }
+  .fl { --fl-hit: 40px; }
+  .fl-row, .fl-group-head { gap: 8px; padding: 0 4px 0 6px; }
+  .fl-pick { flex-direction: column; justify-content: center; gap: 6px; min-width: 44px; }
+  .fl-type { width: 46px; height: 18px; font-size: 9.5px; }
+  .fl-type[data-t=record] { font-size: 8.5px; }
+  .fl-dl { height: 40px; }
+  .fl-bar { padding: 0 4px 8px 6px; }
 }
