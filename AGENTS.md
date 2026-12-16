@@ -26,6 +26,7 @@ used only as a behavioural reference — we write our own code, never copy their
   label students know (`D` for IS's `D_old`; lookups and URLs keep the IS code). Routes: `#mapa:<roomId>`,
   `#mapa:b-<IS building code>`; every pick on the map pushes a history entry. The campus and room lists are public (`mapa:campus:`, `mapa:rooms:` keys survive a student switch); the
   details of rooms and buildings a student opened are purged with the personal data.
+- `src/lib/registration.ts`: the only code that sends a request changing state in IS (see Rules).
 - `src/lib/is.ts`: same-origin fetch of IS pages (the browser sends the session cookie itself) with
   session-expiry detection.
 - `src/background.ts`: service worker, proxies cross-origin text fetches for an origin allowlist (menza).
@@ -45,6 +46,13 @@ used only as a behavioural reference — we write our own code, never copy their
 
 - IS session cookie: `~/mendelu-cookies.txt`, used only by `shot.mjs` / `curl -b`. Never print, log or commit it.
 - Read-only against IS: GET only, never submit forms (exam registration, enrolment, settings, messages).
+  The one exception is the extension's own exam registration: it may follow IS's one-click
+  register/unregister link (`prihlasit_ihned` / `odhlasit_ihned`) only from the student's confirmed click,
+  only through `src/lib/registration.ts`, once (never retried or prefetched), and judges the result by
+  the term list read again. Agents and tests never trigger a mutation against live IS: tests stub
+  `fetch`, and live shots keep `shot.mjs`'s MUTATING guard, which aborts those links (a confirmed click
+  in a shot must show up in `blocked_requests` and end in the failure state). Never loosen that guard
+  and never curl a mutating link.
 - Tests use synthetic HTML fixtures in `test/fixtures/` that mirror IS structure with fake data; never commit
   real personal data scraped from IS.
 - Perf: IS `/auth/` has ~1.2 s TTFB. The dashboard should render at `document_start` without waiting for
