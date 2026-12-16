@@ -139,13 +139,14 @@ try {
       }
       measures.push(boxes);
     }
-    // {"track":"<selector>","ms":3000} records every change of the first match's top edge, frame by frame,
-    // for `ms` (layout shift); the element may appear only later.
+    // {"track":"<selector>","ms":3000,"clickText":"Mapa"} records every change of the first match's top edge,
+    // frame by frame, for `ms` (layout shift); the element may appear only later. clickText first clicks the
+    // button or link with that text, from inside the page, so the log starts before the click's first frame.
     if (s.track) {
       const loc = await first('.root');
       const seen = loc
         ? await loc.evaluate(
-            (root, [css, ms]) =>
+            (root, [css, ms, clickText]) =>
               new Promise((done) => {
                 const t0 = performance.now();
                 const log = [];
@@ -157,8 +158,9 @@ try {
                   else done(log);
                 };
                 tick();
+                if (clickText) [...root.querySelectorAll('button, a')].find((b) => b.textContent.trim() === clickText)?.click();
               }),
-            [s.track, s.ms ?? 3000],
+            [s.track, s.ms ?? 3000, s.clickText],
           )
         : null;
       measures.push({ track: s.track, seen });
