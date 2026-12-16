@@ -53,6 +53,7 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
   const resultRef = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState<Phase>({ s: 'ask' });
   const busy = phase.s === 'busy';
+  const unmounting = useRef(false);
 
   useEffect(() => {
     const d = ref.current!;
@@ -60,6 +61,7 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
     // Focuses the first button, Zrušit: a stray Enter cancels instead of registering.
     d.showModal();
     return () => {
+      unmounting.current = true;
       d.close();
       if (before?.isConnected) before.focus();
       else props.refocus();
@@ -86,8 +88,16 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
     if (!busy) props.onClose();
   };
 
+  // Chromium closes a modal without a cancelable cancel event on a second Esc (its close watcher), so
+  // the dialog is opened again while IS answers; any other close is the student closing it.
+  const onDialogClose = () => {
+    if (unmounting.current) return;
+    if (busy) ref.current!.showModal();
+    else props.onClose();
+  };
+
   return (
-    <dialog ref={ref} class="ex-dlg" aria-labelledby="ex-dlg-h" onCancel={onCancel}>
+    <dialog ref={ref} class="ex-dlg" aria-labelledby="ex-dlg-h" onCancel={onCancel} onClose={onDialogClose}>
       {phase.s === 'ask' || phase.s === 'busy' ? (
         <>
           <h2 id="ex-dlg-h">{t.title}</h2>

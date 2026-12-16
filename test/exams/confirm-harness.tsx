@@ -3,19 +3,23 @@ import { render } from 'preact';
 import { ConfirmDialog, type ConfirmRequest } from '../../src/features/exams/Confirm';
 import { parseTermList } from '../../src/lib/terms';
 
+const settle = (ms = 50) => new Promise((r) => setTimeout(r, ms));
+
 (globalThis as any).chrome = { storage: { local: { get: async () => ({}), set: async () => undefined } } };
 
 let sent: string[] = [];
 /** The pages IS answers list reads with, in turn (the check before sending, then the re-read); the last repeats. */
 let lists: string[] = [];
+/** How long IS takes to answer the link. */
+let mutationWait = 0;
 globalThis.fetch = (async (input: RequestInfo | URL) => {
   const url = String(input);
   sent.push(url);
+  if (/_ihned=1/.test(url) && mutationWait) await settle(mutationWait);
   const body = /_ihned=1/.test(url) ? '<html></html>' : lists.length > 1 ? lists.shift()! : lists[0];
   return new Response(body, { status: 200 });
 }) as typeof fetch;
 
-const settle = (ms = 50) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Opens the dialog for term `id` of `listHtml`, then presses `press` ('none', 'cancel', 'escape' or
@@ -50,4 +54,39 @@ export async function scenario(listHtml: string, id: string, press: 'none' | 'ca
   host.remove();
   opener.remove();
   return { ...result, refocused };
+}
+
+let busyHost: HTMLElement | undefined;
+let busyClosed = 0;
+
+/** Confirms term `id` while IS takes long to answer the link; the test then presses keys and reads busyState. */
+export async function confirmSlow(listHtml: string, id: string) {
+  sent = [];
+  lists = [listHtml, listHtml];
+  mutationWait = 1500;
+  busyClosed = 0;
+  const list = parseTermList(new DOMParser().parseFromString(listHtml, 'text/html'));
+  const term = list.available.find((t) => t.id === id)!;
+  const req: ConfirmRequest = { term, action: 'register', what: 'Předmět · Zkouška', when: 'čt 17. 12. 13:00', attempt: undefined, unregUntil: undefined, isHref: 'https://is.mendelu.cz/' };
+  busyHost = document.createElement('div');
+  document.body.append(busyHost);
+  render(<ConfirmDialog uid="123" req={req} onClose={() => busyClosed++} refocus={() => undefined} />, busyHost);
+  await settle();
+  busyHost.querySelector<HTMLButtonElement>('dialog .btn-primary')!.click();
+  await settle(150);
+  return { open: busyHost.querySelector('dialog')!.open, text: busyHost.textContent };
+}
+
+export async function busyState() {
+  await settle(); // the close event comes in a task of its own
+  const dlg = busyHost!.querySelector('dialog')!;
+  return { open: dlg.open, closed: busyClosed, text: dlg.textContent };
+}
+
+export async function closeSlow() {
+  await settle(1600);
+  render(null, busyHost!);
+  await settle();
+  busyHost!.remove();
+  mutationWait = 0;
 }

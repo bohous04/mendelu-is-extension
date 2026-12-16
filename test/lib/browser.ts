@@ -9,6 +9,8 @@ export type Bundle = {
   call: <T>(fn: string, ...args: unknown[]) => Promise<T | { error: string; name: string }>;
   /** Calls parser export `fn` on `html` parsed as a Document. */
   parse: <T>(fn: string, html: string) => Promise<T | { error: string; name: string }>;
+  /** A real key press (Playwright keyboard), e.g. for what the browser itself does on Escape. */
+  press: (key: string) => Promise<void>;
   close: () => Promise<void>;
 };
 
@@ -48,6 +50,7 @@ export async function openBundle(entry: string): Promise<Bundle | string> {
   return {
     call: (fn, ...args) => evaluate(fn, args, false) as never,
     parse: (fn, html) => evaluate(fn, [html], true) as never,
+    press: (key) => page.keyboard.press(key),
     close: () => browser.close(),
   };
 }

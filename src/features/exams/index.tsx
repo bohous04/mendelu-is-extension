@@ -384,6 +384,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
 
       {confirm && (
         <ConfirmDialog
+          key={`${confirm.term.id}:${confirm.action}`}
           uid={props.uid}
           req={confirm}
           onClose={() => setConfirm(undefined)}

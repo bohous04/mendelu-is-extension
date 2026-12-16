@@ -28,6 +28,19 @@ describe.skipIf(typeof b === 'string')('ConfirmDialog in Chromium', () => {
     expect(r.text).toMatch(/Nevím, jestli to prošlo/);
   });
 
+  it('stays open through Esc pressed twice while IS answers', async () => {
+    const bb = b as Exclude<typeof b, string>;
+    try {
+      expect(await bb.call<any>('confirmSlow', terminy, '1003')).toMatchObject({ open: true, text: expect.stringMatching(/Čekám na IS/) });
+      // Chromium's close watcher closes a modal on the second Esc when the first cancel was prevented.
+      await bb.press('Escape');
+      await bb.press('Escape');
+      expect(await bb.call<any>('busyState')).toMatchObject({ open: true, closed: 0, text: expect.stringMatching(/Čekám na IS/) });
+    } finally {
+      await bb.call('closeSlow');
+    }
+  });
+
   it('says the list changed, and what it shows now, when IS no longer matches the dialog', async () => {
     const r = await (b as Exclude<typeof b, string>).call<any>('scenario', terminy, '1003', 'confirm', poPrihlaseni);
     expect(r.sent.filter((u: string) => /_ihned=1/.test(u))).toEqual([]);
