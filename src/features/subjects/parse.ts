@@ -368,3 +368,11 @@ export function parseTests(doc: Document): TestResult[] {
     submitted: col('Odevzdáno') >= 0 ? norm(tr.cells[col('Odevzdáno')].textContent) : '',
   }));
 }
+
+export const COMPLETION: Record<Completion, { label: string; hint: string }> = {
+  zk: { label: 'Zkouška', hint: 'známka A–F' },
+  zap: { label: 'Zápočet', hint: 'bez známky' },
+  zak: { label: 'Zakončení kurzu', hint: 'stačí absolvovat' },
+  kz: { label: 'Klasifikovaný zápočet', hint: 'se známkou' },
+  other: { label: 'Jiné ukončení', hint: '' },
+};

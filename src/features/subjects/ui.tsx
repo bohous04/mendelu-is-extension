@@ -21,14 +21,6 @@ export const IconExternal = () => svg(<path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0
 export const IconCheck = () => svg(<path d="m5 12.5 4.5 4.5L19 7.5" />);
 export const IconClock = () => svg(<><circle cx="12" cy="12" r="8" /><path d="M12 8v4l2.5 2.5" /></>);
 
-export const COMPLETION: Record<Completion, { label: string; hint: string }> = {
-  zk: { label: 'Zkouška', hint: 'známka A–F' },
-  zap: { label: 'Zápočet', hint: 'bez známky' },
-  zak: { label: 'Zakončení kurzu', hint: 'stačí absolvovat' },
-  kz: { label: 'Klasifikovaný zápočet', hint: 'se známkou' },
-  other: { label: 'Jiné ukončení', hint: '' },
-};
-
 export const OBLIGATION: Record<Obligation, string> = {
   povinny: 'Povinné předměty',
   'povinne-volitelny': 'Povinně volitelné',

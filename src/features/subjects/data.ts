@@ -1,4 +1,5 @@
 // Fetchers (IS → parsed data) and pure derivations used by the subjects views.
+import { personalKey } from '../../lib/cache';
 import { fetchIsDocument, SessionExpiredError } from '../../lib/is';
 import type { Term, TermList } from '../../lib/terms';
 import { EVENT_KIND, type AttendanceStatus, type NotebookSubject } from '../../lib/notebook';
@@ -24,6 +25,9 @@ export type Core = { period: string; study: string; info: StudyInfo; stats: Retu
 export type Semester = Omit<Core, 'rows'> & { subjects: Subject[] };
 
 const MIN = 60_000;
+/** Cache key of the e-index core, shared by Předměty and Zkoušky. */
+export const coreKey = (uid: string) => personalKey(uid, 'subjects:core:v2');
+
 export const MAX_AGE = { core: 20 * MIN, submissions: 20 * MIN, syllabi: 3 * 24 * 60 * MIN, assessment: 20 * MIN };
 
 /** E-index is the enrolment record; the teacher's notebook adds timetable events, attendance and links. */

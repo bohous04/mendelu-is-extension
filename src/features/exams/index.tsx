@@ -9,7 +9,7 @@ import { personalKey, StorageError, useCached, type Cached } from '../../lib/cac
 import { IsPageError, SessionExpiredError } from '../../lib/is';
 import { useStudentUid } from '../../lib/student';
 import { termInfoUrl, TERMS_PAGE, useTerms, type Term, type TermList } from '../../lib/terms';
-import { fetchCore, MAX_AGE as SUBJECTS_MAX_AGE, type Core } from '../subjects/data';
+import { coreKey, fetchCore, MAX_AGE as SUBJECTS_MAX_AGE, type Core } from '../subjects/data';
 import { isImminent, useWallClock } from '../../lib/time';
 import css from './exams.css';
 import { appUrl, extrasBasis, fetchExtras, type Extras } from './data';
@@ -234,8 +234,6 @@ function Loading() {
 /** 'failed' = no extras for the current terms and none are loading. */
 type ExtrasStatus = 'ready' | 'pending' | 'failed';
 
-// Same key and fetcher as Předměty, so both views share one cached copy of the e-index.
-const subjectsCoreKey = (uid: string) => personalKey(uid, 'subjects:core:v2');
 const subjectId = (key: string) => `ex-s-${key.replace(/[^\w-]/g, '_')}`;
 
 function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermList>; now: Date }) {
@@ -243,7 +241,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
   const basis = extrasBasis(list);
   const extras = useCached<Extras>(personalKey(props.uid, 'exams:extras:v1'), (signal) => fetchExtras(list, signal), EXTRAS_MAX_AGE);
   // Only for how each subject ends ("Uk." in the e-index); the term list does not carry it.
-  const core = useCached<Core>(subjectsCoreKey(props.uid), fetchCore, SUBJECTS_MAX_AGE.core);
+  const core = useCached<Core>(coreKey(props.uid), fetchCore, SUBJECTS_MAX_AGE.core);
   const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
 

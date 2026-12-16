@@ -2,7 +2,7 @@
 // header and compact labels.
 import type { Term, TermList, TermSection } from '../../lib/terms';
 import type { EindexRow } from '../subjects/parse';
-import { COMPLETION } from '../subjects/ui';
+import { COMPLETION } from '../subjects/parse';
 import { registrationWindow, soonLabel, toDate } from './time';
 
 export const isFull = (t: Term) => t.capacity !== undefined && t.taken !== undefined && t.taken >= t.capacity;

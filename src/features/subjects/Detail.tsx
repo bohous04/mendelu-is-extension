@@ -3,12 +3,11 @@ import { useFolder, type FolderFile } from '../../lib/folder';
 import type { Data } from './index';
 import { termInfoUrl, type Term } from '../../lib/terms';
 import { attendance, daysUntil, fmtNum, fmtTermDate, isoDeadline, prettyEvent, subjectStatus, subjectTerms, syllabusHref, type Subject } from './data';
-import { resultState, type Sheet, type Syllabus, type TestResult } from './parse';
+import { COMPLETION, resultState, type Sheet, type Syllabus, type TestResult } from './parse';
 import { assessmentOf, creditsOf } from './List';
 import {
   AttendanceDots,
   AttendanceLine,
-  COMPLETION,
   IconBack,
   IconBook,
   IconCheck,

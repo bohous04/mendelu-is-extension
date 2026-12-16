@@ -3,11 +3,10 @@ import { SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
 import type { Data } from './index';
 import { assessmentFacts, attendance, creditSummary, daysUntil, grantedState, isoDeadline, subjectStatus, syllabusHref, type Subject } from './data';
-import type { Obligation, Submission } from './parse';
+import { COMPLETION, type Obligation, type Submission } from './parse';
 import {
   AttendanceDots,
   AttendanceLine,
-  COMPLETION,
   ErrorNote,
   IconBook,
   IconChart,

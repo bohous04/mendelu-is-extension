@@ -9,7 +9,7 @@ import { useStudentUid } from '../../lib/student';
 import { useTerms, type TermList } from '../../lib/terms';
 import { useWallClock } from '../../lib/time';
 import css from './subjects.css';
-import { fetchAssessments, fetchCore, fetchSubmissions, fetchSyllabi, joinSubjects, MAX_AGE, type Assessment, type Core, type PerSubject, type Semester } from './data';
+import { coreKey, fetchAssessments, fetchCore, fetchSubmissions, fetchSyllabi, joinSubjects, MAX_AGE, type Assessment, type Core, type PerSubject, type Semester } from './data';
 import type { Submission, Syllabus } from './parse';
 import { ErrorNote } from './ui';
 import { ListHeader, ListSkeleton, SubjectList } from './List';
@@ -50,7 +50,7 @@ export function SubjectsView(props: ViewProps) {
 }
 
 function Subjects({ uid, param, navigate }: ViewProps & { uid: string }) {
-  const core = useCached(personalKey(uid, 'subjects:core:v2'), fetchCore, MAX_AGE.core);
+  const core = useCached(coreKey(uid), fetchCore, MAX_AGE.core);
   const notebook = useNotebook(uid);
   const terms = useTerms(uid);
   const submissions = useCached(personalKey(uid, 'subjects:submissions:v1'), fetchSubmissions, MAX_AGE.submissions);
