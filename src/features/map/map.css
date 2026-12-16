@@ -67,6 +67,8 @@
 .mp-facts { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 7px 12px; font-size: 14px; }
 .mp-facts dt { color: var(--muted); }
 .mp-facts dd { margin: 0; font-weight: 520; }
+/* IS's own free-text descriptions: read as notes, not as facts like the address or the capacity. */
+.mp-facts dd.mp-prose { font-weight: 400; color: var(--muted); line-height: 1.45; }
 .mp-addr { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
 .mp-note { margin-left: 6px; color: var(--muted); font-weight: 400; font-size: 13px; }
 .mp-muted { color: var(--muted); font-size: 13.5px; }

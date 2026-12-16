@@ -501,7 +501,7 @@ function BuildingDetails({ building, rooms, roomsError, onRoom }: { building: Ca
             {i.description && (
               <>
                 <dt>V budově</dt>
-                <dd>{i.description}</dd>
+                <dd class="mp-prose">{i.description}</dd>
               </>
             )}
           </dl>
@@ -589,7 +589,7 @@ function RoomCard(props: {
             {r.description && r.description !== r.code && (
               <>
                 <dt>Popis</dt>
-                <dd>{r.description}</dd>
+                <dd class="mp-prose">{r.description}</dd>
               </>
             )}
           </dl>
