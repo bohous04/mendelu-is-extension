@@ -29,6 +29,8 @@ const builds = [
   { entryPoints: { app: 'src/content/app.tsx' }, format: 'iife' },
   { entryPoints: { restyle: 'src/content/restyle.ts' }, format: 'iife' },
   { entryPoints: { background: 'src/background.ts' }, format: 'esm' },
+  // Leaflet, imported by app.js only when the Mapa tab opens (web-accessible, see manifest.json).
+  { entryPoints: { map: 'src/features/map/leaflet-map.ts' }, format: 'esm' },
 ];
 
 const ctxs = await Promise.all(builds.map((b) => esbuild.context({ ...common, ...b, outdir })));

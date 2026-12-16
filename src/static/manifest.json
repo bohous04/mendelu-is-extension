@@ -50,5 +50,15 @@
       ],
       "run_at": "document_start"
     }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "map.js"
+      ],
+      "matches": [
+        "https://is.mendelu.cz/*"
+      ]
+    }
   ]
 }

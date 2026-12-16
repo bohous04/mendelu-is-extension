@@ -26,13 +26,16 @@ beforeEach(() => {
     'rozvrh:uid': '111111',
     'menza:skm:v1': entry,
     'menza:sklub:v1': entry,
+    'mapa:campus:v1:1': entry,
+    // Which rooms a student looked up on the map is about that student.
+    'mapa:room:v1:431': entry,
   };
 });
 
 describe('purgePersonalData', () => {
-  it('deletes everything but the public menza menus', async () => {
+  it('deletes everything but the public menza menus and campus lists of the map', async () => {
     await purgePersonalData();
-    expect(Object.keys(store).sort()).toEqual(['menza:sklub:v1', 'menza:skm:v1']);
+    expect(Object.keys(store).sort()).toEqual(['mapa:campus:v1:1', 'menza:sklub:v1', 'menza:skm:v1']);
   });
 });
 
@@ -45,12 +48,12 @@ describe('claimStorageFor', () => {
 
   it('deletes another student’s data before the new student is recorded', async () => {
     await claimStorageFor('222222');
-    expect(store).toEqual({ [UID_KEY]: '222222', 'menza:skm:v1': entry, 'menza:sklub:v1': entry });
+    expect(store).toEqual({ [UID_KEY]: '222222', 'menza:skm:v1': entry, 'menza:sklub:v1': entry, 'mapa:campus:v1:1': entry });
   });
 
   it('deletes data of nobody known (nothing says whose it is)', async () => {
     delete store[UID_KEY];
     await claimStorageFor('111111');
-    expect(store).toEqual({ [UID_KEY]: '111111', 'menza:skm:v1': entry, 'menza:sklub:v1': entry });
+    expect(store).toEqual({ [UID_KEY]: '111111', 'menza:skm:v1': entry, 'menza:sklub:v1': entry, 'mapa:campus:v1:1': entry });
   });
 });

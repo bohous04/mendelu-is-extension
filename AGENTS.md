@@ -13,11 +13,17 @@ used only as a behavioural reference — we write our own code, never copy their
   the normal home of a signed-in student (login form, any other page) or the dashboard fails to render.
 - Personal data in `chrome.storage.local` is keyed by the student's IS id (`personalKey`) and read
   only once the live page header confirms that id (`src/lib/student.ts`); another student's id, or
-  the IS login form on any page, deletes everything but the menza menus (`src/lib/personal.ts`).
+  the IS login form on any page, deletes everything but the public menza menus and the map's campus/room lists (`src/lib/personal.ts`).
 - `src/content/restyle.css` + `restyle.ts`: global restyle injected on every IS page at `document_start`.
 - `src/app/`: dashboard shell (nav, tabs, shared CSS tokens in `app.css`).
-- `src/features/<name>/`: one folder per feature (`schedule`, `exams`, `subjects`, `menza`), registered in
+- `src/features/<name>/`: one folder per feature (`schedule`, `exams`, `subjects`, `menza`, `map`), registered in
   `src/features/registry.ts`. A feature owns everything in its folder.
+- `src/features/map/`: campus map (Leaflet + OSM tiles). Leaflet lives in its own file `map.js` (built from
+  `leaflet-map.ts`, web-accessible) that the Mapa tab imports on demand, so it must not import Preact or
+  `buildings.json`. Building footprints are baked into `buildings.json` by `node scripts/campus-buildings.mjs`
+  (OSM data, ODbL: keep the "© OpenStreetMap contributors" attribution on the map); every IS building code there
+  is placed with recorded evidence or listed as unplaced. The campus and room lists are public (`mapa:campus:`, `mapa:rooms:` keys survive a student switch); the
+  details of rooms and buildings a student opened are purged with the personal data.
 - `src/lib/is.ts`: same-origin fetch of IS pages (the browser sends the session cookie itself) with
   session-expiry detection.
 - `src/background.ts`: service worker, proxies cross-origin text fetches for an origin allowlist (menza).
@@ -28,7 +34,7 @@ used only as a behavioural reference — we write our own code, never copy their
 - `npm run build` (→ `dist/`), `node scripts/build.mjs --outdir <dir>` for a separate output,
   `npm run typecheck`, `npm test`.
 - Screenshot on live IS: `node scripts/shot.mjs --ext <dir|none> --url <url> --out <png> [--wait ms]
-  [--steps '[{"click":"text"},{"wait":1000},{"key":"Escape"}]'] [--ready <css>] [--width --height] [--full]
+  [--steps '[{"click":"text"},{"css":".sel"},{"type":"Q02"},{"wait":1000},{"key":"Escape"}]'] [--ready <css>] [--width --height] [--full]
   [--scheme dark|light]`. Runs an isolated headless Chromium; prints JSON with `ms_to_ready` and console errors.
 
 ## Rules
