@@ -47,20 +47,37 @@ function paramNames(search: string): string[] {
 }
 
 export function assertSafeIsUrl(url: URL): void {
-  if (url.origin !== 'https://is.mendelu.cz') throw new UnsafeIsUrlError(`not an IS url: ${url.origin}`);
   if (!ALLOWED_SCRIPTS.has(url.pathname)) throw new UnsafeIsUrlError(`script not allow-listed: ${url.pathname}`);
+  assertIsUrlWithoutMutation(url);
+}
+
+/** An IS url without a mutating parameter: for links the user opens, whose script need not be fetchable. */
+export function assertIsUrlWithoutMutation(url: URL): void {
+  if (url.origin !== 'https://is.mendelu.cz') throw new UnsafeIsUrlError(`not an IS url: ${url.origin}`);
   const bad = paramNames(url.search).find((p) => FORBIDDEN_PARAMS.some((f) => p.includes(f)));
   if (bad) throw new UnsafeIsUrlError(`mutating parameter: ${bad}`);
 }
 
-export async function fetchIsText(pathAndQuery: string, signal?: AbortSignal): Promise<string> {
+async function fetchIs(pathAndQuery: string, signal?: AbortSignal): Promise<Response> {
   const url = new URL(pathAndQuery, 'https://is.mendelu.cz/');
   assertSafeIsUrl(url);
   const res = await fetch(url.href, { credentials: 'include', signal });
   // An expired session answers 403 with the login form (no redirect).
   if (res.status === 403) throw new SessionExpiredError();
   if (!res.ok) throw new Error(`IS ${url.pathname}: HTTP ${res.status}`);
-  return res.text();
+  return res;
+}
+
+export async function fetchIsText(pathAndQuery: string, signal?: AbortSignal): Promise<string> {
+  return (await fetchIs(pathAndQuery, signal)).text();
+}
+
+/** A file IS serves for download (dok_server/slozka.pl?download=), e.g. a PDF to preview. */
+export async function fetchIsBlob(pathAndQuery: string, signal?: AbortSignal): Promise<Blob> {
+  const res = await fetchIs(pathAndQuery, signal);
+  // IS answers a missing or forbidden file with an HTML page, never with the file.
+  if (res.headers.get('content-type')?.startsWith('text/html')) throw new IsPageError('IS místo souboru vrátil stránku');
+  return res.blob();
 }
 
 export async function fetchIsDocument(pathAndQuery: string, signal?: AbortSignal): Promise<Document> {

@@ -2,12 +2,12 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import type { ViewProps } from '../registry';
-import { useFolder } from '../../lib/folder';
+import { FolderFiles } from '../../app/Files';
 import { useNotebook } from '../../lib/notebook';
 import { eventKey, type CalEvent } from './model';
-import { folderHref, isPast, kindLabel, personHref, syllabusHref, termInfoHref, timeLabel } from './labels';
+import { isPast, kindLabel, personHref, syllabusHref, termInfoHref, timeLabel } from './labels';
 import { dayMonth, durationLabel, fromKey, hm, weekday, weekdayShort } from './time';
-import { CloseIcon, ExternalIcon, FolderIcon } from './icons';
+import { CloseIcon, ExternalIcon } from './icons';
 import type { Now } from '.';
 
 type Props = {
@@ -58,7 +58,21 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
         </h2>
         {e.code && <p class="dt-code">{e.code}</p>}
 
-        <dl class="dt-facts">
+        {e.kind !== 'exam' && (
+          // Narrow screens: the facts on one line, so the files start above the fold.
+          <p class="dt-line">
+            {timeLabel(e)}
+            {(e.roomId || e.room) && ' · '}
+            {e.roomId ? <MapLink roomId={e.roomId} navigate={navigate}>{e.room}</MapLink> : e.room}
+            {e.teachers.map((t) => (
+              <span key={t.id ?? t.name}>
+                {' · '}
+                {t.id ? <IsLink href={personHref(t.id)}>{t.short ?? t.name}</IsLink> : (t.short ?? t.name)}
+              </span>
+            ))}
+          </p>
+        )}
+        <dl class={`dt-facts${e.kind === 'exam' ? '' : ' dt-facts--lesson'}`}>
           {e.kind === 'exam' ? (
             <>
               <dt>Začátek</dt>
@@ -132,6 +146,8 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
           )}
         </div>
 
+        {subjectId && <Materials uid={uid} subjectId={subjectId} code={e.code} />}
+
         {(lessons.length > 0 || terms.length > 0) && (
           <section class="dt-sec">
             <h3>Co tě v předmětu čeká</h3>
@@ -154,7 +170,6 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
           </section>
         )}
 
-        {subjectId && <Materials uid={uid} subjectId={subjectId} />}
       </div>
     </div>
   );
@@ -185,68 +200,26 @@ function MapLink({ roomId, navigate, children }: { roomId: string; navigate: Vie
   );
 }
 
-function Materials({ uid, subjectId }: { uid: string; subjectId: string }) {
+function Materials({ uid, subjectId, code }: { uid: string; subjectId: string; code: string | undefined }) {
   const notebook = useNotebook(uid);
   const folderHref = notebook.data?.find((s) => s.id === subjectId)?.folderHref;
   return (
     <section class="dt-sec">
-      <h3>Materiály</h3>
       {folderHref ? (
-        <FolderList uid={uid} href={folderHref} />
-      ) : notebook.data ? (
-        <p class="dt-muted">Předmět nemá v IS složku s materiály.</p>
-      ) : notebook.error ? (
-        <p class="dt-muted">Seznam materiálů se nepodařilo načíst.</p>
+        <FolderFiles key={folderHref} uid={uid} href={folderHref} heading="h3" code={code} />
       ) : (
-        <SkeletonRows />
+        <>
+          <h3>Soubory</h3>
+          {notebook.data ? (
+            <p class="dt-muted">Předmět nemá v IS složku se soubory.</p>
+          ) : notebook.error ? (
+            <p class="dt-muted">Seznam souborů se nepodařilo načíst.</p>
+          ) : (
+            <SkeletonRows />
+          )}
+        </>
       )}
     </section>
-  );
-}
-
-const MIME_LABEL: Record<string, string> = { pdf: 'PDF', pptx: 'PPTX', ppt: 'PPT', docx: 'DOCX', doc: 'DOC', xlsx: 'XLSX', xls: 'XLS', zip: 'ZIP', txt: 'TXT' };
-// The side panel lists the newest few; the folder in IS has the rest.
-const FILES_SHOWN = 10;
-
-function FolderList({ uid, href }: { uid: string; href: string }) {
-  const folder = useFolder(uid, href);
-  const f = folder.data;
-  if (!f) return folder.error ? <p class="dt-muted">Složku se nepodařilo načíst.</p> : <SkeletonRows />;
-  const files = [...f.files].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).slice(0, FILES_SHOWN);
-  return (
-    <>
-      {!files.length && !f.subfolders.length && <p class="dt-muted">Složka je zatím prázdná.</p>}
-      {files.length > 0 && (
-        <ul class="dt-files">
-          {files.map((d, i) => (
-            <li key={i}>
-              <a class="dt-file" href={d.href ?? href} target="_blank" rel="noopener">
-                <span class={`mime mime--${d.type ?? 'x'}`}>{MIME_LABEL[d.type ?? ''] ?? (d.type ? d.type.toUpperCase().slice(0, 4) : 'SOUBOR')}</span>
-                <span class="dt-file-name">{d.name}</span>
-                <span class="dt-file-meta">
-                  {d.date && `${fromKey(d.date).getDate()}. ${fromKey(d.date).getMonth() + 1}. ${fromKey(d.date).getFullYear()}`}
-                  {d.author && ` · ${d.author}`}
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      {f.subfolders.length > 0 && (
-        <ul class="dt-folders">
-          {f.subfolders.map((s) => (
-            <li key={s.id}>
-              <a href={folderHref(s.id)} target="_blank" rel="noopener">
-                <FolderIcon /> {s.name}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      <a class="dt-more" href={href} target="_blank" rel="noopener">
-        {f.total !== undefined && f.total > files.length ? `Všech ${f.total} dokumentů v IS` : 'Otevřít složku v IS'} <ExternalIcon />
-      </a>
-    </>
   );
 }
 

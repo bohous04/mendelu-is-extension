@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { assertSafeIsUrl } from '../src/lib/is';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assertSafeIsUrl, fetchIsBlob, IsPageError, SessionExpiredError, UnsafeIsUrlError } from '../src/lib/is';
 
 const u = (s: string) => new URL(s, 'https://is.mendelu.cz/');
 
@@ -26,5 +26,35 @@ describe('assertSafeIsUrl', () => {
 
   it('rejects other origins', () => {
     expect(() => assertSafeIsUrl(new URL('https://example.com/auth/student/list.pl'))).toThrow(/not an IS url/);
+  });
+});
+
+describe('fetchIsBlob', () => {
+  const respond = (body: string, init: ResponseInit) => vi.fn(async () => new Response(body, init));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('returns the file of a plain GET with the session cookie', async () => {
+    const fetch = respond('%PDF-1.4', { status: 200, headers: { 'content-type': 'application/pdf' } });
+    vi.stubGlobal('fetch', fetch);
+    const blob = await fetchIsBlob('/auth/dok_server/slozka.pl?download=1;id=2;z=1;lang=cz');
+    expect(await blob.text()).toBe('%PDF-1.4');
+    expect(fetch).toHaveBeenCalledWith('https://is.mendelu.cz/auth/dok_server/slozka.pl?download=1;id=2;z=1;lang=cz', {
+      credentials: 'include',
+      signal: undefined,
+    });
+  });
+
+  it('refuses an unsafe URL before fetching', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    await expect(fetchIsBlob('/auth/dok_server/slozka.pl?download=1;smazat=1')).rejects.toThrow(UnsafeIsUrlError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('reports an expired session and an HTML page instead of a file', async () => {
+    vi.stubGlobal('fetch', respond('<form>', { status: 403 }));
+    await expect(fetchIsBlob('/auth/dok_server/slozka.pl?download=1')).rejects.toThrow(SessionExpiredError);
+    vi.stubGlobal('fetch', respond('<html>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }));
+    await expect(fetchIsBlob('/auth/dok_server/slozka.pl?download=1')).rejects.toThrow(IsPageError);
   });
 });
