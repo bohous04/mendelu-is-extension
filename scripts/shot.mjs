@@ -96,6 +96,14 @@ try {
   // --steps '[{"click":"Teď ne"},{"wait":1500},{"key":"Escape"},{"type":"Q02"}]' — clicks search every frame by
   // visible text; type types into the focused element; back is the browser's Back button.
   const steps = typeof arg('steps') === 'string' ? JSON.parse(arg('steps')) : [];
+  const measures = [];
+  // The first match of `css` in any frame (Playwright's CSS pierces open shadow roots).
+  const first = async (css) => {
+    for (const f of page.frames()) {
+      const loc = f.locator(css).first();
+      if (await loc.count().catch(() => 0)) return loc;
+    }
+  };
   for (const s of steps) {
     if (s.wait) await page.waitForTimeout(s.wait);
     if (s.key) await page.keyboard.press(s.key);
@@ -114,6 +122,47 @@ try {
       if (!done) errors.push(`step click "${s.click}": not found`);
       await page.waitForTimeout(s.after ?? 1500);
     }
+    // {"hover":"<selector>"} moves the mouse over the first match.
+    if (s.hover) {
+      const loc = await first(s.hover);
+      if (loc) await loc.hover({ timeout: 5000 }).catch((e) => errors.push(`step hover "${s.hover}": ${e.message.slice(0, 120)}`));
+      else errors.push(`step hover "${s.hover}": not found`);
+      await page.waitForTimeout(s.after ?? 300);
+    }
+    // {"measure":{"name":"<selector>"}} records each first match's box (CSS px) in the output's `measures`.
+    if (s.measure) {
+      const boxes = {};
+      for (const [name, css] of Object.entries(s.measure)) {
+        const loc = await first(css);
+        const b = loc && (await loc.boundingBox().catch(() => null));
+        boxes[name] = b && { x: Math.round(b.x * 10) / 10, y: Math.round(b.y * 10) / 10, w: Math.round(b.width * 10) / 10, h: Math.round(b.height * 10) / 10 };
+      }
+      measures.push(boxes);
+    }
+    // {"track":"<selector>","ms":3000} records every change of the first match's top edge, frame by frame,
+    // for `ms` (layout shift); the element may appear only later.
+    if (s.track) {
+      const loc = await first('.root');
+      const seen = loc
+        ? await loc.evaluate(
+            (root, [css, ms]) =>
+              new Promise((done) => {
+                const t0 = performance.now();
+                const log = [];
+                const tick = () => {
+                  const el = root.querySelector(css);
+                  const top = el ? Math.round(el.getBoundingClientRect().top) : null;
+                  if (!log.length || log[log.length - 1].top !== top) log.push({ ms: Math.round(performance.now() - t0), top });
+                  if (performance.now() - t0 < ms) requestAnimationFrame(tick);
+                  else done(log);
+                };
+                tick();
+              }),
+            [s.track, s.ms ?? 3000],
+          )
+        : null;
+      measures.push({ track: s.track, seen });
+    }
     // {"css":"<selector>","nth":0} clicks by CSS selector (any frame), for icon-only buttons.
     if (s.css) {
       let done = false;
@@ -131,7 +180,7 @@ try {
   }
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   await page.screenshot({ path: out, fullPage: full });
-  console.log(JSON.stringify({ out, ms_to_ready: msToReady, console_errors: errors.slice(0, 20), blocked_requests: blocked, final_url: page.url() }));
+  console.log(JSON.stringify({ out, ms_to_ready: msToReady, console_errors: errors.slice(0, 20), measures, blocked_requests: blocked, final_url: page.url() }));
 } finally {
   await ctx.close();
   fs.rmSync(userDataDir, { recursive: true, force: true });

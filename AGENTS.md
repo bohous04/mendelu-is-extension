@@ -36,8 +36,10 @@ used only as a behavioural reference — we write our own code, never copy their
 - `npm run build` (→ `dist/`), `node scripts/build.mjs --outdir <dir>` for a separate output,
   `npm run typecheck`, `npm test`.
 - Screenshot on live IS: `node scripts/shot.mjs --ext <dir|none> --url <url> --out <png> [--wait ms]
-  [--steps '[{"click":"text"},{"css":".sel"},{"type":"Q02"},{"wait":1000},{"key":"Escape"},{"back":true}]'] [--ready <css>] [--width --height] [--full]
-  [--scheme dark|light]`. Runs an isolated headless Chromium; prints JSON with `ms_to_ready` and console errors.
+  [--steps '[{"click":"text"},{"css":".sel"},{"type":"Q02"},{"wait":1000},{"key":"Escape"},{"back":true},{"hover":".sel"},
+  {"measure":{"name":".sel"}},{"track":".sel","ms":3000}]'] [--ready <css>] [--width --height] [--full]
+  [--scheme dark|light]`. Runs an isolated headless Chromium; prints JSON with `ms_to_ready`, console errors and
+  `measures` (element boxes; `track` logs every change of an element's top edge, for layout shift).
 
 ## Rules
 
