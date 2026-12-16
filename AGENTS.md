@@ -48,8 +48,9 @@ used only as a behavioural reference — we write our own code, never copy their
 - Read-only against IS: GET only, never submit forms (exam registration, enrolment, settings, messages).
   The one exception is the extension's own exam registration: it may follow IS's one-click
   register/unregister link (`prihlasit_ihned` / `odhlasit_ihned`) only from the student's confirmed click,
-  only through `src/lib/registration.ts`, once (never retried or prefetched), and judges the result by
-  the term list read again. Agents and tests never trigger a mutation against live IS: tests stub
+  only through `src/lib/registration.ts`, once (never retried or prefetched), only after the term list
+  read fresh just before still matches what was confirmed, and judges the result by the term list read
+  again. Agents and tests never trigger a mutation against live IS: tests stub
   `fetch`, and live shots keep `shot.mjs`'s MUTATING guard, which aborts those links (a confirmed click
   in a shot must show up in `blocked_requests` and end in the failure state). Never loosen that guard
   and never curl a mutating link.

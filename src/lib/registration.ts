@@ -2,13 +2,18 @@
 // changes something in IS. It follows IS's own one-click link of the term row (Term.oneClick, validated
 // by oneClickLink when the list was parsed and again here), once, after the student confirmed it.
 //
+// The list the student confirmed on may be minutes old, so the list is first read fresh from IS: the
+// link is sent only when the term still sits where it was with the same link and, for registering, no
+// upcoming term of the same subject and kind is held (what IS does with a second one is unknown).
+//
 // Whether it worked is decided by the term list read again afterwards, never by IS's answer to the
 // link: that answer is only searched for IS's message, to explain a failure. The fresh list goes into
 // the shared terms cache, so Rozvrh and Předměty show the same state.
 //
 // Never retried (a lost answer may still have registered you), never prefetched, one at a time.
 import { SessionExpiredError } from './is';
-import { fetchTermList, oneClickLink, termsKey, type OneClick, type Term, type TermList } from './terms';
+import { fetchTermList, oneClickLink, termsKey, type OneClick, type Term, type TermList, type TermSection } from './terms';
+import { pragueNow, wallDate } from './time';
 
 export type RegistrationAction = OneClick['action'];
 
@@ -43,10 +48,58 @@ function isMessage(html: string): string | undefined {
 
 const isLoginPage = (html: string) => /action="\/system\/login\.pl"|name="credential_1"/.test(html);
 
+/** The list in IS no longer matches what the student confirmed, so nothing was sent. `list` is the list as IS shows it now. */
+export class TermListChangedError extends Error {
+  constructor(
+    message: string,
+    readonly list: TermList,
+  ) {
+    super(message);
+  }
+}
+
+const SECTION: Record<RegistrationAction, TermSection> = { register: 'available', unregister: 'registered' };
+
+const shortStart = (start: string) => {
+  const d = wallDate(start);
+  return `${d.getDate()}. ${d.getMonth() + 1}. ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/** Why `link` must not be sent on the list as IS shows it now; undefined when the confirmed term still stands. */
+function staleReason(now: TermList, term: Term, link: OneClick): string | undefined {
+  const fresh = [...now.registered, ...now.available, ...now.blocked].find((t) => t.id === term.id);
+  if (!fresh) return 'Termín už v seznamu termínů v IS není.';
+  if (!now[SECTION[link.action]].includes(fresh)) {
+    if (link.action === 'register') return now.registered.includes(fresh) ? 'Na tento termín už jsi přihlášený.' : 'Přihlásit se na tento termín teď v IS nejde.';
+    return 'Z tohoto termínu už jsi odhlášený.';
+  }
+  if (!fresh.oneClick) return `IS u termínu teď ${link.action === 'register' ? 'přihlášení' : 'odhlášení'} jedním kliknutím nenabízí.`;
+  if (fresh.oneClick.url !== link.url) return 'IS u termínu teď nabízí jiný odkaz než předtím.';
+  if (link.action === 'register') {
+    // The rule of holdsTerm in features/exams/overview.ts: a term that already started does not count.
+    const at = wallDate(pragueNow().iso);
+    const held = now.registered.find(
+      (r) => (r.code || r.subject) === (term.code || term.subject) && r.kind === term.kind && wallDate(r.start) > at,
+    );
+    if (held) return `Mezitím máš jiný termín téhož druhu (${shortStart(held.start)}). Přehlásit se dá jen v IS.`;
+  }
+  return undefined;
+}
+
+async function store(uid: string, list: TermList) {
+  try {
+    await chrome.storage.local.set({ [termsKey(uid)]: { data: list, fetchedAt: Date.now() } });
+  } catch (e) {
+    // What was found stands; the other tabs fetch the list themselves on their next visit.
+    console.warn(`IS Mendelu+: seznam termínů se nepodařilo uložit (${(e as Error).message})`);
+  }
+}
+
 /**
  * Sends the term's one-click link once and reports what the term list says afterwards. Call it only
- * from the student's confirmed click. Throws (before sending anything) when the term has no valid link
- * for `action` or another call is still running.
+ * from the student's confirmed click. Throws before sending anything when the term has no valid link
+ * for `action`, another call is still running, the fresh list cannot be read, or it no longer matches
+ * (TermListChangedError, with that list, which is also stored for the view).
  */
 export async function changeRegistration(uid: string, term: Term, action: RegistrationAction): Promise<RegistrationOutcome> {
   const link = term.oneClick;
@@ -57,6 +110,19 @@ export async function changeRegistration(uid: string, term: Term, action: Regist
   if (inFlight) throw new RegistrationBusyError();
   inFlight = true;
   try {
+    let now: TermList;
+    try {
+      now = await fetchTermList(new AbortController().signal, { cache: 'no-store' });
+    } catch (e) {
+      if (e instanceof SessionExpiredError) return { kind: 'expired' };
+      throw new Error(`Seznam termínů v IS se nepodařilo načíst, nic se neodeslalo (${(e as Error).message}).`);
+    }
+    const stale = staleReason(now, term, link);
+    if (stale) {
+      await store(uid, now);
+      throw new TermListChangedError(stale, now);
+    }
+
     let message: string | undefined;
     try {
       const res = await fetch(link.url, { credentials: 'include', cache: 'no-store' });
@@ -75,12 +141,7 @@ export async function changeRegistration(uid: string, term: Term, action: Regist
     } catch (e) {
       return e instanceof SessionExpiredError ? { kind: 'expired' } : { kind: 'unverified', isMessage: message };
     }
-    try {
-      await chrome.storage.local.set({ [termsKey(uid)]: { data: list, fetchedAt: Date.now() } });
-    } catch (e) {
-      // The outcome stands; the other tabs fetch the list themselves on their next visit.
-      console.warn(`IS Mendelu+: seznam termínů se nepodařilo uložit (${(e as Error).message})`);
-    }
+    await store(uid, list);
     const registered = list.registered.some((t) => t.id === term.id);
     return registered === (action === 'register') ? { kind: 'done', list } : { kind: 'failed', list, isMessage: message };
   } finally {

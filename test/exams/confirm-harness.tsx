@@ -6,16 +6,24 @@ import { parseTermList } from '../../src/lib/terms';
 (globalThis as any).chrome = { storage: { local: { get: async () => ({}), set: async () => undefined } } };
 
 let sent: string[] = [];
+/** The pages IS answers list reads with, in turn (the check before sending, then the re-read); the last repeats. */
+let lists: string[] = [];
 globalThis.fetch = (async (input: RequestInfo | URL) => {
-  sent.push(String(input));
-  return new Response('<html></html>', { status: 200 });
+  const url = String(input);
+  sent.push(url);
+  const body = /_ihned=1/.test(url) ? '<html></html>' : lists.length > 1 ? lists.shift()! : lists[0];
+  return new Response(body, { status: 200 });
 }) as typeof fetch;
 
 const settle = (ms = 50) => new Promise((r) => setTimeout(r, ms));
 
-/** Opens the dialog for term `id`, then presses `press` ('none', 'cancel', 'escape' or 'confirm'). */
-export async function scenario(listHtml: string, id: string, press: 'none' | 'cancel' | 'escape' | 'confirm') {
+/**
+ * Opens the dialog for term `id` of `listHtml`, then presses `press` ('none', 'cancel', 'escape' or
+ * 'confirm'). IS shows `nowHtml` when checked before sending and then a page that is no term list.
+ */
+export async function scenario(listHtml: string, id: string, press: 'none' | 'cancel' | 'escape' | 'confirm', nowHtml = listHtml) {
   sent = [];
+  lists = [nowHtml, '<html></html>'];
   const list = parseTermList(new DOMParser().parseFromString(listHtml, 'text/html'));
   const term = [...list.registered, ...list.available].find((t) => t.id === id)!;
   const req: ConfirmRequest = { term, action: 'register', what: 'Předmět · Zkouška', when: 'čt 17. 12. 13:00', attempt: 'řádný', unregUntil: undefined, isHref: 'https://is.mendelu.cz/' };

@@ -2,6 +2,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { openBundle } from '../lib/browser';
 import terminy from './fixtures/terminy.html?raw';
+import poPrihlaseni from './fixtures/terminy_po_prihlaseni.html?raw';
 
 const b = await openBundle('test/exams/confirm-harness.tsx');
 afterAll(() => (typeof b === 'string' ? undefined : b.close()));
@@ -21,8 +22,16 @@ describe.skipIf(typeof b === 'string')('ConfirmDialog in Chromium', () => {
   it('sends the link once on confirm, then only re-reads the list', async () => {
     const r = await run('confirm');
     expect(r.sent.filter((u: string) => /_ihned=1/.test(u))).toEqual(['https://is.mendelu.cz/auth/student/terminy_seznam.pl?termin=1003;studium=111111;obdobi=222;prihlasit_ihned=1;lang=cz']);
-    expect(r.sent.filter((u: string) => !/_ihned=1/.test(u))).toEqual(['https://is.mendelu.cz/auth/student/terminy_seznam.pl?lang=cz']);
-    // The stub's list page is no term list: the result cannot be verified, and the dialog says so.
+    // The check before sending, then the re-read.
+    expect(r.sent.filter((u: string) => !/_ihned=1/.test(u))).toEqual(['https://is.mendelu.cz/auth/student/terminy_seznam.pl?lang=cz', 'https://is.mendelu.cz/auth/student/terminy_seznam.pl?lang=cz']);
+    // The stub's re-read page is no term list: the result cannot be verified, and the dialog says so.
     expect(r.text).toMatch(/Nevím, jestli to prošlo/);
+  });
+
+  it('says the list changed, and what it shows now, when IS no longer matches the dialog', async () => {
+    const r = await (b as Exclude<typeof b, string>).call<any>('scenario', terminy, '1003', 'confirm', poPrihlaseni);
+    expect(r.sent.filter((u: string) => /_ihned=1/.test(u))).toEqual([]);
+    expect(r.text).toMatch(/Seznam termínů se mezitím změnil/);
+    expect(r.text).toMatch(/Na tento termín už jsi přihlášený\..*Nic se neodeslalo/);
   });
 });

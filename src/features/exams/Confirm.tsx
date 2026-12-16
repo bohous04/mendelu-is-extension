@@ -2,7 +2,7 @@
 // IS. Nothing is sent until the student presses the confirm button; while IS answers the dialog stays
 // open (Esc does nothing), so the result always lands where the student is looking.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { changeRegistration, type RegistrationAction, type RegistrationOutcome } from '../../lib/registration';
+import { changeRegistration, TermListChangedError, type RegistrationAction, type RegistrationOutcome } from '../../lib/registration';
 import type { Term } from '../../lib/terms';
 
 export type ConfirmRequest = {
@@ -20,7 +20,8 @@ export type ConfirmRequest = {
   isHref: string;
 };
 
-type Phase = { s: 'ask' } | { s: 'busy' } | { s: 'result'; outcome: RegistrationOutcome } | { s: 'error'; message: string };
+/** error: nothing was sent; `changed` when IS's list no longer matched the dialog (the view behind shows it fresh). */
+type Phase = { s: 'ask' } | { s: 'busy' } | { s: 'result'; outcome: RegistrationOutcome } | { s: 'error'; message: string; changed: boolean };
 
 const TEXT = {
   register: {
@@ -75,7 +76,7 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
     try {
       setPhase({ s: 'result', outcome: await changeRegistration(props.uid, req.term, req.action) });
     } catch (e) {
-      setPhase({ s: 'error', message: (e as Error).message });
+      setPhase({ s: 'error', message: (e as Error).message, changed: e instanceof TermListChangedError });
     }
   };
 
@@ -124,7 +125,18 @@ function Result(props: {
   const { req, t, phase } = props;
   const o = phase.s === 'result' ? phase.outcome : undefined;
   const ok = o?.kind === 'done';
-  const title = ok ? t.done : o?.kind === 'failed' ? t.failed : o?.kind === 'expired' ? 'Přihlášení do IS vypršelo' : o?.kind === 'unverified' ? 'Nevím, jestli to prošlo' : 'Nic se neodeslalo';
+  const changed = phase.s === 'error' && phase.changed;
+  const title = ok
+    ? t.done
+    : o?.kind === 'failed'
+      ? t.failed
+      : o?.kind === 'expired'
+        ? 'Přihlášení do IS vypršelo'
+        : o?.kind === 'unverified'
+          ? 'Nevím, jestli to prošlo'
+          : changed
+            ? 'Seznam termínů se mezitím změnil'
+            : 'Nic se neodeslalo';
   const message = o && 'isMessage' in o ? o.isMessage : undefined;
   return (
     <div role="status" class={`ex-dlg-result ${ok ? 'is-ok' : 'is-bad'}`}>
@@ -145,7 +157,9 @@ function Result(props: {
               ? 'IS nic nezměnil. Přihlas se do IS znovu, obnov stránku a zkus to ještě jednou.'
               : o?.kind === 'unverified'
                 ? 'Seznam termínů se nepodařilo znovu načíst. Než to zkusíš znovu, podívej se na termín v IS.'
-                : phase.s === 'error' && phase.message}
+                : changed
+                  ? `${phase.message} Nic se neodeslalo, seznam za tímto oknem je teď podle IS.`
+                  : phase.s === 'error' && phase.message}
       </p>
       {message && (
         <p class="ex-dlg-is">

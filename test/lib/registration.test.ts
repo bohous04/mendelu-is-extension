@@ -84,10 +84,10 @@ describe.skipIf(typeof b === 'string')('changeRegistration in Chromium', () => {
   it('sends IS’s link once, then re-reads the list and stores it for the other tabs', async () => {
     const r = await call('run', terminy, '1003', 'register', ok, { body: poPrihlaseni });
     expect(r.outcome).toMatchObject({ kind: 'done', registered: ['1001', '1003', '1002'] });
-    expect(r.sent).toEqual([`${IS}?termin=1003;studium=111111;obdobi=222;prihlasit_ihned=1;lang=cz`, `${IS}?lang=cz`]);
+    expect(r.sent).toEqual([`${IS}?lang=cz`, `${IS}?termin=1003;studium=111111;obdobi=222;prihlasit_ihned=1;lang=cz`, `${IS}?lang=cz`]);
     expect(r.stored).toEqual(['1001', '1003', '1002']);
     // Past the HTTP cache: a cached list would say nothing about what IS did.
-    expect(r.caches).toEqual(['no-store', 'no-store']);
+    expect(r.caches).toEqual(['no-store', 'no-store', 'no-store']);
   });
 
   it('reports a failure when the re-read list does not show the term, whatever IS answered', async () => {
@@ -119,7 +119,8 @@ describe.skipIf(typeof b === 'string')('changeRegistration in Chromium', () => {
   it('maps a 403 or the login form to an expired session, without re-reading', async () => {
     const r = await call('run', terminy, '1003', 'register', { status: 403 }, { body: poPrihlaseni });
     expect(r.outcome).toEqual({ kind: 'expired' });
-    expect(r.sent).toHaveLength(1);
+    expect(r.sent).toHaveLength(2);
+    expect(mutations(r.sent)).toHaveLength(1);
     const login = await call('run', terminy, '1003', 'register', { body: '<form action="/system/login.pl"></form>' }, { body: poPrihlaseni });
     expect(login.outcome).toEqual({ kind: 'expired' });
     const later = await call('run', terminy, '1003', 'register', ok, { status: 403 });
@@ -141,6 +142,55 @@ describe.skipIf(typeof b === 'string')('changeRegistration in Chromium', () => {
     const t = await call('tampered', terminy, '1003', 'register');
     expect(t.outcome).toMatchObject({ thrown: expect.stringMatching(/platný odkaz/) });
     expect(t.sent).toEqual([]);
+  });
+
+  describe('checks the list fresh from IS before sending', () => {
+    // The page as IS shows it now: the student registered for another "průběžný test 1" of subject C
+    // in IS meanwhile (row 1001 turned into one), while the dialog still holds the list from before.
+    const row1001 = '<td class="odsazena" align="left">XYZ-AAA</td><td class="odsazena" align="left"><a target="_blank" href="/auth/katalog/syllabus.pl?predmet=901;zpet=/auth/student/terminy_seznam.pl?;lang=cz">Testovací předmět A</a>';
+    const heldNow = terminy
+      .replace(row1001, row1001.replace('XYZ-AAA', 'XYZ-CCC').replace('předmět A', 'předmět C'))
+      .replace('zápočet - průběžný', 'průběžný test 1');
+    const linkOf1003 = 'termin=1003;studium=111111;obdobi=222;prihlasit_ihned=1';
+
+    it('sends nothing on a stale list while a term of the same kind is held, and stores the fresh list', async () => {
+      const r = await call('run', terminy, '1003', 'register', ok, { body: poPrihlaseni }, { body: heldNow });
+      expect(r.outcome).toMatchObject({ changed: true, thrown: expect.stringMatching(/jiný termín/) });
+      expect(r.sent).toEqual([`${IS}?lang=cz`]);
+      expect(r.caches).toEqual(['no-store']);
+      expect(r.stored).toEqual(['1001', '1002']);
+    });
+
+    it('lets a held term that is already over pass, like the view does', async () => {
+      const r = await call('run', terminy, '1003', 'register', ok, { body: poPrihlaseni }, { body: heldNow.replace('16.12.2030 15:00', '16.12.2020 15:00') });
+      expect(r.outcome).toMatchObject({ kind: 'done' });
+      expect(mutations(r.sent)).toHaveLength(1);
+    });
+
+    it('sends nothing when the term moved, is gone or its link changed', async () => {
+      const pages = [
+        poPrihlaseni, // already registered (in IS, in another tab)
+        prazdne, // gone
+        terminy.replace(linkOf1003, linkOf1003.replace('obdobi=222', 'obdobi=223')), // another link
+      ];
+      for (const page of pages) {
+        const r = await call('run', terminy, '1003', 'register', ok, { body: poPrihlaseni }, { body: page });
+        expect(r.outcome).toMatchObject({ changed: true });
+        expect(mutations(r.sent)).toEqual([]);
+      }
+      const left = await call('run', terminy, '1002', 'unregister', ok, { body: prazdne }, { body: prazdne });
+      expect(left.outcome).toMatchObject({ changed: true, thrown: expect.stringMatching(/už/) });
+      expect(mutations(left.sent)).toEqual([]);
+    });
+
+    it('sends nothing when the check cannot read the list', async () => {
+      const expired = await call('run', terminy, '1003', 'register', ok, { body: poPrihlaseni }, { status: 403 });
+      expect(expired.outcome).toEqual({ kind: 'expired' });
+      expect(mutations(expired.sent)).toEqual([]);
+      const down = await call('run', terminy, '1003', 'register', ok, { body: poPrihlaseni }, { throws: true });
+      expect(down.outcome).toMatchObject({ changed: false, thrown: expect.stringMatching(/nic se neodeslalo/i) });
+      expect(mutations(down.sent)).toEqual([]);
+    });
   });
 
   it('refuses a second change while one is running', async () => {

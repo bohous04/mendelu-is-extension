@@ -1,6 +1,6 @@
 // Scenarios for src/lib/registration.ts, run in Chromium (see registration.test.ts) with a recording
 // fetch stub and an in-memory chrome.storage: nothing here can reach IS.
-import { changeRegistration, RegistrationBusyError, type RegistrationAction, type RegistrationOutcome } from '../../src/lib/registration';
+import { changeRegistration, RegistrationBusyError, TermListChangedError, type RegistrationAction, type RegistrationOutcome } from '../../src/lib/registration';
 import { parseTermList, termsKey, type Term } from '../../src/lib/terms';
 
 const store: Record<string, unknown> = {};
@@ -19,14 +19,15 @@ export type Reply = { status?: number; body?: string; throws?: boolean; wait?: n
 let sent: string[] = [];
 /** The cache mode of each request, in the order of `sent`. */
 let caches: string[] = [];
-function stub(mutation: Reply, list: Reply) {
+/** IS answers the list reads in turn with `lists` (the check before sending, then the re-read); the last one repeats. */
+function stub(mutation: Reply, ...lists: Reply[]) {
   sent = [];
   caches = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     sent.push(url);
     caches.push(init?.cache ?? 'default');
-    const r = /_ihned=1/.test(url) ? mutation : list;
+    const r = /_ihned=1/.test(url) ? mutation : lists.length > 1 ? lists.shift()! : lists[0];
     if (r.wait) await new Promise((ok) => setTimeout(ok, r.wait));
     if (r.throws) throw new TypeError('Failed to fetch');
     return new Response(r.body ?? '', { status: r.status ?? 200 });
@@ -41,7 +42,7 @@ const termIn = (html: string, id: string): Term => {
 const UID = '123';
 type Result = { outcome: Record<string, unknown>; sent: string[]; caches: string[]; stored: string[] | undefined };
 
-function summary(o: RegistrationOutcome | { thrown: string; busy: boolean }): Record<string, unknown> {
+function summary(o: RegistrationOutcome | { thrown: string; busy: boolean; changed: boolean }): Record<string, unknown> {
   if ('thrown' in o) return o;
   return { kind: o.kind, isMessage: 'isMessage' in o ? o.isMessage : undefined, registered: 'list' in o ? o.list.registered.map((t) => t.id) : undefined };
 }
@@ -50,7 +51,7 @@ async function attempt(term: Term, action: RegistrationAction) {
   try {
     return summary(await changeRegistration(UID, term, action));
   } catch (e) {
-    return summary({ thrown: (e as Error).message, busy: e instanceof RegistrationBusyError });
+    return summary({ thrown: (e as Error).message, busy: e instanceof RegistrationBusyError, changed: e instanceof TermListChangedError });
   }
 }
 
@@ -61,10 +62,13 @@ const result = async (outcome: Record<string, unknown>): Promise<Result> => ({
   stored: (store[termsKey(UID)] as { data: { registered: Term[] } } | undefined)?.data.registered.map((t) => t.id),
 });
 
-/** One confirmed change of the term `id` from the page `before`, IS answering `mutation` and then `after`. */
-export async function run(before: string, id: string, action: RegistrationAction, mutation: Reply, after: Reply): Promise<Result> {
+/**
+ * One confirmed change of the term `id` from the page `before` (what the student saw). IS answers the
+ * check before sending with `now` (by default the same page), the link with `mutation`, the re-read with `after`.
+ */
+export async function run(before: string, id: string, action: RegistrationAction, mutation: Reply, after: Reply, now: Reply = { body: before }): Promise<Result> {
   delete store[termsKey(UID)];
-  stub(mutation, after);
+  stub(mutation, now, after);
   return result(await attempt(termIn(before, id), action));
 }
 
@@ -77,7 +81,7 @@ export async function tampered(before: string, id: string, action: RegistrationA
 
 /** A second click while the first change is still waiting for IS. */
 export async function twice(before: string, id: string, after: string): Promise<{ first: Record<string, unknown>; second: Record<string, unknown>; sent: string[] }> {
-  stub({ body: '', wait: 100 }, { body: after });
+  stub({ body: '', wait: 100 }, { body: before }, { body: after });
   const t = termIn(before, id);
   const first = attempt(t, 'register');
   const second = await attempt(t, 'register');
