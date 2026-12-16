@@ -73,10 +73,11 @@ export function examGroups(list: TermList, now: Date): ExamGroup[] {
   return out.sort((a, b) => Number(need.get(b)) - Number(need.get(a)) || a.subject.localeCompare(b.subject, 'cs') || a.kind.localeCompare(b.kind, 'cs'));
 }
 
-export const holdsTerm = (g: ExamGroup) => g.entries.some((e) => e.section === 'registered');
+/** The student is registered for a term of this kind that has not started yet; one already written does not count. */
+export const holdsTerm = (g: ExamGroup, now: Date) => g.entries.some((e) => e.section === 'registered' && wallStart(e) > now);
 
 /** The student holds no term of this kind and some are still free to register. */
-export const needsTerm = (g: ExamGroup, now: Date) => !holdsTerm(g) && g.entries.some((e) => e.section === 'available' && isOpenNow(e.t, now) && wallStart(e) > now);
+export const needsTerm = (g: ExamGroup, now: Date) => !holdsTerm(g, now) && g.entries.some((e) => e.section === 'available' && isOpenNow(e.t, now) && wallStart(e) > now);
 
 const wallStart = (e: SubjectEntry) => toDate(e.t.start);
 
@@ -106,7 +107,7 @@ export type ChipRows = {
 };
 
 export function chipRows(g: ExamGroup, now: Date): ChipRows {
-  const holds = holdsTerm(g);
+  const holds = holdsTerm(g, now);
   const byAttempt = new Map<string, SubjectEntry[]>();
   let more = 0;
   for (const e of g.entries) {

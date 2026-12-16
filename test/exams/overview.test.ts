@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attemptIcon, attemptLabel, chipRows, examGroups, firstMatch, groupClosesSoon, needsTerm, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
+import { attemptIcon, attemptLabel, chipRows, examGroups, firstMatch, groupClosesSoon, holdsTerm, needsTerm, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
 import type { Term, TermList } from '../../src/lib/terms';
 
 const now = new Date(2030, 11, 15, 21, 0); // 15. 12. 2030 21:00 local
@@ -239,6 +239,23 @@ describe('row order and chips', () => {
     const rows = chipRows(bio, now);
     expect(rows.groups.map((x) => [x.label, x.chips.map((e) => [e.t.id, termState(e, now, true)])])).toEqual([[undefined, [['b2', 'held'], ['r1', 'registered']]]]);
     expect(rows.more).toBe(0);
+  });
+
+  it('counts only an upcoming registration as holding the kind, not one that is over', () => {
+    // A řádný term already written (failed) and a free opravný term: the student needs the new one.
+    const past: TermList = {
+      registered: [t('p1', { start: '2030-12-10T09:00' })],
+      available: [t('p2', { start: '2030-12-20T09:00', attempts: ['1. opravný'] })],
+      blocked: [],
+      studium: undefined,
+      obdobi: undefined,
+    };
+    const [g] = examGroups(past, now);
+    expect(holdsTerm(g, now)).toBe(false);
+    expect(needsTerm(g, now)).toBe(true);
+    expect(chipRows(g, now).groups.map((x) => x.chips.map((e) => [e.t.id, termState(e, now, holdsTerm(g, now))]))).toEqual([[['p2', 'open']]]);
+    const upcoming = { ...past, registered: [t('p1', { start: '2030-12-16T09:00' })] };
+    expect(holdsTerm(examGroups(upcoming, now)[0], now)).toBe(true);
   });
 
   it('shortens attempt labels', () => {

@@ -541,7 +541,7 @@ function GroupRow(props: {
 }) {
   const { g, now } = props;
   const id = domId('ex-g', g.key);
-  const holds = holdsTerm(g);
+  const holds = holdsTerm(g, now);
   const need = needsTerm(g, now);
   const soonest = firstSoon(g, now);
   const chips = chipRows(g, now);
@@ -605,7 +605,7 @@ function firstSoon(g: ExamGroup, now: Date): string | undefined {
 
 /** Said once for a kind the student already holds, instead of on every term. */
 function HeldLine({ g, now, soonest }: { g: ExamGroup; now: Date; soonest: string | undefined }) {
-  const mine = g.entries.filter((e) => e.section === 'registered').map((e) => toDate(e.t.start));
+  const mine = g.entries.filter((e) => e.section === 'registered').map((e) => toDate(e.t.start)).filter((d) => d > now);
   return (
     <p class="ex-held">
       Máš {mine.map((d) => `${d.getDate()}. ${d.getMonth() + 1}. ${hm(d)}`).join(', ')}
