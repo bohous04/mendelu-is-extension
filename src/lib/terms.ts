@@ -72,31 +72,50 @@ const ONE_CLICK_PARAMS = new Set(['termin', 'studium', 'obdobi', 'lang', 'prihla
 /**
  * IS's own one-click link of a term row, accepted only in the exact shape IS writes it: the term list
  * script on IS, this row's term id, exactly one of prihlasit_ihned=1 / odhlasit_ihned=1, and nothing
- * else but the study ids and the language, each once. Any other link is no link: the row then offers
- * the IS page instead of a one-click action.
+ * else but the study ids and the language, each once. Anything else comes back as the problem found.
  */
-export function oneClickLink(href: string | null | undefined, termId: string): OneClick | undefined {
-  if (!href || !/^\d+$/.test(termId)) return undefined;
+export function checkOneClick(href: string | null | undefined, termId: string): OneClick | { problem: string } {
+  if (!href) return { problem: 'žádný odkaz' };
+  if (!/^\d+$/.test(termId)) return { problem: `nečíselné id termínu „${termId}“` };
   let url: URL;
   try {
     url = new URL(href, `${IS}${ONE_CLICK_PATH}`);
   } catch {
-    return undefined;
+    return { problem: 'neplatná adresa' };
   }
-  if (url.origin !== IS || url.pathname !== ONE_CLICK_PATH || url.hash || url.username || url.password) return undefined;
+  if (url.origin !== IS) return { problem: `jiný původ ${url.origin}` };
+  if (url.pathname !== ONE_CLICK_PATH) return { problem: `jiný skript ${url.pathname}` };
+  if (url.hash || url.username || url.password) return { problem: 'kotva nebo přihlašovací údaje v adrese' };
   const params = new Map<string, string>();
   for (const pair of url.search.replace(/^\?/, '').split(/[;&]/).filter(Boolean)) {
     const [name, value = '', ...rest] = pair.split('=');
-    if (rest.length || !ONE_CLICK_PARAMS.has(name) || params.has(name)) return undefined;
+    if (rest.length) return { problem: `nečitelný parametr ${pair}` };
+    if (!ONE_CLICK_PARAMS.has(name)) return { problem: `neznámý parametr ${name}` };
+    if (params.has(name)) return { problem: `opakovaný parametr ${name}` };
     params.set(name, value);
   }
-  const digits = (name: string) => !params.has(name) || /^\d+$/.test(params.get(name)!);
-  if (params.get('termin') !== termId || !digits('studium') || !digits('obdobi')) return undefined;
-  if (params.has('lang') && !/^(cz|en)$/.test(params.get('lang')!)) return undefined;
+  if (params.get('termin') !== termId) return { problem: `termin=${params.get('termin') ?? '(chybí)'} místo ${termId}` };
+  for (const name of ['studium', 'obdobi']) if (params.has(name) && !/^\d+$/.test(params.get(name)!)) return { problem: `nečíselné ${name}` };
+  if (params.has('lang') && !/^(cz|en)$/.test(params.get('lang')!)) return { problem: `neznámý jazyk ${params.get('lang')}` };
   const register = params.get('prihlasit_ihned');
   const unregister = params.get('odhlasit_ihned');
-  if ((register === undefined) === (unregister === undefined) || (register ?? unregister) !== '1') return undefined;
+  if ((register === undefined) === (unregister === undefined)) return { problem: 'není právě jedna akce' };
+  if ((register ?? unregister) !== '1') return { problem: `akce s hodnotou ${register ?? unregister}` };
   return { action: register ? 'register' : 'unregister', url: url.href };
+}
+
+/** The accepted link, or undefined (see checkOneClick for why). */
+export function oneClickLink(href: string | null | undefined, termId: string): OneClick | undefined {
+  const r = checkOneClick(href, termId);
+  return 'problem' in r ? undefined : r;
+}
+
+/**
+ * A one-click link IS put in the row but that is not used: the row keeps its IS link as the action,
+ * and the warning makes an IS layout change visible instead of silently losing one-click actions.
+ */
+function warnOneClick(termId: string, problem: string): void {
+  console.warn(`IS Mendelu+: odkaz pro přihlášení/odhlášení u termínu ${termId} nepoužit (${problem}); zůstává odkaz do IS.`);
 }
 
 const HEADINGS: Record<string, TermSection> = {
@@ -119,6 +138,20 @@ function optionalDateTime(text: string | undefined): string | undefined {
   const iso = parseIsDateTime(text);
   if (!iso) throw new IsPageError(`Termíny: nečitelné datum „${text}“.`);
   return iso;
+}
+
+function rowOneClick(hrefs: string[], termId: string): OneClick | undefined {
+  if (hrefs.length === 0) return undefined;
+  if (hrefs.length > 1) {
+    warnOneClick(termId, `${hrefs.length} odkazy v jednom řádku`);
+    return undefined;
+  }
+  const r = checkOneClick(hrefs[0], termId);
+  if ('problem' in r) {
+    warnOneClick(termId, r.problem);
+    return undefined;
+  }
+  return r;
 }
 
 function parseRow(row: HTMLTableRowElement, table: IsTable): Term {
@@ -168,7 +201,7 @@ function parseRow(row: HTMLTableRowElement, table: IsTable): Term {
     unregTo: optionalDateTime(reg[2]),
     hasApp: hrefs.some((h) => h.includes('terminy_prihlaseni.pl')),
     canActNow: oneClickHrefs.length > 0,
-    oneClick: oneClickHrefs.length === 1 ? oneClickLink(oneClickHrefs[0], id) : undefined,
+    oneClick: rowOneClick(oneClickHrefs, id),
     suitable: stav === 'termin-vhodny' ? true : stav === 'termin-nevhodny' ? false : undefined,
     hasReason: hrefs.some((h) => h.includes('zobraz_duvod')),
   };
@@ -195,7 +228,11 @@ export function parseTermList(doc: Document): TermList {
     for (const row of table.rows) {
       const t = parseRow(row, table);
       // A registered term can only be left, any other only joined: a link for the other action is not used.
-      if (t.oneClick && t.oneClick.action !== (current === 'registered' ? 'unregister' : 'register')) t.oneClick = undefined;
+      const expected = current === 'registered' ? 'unregister' : 'register';
+      if (t.oneClick && t.oneClick.action !== expected) {
+        warnOneClick(t.id, `akce ${t.oneClick.action} v sekci, kde patří ${expected}`);
+        t.oneClick = undefined;
+      }
       out[current].push(t);
     }
   }

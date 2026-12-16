@@ -1,7 +1,7 @@
 // Registration: which IS links are accepted at parse time, and how one confirmed change is sent and
 // judged (in Chromium, against a fetch stub; nothing reaches IS).
 import { afterAll, describe, expect, it } from 'vitest';
-import { oneClickLink } from '../../src/lib/terms';
+import { checkOneClick, oneClickLink } from '../../src/lib/terms';
 import { openBundle } from './browser';
 import terminy from '../exams/fixtures/terminy.html?raw';
 import poPrihlaseni from '../exams/fixtures/terminy_po_prihlaseni.html?raw';
@@ -44,9 +44,32 @@ describe('oneClickLink', () => {
     expect(oneClickLink(href, '1003')).toBeUndefined();
   });
 
+  it('names why a link was rejected', () => {
+    expect(checkOneClick('terminy_seznam.pl?termin=1004;prihlasit_ihned=1', '1003')).toEqual({ problem: expect.stringMatching(/termin/) });
+    expect(checkOneClick('terminy_seznam.pl?termin=1003;prihlasit_ihned=1;aktivace=1', '1003')).toEqual({ problem: expect.stringMatching(/aktivace/) });
+    expect(checkOneClick('terminy_prihlaseni.pl?termin=1003;prihlasit_ihned=1', '1003')).toEqual({ problem: expect.stringMatching(/terminy_prihlaseni/) });
+    expect(checkOneClick('terminy_seznam.pl?termin=1003;prihlasit_ihned=1', '1003')).toMatchObject({ action: 'register' });
+  });
+
   it('rejects a missing link and a non-numeric row id', () => {
     expect(oneClickLink(undefined, '1003')).toBeUndefined();
     expect(oneClickLink('terminy_seznam.pl?termin=abc;prihlasit_ihned=1', 'abc')).toBeUndefined();
+  });
+});
+
+const w = await openBundle('test/lib/terms-warn-harness.ts');
+afterAll(() => (typeof w === 'string' ? undefined : w.close()));
+
+describe.skipIf(typeof w === 'string')('rejected one-click links in a parsed list', () => {
+  const warnings = (html: string) => (w as Exclude<typeof w, string>).call<string[]>('warningsFor', html);
+  const link1003 = 'termin=1003;studium=111111;obdobi=222;prihlasit_ihned=1';
+
+  it('warn with the term id and the reason, and leave the row without a one-click action', async () => {
+    expect(await warnings(terminy)).toEqual([]);
+    const extra = await warnings(terminy.replace(link1003, `${link1003};aktivace=1`));
+    expect(extra).toEqual([expect.stringMatching(/1003.*aktivace/)]);
+    const wrongAction = await warnings(terminy.replace(link1003, link1003.replace('prihlasit', 'odhlasit')));
+    expect(wrongAction).toEqual([expect.stringMatching(/1003.*unregister/)]);
   });
 });
 
