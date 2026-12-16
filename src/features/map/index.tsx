@@ -331,22 +331,36 @@ function Search(props: {
   };
   return (
     <div class="mp-search">
-      <input
-        ref={input}
-        type="search"
-        class="mp-input"
-        placeholder="Najít místnost nebo budovu, např. Q02"
-        aria-label="Najít místnost nebo budovu"
-        value={query}
-        onInput={(e) => onQuery(e.currentTarget.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            if (buildingHits[0]) openBuilding(buildingHits[0].code);
-            else if (roomHits[0]) openRoom(roomHits[0]);
-          }
-          if (e.key === 'Escape') onQuery('');
-        }}
-      />
+      <div class="mp-field">
+        <input
+          ref={input}
+          type="search"
+          class="mp-input"
+          placeholder="Najít místnost nebo budovu, např. Q02"
+          aria-label="Najít místnost nebo budovu"
+          value={query}
+          onInput={(e) => onQuery(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              if (buildingHits[0]) openBuilding(buildingHits[0].code);
+              else if (roomHits[0]) openRoom(roomHits[0]);
+            }
+            if (e.key === 'Escape') onQuery('');
+          }}
+        />
+        {query && (
+          <button
+            class="mp-clear"
+            aria-label="Vymazat hledání"
+            onClick={() => {
+              onQuery('');
+              input.current?.focus();
+            }}
+          >
+            ×
+          </button>
+        )}
+      </div>
       {query.trim() && (
         <div class="mp-results">
           {buildingHits.length > 0 && (
