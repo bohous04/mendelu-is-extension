@@ -2,7 +2,7 @@
 // (IS pages them 10 at a time) and its subfolders. Rozvrh and Předměty show the same folder from here.
 import { personalKey, useCached } from './cache';
 import { isPath, norm, param, readTable, type IsTable } from './html';
-import { fetchIsDocument, IsPageError } from './is';
+import { assertSafeIsUrl, fetchIsDocument, IsPageError, UnsafeIsUrlError } from './is';
 import { parseIsDate } from './time';
 
 export type FolderFile = {
@@ -65,21 +65,59 @@ export function parseFolderPage(doc: Document): Folder & { pages: number } {
 // 60 files: enough for a subject's materials without walking a huge shared folder.
 const MAX_PAGES = 6;
 
+// Three slozka.pl requests at a time across every folder on screen (pages and subfolders alike), as
+// for the other per-item IS fetches.
+const MAX_IN_FLIGHT = 3;
+let inFlight = 0;
+const waiting: (() => void)[] = [];
+
+/** Runs `task` once a request slot is free. A finished task hands its slot straight to the next waiting one. */
+export async function limited<T>(task: () => Promise<T>): Promise<T> {
+  if (inFlight < MAX_IN_FLIGHT) inFlight++;
+  else await new Promise<void>((r) => waiting.push(r));
+  try {
+    return await task();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else inFlight--;
+  }
+}
+
 /** All pages (up to MAX_PAGES) of the folder `folderHref` links to. */
 export async function fetchFolder(folderHref: string, signal: AbortSignal): Promise<Folder> {
   const id = param(folderHref, 'id');
   if (!id) throw new IsPageError(`Neznámá složka: ${folderHref}`);
-  const page = (on: number) => fetchIsDocument(`/auth/dok_server/slozka.pl?id=${id};typ=mod;on=${on};lang=cz`, signal).then(parseFolderPage);
+  const page = (on: number) =>
+    limited(() => fetchIsDocument(`/auth/dok_server/slozka.pl?id=${id};typ=mod;on=${on};lang=cz`, signal)).then(parseFolderPage);
   const first = await page(0);
-  const queue = Array.from({ length: Math.min(first.pages, MAX_PAGES) - 1 }, (_, i) => i + 1);
-  const rest: FolderFile[][] = [];
-  // Three requests at a time, as for the other per-item IS fetches.
-  await Promise.all(
-    [0, 1, 2].map(async () => {
-      for (let on = queue.shift(); on !== undefined; on = queue.shift()) rest[on - 1] = (await page(on)).files;
-    }),
-  );
-  return { files: [...first.files, ...rest.flat()], total: first.total, subfolders: first.subfolders };
+  const rest = await Promise.all(Array.from({ length: Math.min(first.pages, MAX_PAGES) - 1 }, (_, i) => page(i + 1)));
+  return { files: [...first.files, ...rest.flatMap((p) => p.files)], total: first.total, subfolders: first.subfolders };
+}
+
+/** Same-origin path of a subfolder, for fetchFolder and for opening it in IS. */
+export const subfolderHref = (id: string) => `/auth/dok_server/slozka.pl?id=${id};lang=cz`;
+
+/** The date a file is listed under: the document date, else the modification date. */
+export const fileDate = (f: FolderFile) => f.date ?? f.modified;
+
+/** Newest first; undated files last; files of one day by name. */
+export function newestFirst(files: FolderFile[]): FolderFile[] {
+  return [...files].sort((a, b) => (fileDate(b) ?? '').localeCompare(fileDate(a) ?? '') || a.name.localeCompare(b.name, 'cs'));
+}
+
+/** Documents in the given folders as IS counts them (or as fetched, when IS states no count). */
+export const folderCount = (folders: Folder[]) => folders.reduce((n, f) => n + (f.total ?? f.files.length), 0);
+
+/** Documents IS lists in the folder that the fetch did not reach (past MAX_PAGES). */
+export const notFetched = (f: Folder) => Math.max(0, (f.total ?? f.files.length) - f.files.length);
+
+/** The absolute URL of a file download, checked like every IS fetch; throws for anything but a slozka.pl download. */
+export function fileUrl(href: string): URL {
+  const url = new URL(href, 'https://is.mendelu.cz/');
+  assertSafeIsUrl(url);
+  if (url.pathname !== '/auth/dok_server/slozka.pl' || !param(url.search, 'download')) throw new UnsafeIsUrlError(`not a file download: ${url.pathname}`);
+  return url;
 }
 
 export const useFolder = (uid: string, folderHref: string) =>

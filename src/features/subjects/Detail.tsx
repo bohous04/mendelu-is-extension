@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { useFolder, type FolderFile } from '../../lib/folder';
+import { FolderFiles } from '../../app/Files';
 import type { Data } from './index';
 import { termInfoUrl, type Term } from '../../lib/terms';
 import { attendance, daysUntil, fmtNum, fmtTermDate, isoDeadline, prettyEvent, subjectStatus, subjectTerms, syllabusHref, type Subject } from './data';
@@ -362,86 +362,18 @@ function TestsView({ tests }: { tests: TestResult[] }) {
   );
 }
 
-const FILES_SHOWN = 8;
-
-/** "2026-09-21" → "21. 9. 2026" */
-const czDate = (iso: string) => iso.split('-').reverse().map(Number).join('. ');
-
 function FilesCard({ uid, subject }: { uid: string; subject: Subject }) {
-  if (!subject.folderHref)
-    return (
-      <section class="sj-card">
-        <h2>Soubory</h2>
-        <p class="sj-empty">Předmět nemá v IS složku s dokumenty.</p>
-      </section>
-    );
-  return <Files uid={uid} folderHref={subject.folderHref} />;
-}
-
-/** Newest first: by modification, else by document date; undated files last. */
-const newest = (f: FolderFile) => f.modified ?? f.date ?? '';
-
-function Files({ uid, folderHref }: { uid: string; folderHref: string }) {
-  const folder = useFolder(uid, folderHref);
-  const [all, setAll] = useState(false);
-  const files = [...(folder.data?.files ?? [])].sort((a, b) => newest(b).localeCompare(newest(a)));
   return (
     <section class="sj-card">
-      <h2>
-        Soubory {files.length > 0 && <span class="sj-count">{files.length}, nejnovější nahoře</span>}
-        <a class="sj-more" style="margin:0 0 0 auto" href={folderHref} target="_blank">
-          Otevřít složku v IS
-        </a>
-      </h2>
-      {folder.error && !folder.data ? (
-        <p class="sj-inline-err">Složku se nepodařilo načíst ({folder.error.message}).</p>
-      ) : !folder.data ? (
-        <span class="sj-skel" style="width:70%" />
-      ) : !files.length ? (
-        <p class="sj-empty">Složka je zatím prázdná.</p>
+      {subject.folderHref ? (
+        <FolderFiles key={subject.folderHref} uid={uid} href={subject.folderHref} heading="h2" />
       ) : (
         <>
-          <ul class="sj-list sj-files">
-            {(all ? files : files.slice(0, FILES_SHOWN)).map((f) => (
-              <FileRow f={f} />
-            ))}
-          </ul>
-          {files.length > FILES_SHOWN && (
-            <button class="sj-more" onClick={() => setAll(!all)}>
-              {all ? 'Zobrazit méně' : `Zobrazit všech ${files.length} souborů`}
-            </button>
-          )}
+          <h2>Soubory</h2>
+          <p class="sj-empty">Předmět nemá v IS složku s dokumenty.</p>
         </>
       )}
     </section>
-  );
-}
-
-function FileRow({ f }: { f: FolderFile }) {
-  const type = f.type?.toUpperCase();
-  const when = f.modified ?? f.date;
-  return (
-    <li>
-      <span class="sj-file">
-        <span class="sj-ftype" data-t={type}>
-          {type ?? 'SOUBOR'}
-        </span>
-        <span style="min-width:0">
-          {f.href ? (
-            <a href={f.href} title={f.name} target="_blank">
-              {f.name}
-            </a>
-          ) : (
-            <span>{f.name}</span>
-          )}
-          {f.comment && <div class="sj-small sj-muted">{f.comment}</div>}
-        </span>
-      </span>
-      <span class="sj-fmeta">
-        {f.author}
-        {when && ` · ${czDate(when)}`}
-      </span>
-    </li>
   );
 }
 

@@ -1,6 +1,7 @@
 // The one parser of slozka.pl (document folder), against synthetic IS pages.
 import { afterAll, describe, expect, it } from 'vitest';
-import type { Folder } from '../../src/lib/folder';
+import { fileUrl, folderCount, limited, newestFirst, notFetched, subfolderHref, type Folder, type FolderFile } from '../../src/lib/folder';
+import { assertSafeIsUrl } from '../../src/lib/is';
 import { openBundle } from './browser';
 import paged from './fixtures/slozka-strankovana.html?raw';
 import withSubfolders from './fixtures/slozka-podslozky.html?raw';
@@ -63,5 +64,106 @@ describe.skipIf(typeof b === 'string')('parseFolderPage in Chromium', () => {
   it('fails on an unreadable document date and on a page without the documents table', async () => {
     expect(await parse(paged.replace('21.09.2030', 'včera'))).toMatchObject({ name: 'IsPageError', error: expect.stringMatching(/včera/) });
     expect(await parse('<p>nic</p>')).toMatchObject({ name: 'IsPageError' });
+  });
+});
+
+const file = (name: string, date?: string, modified?: string): FolderFile => ({
+  name,
+  comment: '',
+  author: 'A. Autor',
+  date,
+  modified,
+  href: `/auth/dok_server/slozka.pl?download=${name.length};id=1;z=1;lang=cz`,
+  type: 'pdf',
+});
+const folder = (files: FolderFile[], total?: number): Folder => ({ files, total, subfolders: [] });
+
+describe('newestFirst', () => {
+  it('orders by document date, then modification date, undated last, ties by name', () => {
+    const files = [
+      file('Bez data'),
+      file('Starý', '2030-09-01', '2030-12-01'),
+      file('Nový', '2030-12-09'),
+      file('Jen modifikace', undefined, '2030-10-01'),
+      file('Ámos', '2030-11-11'),
+      file('Zadání', '2030-11-11'),
+      file('Čtení', '2030-11-11'),
+    ];
+    expect(newestFirst(files).map((f) => f.name)).toEqual(['Nový', 'Ámos', 'Čtení', 'Zadání', 'Jen modifikace', 'Starý', 'Bez data']);
+  });
+
+  it('does not reorder the input', () => {
+    const files = [file('A', '2030-01-01'), file('B', '2030-02-01')];
+    newestFirst(files);
+    expect(files.map((f) => f.name)).toEqual(['A', 'B']);
+  });
+});
+
+describe('counts', () => {
+  it('counts what IS states, and what the fetch did not reach', () => {
+    const capped = folder([file('a'), file('b')], 75);
+    expect(folderCount([capped])).toBe(75);
+    expect(notFetched(capped)).toBe(73);
+  });
+
+  it('counts fetched files when IS states no total, with nothing missing', () => {
+    const f = folder([file('a'), file('b')]);
+    expect(folderCount([f])).toBe(2);
+    expect(notFetched(f)).toBe(0);
+  });
+
+  it('sums the folder and its loaded subfolders', () => {
+    expect(folderCount([folder([file('a')], 11), folder([file('b'), file('c')]), folder([])])).toBe(13);
+  });
+});
+
+describe('subfolderHref', () => {
+  it('is a same-origin folder path that passes the IS URL check', () => {
+    expect(subfolderHref('600002')).toBe('/auth/dok_server/slozka.pl?id=600002;lang=cz');
+    expect(() => assertSafeIsUrl(new URL(subfolderHref('600002'), 'https://is.mendelu.cz/'))).not.toThrow();
+  });
+});
+
+describe('fileUrl', () => {
+  it('accepts an IS folder download link', () => {
+    expect(fileUrl('/auth/dok_server/slozka.pl?download=800001;id=700001;z=1;lang=cz').href).toBe(
+      'https://is.mendelu.cz/auth/dok_server/slozka.pl?download=800001;id=700001;z=1;lang=cz',
+    );
+  });
+
+  it.each([
+    ['another origin', 'https://example.com/auth/dok_server/slozka.pl?download=1;id=2'],
+    ['a script outside the allow-list', '/auth/student/terminy_prihlaseni.pl?download=1'],
+    ['a mutating parameter', '/auth/dok_server/slozka.pl?download=1;id=2;smazat=1'],
+    ['a folder link that is no download', '/auth/dok_server/slozka.pl?id=2;lang=cz'],
+    ['another allow-listed script', '/auth/student/list.pl?download=1'],
+  ])('rejects %s', (_, href) => {
+    expect(() => fileUrl(href)).toThrow();
+  });
+});
+
+describe('limited', () => {
+  it('runs at most three tasks at once, every task once, and passes results and errors through', async () => {
+    let running = 0;
+    let peak = 0;
+    const started: number[] = [];
+    const task = (i: number) => async () => {
+      started.push(i);
+      running++;
+      peak = Math.max(peak, running);
+      await new Promise((r) => setTimeout(r, 5 + (i % 3)));
+      running--;
+      if (i === 4) throw new Error('boom');
+      return i;
+    };
+    const results = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => limited(task(i))));
+    expect(peak).toBe(3);
+    expect(started.sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(results.map((r) => (r.status === 'fulfilled' ? r.value : (r.reason as Error).message))).toEqual([0, 1, 2, 3, 'boom', 5, 6, 7]);
+  });
+
+  it('frees the slot of a failed task', async () => {
+    await Promise.allSettled([1, 2, 3].map(() => limited(async () => Promise.reject(new Error('x')))));
+    expect(await limited(async () => 'next')).toBe('next');
   });
 });
