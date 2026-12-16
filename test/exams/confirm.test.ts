@@ -1,0 +1,28 @@
+// Nothing is sent to IS until the student confirms; one confirm sends the link once.
+import { afterAll, describe, expect, it } from 'vitest';
+import { openBundle } from '../lib/browser';
+import terminy from './fixtures/terminy.html?raw';
+
+const b = await openBundle('test/exams/confirm-harness.tsx');
+afterAll(() => (typeof b === 'string' ? undefined : b.close()));
+
+describe.skipIf(typeof b === 'string')('ConfirmDialog in Chromium', () => {
+  const run = (press: string) => (b as Exclude<typeof b, string>).call<any>('scenario', terminy, '1003', press);
+
+  it('opens modal with focus inside and sends nothing on its own', async () => {
+    expect(await run('none')).toMatchObject({ open: true, focusedInside: true, sent: [], closed: 0, refocused: true });
+  });
+
+  it('sends nothing when cancelled or closed with Esc', async () => {
+    expect(await run('cancel')).toMatchObject({ closed: 1, sent: [] });
+    expect(await run('escape')).toMatchObject({ closed: 1, sent: [] });
+  });
+
+  it('sends the link once on confirm, then only re-reads the list', async () => {
+    const r = await run('confirm');
+    expect(r.sent.filter((u: string) => /_ihned=1/.test(u))).toEqual(['https://is.mendelu.cz/auth/student/terminy_seznam.pl?termin=1003;studium=111111;obdobi=222;prihlasit_ihned=1;lang=cz']);
+    expect(r.sent.filter((u: string) => !/_ihned=1/.test(u))).toEqual(['https://is.mendelu.cz/auth/student/terminy_seznam.pl?lang=cz']);
+    // The stub's list page is no term list: the result cannot be verified, and the dialog says so.
+    expect(r.text).toMatch(/Nevím, jestli to prošlo/);
+  });
+});

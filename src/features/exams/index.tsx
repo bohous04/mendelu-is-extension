@@ -1,23 +1,25 @@
-// Exams view (#zkousky): my terms, and one list of my subjects that unfolds into every term IS lists
-// for the subject (registered, open and blocked with the reason). Registering and unregistering always happens in IS itself: the extension only links
-// to the IS registration app, where the student confirms.
+// Exams view (#zkousky): my registered terms as a compact strip on top, then one row per subject and
+// kind of term (Algoritmizace · Průběžný test 1) with a chip for each of its terms. A row unfolds into
+// one calm line per term. Where IS offers a one-click link, registering and unregistering happen here
+// after a confirm step (src/lib/registration.ts); everything else links to IS.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Freshness, SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
 import { personalKey, StorageError, useCached, type Cached } from '../../lib/cache';
 import { IsPageError, SessionExpiredError } from '../../lib/is';
+import { oneClickAction } from '../../lib/registration';
 import { useStudentUid } from '../../lib/student';
 import { termInfoUrl, TERMS_PAGE, useTerms, type Term, type TermList } from '../../lib/terms';
-import { coreKey, fetchCore, MAX_AGE as SUBJECTS_MAX_AGE, type Core } from '../subjects/data';
 import { isImminent, useWallClock } from '../../lib/time';
 import css from './exams.css';
+import { ConfirmDialog, type ConfirmRequest } from './Confirm';
 import { appUrl, extrasBasis, fetchExtras, type Extras } from './data';
 import { addMinutes, buildIcs } from './ics';
-import { attemptIcon, closesSoon, firstMatch, isFull, isOpenNow, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize, type AttemptIcon, type SubjectEntry, type SubjectTerms, type Summary } from './overview';
+import { attemptIcon, closesSoon, examGroups, groupClosesSoon, isFull, isOpenNow, termState, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
 import type { TermDetail } from './parse';
 import { reasonItems } from './reasons';
-import { dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel, weekday } from './time';
+import { dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel } from './time';
 
 const EXTRAS_MAX_AGE = 60 * 60_000;
 
@@ -27,11 +29,6 @@ function useNow(everyMs: number): Date {
 }
 
 const Icon = {
-  refresh: (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" />
-    </svg>
-  ),
   external: (
     <svg viewBox="0 0 16 16" aria-hidden="true">
       <path d="M6 3.5H3.5v9h9V10M9 3.5h3.5V7M12.5 3.5 7 9" />
@@ -50,6 +47,11 @@ const Icon = {
   check: (
     <svg viewBox="0 0 16 16" aria-hidden="true">
       <path d="m3.5 8.5 3 3 6-6.5" />
+    </svg>
+  ),
+  close: (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="m4 4 8 8M12 4l-8 8" />
     </svg>
   ),
 };
@@ -86,7 +88,7 @@ function Attempts({ attempts }: { attempts: string[] }) {
       {attempts.map((a) => {
         const icon = attemptIcon(a);
         return icon ? (
-          <span key={a} class={`ex-att ex-att-${icon}`} role="img" aria-label={ATTEMPT[icon].label} title={ATTEMPT[icon].label}>
+          <span key={a} class={`ex-att ex-att-${icon}`} title={ATTEMPT[icon].label}>
             {ATTEMPT[icon].svg}
           </span>
         ) : (
@@ -99,26 +101,36 @@ function Attempts({ attempts }: { attempts: string[] }) {
   );
 }
 
-function AttemptLegend() {
+const STATE: Record<TermState, string> = { registered: 'zapsáno', open: 'volno', full: 'plno', closed: 'nelze' };
+
+function Legend() {
   return (
     <p class="ex-legend">
-      <span class="ex-sr">Ikony u termínů: </span>
+      <span class="ex-sr">Vysvětlivky: </span>
       {(Object.keys(ATTEMPT) as AttemptIcon[]).map((k) => (
         <span key={k} class={`ex-legend-item ex-att-${k}`}>
           {ATTEMPT[k].svg}
           {ATTEMPT[k].label.replace(' termín', '')}
         </span>
       ))}
+      <span class="ex-legend-sep" aria-hidden="true" />
+      {(Object.keys(STATE) as TermState[]).map((k) => (
+        <span key={k} class={`ex-chip is-${k} ex-legend-chip`}>
+          {k === 'registered' && Icon.check}
+          <span class="ex-chip-d">{STATE[k]}</span>
+        </span>
+      ))}
     </p>
   );
 }
 
-/** 'zápočet - průběžný' + 'písemná' → 'Zápočet – průběžný, písemná' */
-function kindLabel(t: Term): string {
-  const k = t.kind.replace(/\s+-\s+/g, ' – ');
-  const cap = k.charAt(0).toUpperCase() + k.slice(1);
-  return t.form ? `${cap}, ${t.form}` : cap;
+/** 'zápočet - průběžný' → 'Zápočet – průběžný' */
+function kindText(kind: string): string {
+  const k = kind.replace(/\s+-\s+/g, ' – ');
+  return k.charAt(0).toUpperCase() + k.slice(1);
 }
+
+const kindLabel = (t: Pick<Term, 'kind' | 'form'>) => (t.form ? `${kindText(t.kind)}, ${t.form}` : kindText(t.kind));
 
 function errorText(e: Error): string {
   if (e instanceof SessionExpiredError) return 'Přihlášení do IS vypršelo. Přihlas se znovu a obnov stránku.';
@@ -127,7 +139,7 @@ function errorText(e: Error): string {
   return 'IS teď neodpovídá.';
 }
 
-function ExternalLink(props: { href: string; class?: string; label?: string; children: preact.ComponentChildren }) {
+function ExternalLink(props: { href: string; class?: string; label?: string; children: ComponentChildren }) {
   return (
     <a class={props.class} href={props.href} target="_blank" rel="noopener" aria-label={props.label}>
       {props.children}
@@ -170,7 +182,7 @@ function ExamsHeader(props: { freshness: ComponentChildren; onCalendar?: () => v
   return (
     <PageHeader
       title="Zkoušky"
-      sub="Přihlášení i odhlášení potvrzuješ v IS"
+      sub="Přihlásit i odhlásit se můžeš přímo tady, vždy s potvrzením"
       actions={
         <>
           {props.onCalendar && (
@@ -210,22 +222,15 @@ function LoadFailed({ error, retry }: { error: Error; retry?: () => void }) {
 function Loading() {
   return (
     <div aria-busy="true" aria-label="Načítám termíny z IS">
-      <div class="ex-stats">
+      <div class="ex-strip">
         {[0, 1, 2, 3].map((i) => (
-          <span key={i} class="ex-skel ex-skel-stat" />
+          <span key={i} class="ex-skel ex-skel-card" />
         ))}
       </div>
-      <div class="ex-cols">
-        <div class="ex-skel-list">
-          {[0, 1, 2].map((i) => (
-            <span key={i} class="ex-skel ex-skel-card" />
-          ))}
-        </div>
-        <div class="ex-skel-list">
-          {[0, 1].map((i) => (
-            <span key={i} class="ex-skel ex-skel-group" />
-          ))}
-        </div>
+      <div class="ex-skel-list">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <span key={i} class="ex-skel ex-skel-row" />
+        ))}
       </div>
     </div>
   );
@@ -244,21 +249,24 @@ function RoomLink({ t }: { t: Term }) {
 /** 'failed' = no extras for the current terms and none are loading. */
 type ExtrasStatus = 'ready' | 'pending' | 'failed';
 
-const subjectId = (key: string) => `ex-s-${key.replace(/[^\w-]/g, '_')}`;
-const rowId = (e: SubjectEntry) => `ex-t-${e.section}-${e.t.id.replace(/[^\w-]/g, '_')}`;
+const domId = (prefix: string, key: string) => `${prefix}-${key.replace(/[^\w-]/g, '_')}`;
+
+/** 'Algoritmizace · Průběžný test 1', the words the confirm dialog and the labels use. */
+const termTitle = (t: Term) => `${t.subject} · ${kindText(t.kind)}`;
+const termWhen = (t: Term) => {
+  const d = toDate(t.start);
+  return `${dayLabel(d)} ${hm(d)}${t.room ? `, ${t.room}` : ''}`;
+};
 
 function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermList>; now: Date }) {
   const { list, now } = props;
   const basis = extrasBasis(list);
   const extras = useCached<Extras>(personalKey(props.uid, 'exams:extras:v1'), (signal) => fetchExtras(list, signal), EXTRAS_MAX_AGE);
-  // Only for how each subject ends ("Uk." in the e-index); the term list does not carry it. A secondary
-  // source: it stays out of the header's freshness, and while it is missing the types are just not shown.
-  const core = useCached<Core>(coreKey(props.uid), fetchCore, SUBJECTS_MAX_AGE.core);
-  const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const [flash, setFlash] = useState<string>();
-  const flashTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => clearTimeout(flashTimer.current), []);
+  const [selected, setSelected] = useState<string>();
+  const [confirm, setConfirm] = useState<ConfirmRequest & { groupKey: string }>();
+  const root = useRef<HTMLDivElement>(null);
+  const focusId = (id: string) => root.current?.querySelector<HTMLElement>(`#${id}`)?.focus();
 
   // Extras belong to a set of term ids; when IS lists different terms, fetch them again.
   useEffect(() => {
@@ -276,15 +284,13 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
   const refresh = () => {
     manual.current = true;
     props.listState.refresh();
-    core.refresh();
   };
 
   const ex = extras.data?.basis === basis ? extras.data : undefined;
   const extrasStatus: ExtrasStatus = ex ? 'ready' : extras.loading ? 'pending' : 'failed';
-
-  const subjects = subjectsWithTerms(list);
-  const closing = subjects.filter((s) => subjectClosesSoon(s, now));
-  const sum = summarize(list, now);
+  const groups = examGroups(list);
+  const groupOf = (t: Term) => groups.find((g) => g.entries.some((e) => e.t === t))!;
+  const chosen = list.registered.find((t) => t.id === selected);
 
   const toggle = (key: string) =>
     setOpen((prev) => {
@@ -293,18 +299,8 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
       return next;
     });
 
-  /** Unfolds the subject of the earliest matching term, scrolls to that term and marks it for a moment. */
-  const reveal = (match: (e: SubjectEntry) => boolean) => {
-    const hit = firstMatch(subjects, match);
-    if (!hit) return;
-    const id = rowId(hit.e);
-    setOpen((prev) => new Set([...prev, hit.s.key]));
-    setFlash(id);
-    clearTimeout(flashTimer.current);
-    flashTimer.current = window.setTimeout(() => setFlash(undefined), 2600);
-    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    requestAnimationFrame(() => root.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' }));
-  };
+  const ask = (t: Term, action: 'register' | 'unregister') =>
+    setConfirm({ term: t, action, what: termTitle(t), when: termWhen(t), isHref: termInfoUrl(list, t.id), groupKey: groupOf(t).key });
 
   const downloadIcs = () => {
     const blob = new Blob([buildIcs(list.registered, ex?.details ?? {}, new Date())], { type: 'text/calendar;charset=utf-8' });
@@ -322,225 +318,255 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
         onCalendar={list.registered.length > 0 ? downloadIcs : undefined}
       />
 
-      <Stats
-        sum={sum}
-        available={list.available.length}
-        closingSubjects={closing.map((s) => shortCode(s.code) || s.subject)}
-        now={now}
-        onJump={(where) =>
-          reveal((e) =>
-            where === 'blocked' ? e.section === 'blocked' : e.section === 'available' && (where === 'closing' ? closesSoon(e.t, now) : isOpenNow(e.t, now)),
-          )
-        }
-      />
-
-      <div class="ex-cols">
-        <section class="ex-mine" aria-labelledby="ex-mine-h">
-          <div class="ex-sec-head">
-            <h2 id="ex-mine-h">
-              Moje termíny <span class="ex-count">{list.registered.length}</span>
-            </h2>
-          </div>
-          {list.registered.length ? (
-            <ol class="ex-agenda">
+      <section class="ex-mine" aria-labelledby="ex-mine-h">
+        <h2 id="ex-mine-h">
+          Moje termíny <span class="ex-count">{list.registered.length}</span>
+        </h2>
+        {list.registered.length ? (
+          <>
+            <ul class="ex-strip">
               {list.registered.map((t) => (
-                <MyTerm key={t.id} t={t} list={list} now={now} detail={ex?.details[t.id]} isNext={t === sum.next} />
-              ))}
-            </ol>
-          ) : (
-            <p class="ex-empty">Na žádný termín nejsi přihlášený. Vybrat si můžeš vpravo.</p>
-          )}
-        </section>
-
-        <section class="ex-subjects" id="ex-subjects" aria-labelledby="ex-subj-h">
-          <div class="ex-sec-head">
-            <h2 id="ex-subj-h">
-              Předměty <span class="ex-count">{subjects.length}</span>
-            </h2>
-            {subjects.length > 0 && <AttemptLegend />}
-          </div>
-          {subjects.length ? (
-            <ul class="ex-slist">
-              {subjects.map((s) => (
-                <SubjectItem
-                  key={s.key}
-                  s={s}
-                  ending={subjectEnding(s.subjectId, core.data?.rows)}
-                  list={list}
-                  now={now}
-                  reasons={ex?.reasons}
-                  status={extrasStatus}
-                  open={open.has(s.key)}
-                  flash={flash}
-                  onToggle={() => toggle(s.key)}
-                />
+                <MyCard key={t.id} t={t} now={now} selected={t.id === selected} onSelect={() => setSelected(t.id === selected ? undefined : t.id)} />
               ))}
             </ul>
-          ) : (
-            <p class="ex-empty">IS teď u tvých předmětů nevypisuje žádné termíny.</p>
-          )}
-        </section>
-      </div>
+            {chosen && (
+              <MyDetail
+                t={chosen}
+                list={list}
+                now={now}
+                detail={ex?.details[chosen.id]}
+                onClose={() => {
+                  setSelected(undefined);
+                  focusId(domId('ex-card', chosen.id));
+                }}
+                onUnregister={() => ask(chosen, 'unregister')}
+              />
+            )}
+          </>
+        ) : (
+          <p class="ex-empty">Zatím nemáš zapsaný žádný termín.</p>
+        )}
+      </section>
+
+      <section class="ex-subjects" aria-labelledby="ex-subj-h">
+        <div class="ex-sec-head">
+          <h2 id="ex-subj-h">
+            Termíny podle předmětu <span class="ex-count">{groups.length}</span>
+          </h2>
+          {groups.length > 0 && <Legend />}
+        </div>
+        {groups.length ? (
+          <ul class="ex-glist">
+            {groups.map((g) => (
+              <GroupRow key={g.key} g={g} list={list} now={now} reasons={ex?.reasons} status={extrasStatus} open={open.has(g.key)} onToggle={() => toggle(g.key)} onAct={ask} />
+            ))}
+          </ul>
+        ) : (
+          <p class="ex-empty">IS teď u tvých předmětů nevypisuje žádné termíny.</p>
+        )}
+      </section>
+
+      {confirm && (
+        <ConfirmDialog
+          uid={props.uid}
+          req={confirm}
+          onClose={() => setConfirm(undefined)}
+          // The button that opened the dialog is gone when the term moved (Přihlásit became Odhlásit).
+          refocus={() => focusId(domId('ex-g', confirm.groupKey))}
+        />
+      )}
     </div>
   );
 }
 
-const terms = (n: number) => `${n} ${plural(n, 'termín', 'termíny', 'termínů')}`;
-
-function Stats(props: { sum: Summary; available: number; closingSubjects: string[]; now: Date; onJump: (where: 'available' | 'closing' | 'blocked') => void }) {
-  const { sum, now } = props;
+/** One registered term in the strip; it opens its details below the strip. */
+function MyCard(props: { t: Term; now: Date; selected: boolean; onSelect: () => void }) {
+  const { t, now } = props;
+  const start = toDate(t.start);
+  const past = start < now;
+  const unreg = t.unregTo ? toDate(t.unregTo) : undefined;
+  const unregSoon = !past && unreg && soonLabel(unreg, now);
+  const cls = ['ex-card', props.selected && 'is-selected', past && 'is-past', isImminent(start, now) && 'is-soon'].filter(Boolean).join(' ');
   return (
-    <div class="ex-stats">
-      <div class="ex-stat">
-        <span class="ex-stat-l">Zapsané termíny</span>
-        <span class="ex-stat-n">{sum.registered}</span>
-        <StatNote text={sum.next ? `nejbližší ${momentLabel(toDate(sum.next.start), now)}, ${sum.next.subject}` : 'žádný další termín'} />
-      </div>
-      <button
-        class="ex-stat"
-        onClick={() => props.onJump('available')}
-        title={sum.notOpen > 0 ? `Zbylých ${sum.notOpen} je plných, mimo přihlašování nebo pro jiný pokus.` : undefined}
-      >
-        <span class="ex-stat-l">Můžeš se přihlásit teď</span>
-        <span class="ex-stat-n">{sum.openNow}</span>
-        <StatNote text={`z ${terms(props.available)} v nabídce`} />
+    <li class="ex-card-li">
+      <button id={domId('ex-card', t.id)} class={cls} aria-expanded={props.selected} aria-controls={props.selected ? 'ex-detail' : undefined} onClick={props.onSelect}>
+        <span class="ex-card-top">
+          <span class="ex-card-when">
+            {dayLabel(start)} <b>{hm(start)}</b>
+          </span>
+          <span class="ex-until">{untilLabel(start, now)}</span>
+        </span>
+        <span class="ex-card-subj">{t.subject}</span>
+        <span class="ex-card-meta">
+          {kindText(t.kind)}
+          {t.room && ` · ${t.room}`}
+        </span>
+        {unregSoon && <span class="ex-card-warn">Odhlášení končí {unregSoon}</span>}
       </button>
-      <button class={`ex-stat${sum.closingSoon ? ' is-warn' : ''}`} onClick={() => props.onJump('closing')} disabled={!sum.closingSoon}>
-        <span class="ex-stat-l">Přihlašování končí do 24 h</span>
-        <span class="ex-stat-n">{sum.closingSoon}</span>
-        <StatNote text={sum.closingSoon ? props.closingSubjects.join(', ') : 'v nejbližších 24 hodinách nic nekončí'} />
-      </button>
-      <button class="ex-stat" onClick={() => props.onJump('blocked')} disabled={!sum.blocked}>
-        <span class="ex-stat-l">Nejde se přihlásit</span>
-        <span class="ex-stat-n">{sum.blocked}</span>
-        <StatNote text={sum.blocked ? 'důvod podle IS je u každého termínu' : 'IS ti neblokuje žádný termín'} />
-      </button>
-    </div>
+    </li>
   );
 }
 
-/** Two lines at most; the whole text stays in the tooltip. */
-function StatNote({ text }: { text: string }) {
-  return (
-    <span class="ex-stat-s" title={text}>
-      {text}
-    </span>
-  );
-}
-
-function MyTerm(props: { t: Term; list: TermList; now: Date; detail: TermDetail | null | undefined; isNext: boolean }) {
+function MyDetail(props: { t: Term; list: TermList; now: Date; detail: TermDetail | null | undefined; onClose: () => void; onUnregister: () => void }) {
   const { t, now, detail } = props;
   const start = toDate(t.start);
   const past = start < now;
   const end = detail?.durationMin ? toDate(addMinutes(t.start, detail.durationMin)) : undefined;
   const unreg = t.unregTo ? toDate(t.unregTo) : undefined;
-  const canUnregister = t.hasApp && (!unreg || unreg > now);
-  const cls = ['ex-card', props.isNext && 'is-next', past && 'is-past', isImminent(start, now) && 'is-soon'].filter(Boolean).join(' ');
-
+  const canLeave = !past && (!unreg || unreg > now);
+  const oneClick = canLeave && oneClickAction(t) === 'unregister';
   return (
-    <li class={cls}>
-      <div class="ex-date">
-        <span class="ex-date-w">{weekday(start)}</span>
-        <span class="ex-date-d">
-          {start.getDate()}. {start.getMonth() + 1}.
-        </span>
+    <div class="ex-detail" id="ex-detail" role="region" aria-labelledby="ex-detail-h">
+      <div class="ex-detail-head">
+        <h3 id="ex-detail-h">
+          {t.subject} <span class="ex-detail-kind">· {kindLabel(t)}</span>
+        </h3>
+        <button class="btn btn-icon btn-sm btn-ghost" onClick={props.onClose} aria-label="Zavřít podrobnosti" title="Zavřít">
+          {Icon.close}
+        </button>
       </div>
-      <div class="ex-card-body">
-        <div class="ex-card-top">
-          <h3 class="ex-subj" title={`${t.subject} (${t.code})`}>
-            {t.subject}
-          </h3>
-          <span class="ex-until">{untilLabel(start, now)}</span>
+      <dl class="ex-facts">
+        <div>
+          <dt>Kdy</dt>
+          <dd>
+            {dayLabel(start)} {hm(start)}
+            {end && `–${hm(end)}`} <span class="ex-muted">({untilLabel(start, now)})</span>
+          </dd>
         </div>
-        <p class="ex-line">
-          <strong class="ex-time">
-            {hm(start)}
-            {end && `–${hm(end)}`}
-          </strong>
-          <span class="ex-dot">·</span>
-          <RoomLink t={t} />
-        </p>
-        <p class="ex-line ex-muted" title={[detail?.teacher ?? t.teacher, t.attempts.join(', ')].filter(Boolean).join(' · ')}>
-          <span class="ex-kind-mine">{kindLabel(t)}</span>
-          <span class="ex-dot">·</span>
-          {t.teacher}
-          {t.capacity !== undefined && (
-            <>
-              <span class="ex-dot">·</span>
-              {t.taken}/{t.capacity}
-            </>
-          )}
-        </p>
-        {detail?.note && <p class="ex-note">{detail.note}</p>}
-        {!past && (
-          <div class="ex-foot">
-            {unreg ? (
-              unreg > now ? (
-                <span>
-                  Odhlásit do {momentLabel(unreg, now)}
-                  {soonLabel(unreg, now) && <strong class="ex-warn-text"> · {soonLabel(unreg, now)}</strong>}
-                </span>
-              ) : (
-                <span class="ex-muted">Odhlášení skončilo {momentLabel(unreg, now)}</span>
-              )
-            ) : (
-              <span class="ex-muted">{t.hasApp ? 'IS neuvádí, dokdy se odhlásit' : 'Z tohoto termínu se odhlásit nejde'}</span>
-            )}
-            {canUnregister && (
-              <ExternalLink class="btn btn-sm" href={appUrl(props.list, t.id)} label={`Odhlásit se v IS: ${t.subject}, ${dayLabel(start)} ${hm(start)}`}>
-                Odhlásit
-              </ExternalLink>
-            )}
+        <div>
+          <dt>Kde</dt>
+          <dd>
+            <RoomLink t={t} />
+          </dd>
+        </div>
+        <div>
+          <dt>Vypsal</dt>
+          <dd>{detail?.teacher ?? t.teacher}</dd>
+        </div>
+        {t.capacity !== undefined && (
+          <div>
+            <dt>Přihlášeno</dt>
+            <dd>
+              {t.taken} z {t.capacity}
+            </dd>
           </div>
         )}
+        {t.attempts.length > 0 && (
+          <div>
+            <dt>Pokus</dt>
+            <dd class="ex-dd-atts">
+              <Attempts attempts={t.attempts} />
+              {t.attempts.join(', ')}
+            </dd>
+          </div>
+        )}
+      </dl>
+      {detail?.note && <p class="ex-note">{detail.note}</p>}
+      <div class="ex-detail-foot">
+        <span>
+          {past ? (
+            'Termín proběhl'
+          ) : unreg ? (
+            unreg > now ? (
+              <>
+                Odhlásit do {momentLabel(unreg, now)}
+                {soonLabel(unreg, now) && <strong class="ex-warn-text"> · končí {soonLabel(unreg, now)}</strong>}
+              </>
+            ) : (
+              <span class="ex-muted">Odhlášení skončilo {momentLabel(unreg, now)}</span>
+            )
+          ) : (
+            <span class="ex-muted">{t.hasApp ? 'IS neuvádí, dokdy se odhlásit' : 'Z tohoto termínu se odhlásit nejde'}</span>
+          )}
+        </span>
+        <span class="ex-detail-acts">
+          <ExternalLink class="ex-link" href={termInfoUrl(props.list, t.id)}>
+            Detail v IS
+          </ExternalLink>
+          {oneClick ? (
+            <button class="btn btn-sm" onClick={props.onUnregister}>
+              Odhlásit
+            </button>
+          ) : (
+            canLeave &&
+            t.hasApp && (
+              <ExternalLink class="btn btn-sm" href={appUrl(props.list, t.id)} label={`Odhlásit se v IS: ${termTitle(t)}`}>
+                Odhlásit v IS
+              </ExternalLink>
+            )
+          )}
+        </span>
       </div>
-    </li>
+    </div>
   );
 }
 
-function SubjectItem(props: {
-  s: SubjectTerms;
-  ending: string | undefined;
+function Chip({ e, now }: { e: SubjectEntry; now: Date }) {
+  const state = termState(e, now);
+  const d = toDate(e.t.start);
+  const past = d < now;
+  return (
+    <span class={`ex-chip is-${state}${past ? ' is-past' : ''}`}>
+      <Attempts attempts={e.t.attempts.filter(attemptIcon)} />
+      {state === 'registered' && Icon.check}
+      <span class="ex-chip-d">
+        {d.getDate()}. {d.getMonth() + 1}. {hm(d)}
+      </span>
+      <span class="ex-sr">
+        , {STATE[state]}
+        {e.t.attempts.length ? `, ${e.t.attempts.join(', ')}` : ''};
+      </span>
+    </span>
+  );
+}
+
+function GroupRow(props: {
+  g: ExamGroup;
   list: TermList;
   now: Date;
   reasons: Record<string, string[] | null> | undefined;
   status: ExtrasStatus;
   open: boolean;
-  flash: string | undefined;
   onToggle: () => void;
+  onAct: (t: Term, action: 'register' | 'unregister') => void;
 }) {
-  const { s, now } = props;
-  const id = subjectId(s.key);
-  const mineKinds = new Set(s.entries.filter((e) => e.section === 'registered').map((e) => e.t.kind));
-  const urgent = subjectClosesSoon(s, now);
+  const { g, now } = props;
+  const id = domId('ex-g', g.key);
+  const urgent = groupClosesSoon(g, now);
+  const regTo = urgent ? g.entries.filter((e) => e.section === 'available' && closesSoon(e.t, now)).map((e) => toDate(e.t.regTo!))[0] : undefined;
+  const mine = g.entries.some((e) => e.section === 'registered');
   return (
-    <li class={`ex-s${props.open ? ' is-open' : ''}`} id={id}>
-      <h3>
-        <button class="ex-s-toggle" aria-expanded={props.open} aria-controls={props.open ? `${id}-terms` : undefined} onClick={props.onToggle} title={s.code ? `${s.subject} (${s.code})` : undefined}>
-          {Icon.chevron}
-          <span class="ex-s-name">
-            {s.subject}
-            {urgent && (
-              <span class="ex-s-dot" title="U některého termínu končí přihlašování do 24 hodin">
-                <span class="ex-sr">, přihlašování končí do 24 hodin</span>
-              </span>
-            )}
+    <li class={`ex-g${props.open ? ' is-open' : ''}`}>
+      <button id={id} class="ex-g-toggle" aria-expanded={props.open} aria-controls={props.open ? `${id}-terms` : undefined} onClick={props.onToggle}>
+        {Icon.chevron}
+        <span class="ex-g-title">
+          <span class="ex-g-subj">{g.subject}</span>
+          <span class="ex-g-kind">
+            {' · '}
+            {kindLabel(g)}
           </span>
-          <span class="ex-s-type">{props.ending}</span>
-        </button>
-      </h3>
+          {urgent && regTo && <span class="ex-badge">přihlašování končí {soonLabel(regTo, now)}</span>}
+        </span>
+        <span class="ex-chips">
+          <span class="ex-sr">Termíny: </span>
+          {g.entries.map((e) => (
+            <Chip key={`${e.section}-${e.t.id}`} e={e} now={now} />
+          ))}
+        </span>
+      </button>
       {props.open && (
-        <ul class="ex-rows" id={`${id}-terms`}>
-          {s.entries.map((e) => (
-            <TermRow
-              key={rowId(e)}
+        <ul class="ex-lines" id={`${id}-terms`}>
+          {g.entries.map((e) => (
+            <TermLine
+              key={`${e.section}-${e.t.id}`}
               e={e}
+              mixedForms={!g.form && g.entries.some((x) => x.t.form)}
+              swap={mine}
               list={props.list}
               now={now}
               reason={props.reasons?.[e.t.id]}
               status={props.status}
-              swap={mineKinds.has(e.t.kind)}
-              flash={props.flash === rowId(e)}
+              onAct={props.onAct}
             />
           ))}
         </ul>
@@ -549,150 +575,141 @@ function SubjectItem(props: {
   );
 }
 
-function TermRow(props: { e: SubjectEntry; list: TermList; now: Date; reason: string[] | null | undefined; status: ExtrasStatus; swap: boolean; flash: boolean }) {
-  const { now, list } = props;
-  const { t, section } = props.e;
-  const start = toDate(t.start);
-  const mine = section === 'registered';
-  const past = start < now;
-  const full = isFull(t);
-  const win = registrationWindow(t.regFrom, t.regTo, now);
-  const canRegister = section === 'available' && t.hasApp && isOpenNow(t, now);
-  const soon = canRegister && win.at ? soonLabel(win.at, now) : undefined;
-  const unreg = t.unregTo ? toDate(t.unregTo) : undefined;
-  const canUnregister = mine && !past && t.hasApp && (!unreg || unreg > now);
-  const pct = t.capacity ? Math.min(100, Math.round(((t.taken ?? 0) / t.capacity) * 100)) : 0;
-  const free = t.capacity !== undefined ? t.capacity - (t.taken ?? 0) : undefined;
-  const cls = ['ex-row', `is-${section}`, canRegister && 'is-ready', full && !mine && 'is-full', past && 'is-past', props.flash && 'is-flash'].filter(Boolean).join(' ');
-  const what = `${t.subject}, ${dayLabel(start)} ${hm(start)}`;
-  const sub = [t.room && <RoomLink t={t} />, t.teacher].filter(Boolean);
-
+/** Free seats as one signal: 'zapsáno', '12 volných', 'poslední 2', 'plno'. */
+function Seats({ e, state }: { e: SubjectEntry; state: TermState }) {
+  const t = e.t;
+  if (state === 'registered')
+    return (
+      <span class="ex-seats is-mine">
+        {Icon.check}
+        Zapsáno
+      </span>
+    );
+  if (t.capacity === undefined) return <span class="ex-seats ex-muted">bez limitu</span>;
+  const free = Math.max(0, t.capacity - (t.taken ?? 0));
+  const title = `Přihlášeno ${t.taken} z ${t.capacity}`;
+  if (free === 0)
+    return (
+      <span class="ex-seats is-full" title={title}>
+        Plno
+      </span>
+    );
+  if (free <= 3 && e.section === 'available')
+    return (
+      <span class="ex-seats is-few" title={title}>
+        {free === 1 ? 'Poslední místo' : `Poslední ${free}`}
+      </span>
+    );
   return (
-    <li class={cls} id={rowId(props.e)}>
-      <div class="c-when">
-        <span class="ex-when-d">{dayLabel(start)}</span>
-        <span class="ex-when-t">{hm(start)}</span>
-      </div>
-      <div class="c-what">
-        <span class="ex-kind">
-          <Attempts attempts={t.attempts} />
-          <span>{kindLabel(t)}</span>
-        </span>
-        <span class="ex-sub">
-          {mine && (
-            <span class="ex-mine-badge">
-              {Icon.check}
-              Zapsáno
-            </span>
-          )}
-          {sub.flatMap((part, i) => [
-            i > 0 ? ' · ' : '',
-            <span key={i} class="ex-nw">
-              {part}
-            </span>,
-          ])}
-        </span>
-      </div>
-      <div class="c-cap" title={t.capacity !== undefined ? `Přihlášeno ${t.taken} z ${t.capacity}` : undefined}>
-        {free !== undefined ? (
-          <>
-            <span class="ex-cap-text">
-              {full ? (
-                <>
-                  <b>Plno</b> · {t.capacity} míst
-                </>
-              ) : (
-                <>
-                  <b>{free}</b> {plural(free, 'volné', 'volná', 'volných')} z {t.capacity}
-                </>
-              )}
-            </span>
-            <span class="ex-meter" style={`--p:${pct}%`} aria-hidden="true" />
-          </>
-        ) : (
-          <span class="ex-cap-text ex-muted">kapacita neuvedena</span>
-        )}
-      </div>
-      <div class="c-win">{mine ? <UnregWindow past={past} unreg={unreg} hasApp={t.hasApp} now={now} /> : <RegWindow t={t} now={now} canRegister={canRegister} soon={soon} />}</div>
-      <div class="c-act">
-        {canUnregister ? (
-          <ExternalLink class="btn btn-sm" href={appUrl(list, t.id)} label={`Odhlásit se v IS: ${what}`}>
-            Odhlásit
-          </ExternalLink>
-        ) : canRegister ? (
-          <ExternalLink
-            class={`btn btn-sm${soon ? ' btn-primary' : ''}`}
-            href={appUrl(list, t.id)}
-            label={props.swap ? `Přehlásit se v IS na ${what} (už máš termín stejného druhu)` : `Přihlásit se v IS: ${what}`}
-          >
-            {props.swap ? 'Přehlásit' : 'Přihlásit'}
-          </ExternalLink>
-        ) : (
-          <ExternalLink class="btn btn-sm btn-ghost" href={t.hasApp ? appUrl(list, t.id) : termInfoUrl(list, t.id)} label={`Otevřít v IS: ${what}`}>
-            {t.hasApp ? 'V IS' : 'Detail'}
-          </ExternalLink>
-        )}
-      </div>
-      {t.hasReason && <Reason reason={props.reason} status={props.status} />}
+    <span class="ex-seats" title={title}>
+      {free} {plural(free, 'volné', 'volná', 'volných')}
+    </span>
+  );
+}
+
+function TermLine(props: {
+  e: SubjectEntry;
+  mixedForms: boolean;
+  swap: boolean;
+  list: TermList;
+  now: Date;
+  reason: string[] | null | undefined;
+  status: ExtrasStatus;
+  onAct: (t: Term, action: 'register' | 'unregister') => void;
+}) {
+  const { e, now, list } = props;
+  const { t, section } = e;
+  const start = toDate(t.start);
+  const past = start < now;
+  const state = termState(e, now);
+  const one = oneClickAction(t);
+  const unreg = t.unregTo ? toDate(t.unregTo) : undefined;
+  const canLeave = section === 'registered' && !past && (!unreg || unreg > now);
+  const canJoin = section === 'available' && !past && isOpenNow(t, now);
+  const what = `${termTitle(t)}, ${dayLabel(start)} ${hm(start)}`;
+
+  let action: ComponentChildren;
+  if (canLeave && one === 'unregister')
+    action = (
+      <button class="btn btn-sm" onClick={() => props.onAct(t, 'unregister')} aria-label={`Odhlásit se: ${what}`}>
+        Odhlásit
+      </button>
+    );
+  // IS also offers its one-click link while you hold another term of the row; what it then does with the
+  // held term is unknown, so that case (a swap) stays in IS.
+  else if (canJoin && one === 'register' && !props.swap)
+    action = (
+      <button class={`btn btn-sm${closesSoon(t, now) ? ' btn-primary' : ''}`} onClick={() => props.onAct(t, 'register')} aria-label={`Přihlásit se: ${what}`}>
+        Přihlásit
+      </button>
+    );
+  else if (!past)
+    action = (
+      <ExternalLink class="btn btn-sm btn-ghost" href={(canJoin || canLeave) && t.hasApp ? appUrl(list, t.id) : termInfoUrl(list, t.id)} label={`Otevřít v IS: ${what}`}>
+        V IS
+      </ExternalLink>
+    );
+
+  const cls = ['ex-line', `is-${state}`, past && 'is-past'].filter(Boolean).join(' ');
+  return (
+    <li class={cls}>
+      <span class="ex-line-att">
+        <Attempts attempts={t.attempts} />
+      </span>
+      <span class="ex-line-when">
+        <b>{dayLabel(start)}</b> {hm(start)}
+      </span>
+      <span class="ex-line-where">
+        <RoomLink t={t} />
+        {props.mixedForms && t.form && <span class="ex-muted"> · {t.form}</span>}
+      </span>
+      <Seats e={e} state={state} />
+      <span class="ex-line-act">{action}</span>
+      <LineNote {...props} past={past} canJoin={canJoin} unreg={unreg} />
     </li>
   );
 }
 
-function RegWindow({ t, now, canRegister, soon }: { t: Term; now: Date; canRegister: boolean; soon: string | undefined }) {
-  const win = registrationWindow(t.regFrom, t.regTo, now);
-  if (win.state === 'notYet')
-    return (
-      <>
-        <span class="ex-win-l">přihlašování začne</span>
-        <span class="ex-win-v">{momentLabel(win.at!, now)}</span>
-      </>
-    );
-  if (win.state === 'closed')
-    return (
-      <>
-        <span class="ex-win-l">přihlašování skončilo</span>
-        <span class="ex-win-v">{momentLabel(win.at!, now)}</span>
-      </>
-    );
-  if (!canRegister)
-    return (
-      <>
-        <span class="ex-win-l">přihlašování do</span>
-        <span class="ex-win-v">{win.at ? momentLabel(win.at, now) : 'neuvedeno'}</span>
-      </>
-    );
-  return (
-    <>
-      <span class={`ex-win-l${soon ? ' ex-warn-text' : ''}`}>{soon ? `končí ${soon}` : t.regFrom ? `od ${momentLabel(toDate(t.regFrom), now)}` : 'přihlašování běží'}</span>
-      <span class={`ex-win-v${soon ? ' ex-warn-text' : ''}`}>{win.at ? `do ${momentLabel(win.at, now)}` : 'bez konce'}</span>
-    </>
-  );
-}
-
-function UnregWindow({ past, unreg, hasApp, now }: { past: boolean; unreg: Date | undefined; hasApp: boolean; now: Date }) {
-  if (past) return <span class="ex-win-l">proběhl</span>;
-  if (!unreg) return <span class="ex-win-l">{hasApp ? 'odhlášení bez uvedeného konce' : 'odhlásit se nejde'}</span>;
-  return (
-    <>
-      <span class="ex-win-l">{unreg > now ? 'odhlásit do' : 'odhlášení skončilo'}</span>
-      <span class="ex-win-v">{momentLabel(unreg, now)}</span>
-    </>
-  );
-}
-
-function Reason(props: { reason: string[] | null | undefined; status: ExtrasStatus }) {
-  if (!props.reason) {
-    const text = props.reason === undefined && props.status === 'pending' ? 'Načítám důvod z IS…' : 'Důvod se nepodařilo načíst, najdeš ho v IS.';
-    return <p class="c-reason ex-muted">{text}</p>;
+/** The one quiet line under a term: why it is closed, when registration opens or ends, or until when to leave. */
+function LineNote(props: {
+  e: SubjectEntry;
+  swap: boolean;
+  now: Date;
+  reason: string[] | null | undefined;
+  status: ExtrasStatus;
+  past: boolean;
+  canJoin: boolean;
+  unreg: Date | undefined;
+}) {
+  const { e, now } = props;
+  const t = e.t;
+  let text: ComponentChildren;
+  let warn = false;
+  if (props.past) text = e.section === 'registered' ? 'proběhl' : undefined;
+  else if (e.section === 'registered') {
+    if (props.unreg) {
+      const soon = props.unreg > now && soonLabel(props.unreg, now);
+      warn = !!soon;
+      text = props.unreg > now ? `odhlásit do ${momentLabel(props.unreg, now)}${soon ? `, končí ${soon}` : ''}` : 'odhlášení skončilo';
+    } else if (!t.hasApp) text = 'odhlásit se nejde';
+  } else if (props.canJoin) {
+    const soon = t.regTo ? soonLabel(toDate(t.regTo), now) : undefined;
+    warn = !!soon;
+    text = [props.swap && 'máš jiný termín stejného druhu, přehlásit se jde v IS', soon && `přihlašování končí ${soon}`].filter(Boolean).join(' · ');
+  } else if (t.hasReason) {
+    // "Plno" is already the seats column.
+    if (props.reason) text = reasonItems(props.reason).map((r) => r.label).filter((l) => !(l === 'Plno' && isFull(t))).join(' · ');
+    else text = props.reason === undefined && props.status === 'pending' ? 'načítám důvod z IS…' : 'důvod se nepodařilo načíst, je v IS';
+  } else {
+    const win = registrationWindow(t.regFrom, t.regTo, now);
+    if (win.state === 'notYet') text = `přihlašování začne ${momentLabel(win.at!, now)}`;
+    else if (win.state === 'closed') text = 'přihlašování skončilo';
+    else if (t.suitable === false) text = 'IS ho pro tebe označuje jako nevhodný';
   }
+  if (!text) return null;
   return (
-    <p class="c-reason">
-      <span class="ex-sr">Proč se nejde přihlásit: </span>
-      {reasonItems(props.reason).map((r) => (
-        <span class="ex-reason" title={r.text}>
-          {r.label}
-        </span>
-      ))}
-    </p>
+    <span class={`ex-line-note${warn ? ' ex-warn-text' : ''}`} title={props.reason?.join(' ')}>
+      {typeof text === 'string' ? text.charAt(0).toUpperCase() + text.slice(1) : text}
+    </span>
   );
 }

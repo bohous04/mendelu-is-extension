@@ -1,0 +1,143 @@
+// The confirm step before IS+ registers or unregisters a term, and the result it then reads back from
+// IS. Nothing is sent until the student presses the confirm button; while IS answers the dialog stays
+// open (Esc does nothing), so the result always lands where the student is looking.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { changeRegistration, type RegistrationAction, type RegistrationOutcome } from '../../lib/registration';
+import type { Term } from '../../lib/terms';
+
+export type ConfirmRequest = {
+  term: Term;
+  action: RegistrationAction;
+  /** 'Algoritmizace · Průběžný test 1' */
+  what: string;
+  /** 'čt 17. 12. 13:00, Q07 (ČP)' */
+  when: string;
+  /** The term in IS, for a failure or an unknown result. */
+  isHref: string;
+};
+
+type Phase = { s: 'ask' } | { s: 'busy' } | { s: 'result'; outcome: RegistrationOutcome } | { s: 'error'; message: string };
+
+const TEXT = {
+  register: { title: 'Přihlásit se na termín?', go: 'Přihlásit se', busy: 'Přihlašuji…', done: 'Přihlášeno', doneText: 'IS tě má na termínu', failed: 'IS tě nepřihlásil', failedText: 'V seznamu termínů v IS na něm pořád nejsi.' },
+  unregister: { title: 'Odhlásit se z termínu?', go: 'Odhlásit se', busy: 'Odhlašuji…', done: 'Odhlášeno', doneText: 'IS tě z termínu odhlásil', failed: 'IS tě neodhlásil', failedText: 'V seznamu termínů v IS jsi na něm pořád přihlášený.' },
+};
+
+export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose: () => void; refocus: () => void }) {
+  const { req } = props;
+  const t = TEXT[req.action];
+  const ref = useRef<HTMLDialogElement>(null);
+  const resultRef = useRef<HTMLButtonElement>(null);
+  const [phase, setPhase] = useState<Phase>({ s: 'ask' });
+  const busy = phase.s === 'busy';
+
+  useEffect(() => {
+    const d = ref.current!;
+    const before = (d.getRootNode() as Document | ShadowRoot).activeElement as HTMLElement | null;
+    // Focuses the first button, Zrušit: a stray Enter cancels instead of registering.
+    d.showModal();
+    return () => {
+      d.close();
+      if (before?.isConnected) before.focus();
+      else props.refocus();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (phase.s === 'result' || phase.s === 'error') resultRef.current?.focus();
+  }, [phase.s]);
+
+  const confirm = async () => {
+    if (phase.s !== 'ask') return;
+    setPhase({ s: 'busy' });
+    try {
+      setPhase({ s: 'result', outcome: await changeRegistration(props.uid, req.term, req.action) });
+    } catch (e) {
+      setPhase({ s: 'error', message: (e as Error).message });
+    }
+  };
+
+  // Esc closes, except while IS is answering.
+  const onCancel = (e: Event) => {
+    e.preventDefault();
+    if (!busy) props.onClose();
+  };
+
+  return (
+    <dialog ref={ref} class="ex-dlg" aria-labelledby="ex-dlg-h" onCancel={onCancel}>
+      {phase.s === 'ask' || phase.s === 'busy' ? (
+        <>
+          <h2 id="ex-dlg-h">{t.title}</h2>
+          <p class="ex-dlg-what">{req.what}</p>
+          <p class="ex-dlg-when">{req.when}</p>
+          {req.action === 'unregister' && <p class="ex-dlg-warn">Tvoje místo se uvolní a může ho hned obsadit někdo jiný.</p>}
+          <p class="ex-dlg-note" role="status">
+            {busy ? 'Čekám na IS a pak si to ověřím v seznamu termínů…' : 'IS+ to provede v IS a hned ověří v seznamu termínů.'}
+          </p>
+          <div class="ex-dlg-acts">
+            <button class="btn" onClick={props.onClose} disabled={busy}>
+              Zrušit
+            </button>
+            <button class={`btn btn-primary${req.action === 'unregister' ? ' ex-btn-danger' : ''}`} onClick={confirm} disabled={busy} aria-busy={busy}>
+              {busy ? t.busy : t.go}
+            </button>
+          </div>
+        </>
+      ) : (
+        <Result req={req} phase={phase} t={t} buttonRef={resultRef} onClose={props.onClose} />
+      )}
+    </dialog>
+  );
+}
+
+function Result(props: {
+  req: ConfirmRequest;
+  phase: Extract<Phase, { s: 'result' | 'error' }>;
+  t: (typeof TEXT)['register'];
+  buttonRef: preact.RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+}) {
+  const { req, t, phase } = props;
+  const o = phase.s === 'result' ? phase.outcome : undefined;
+  const ok = o?.kind === 'done';
+  const title = ok ? t.done : o?.kind === 'failed' ? t.failed : o?.kind === 'expired' ? 'Přihlášení do IS vypršelo' : o?.kind === 'unverified' ? 'Nevím, jestli to prošlo' : 'Nic se neodeslalo';
+  const message = o && 'isMessage' in o ? o.isMessage : undefined;
+  return (
+    <div role="status" class={`ex-dlg-result ${ok ? 'is-ok' : 'is-bad'}`}>
+      <h2 id="ex-dlg-h">
+        <span class="ex-dlg-mark" aria-hidden="true">
+          {ok ? '✓' : '!'}
+        </span>
+        {title}
+      </h2>
+      <p class="ex-dlg-what">{req.what}</p>
+      <p class="ex-dlg-when">{req.when}</p>
+      <p>
+        {ok
+          ? `${t.doneText}, ověřeno v seznamu termínů.`
+          : o?.kind === 'failed'
+            ? t.failedText
+            : o?.kind === 'expired'
+              ? 'IS nic nezměnil. Přihlas se do IS znovu, obnov stránku a zkus to ještě jednou.'
+              : o?.kind === 'unverified'
+                ? 'Seznam termínů se nepodařilo znovu načíst. Než to zkusíš znovu, podívej se na termín v IS.'
+                : phase.s === 'error' && phase.message}
+      </p>
+      {message && (
+        <p class="ex-dlg-is">
+          IS píše: <q>{message}</q>
+        </p>
+      )}
+      <div class="ex-dlg-acts">
+        {!ok && (
+          <a class="ex-link" href={req.isHref} target="_blank" rel="noopener">
+            Otevřít termín v IS
+          </a>
+        )}
+        <button ref={props.buttonRef} class="btn" onClick={props.onClose}>
+          {ok ? 'Hotovo' : 'Zavřít'}
+        </button>
+      </div>
+    </div>
+  );
+}
