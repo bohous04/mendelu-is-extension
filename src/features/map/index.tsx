@@ -96,7 +96,7 @@ export function MapView({ param, navigate }: ViewProps) {
         }
         freshness={<SourcesFreshness sources={[campus, index]} />}
       />
-      <div class="mp-body" ref={body}>
+      <div class={`mp-body${query.trim() ? ' mp-body--searching' : ''}`} ref={body}>
         <div class="mp-top">
           <NextClass current={roomId} onOpen={openRoomId} />
           <Search
@@ -332,6 +332,43 @@ function MapBox(props: {
   );
 }
 
+/**
+ * Fits the result list into the free space under the search input and ends it on a whole row, so the
+ * "Zobrazeno 8 z N" line under it stays in view: down to the column's end on a desktop, above the tab
+ * bar and the keyboard on a phone.
+ */
+function useFitList(list: { current: HTMLElement | null }) {
+  const [, setResized] = useState(0);
+  useEffect(() => {
+    const on = () => setResized((n) => n + 1);
+    addEventListener('resize', on);
+    visualViewport?.addEventListener('resize', on);
+    return () => {
+      removeEventListener('resize', on);
+      visualViewport?.removeEventListener('resize', on);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    el.style.maxHeight = '';
+    let bottom: number;
+    if (matchMedia('(max-width: 760px)').matches) {
+      const tabBar = (el.getRootNode() as ParentNode).querySelector('.nav')?.getBoundingClientRect().top ?? Infinity;
+      bottom = Math.min(tabBar, visualViewport ? visualViewport.offsetTop + visualViewport.height : innerHeight) - 8;
+    } else {
+      bottom = el.closest('.mp-top')!.getBoundingClientRect().bottom;
+    }
+    const top = el.getBoundingClientRect().top;
+    const below = (el.nextElementSibling?.getBoundingClientRect().height ?? 0) + 1; // the cap line, the border
+    const room = bottom - below - top;
+    if (el.scrollHeight <= room) return;
+    const pad = parseFloat(getComputedStyle(el).paddingBottom);
+    const ends = [...el.querySelectorAll('li')].map((li) => li.getBoundingClientRect().bottom - top + el.scrollTop);
+    el.style.maxHeight = `${(ends.filter((end) => end + pad <= room).pop() ?? ends[0]) + pad}px`;
+  });
+}
+
 function Search(props: {
   query: string;
   onQuery: (q: string) => void;
@@ -344,6 +381,8 @@ function Search(props: {
 }) {
   const { query, onQuery, rooms, codeOf } = props;
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useFitList(list);
   const allRooms = useMemo(() => (rooms.data ? searchRooms(rooms.data, query, Infinity) : []), [rooms.data, query]);
   const roomHits = allRooms.slice(0, RESULTS);
   const more = allRooms.length - roomHits.length;
@@ -396,52 +435,54 @@ function Search(props: {
       </div>
       {query.trim() && (
         <div class="mp-results">
-          {buildingHits.length > 0 && (
-            <ul class="mp-list">
-              {buildingHits.map((b) => (
-                <BuildingRow key={b.id} building={b} onPick={openBuilding} />
-              ))}
-            </ul>
-          )}
-          {!rooms.data ? (
-            <p class="mp-muted">{rooms.error ? 'Seznam místností se nepodařilo načíst.' : 'Načítám seznam místností z IS…'}</p>
-          ) : roomHits.length ? (
-            <ul class="mp-list">
-              {roomHits.map((r) => {
-                const code = codeOf(r.buildingId);
-                return (
-                  <li key={r.id}>
-                    <button class="mp-row" onClick={() => openRoom(r)}>
-                      {/* The building in the slot where building rows have their chip, so all rows line up. */}
-                      {code ? (
-                        <span class="mp-chip mp-chip-room" title={`Budova ${labelOf(code)}`}>
-                          {labelOf(code)}
+          <div class="mp-results-list" ref={list}>
+            {buildingHits.length > 0 && (
+              <ul class="mp-list">
+                {buildingHits.map((b) => (
+                  <BuildingRow key={b.id} building={b} onPick={openBuilding} />
+                ))}
+              </ul>
+            )}
+            {!rooms.data ? (
+              <p class="mp-muted">{rooms.error ? 'Seznam místností se nepodařilo načíst.' : 'Načítám seznam místností z IS…'}</p>
+            ) : roomHits.length ? (
+              <ul class="mp-list">
+                {roomHits.map((r) => {
+                  const code = codeOf(r.buildingId);
+                  return (
+                    <li key={r.id}>
+                      <button class="mp-row" onClick={() => openRoom(r)}>
+                        {/* The building in the slot where building rows have their chip, so all rows line up. */}
+                        {code ? (
+                          <span class="mp-chip mp-chip-room" title={`Budova ${labelOf(code)}`}>
+                            {labelOf(code)}
+                          </span>
+                        ) : (
+                          <span class="mp-chip-slot" aria-hidden="true" />
+                        )}
+                        <span class="mp-row-text">
+                          <span class="mp-row-name">{r.code}</span>
+                          <span class="mp-row-meta">{[r.floor, r.capacity !== undefined && seats(r.capacity)].filter(Boolean).join(' · ')}</span>
                         </span>
-                      ) : (
-                        <span class="mp-chip-slot" aria-hidden="true" />
-                      )}
-                      <span class="mp-row-text">
-                        <span class="mp-row-name">{r.code}</span>
-                        <span class="mp-row-meta">{[r.floor, r.capacity !== undefined && seats(r.capacity)].filter(Boolean).join(' · ')}</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-              {more > 0 && (
-                <li class="mp-more">
-                  a {more >= 5 ? 'dalších' : 'další'} {roomsWord(more)} – upřesni hledání
-                </li>
-              )}
-            </ul>
-          ) : (
-            // Without the campus's buildings, a building could still match.
-            !buildingHits.length &&
-            props.buildings && (
-              <p class="mp-muted">
-                {props.campusName ? `V areálu ${props.campusName}` : 'V areálu'} není místnost ani budova „{query.trim()}“.
-              </p>
-            )
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              // Without the campus's buildings, a building could still match.
+              !buildingHits.length &&
+              props.buildings && (
+                <p class="mp-muted">
+                  {props.campusName ? `V areálu ${props.campusName}` : 'V areálu'} není místnost ani budova „{query.trim()}“.
+                </p>
+              )
+            )}
+          </div>
+          {more > 0 && (
+            <p class="mp-more">
+              Zobrazeno {buildingHits.length + roomHits.length} z {buildingHits.length + allRooms.length} výsledků
+            </p>
           )}
         </div>
       )}

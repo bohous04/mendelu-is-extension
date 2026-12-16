@@ -8,7 +8,10 @@
   grid-template-areas: "search map" "panel map"; gap: 12px 16px;
   height: calc(100vh - var(--mp-top, 150px) - 24px); min-height: 460px;
 }
-.mp-top { grid-area: search; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.mp-top { grid-area: search; display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+/* While searching, the results take the whole column on a desktop: the card below is hidden anyway. */
+.mp-body--searching { grid-template-areas: "search map" "search map"; }
+.mp-body--searching .mp-panel { display: none; }
 .mp-panel { grid-area: panel; }
 .mp-map { grid-area: map; }
 .mp-panel { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding: 2px; margin: -2px; }
@@ -33,7 +36,7 @@
 @media (pointer: coarse) { .root a.mp-next { min-height: 44px; } }
 
 /* Search */
-.mp-search { display: grid; gap: 6px; }
+.mp-search { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .mp-input {
   all: unset; box-sizing: border-box; width: 100%; height: 40px; padding: 0 12px; border-radius: 10px;
   border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 14px;
@@ -42,18 +45,29 @@
 /* The browser's own clear button ignores the theme; .mp-clear replaces it. */
 .mp-input::-webkit-search-cancel-button { appearance: none; display: none; }
 .mp-field { position: relative; }
-.mp-field .mp-input { padding-right: 40px; }
+.mp-field .mp-input { padding-right: 44px; }
 .mp-clear {
-  all: unset; box-sizing: border-box; position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
-  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; cursor: pointer;
+  all: unset; box-sizing: border-box; position: absolute; top: 0; right: 0;
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; cursor: pointer;
   color: var(--muted); font-size: 18px; line-height: 1;
 }
 .mp-clear:hover { color: var(--text); background: var(--surface-2); }
-.mp-clear:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.mp-clear:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (pointer: coarse) {
+  .mp-input { height: 44px; }
+  .mp-clear { width: 44px; height: 44px; }
+}
 .mp-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.mp-results { display: grid; gap: 2px; max-height: 60vh; overflow-y: auto; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
+.mp-results { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
+.mp-results-list { display: grid; gap: 2px; min-height: 0; overflow-y: auto; padding: 6px; }
 .mp-results .mp-muted { padding: 6px; }
-.mp-more { padding: 6px 8px 4px; color: var(--muted); font-size: 13px; }
+/* Outside the scrolling list, so it is always in view. */
+.mp-more { flex: none; padding: 8px 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+@media (prefers-color-scheme: dark) {
+  /* A dark shadow barely shows on a dark page: the dropdown also sits on a lighter surface. */
+  .mp-results { background: var(--surface-2); border-color: var(--border-strong); box-shadow: 0 10px 28px rgb(0 0 0 / 0.55); }
+  .mp-results .mp-row:hover { background: color-mix(in srgb, var(--surface-2), var(--text) 7%); }
+}
 
 /* Rows and chips */
 .mp-row {
@@ -72,7 +86,7 @@
 }
 .mp-list { list-style: none; padding: 0; display: grid; gap: 1px; }
 .mp-row .mp-chip, .mp-chip-slot { flex: none; min-width: 30px; }
-.mp-chip-room { background: none; box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--muted); }
+.mp-chip-room { background: none; color: var(--muted); font-weight: 600; }
 .mp-foot { font-size: 12.5px; }
 
 /* Cards */
