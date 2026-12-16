@@ -116,20 +116,26 @@ describe.skipIf(typeof b === 'string')('changeRegistration in Chromium', () => {
     expect(server.outcome).toMatchObject({ kind: 'done' });
   });
 
-  it('maps a 403 or the login form to an expired session, without re-reading', async () => {
+  it('maps a 403 or the login form answering the link to an expired session, without re-reading', async () => {
     const r = await call('run', terminy, '1003', 'register', { status: 403 }, { body: poPrihlaseni });
     expect(r.outcome).toEqual({ kind: 'expired' });
     expect(r.sent).toHaveLength(2);
     expect(mutations(r.sent)).toHaveLength(1);
     const login = await call('run', terminy, '1003', 'register', { body: '<form action="/system/login.pl"></form>' }, { body: poPrihlaseni });
     expect(login.outcome).toEqual({ kind: 'expired' });
+  });
+
+  it('cannot tell when the session ends after IS answered the link normally', async () => {
+    // IS took the link like any other: it may have registered the student before the session ended.
     const later = await call('run', terminy, '1003', 'register', ok, { status: 403 });
-    expect(later.outcome).toEqual({ kind: 'expired' });
+    expect(later.outcome).toEqual({ kind: 'unverified', isMessage: undefined, signedOut: true });
+    const login = await call('run', terminy, '1003', 'register', ok, { body: '<form action="/system/login.pl"></form>' });
+    expect(login.outcome).toEqual({ kind: 'unverified', isMessage: undefined, signedOut: true });
   });
 
   it('says it cannot tell when the list cannot be read again', async () => {
     const r = await call('run', terminy, '1003', 'register', { body: '<div class="uis_msg ko">Chyba</div>' }, { status: 500 });
-    expect(r.outcome).toEqual({ kind: 'unverified', isMessage: 'Chyba' });
+    expect(r.outcome).toEqual({ kind: 'unverified', isMessage: 'Chyba', signedOut: false });
     expect(r.stored).toBeUndefined();
   });
 

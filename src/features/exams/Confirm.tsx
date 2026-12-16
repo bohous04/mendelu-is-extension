@@ -156,7 +156,9 @@ function Result(props: {
             : o?.kind === 'expired'
               ? 'IS nic nezměnil. Přihlas se do IS znovu, obnov stránku a zkus to ještě jednou.'
               : o?.kind === 'unverified'
-                ? 'Seznam termínů se nepodařilo znovu načíst. Než to zkusíš znovu, podívej se na termín v IS.'
+                ? o.signedOut
+                  ? 'Nepodařilo se ověřit, přihlas se znovu do IS a zkontroluj seznam termínů.'
+                  : 'Seznam termínů se nepodařilo znovu načíst. Než to zkusíš znovu, podívej se na termín v IS.'
                 : changed
                   ? `${phase.message} Nic se neodeslalo, seznam za tímto oknem je teď podle IS.`
                   : phase.s === 'error' && phase.message}

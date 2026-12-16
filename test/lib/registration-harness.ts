@@ -44,7 +44,12 @@ type Result = { outcome: Record<string, unknown>; sent: string[]; caches: string
 
 function summary(o: RegistrationOutcome | { thrown: string; busy: boolean; changed: boolean }): Record<string, unknown> {
   if ('thrown' in o) return o;
-  return { kind: o.kind, isMessage: 'isMessage' in o ? o.isMessage : undefined, registered: 'list' in o ? o.list.registered.map((t) => t.id) : undefined };
+  return {
+    kind: o.kind,
+    isMessage: 'isMessage' in o ? o.isMessage : undefined,
+    registered: 'list' in o ? o.list.registered.map((t) => t.id) : undefined,
+    signedOut: 'signedOut' in o ? o.signedOut : undefined,
+  };
 }
 
 async function attempt(term: Term, action: RegistrationAction) {

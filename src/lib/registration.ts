@@ -24,8 +24,11 @@ export type RegistrationOutcome =
   | { kind: 'failed'; list: TermList; isMessage: string | undefined }
   /** IS asked for a new sign-in: nothing changed. */
   | { kind: 'expired' }
-  /** The list could not be read again, so nobody knows yet whether it happened. */
-  | { kind: 'unverified'; isMessage: string | undefined };
+  /**
+   * The list could not be read again, so nobody knows yet whether it happened. signedOut: IS asked for a
+   * new sign-in on that read, after it had taken the link normally (it may have registered the student).
+   */
+  | { kind: 'unverified'; isMessage: string | undefined; signedOut: boolean };
 
 /** The one-click action IS offers for this term right now, if any. */
 export const oneClickAction = (t: Term): RegistrationAction | undefined => t.oneClick?.action;
@@ -139,7 +142,7 @@ export async function changeRegistration(uid: string, term: Term, action: Regist
     try {
       list = await fetchTermList(new AbortController().signal, { cache: 'no-store' });
     } catch (e) {
-      return e instanceof SessionExpiredError ? { kind: 'expired' } : { kind: 'unverified', isMessage: message };
+      return { kind: 'unverified', isMessage: message, signedOut: e instanceof SessionExpiredError };
     }
     await store(uid, list);
     const registered = list.registered.some((t) => t.id === term.id);
