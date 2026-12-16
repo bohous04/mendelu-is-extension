@@ -545,7 +545,11 @@ function GroupRow(props: {
             {' · '}
             {kindLabel(g)}
           </span>
-          {urgent && regTo && <span class="ex-badge">přihlašování končí {soonLabel(regTo, now)}</span>}
+          {urgent && regTo ? (
+            <span class="ex-badge">přihlašování končí {soonLabel(regTo, now)}</span>
+          ) : (
+            !mine && g.entries.some((e) => toDate(e.t.start) > now) && <span class="ex-badge ex-badge-quiet">nemáš zapsáno</span>
+          )}
         </span>
         <span class="ex-chips">
           <span class="ex-sr">Termíny: </span>

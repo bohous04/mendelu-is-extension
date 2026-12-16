@@ -100,6 +100,7 @@
   display: inline-block; margin: 3px 0 0; padding: 0 7px; border-radius: 999px; font-size: 11.5px; font-weight: 650; line-height: 18px; white-space: nowrap;
   color: var(--ex-warn); background: color-mix(in oklab, #e0a100 14%, var(--surface)); border: 1px solid color-mix(in oklab, #e0a100 40%, var(--surface));
 }
+.ex-badge-quiet { color: var(--muted); background: transparent; border-color: var(--border-strong); font-weight: 600; }
 .ex-g-title .ex-badge { display: table; }
 .ex-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
 
@@ -113,13 +114,13 @@
 .ex-chip .ex-att-svg { width: 13px; height: 13px; }
 .ex-chip .ex-att + .ex-att { margin-left: -6px; }
 .ex-chip .ex-att svg { background: var(--surface); border-radius: 50%; }
-.ex-chip.is-open { border-color: color-mix(in oklab, var(--accent) 60%, var(--surface)); }
+.ex-chip.is-open { border-color: var(--accent); box-shadow: inset 0 0 0 .5px var(--accent); }
 .ex-chip.is-registered { background: var(--accent-bg); border-color: var(--accent); font-weight: 650; }
 .ex-chip.is-registered .ex-att svg { background: var(--accent-bg); }
 .ex-chip.is-registered > svg { color: var(--ex-ok); }
 .ex-chip.is-full { color: var(--ex-danger); border-color: color-mix(in oklab, #e5484d 25%, var(--surface)); }
 .ex-chip.is-full .ex-chip-d { text-decoration: line-through; text-decoration-thickness: 1px; }
-.ex-chip.is-closed { color: var(--muted); border-style: dashed; background: transparent; }
+.ex-chip.is-closed { color: color-mix(in oklab, var(--muted) 85%, var(--surface)); border-style: dashed; border-color: color-mix(in oklab, var(--border-strong) 80%, var(--surface)); background: transparent; }
 .ex-chip.is-closed .ex-atts, .ex-chip.is-full .ex-atts { color: var(--muted); }
 .ex-chip.is-past { opacity: .55; }
 .ex-legend-chip { padding: 0 7px; }
