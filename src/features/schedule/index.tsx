@@ -8,7 +8,7 @@ import { SessionExpiredError } from '../../lib/is';
 import { useStudentUid } from '../../lib/student';
 import { useTerms } from '../../lib/terms';
 import { useWallClock } from '../../lib/time';
-import { examEvents, fetchLessons, fetchTeachingWeeks } from './data';
+import { examEvents, fetchLessons, fetchTeachingWeeks, lessonsKey } from './data';
 import { eventKey, type CalEvent, type Lesson } from './model';
 import { addDays, lessonYear, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel, type DateKey } from './time';
 import { WeekGrid } from './WeekGrid';
@@ -60,7 +60,7 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
   const year = lessonYear(monday);
 
   const [quick, setQuick] = useState<{ key: string; monday: DateKey; lessons: Lesson[] }>();
-  const yearKey = personalKey(uid, `rozvrh:lessons:v1:${year.from}`);
+  const yearKey = lessonsKey(uid, year.from);
   const lessons = useCached(
     yearKey,
     async (signal) => {

@@ -12,6 +12,12 @@ import { CAMPUS_ID, buildingHref, roomHref, useBuildingInfo, useCampus, useRoomI
 import type { CampusMap } from './leaflet-map';
 import type { CampusBuilding, RoomInfo } from './parse';
 import { equipmentItems, searchBuildings, searchRooms } from './rooms';
+import { nextClass } from './nextClass';
+import { useStudentUid } from '../../lib/student';
+import { useWallClock, type WallTime } from '../../lib/time';
+import { cachedEvents } from '../schedule/data';
+import type { CalEvent } from '../schedule/model';
+import { addDays, hm } from '../schedule/time';
 import css from './map.css';
 
 type Chunk = typeof import('./leaflet-map');
@@ -83,16 +89,19 @@ export function MapView({ param, navigate }: ViewProps) {
         freshness={<SourcesFreshness sources={[campus, index]} />}
       />
       <div class="mp-body" ref={body}>
-        <Search
-          query={query}
-          onQuery={setQuery}
-          rooms={index}
-          buildings={buildings}
-          codeOf={codeOf}
-          campusName={campus.data?.name}
-          onRoom={openRoom}
-          onBuilding={openBuilding}
-        />
+        <div class="mp-top">
+          <NextClass onOpen={(roomId) => go(roomId)} />
+          <Search
+            query={query}
+            onQuery={setQuery}
+            rooms={index}
+            buildings={buildings}
+            codeOf={codeOf}
+            campusName={campus.data?.name}
+            onRoom={openRoom}
+            onBuilding={openBuilding}
+          />
+        </div>
         <aside class="mp-panel" ref={panel}>
           {query.trim() ? null : roomId ? (
             <RoomCard
@@ -143,6 +152,52 @@ export function MapView({ param, navigate }: ViewProps) {
 }
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * The student's next lesson or exam with a room, today or tomorrow, from what the schedule and the exam
+ * list last stored (the map never fetches the schedule). undefined while the student is not known yet,
+ * when nothing is stored, or when nothing with a room is coming.
+ */
+function useNextClass(now: WallTime): CalEvent | undefined {
+  const { uid } = useStudentUid();
+  const [events, setEvents] = useState<CalEvent[]>();
+  useEffect(() => {
+    if (!uid) return;
+    let alive = true;
+    cachedEvents(uid, [now.date, addDays(now.date, 1)]).then(
+      (e) => alive && setEvents(e),
+      // The shortcut is optional; the Rozvrh tab reports storage problems where they matter.
+      (e: unknown) => console.warn('IS Mendelu+: rozvrh z úložiště nejde přečíst', e),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [uid, now.date]);
+  return events && nextClass(events, { today: now.date, min: now.min });
+}
+
+/** "Příští hodina: Algoritmizace · Q01 · dnes 15:00", opening the room like #mapa:<id>; nothing when there is none. */
+function NextClass({ onOpen }: { onOpen: (roomId: string) => void }) {
+  const now = useWallClock(60_000);
+  const next = useNextClass(now);
+  if (!next?.roomId) return null;
+  const roomId = next.roomId;
+  return (
+    <a
+      class="mp-next"
+      href={`#mapa:${roomId}`}
+      onClick={(e) => {
+        e.preventDefault();
+        onOpen(roomId);
+      }}
+    >
+      <span class="mp-next-label">Příští hodina</span>
+      <span class="mp-next-text">
+        <b>{next.name}</b> · {next.room} · {next.date === now.date ? 'dnes' : 'zítra'} {hm(next.start)}
+      </span>
+    </a>
+  );
+}
 
 /**
  * One line about the selection, shown over the bottom of the map on a phone, where the card is below

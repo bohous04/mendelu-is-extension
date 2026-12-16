@@ -167,4 +167,5 @@ export const fetchTermList = (signal: AbortSignal): Promise<TermList> => fetchIs
 // Short: a registration made in IS should show up in all three tabs on the next visit.
 const MAX_AGE = 5 * 60_000;
 
-export const useTerms = (uid: string) => useCached(personalKey(uid, 'terms:v1'), fetchTermList, MAX_AGE);
+export const termsKey = (uid: string) => personalKey(uid, 'terms:v1');
+export const useTerms = (uid: string) => useCached(termsKey(uid), fetchTermList, MAX_AGE);

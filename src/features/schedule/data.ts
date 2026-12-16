@@ -1,9 +1,25 @@
 // IS fetchers for the schedule. All go through src/lib/is.ts (same-origin, read-only allow-list).
+import { personalKey, readCached } from '../../lib/cache';
 import { fetchIsDocument, fetchIsText, SessionExpiredError } from '../../lib/is';
-import type { TermList } from '../../lib/terms';
-import type { ExamEvent, Lesson, TeachingWeek } from './model';
+import { termsKey, type TermList } from '../../lib/terms';
+import type { CalEvent, ExamEvent, Lesson, TeachingWeek } from './model';
 import { NO_LESSONS_TEXT, parseTeachingWeeks, parseTimetableJson, UnrecognisedPageError } from './parse';
-import { toIsDate, type DateKey } from './time';
+import { lessonYear, mondayOf, toIsDate, type DateKey } from './time';
+
+/** Where the schedule keeps the lessons of the academic year starting (on the Monday) `yearFrom`. */
+export const lessonsKey = (uid: string, yearFrom: DateKey) => personalKey(uid, `rozvrh:lessons:v1:${yearFrom}`);
+
+/**
+ * The lessons and registered exams on `days` as the schedule and the exam list last stored them; never
+ * fetches. undefined unless both the lessons of every year those days fall in and the exam list are stored.
+ */
+export async function cachedEvents(uid: string, days: DateKey[]): Promise<CalEvent[] | undefined> {
+  const years = [...new Set(days.map((d) => lessonYear(mondayOf(d)).from))];
+  const lessons = await Promise.all(years.map((y) => readCached<Lesson[]>(lessonsKey(uid, y))));
+  const terms = await readCached<TermList>(termsKey(uid));
+  if (!terms || !lessons.every((l): l is Lesson[] => !!l)) return undefined;
+  return [...lessons.flat(), ...examEvents(terms)].filter((e) => days.includes(e.date));
+}
 
 export async function fetchLessons(uid: string, from: DateKey, to: DateKey, signal?: AbortSignal): Promise<Lesson[]> {
   const text = await fetchIsText(
