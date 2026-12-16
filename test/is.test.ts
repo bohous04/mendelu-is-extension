@@ -57,4 +57,23 @@ describe('fetchIsBlob', () => {
     vi.stubGlobal('fetch', respond('<html>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }));
     await expect(fetchIsBlob('/auth/dok_server/slozka.pl?download=1')).rejects.toThrow(IsPageError);
   });
+
+  it('returns an uploaded HTML file, which IS sends as an attachment', async () => {
+    vi.stubGlobal(
+      'fetch',
+      respond('<html>notes</html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=UTF-8', 'content-disposition': 'attachment; filename="03_notes.html"' },
+      }),
+    );
+    expect(await (await fetchIsBlob('/auth/dok_server/slozka.pl?download=1')).text()).toBe('<html>notes</html>');
+  });
+
+  it('still refuses an HTML page that IS shows inline', async () => {
+    vi.stubGlobal(
+      'fetch',
+      respond('<html>', { status: 200, headers: { 'content-type': 'text/html', 'content-disposition': 'inline; filename="x.html"' } }),
+    );
+    await expect(fetchIsBlob('/auth/dok_server/slozka.pl?download=1')).rejects.toThrow(IsPageError);
+  });
 });
