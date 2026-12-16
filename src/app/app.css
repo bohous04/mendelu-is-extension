@@ -217,15 +217,35 @@
 
 .fl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0 8px 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
 .fl-all { display: inline-flex; align-items: center; gap: 12px; min-height: var(--fl-hit); color: var(--muted); font-size: 13px; cursor: pointer; }
-.fl-bar-acts { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.fl-bar-acts { flex: 1 1 0; min-width: 0; display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .fl .fl-dl:disabled { opacity: 1; color: var(--faint); border-color: var(--fl-edge); background: transparent; }
-.fl-job { flex-basis: 100%; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); font-size: 13px; line-height: 1.4; }
-.fl-job p { margin: 0; }
-.fl-job-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-variant-numeric: tabular-nums; }
-.fl-job progress { flex: 1 1 120px; height: 6px; accent-color: var(--accent); }
-.fl-job-ask { display: flex; flex-direction: column; gap: 8px; padding: 2px 0; color: var(--warn-fg); }
+.fl .fl-dl-clear { color: var(--muted); }
+.fl .fl-dl-clear:hover:not(:disabled) { color: var(--text); }
+.fl input[type=checkbox]:disabled { opacity: 0.5; cursor: default; }
+
+/* Status strip: progress and the result take the buttons' place in the same row, so the list stays put. */
+.fl-strip {
+  --tone: var(--muted); position: relative; overflow: hidden; flex: 0 1 460px; min-width: 0; height: 28px;
+  display: flex; align-items: center; gap: 8px; padding: 0 4px 0 10px; border-radius: 7px;
+  background: var(--surface-2); color: var(--text); font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.fl-strip[data-tone=ok] { --tone: var(--accent); background: var(--accent-bg); }
+.fl-strip[data-tone=bad] { --tone: var(--danger); background: color-mix(in oklab, var(--danger) 12%, var(--surface)); color: var(--danger); }
+/* An error is read in full, never cut short with the rest only in a tooltip. */
+.fl .fl-strip[data-tone=bad] { height: auto; min-height: 28px; padding-block: 4px; }
+.fl-strip[data-tone=bad] .fl-strip-text { white-space: normal; overflow-wrap: anywhere; }
+.fl-strip > svg { flex: none; color: var(--tone); }
+.fl-strip-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-strip-btn { all: unset; flex: none; padding: 0 8px; border-radius: 6px; font-weight: 650; cursor: pointer; line-height: 24px; }
+.fl-strip-btn:hover { background: var(--surface); }
+.fl-strip-btn:focus-visible, .fl-strip-x:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.fl-strip .fl-strip-x { width: 24px; height: 24px; flex: none; }
+.fl-strip-bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--accent); transition: width 0.2s ease-out; }
+
+.fl-job-ask { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); color: var(--warn-fg); font-size: 13px; line-height: 1.4; }
+.fl-job-ask p { margin: 0; }
 .fl-job-ask ul { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
-.fl-job-ask .fl-job-row { color: var(--text); }
+.fl-job-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--text); }
 
 /* In-page preview of a PDF or an image: a modal dialog in the top layer, full screen on a phone. */
 .fl-pv {
@@ -238,7 +258,8 @@
 .fl-pv-head { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--border); }
 .fl-pv-head .fl-type { flex: none; }
 .fl-pv-name { flex: 1 1 auto; min-width: 0; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fl-pv-nav { display: flex; align-items: center; gap: 2px; }
+.fl-pv-nav { flex: none; display: flex; align-items: center; gap: 2px; }
+.fl-pv-head > .fl-act, .fl-pv-head > .btn { flex: none; }
 .fl-pv-count { min-width: 44px; text-align: center; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .fl-pv .fl-act:disabled { opacity: 0.35; cursor: default; }
 .fl-pv-body { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; background: var(--surface-2); }
@@ -260,10 +281,25 @@ label.fl-pick { cursor: pointer; }
   background: color-mix(in oklab, var(--c) var(--ft-tint), var(--surface)); color: var(--c);
   font-size: 10px; font-weight: 750; letter-spacing: 0.03em;
 }
-.fl-type[data-t=pdf] { --c: var(--ft-pdf); }
-.fl-type[data-t=pptx], .fl-type[data-t=ppt], .fl-type[data-t=odp] { --c: var(--ft-slides); }
-.fl-type[data-t=docx], .fl-type[data-t=doc], .fl-type[data-t=odt], .fl-type[data-t=txt] { --c: var(--ft-doc); }
-.fl-type[data-t=xlsx], .fl-type[data-t=xls], .fl-type[data-t=ods], .fl-type[data-t=csv] { --c: var(--ft-sheet); }
+.fl [data-t=pdf] { --c: var(--ft-pdf); }
+.fl [data-t=pptx], .fl [data-t=ppt], .fl [data-t=odp] { --c: var(--ft-slides); }
+.fl [data-t=docx], .fl [data-t=doc], .fl [data-t=odt], .fl [data-t=txt] { --c: var(--ft-doc); }
+.fl [data-t=xlsx], .fl [data-t=xls], .fl [data-t=ods], .fl [data-t=csv] { --c: var(--ft-sheet); }
+/* The type inside the meta line, used on a phone instead of the chip. */
+.fl-type-inline { display: none; }
+.fl-type-inline b { color: var(--c, var(--ft-other)); font-size: 11px; font-weight: 750; letter-spacing: 0.03em; }
+.fl-type-inline b[data-t=record] { color: var(--muted); }
+/* An attachment sits under its document: indented, with a quiet guide line that bends into each attachment
+   and runs on to the next one, so a run of attachments reads as one branch. --fl-guide: the line's x, --fl-bend:
+   where it turns (the chip's middle). */
+.fl-row[data-att] { position: relative; --fl-guide: 14px; --fl-bend: 50%; }
+.fl-row[data-att]:has(.fl-check, .fl-check-gap) { --fl-guide: 46px; }
+.fl-row[data-att] .fl-type { margin-left: 24px; }
+.fl-row[data-att]::before, .fl-row[data-att]:has(+ .fl-row[data-att])::after {
+  content: ''; position: absolute; left: var(--fl-guide); border: 0 solid var(--fl-edge); pointer-events: none;
+}
+.fl-row[data-att]::before { top: 0; height: var(--fl-bend); width: 10px; border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 5px; }
+.fl-row[data-att]:has(+ .fl-row[data-att])::after { top: 0; bottom: 0; border-left-width: 1.5px; }
 .fl-type[data-t=record] { background: transparent; box-shadow: inset 0 0 0 1px var(--fl-edge); color: var(--muted); font-size: 9px; }
 .fl-main { display: flex; flex-direction: column; min-width: 0; padding: 8px 0; }
 .fl-name { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; text-decoration: none; }
@@ -319,15 +355,29 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
   .fl-pick { flex-direction: column; justify-content: center; gap: 6px; min-width: 44px; }
   .fl-type { width: 46px; height: 18px; font-size: 9.5px; }
   .fl-type[data-t=record] { font-size: 8.5px; }
+  .fl-pick .fl-type { display: none; }
+  .fl-pick:not(:has(input, .fl-check-gap)) { display: none; }
+  .fl-type-inline { display: inline; }
+  /* No chip on a phone: the name moves in instead, and the line bends at its first line. */
+  .fl-row[data-att] { --fl-guide: 10px; --fl-bend: 19px; }
+  .fl-row[data-att]:has(.fl-check, .fl-check-gap) { --fl-guide: 62px; }
+  .fl-row[data-att] .fl-main { padding-left: 22px; }
   .fl-dl { height: 40px; }
   .fl-bar { padding: 0 4px 8px 6px; }
-  .fl-bar-acts { margin-left: 0; width: 100%; }
+  .fl-bar-acts { flex: 1 1 100%; }
   .fl-bar-acts .fl-dl { flex: 1 1 auto; }
-  .fl-job .btn { height: 40px; }
+  .fl-bar-acts .fl-dl-clear { flex: none; }
+  .fl-strip { flex: 1 1 auto; height: 40px; }
+  .fl-strip .fl-strip-x { width: 40px; height: 40px; }
+  .fl-strip-btn { line-height: 36px; }
+  .fl-job-ask .btn { height: 40px; }
   .fl-pv { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
-  .fl-pv-head { flex-wrap: wrap; gap: 6px; padding: 6px 6px 6px 12px; }
+  /* One row of 44 px targets: ‹ 1/4 › name · Stáhnout · ×. */
+  .fl-pv-head { gap: 2px; padding: 2px 4px; }
   .fl-pv-head .fl-type { display: none; }
-  .fl-pv-name { flex-basis: calc(100% - 52px); order: -1; }
-  .fl-pv-head .btn { height: 40px; margin-left: auto; }
-  .fl-pv-head .fl-pv-close { order: -1; }
+  .fl-pv-nav { order: -1; }
+  .fl-pv .fl-act { width: 44px; height: 44px; }
+  .fl-pv-count { min-width: 34px; }
+  .fl-pv-name { font-size: 13px; padding: 0 4px; }
+  .fl-pv-head .btn { height: 44px; padding: 0 10px; }
 }

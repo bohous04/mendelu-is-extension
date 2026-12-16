@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { assertSafeIsUrl, fetchIsBlob, IsPageError, SessionExpiredError, UnsafeIsUrlError } from '../src/lib/is';
+import { assertSafeIsUrl, fetchIsBlob, IsHttpError, IsPageError, SessionExpiredError, UnsafeIsUrlError } from '../src/lib/is';
 
 const u = (s: string) => new URL(s, 'https://is.mendelu.cz/');
 
@@ -49,6 +49,13 @@ describe('fetchIsBlob', () => {
     vi.stubGlobal('fetch', fetch);
     await expect(fetchIsBlob('/auth/dok_server/slozka.pl?download=1;smazat=1')).rejects.toThrow(UnsafeIsUrlError);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('reports an HTTP error with its status', async () => {
+    vi.stubGlobal('fetch', respond('', { status: 500 }));
+    const e = await fetchIsBlob('/auth/dok_server/slozka.pl?download=1').catch((x) => x);
+    expect(e).toBeInstanceOf(IsHttpError);
+    expect(e).toMatchObject({ status: 500, message: 'IS /auth/dok_server/slozka.pl: HTTP 500' });
   });
 
   it('reports an expired session and an HTML page instead of a file', async () => {

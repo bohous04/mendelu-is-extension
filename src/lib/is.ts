@@ -14,6 +14,16 @@ export class SessionExpiredError extends Error {
 
 export class UnsafeIsUrlError extends Error {}
 
+/** IS answered with an error status (other than the 403 of an expired session). */
+export class IsHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 /** An IS page is not what the parser expects (IS changed its layout): shown as an error, never as empty data. */
 export class IsPageError extends Error {}
 
@@ -64,7 +74,7 @@ async function fetchIs(pathAndQuery: string, signal?: AbortSignal): Promise<Resp
   const res = await fetch(url.href, { credentials: 'include', signal });
   // An expired session answers 403 with the login form (no redirect).
   if (res.status === 403) throw new SessionExpiredError();
-  if (!res.ok) throw new Error(`IS ${url.pathname}: HTTP ${res.status}`);
+  if (!res.ok) throw new IsHttpError(`IS ${url.pathname}: HTTP ${res.status}`, res.status);
   return res;
 }
 

@@ -1,7 +1,8 @@
 // ZIP of a subject's files: names, folder structure, failures and cancelling, with synthetic files.
 import { describe, expect, it } from 'vitest';
 import { unzipSync, strFromU8 } from 'fflate';
-import { archiveGaps, archiveGroups, archivePlan, buildZip, collect, safeName, zipName } from '../../src/lib/archive';
+import { archiveGaps, archiveGroups, archivePlan, buildZip, collect, failReason, safeName, zipName, type Progress } from '../../src/lib/archive';
+import { IsHttpError, IsPageError, SessionExpiredError, UnsafeIsUrlError } from '../../src/lib/is';
 import type { Folder, FolderFile } from '../../src/lib/folder';
 
 let n = 0;
@@ -128,12 +129,14 @@ describe('archiveGaps', () => {
 describe('collect', () => {
   const plan = archivePlan([{ dir: null, files: [file('A'), file('B'), file('C')] }]);
 
-  it('fetches every file, reports progress and returns them in plan order', async () => {
-    const progress: number[] = [];
-    const r = await collect(plan, async (href) => bytes(href), (done) => progress.push(done), new AbortController().signal);
+  it('fetches every file, reports progress with the file being fetched, and returns them in plan order', async () => {
+    const progress: Progress[] = [];
+    const r = await collect(plan, async (href) => bytes(href), (p) => progress.push(p), new AbortController().signal);
     expect(r.failed).toEqual([]);
     expect(r.ok.map((o) => o.path)).toEqual(['A.pdf', 'B.pdf', 'C.pdf']);
-    expect(progress.sort()).toEqual([1, 2, 3]);
+    expect(progress[0]).toEqual({ done: 0, total: 3, current: 'A' });
+    expect(progress.at(-1)).toMatchObject({ done: 3, total: 3 });
+    expect(progress.map((p) => p.current)).toContain('C');
   });
 
   it('keeps at most three files in flight, so other IS requests can get in between', async () => {
@@ -165,7 +168,8 @@ describe('collect', () => {
       () => undefined,
       new AbortController().signal,
     );
-    expect(r.failed).toEqual([{ name: 'B', path: 'B.pdf', reason: 'HTTP 500' }]);
+    expect(r.failed).toEqual([{ ...plan[1], error: new Error('HTTP 500') }]);
+    expect((r.failed[0].error as Error).message).toBe('HTTP 500');
     expect(r.ok.map((o) => o.path)).toEqual(['A.pdf', 'C.pdf']);
   });
 
@@ -182,13 +186,30 @@ describe('collect', () => {
           signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
           setTimeout(() => resolve(bytes('x')), 50);
         }),
-      (done) => progress.push(done),
+      (p) => progress.push(p.done),
       ctrl.signal,
     );
     ctrl.abort();
     await expect(run).rejects.toThrow(/zrušeno/);
     expect(started).toBe(3);
-    expect(progress).toEqual([]);
+    // Only the three starts before the cancel; no file is counted as done after it.
+    expect(progress).toEqual([0, 0, 0]);
+  });
+});
+
+describe('failReason', () => {
+  it('says in plain Czech why IS did not give the file, keeping the technical detail apart', () => {
+    expect(failReason(new IsHttpError('IS /auth/dok_server/slozka.pl: HTTP 500', 500))).toEqual({
+      text: 'IS ho teď nevydal (chyba serveru)',
+      detail: 'IS /auth/dok_server/slozka.pl: HTTP 500',
+    });
+    expect(failReason(new IsHttpError('x', 503)).text).toBe('IS ho teď nevydal (chyba serveru)');
+    expect(failReason(new IsHttpError('x', 404)).text).toBe('IS ho nenašel');
+    expect(failReason(new IsPageError('IS místo souboru vrátil stránku')).text).toBe('IS místo souboru vrátil stránku');
+    expect(failReason(new SessionExpiredError()).text).toBe('přihlášení do IS vypršelo');
+    expect(failReason(new TypeError('Failed to fetch')).text).toBe('spojení s IS selhalo');
+    expect(failReason(new UnsafeIsUrlError('mutating parameter: x')).text).toBe('odkaz neprošel bezpečnostní kontrolou');
+    expect(failReason(new Error('něco jiného'))).toEqual({ text: 'něco jiného', detail: 'něco jiného' });
   });
 });
 

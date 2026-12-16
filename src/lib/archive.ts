@@ -4,6 +4,7 @@
 // this was written. Files are stored, not recompressed: PDFs and Office files are compressed already.
 import { zipSync } from 'fflate';
 import { incomplete, newestFirst, type Folder, type FolderFile } from './folder';
+import { IsHttpError, IsPageError, SessionExpiredError, UnsafeIsUrlError } from './is';
 
 export class ArchiveCancelled extends Error {}
 
@@ -91,31 +92,36 @@ export function archiveGaps(root: Folder, subs: Sub[]): { name: string; reason: 
   ];
 }
 
-export type Collected = { ok: { path: string; data: Uint8Array }[]; failed: { name: string; path: string; reason: string }[] };
+export type Collected = { ok: { path: string; data: Uint8Array }[]; failed: (ArchiveItem & { error: unknown })[] };
+/** `current`: the file fetched last started, named in the progress line. */
+export type Progress = { done: number; total: number; current: string };
 
 /** Files in flight at once. The IS limiter allows three too, but queueing a whole subject there would hold
  * back every preview and folder page until the ZIP is done. */
 const IN_FLIGHT = 3;
 
-/** Fetches every planned file. A failed file is reported by name, never dropped; cancelling throws. */
+/** Fetches every planned file. A failed file is reported with its error, never dropped; cancelling throws. */
 export async function collect(
   items: ArchiveItem[],
   fetchFile: (href: string, signal: AbortSignal) => Promise<Uint8Array>,
-  onProgress: (done: number, total: number) => void,
+  onProgress: (p: Progress) => void,
   signal: AbortSignal,
 ): Promise<Collected> {
   const results: PromiseSettledResult<Uint8Array>[] = [];
   let next = 0;
   let done = 0;
+  let current = '';
   const worker = async () => {
     while (next < items.length && !signal.aborted) {
       const i = next++;
+      current = items[i].name;
+      onProgress({ done, total: items.length, current });
       try {
         results[i] = { status: 'fulfilled', value: await fetchFile(items[i].href, signal) };
       } catch (reason) {
         results[i] = { status: 'rejected', reason };
       }
-      if (!signal.aborted) onProgress(++done, items.length);
+      if (!signal.aborted) onProgress({ done: ++done, total: items.length, current });
     }
   };
   await Promise.all(Array.from({ length: IN_FLIGHT }, worker));
@@ -123,9 +129,25 @@ export async function collect(
   const out: Collected = { ok: [], failed: [] };
   results.forEach((r, i) => {
     if (r.status === 'fulfilled') out.ok.push({ path: items[i].path, data: r.value });
-    else out.failed.push({ name: items[i].name, path: items[i].path, reason: (r.reason as Error).message });
+    else out.failed.push({ ...items[i], error: r.reason });
   });
   return out;
+}
+
+/** Why a file did not come, for people; `detail` is the technical message, for a tooltip. */
+export function failReason(e: unknown): { text: string; detail: string } {
+  const detail = e instanceof Error ? e.message : String(e);
+  const say = (text: string) => ({ text, detail });
+  if (e instanceof IsHttpError) {
+    if (e.status >= 500) return say('IS ho teď nevydal (chyba serveru)');
+    return say(e.status === 404 ? 'IS ho nenašel' : `IS ho nevydal (HTTP ${e.status})`);
+  }
+  if (e instanceof SessionExpiredError) return say('přihlášení do IS vypršelo');
+  if (e instanceof UnsafeIsUrlError) return say('odkaz neprošel bezpečnostní kontrolou');
+  if (e instanceof IsPageError) return say(e.message);
+  // fetch() rejects with a TypeError when the connection fails; any other TypeError is a bug, shown as is.
+  if (e instanceof TypeError && /fetch|network/i.test(e.message)) return say('spojení s IS selhalo');
+  return say(detail);
 }
 
 export const buildZip = (files: { path: string; data: Uint8Array }[]) => zipSync(Object.fromEntries(files.map((f) => [f.path, f.data])), { level: 0 });

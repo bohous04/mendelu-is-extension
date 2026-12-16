@@ -20,8 +20,8 @@ import {
   type Folder,
   type FolderFile,
 } from '../lib/folder';
-import { fetchIsBlob } from '../lib/is';
-import { archiveGaps, archiveGroups, archivePlan, ArchiveCancelled, buildZip, collect, zipName, type Collected, type Sub } from '../lib/archive';
+import { fetchIsBlob, UnsafeIsUrlError } from '../lib/is';
+import { archiveGaps, archiveGroups, archivePlan, ArchiveCancelled, buildZip, collect, failReason, zipName, type ArchiveItem, type Collected, type Sub } from '../lib/archive';
 
 /** `code`: the subject's code, dropped from subfolder names and naming the ZIP. */
 type Props = { uid: string; href: string; heading: 'h2' | 'h3'; code: string };
@@ -73,14 +73,16 @@ export function FolderFiles({ uid, href, heading: H, code }: Props) {
     : undefined;
   const onSettle = (id: string, r: Folder | Error) => setSubs((s) => (s[id] === r ? s : { ...s, [id]: r }));
   const [preview, setPreview] = useState<{ list: FolderFile[]; index: number }>();
-  const onPreview = (file: FolderFile, files: FolderFile[]) => {
-    const list = newestFirst(files).filter(previewable);
-    setPreview({ list, index: list.indexOf(file) });
-  };
 
   // What "Stáhnout vše" packs, and what it cannot (listed to the user before anything is saved).
   const archiveSubs: Sub[] = (f?.subfolders ?? []).map((s) => ({ name: folderName(s.name, code).name, folder: subs[s.id] }));
   const groups = f ? archiveGroups(f, archiveSubs) : [];
+  /** The preview steps through every previewable file of the panel, in panel order, across subfolders. */
+  const onPreview = (file: FolderFile) => {
+    const list = groups.flatMap((g) => g.files).filter(previewable);
+    // By href: the row's object and the panel's list can come from two renders of the same folder.
+    setPreview({ list, index: list.findIndex((x) => x.href === file.href) });
+  };
   const gaps = f ? archiveGaps(f, archiveSubs) : [];
   const pending = !!f && f.subfolders.some((s) => !subs[s.id]);
 
@@ -140,16 +142,16 @@ export function FolderFiles({ uid, href, heading: H, code }: Props) {
 
 /** Absent when there is nothing to choose between (at most one downloadable file). */
 type Selection = { chosen: string[]; toggle: (hrefs: string[], on: boolean) => void };
-/** Opens the in-page preview on `file`, stepping through the previewable files of `files` (its folder). */
-type OnPreview = (file: FolderFile, files: FolderFile[]) => void;
+/** Opens the in-page preview on `file`. */
+type OnPreview = (file: FolderFile) => void;
 
 /** A checkbox that also shows "some selected". */
-function TriCheck({ on, mixed, onChange, label }: { on: boolean; mixed: boolean; onChange: () => void; label?: string }) {
+function TriCheck({ on, mixed, onChange, label, disabled }: { on: boolean; mixed: boolean; onChange: () => void; label?: string; disabled?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = mixed;
   });
-  return <input ref={ref} type="checkbox" class="fl-check" checked={on} onChange={onChange} aria-label={label} />;
+  return <input ref={ref} type="checkbox" class="fl-check" checked={on} disabled={disabled} onChange={onChange} aria-label={label} />;
 }
 
 /** Only one level of subfolders is fetched: each one costs up to six IS requests, and the subject folders
@@ -239,7 +241,7 @@ function FileList({ folder, href, sel, onPreview }: { folder: Folder; href: stri
       {folder.files.length > 0 && (
         <ul class="fl-list">
           {newestFirst(folder.files).map((file, i) => (
-            <FileRow key={file.href ?? file.view ?? i} file={file} folderHref={href} sel={sel} onPreview={() => onPreview(file, folder.files)} />
+            <FileRow key={file.href ?? file.view ?? i} file={file} folderHref={href} sel={sel} onPreview={() => onPreview(file)} />
           ))}
         </ul>
       )}
@@ -293,9 +295,17 @@ function FileRow({ file, folderHref, sel, onPreview }: { file: FolderFile; folde
       {label}
     </span>
   );
+  // On a phone the type moves from the chip into the meta line (CSS picks one), keeping the left edge clean.
+  const metaRest = !!(file.attachmentOf || lesson || when || file.author);
+  const inlineType = (
+    <span class="fl-type-inline" aria-hidden="true">
+      <b data-t={file.href ? (file.type ?? '') : 'record'}>{label}</b>
+      {metaRest && ' · '}
+    </span>
+  );
 
   return (
-    <li class="fl-row" data-checked={checked ? '' : undefined} data-inert={!url && !record.url ? '' : undefined}>
+    <li class="fl-row" data-checked={checked ? '' : undefined} data-inert={!url && !record.url ? '' : undefined} data-att={file.attachmentOf ? '' : undefined}>
       {url && sel ? (
         <label class="fl-pick">
           <input type="checkbox" class="fl-check" checked={checked} onChange={() => sel.toggle([file.href!], !checked)} aria-label={`Vybrat: ${file.name}`} />
@@ -334,10 +344,12 @@ function FileRow({ file, folderHref, sel, onPreview }: { file: FolderFile; folde
         {file.attachmentOf ? (
           // Date, author and comment are its document's, shown on the row just above.
           <span class="fl-meta">
+            {inlineType}
             Příloha k „{file.attachmentOf}“<span class="fl-sr"> ({label})</span>
           </span>
         ) : (
           <span class="fl-meta">
+            {inlineType}
             {lesson && <span class="fl-lesson">{lesson.label}</span>}
             {lesson && (when || file.author) && ' · '}
             {when && czDate(when)}
@@ -388,16 +400,23 @@ function save(url: string, name: string) {
 }
 
 type Job =
-  | { step: 'run'; done: number; total: number; ctrl: AbortController }
-  | { step: 'ask'; zip: string; ok: Collected['ok']; failed: { name: string; reason: string }[] }
-  | { step: 'end'; text: string; bad?: boolean };
+  | { step: 'run'; done: number; total: number; current: string; ctrl: AbortController }
+  | { step: 'ask'; kind: 'all' | 'selected'; ok: Collected['ok']; failed: Collected['failed']; gaps: { name: string; reason: string }[] }
+  | { step: 'end'; text: string; tone: 'ok' | 'info' | 'bad'; more?: string };
+
+// A finished download says so for this long, then the buttons come back.
+const END_SHOWN_MS = 6000;
 
 /**
- * More than one file goes out as one ZIP. When anything cannot be included (a file that failed, a subfolder
- * that did not load or is only linked to IS, a folder cut at MAX_PAGES), nothing is saved until the user has
- * seen the list and chosen to save the rest without it. Closing the panel cancels a running download.
+ * One primary action that follows the selection: "Stáhnout vše (n)" with nothing selected, "Stáhnout vybrané (n)"
+ * otherwise. More than one file goes out as one ZIP. While it downloads, and when it is done, a status strip
+ * takes the buttons' place in the same row, so the list below does not move. When anything cannot be included
+ * (a file that failed, a subfolder that did not load or is only linked to IS, a folder cut at MAX_PAGES),
+ * nothing is saved until the user has seen the list and chosen: retry the failed files, save the rest without
+ * them, or cancel. Closing the panel cancels a running download.
  */
-function Toolbar(p: {
+/** Exported for the Chromium test harness (test/app/files-harness.tsx). */
+export function Toolbar(p: {
   all: string[];
   chosen: string[];
   select: (s: string[]) => void;
@@ -408,48 +427,79 @@ function Toolbar(p: {
 }) {
   const [job, setJob] = useState<Job>();
   const ctrl = useRef<AbortController | undefined>(undefined);
-  const startedBy = useRef<HTMLButtonElement | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const primary = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const askFirst = useRef<HTMLButtonElement>(null);
+  const dismissRef = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
   const allOn = p.chosen.length === p.all.length;
-  const running = job?.step === 'run';
+  const locked = job?.step === 'run' || job?.step === 'ask';
   useEffect(() => () => ctrl.current?.abort(), []);
-  // The button that had focus disappears with each step, so focus moves to where the user acts next.
+  // Each step replaces the focused button. Focus follows to where the user acts next, but only when it was
+  // in the toolbar: someone who moved on into the list is not pulled back when a download ends.
   useEffect(() => {
-    if (job?.step === 'ask') askFirst.current?.focus();
-    else if (job?.step === 'end') startedBy.current?.focus();
+    if (!refocus.current) return;
+    const to = job?.step === 'run' ? cancelRef : job?.step === 'ask' ? askFirst : job?.step === 'end' ? dismissRef : primary;
+    to.current?.focus();
   }, [job?.step]);
+  useEffect(() => {
+    if (job?.step !== 'end' || job.tone === 'bad') return;
+    const t = setTimeout(() => step(undefined), END_SHOWN_MS);
+    return () => clearTimeout(t);
+  }, [job]);
 
-  const saveZip = (zip: string, ok: Collected['ok']) => {
+  /** Moves to the next state, noting first whether focus is in the toolbar (see the effect above). */
+  function step(next: Job | undefined) {
+    const root = bar.current?.getRootNode() as ShadowRoot | Document | undefined;
+    refocus.current = !!root?.activeElement && !!bar.current?.contains(root.activeElement);
+    setJob(next);
+  }
+  /** `more`: the file count, kept out of the strip so it stays one short line. */
+  const end = (text: string, tone: 'ok' | 'info' | 'bad', more?: string) => step({ step: 'end', text, tone, more });
+
+  const saveZip = (kind: 'all' | 'selected', ok: Collected['ok']) => {
+    const zip = zipName(p.code, kind);
     try {
       const url = URL.createObjectURL(new Blob([buildZip(ok)], { type: 'application/zip' }));
       save(url, zip);
       // The download has its own copy long before this; the URL only holds memory.
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      setJob({ step: 'end', text: `Hotovo: ${zip} (${filesWord(ok.length)}).` });
+      end(`Staženo: ${zip}`, 'ok', filesWord(ok.length));
     } catch (e) {
-      setJob({ step: 'end', text: `ZIP se nepodařilo vytvořit (${(e as Error).message}).`, bad: true });
+      end(`ZIP se nepodařilo vytvořit (${(e as Error).message})`, 'bad');
     }
   };
 
-  const start = async (kind: 'all' | 'selected', button: HTMLButtonElement) => {
-    startedBy.current = button;
+  /** Fetches `items` into the ZIP of `kind`, on top of files `before` already fetched. */
+  const run = async (kind: 'all' | 'selected', items: ArchiveItem[], gaps: { name: string; reason: string }[], before: Collected['ok']) => {
+    const c = (ctrl.current = new AbortController());
+    step({ step: 'run', done: 0, total: items.length, current: items[0]?.name ?? '', ctrl: c });
+    try {
+      const r = await collect(items, fetchBytes, (pr) => setJob({ step: 'run', ...pr, ctrl: c }), c.signal);
+      const ok = [...before, ...r.ok];
+      if (r.failed.length || gaps.length) step({ step: 'ask', kind, ok, failed: r.failed, gaps });
+      else saveZip(kind, ok);
+    } catch (e) {
+      if (e instanceof ArchiveCancelled) end('Stahování zrušeno, nic se neuložilo', 'info');
+      else end(`Stahování selhalo (${failReason(e).text})`, 'bad');
+    }
+  };
+
+  const start = (kind: 'all' | 'selected') => {
     const groups = kind === 'all' ? p.groups : p.groups.map((g) => ({ ...g, files: g.files.filter((f) => f.href && p.chosen.includes(f.href)) }));
     const items = archivePlan(groups);
     const gaps = kind === 'all' ? p.gaps : [];
-    const run = (ctrl.current = new AbortController());
-    try {
-      if (items.length === 1 && !gaps.length) {
+    // One file goes straight from IS; only the browser knows whether it arrives, so no "Staženo" here.
+    if (items.length === 1 && !gaps.length) {
+      try {
         save(fileUrl(items[0].href).href, '');
-        return setJob(undefined);
+      } catch (e) {
+        end(`${items[0].name}: ${failReason(e).text}`, 'bad');
       }
-      setJob({ step: 'run', done: 0, total: items.length, ctrl: run });
-      const r = await collect(items, fetchBytes, (done, total) => setJob({ step: 'run', done, total, ctrl: run }), run.signal);
-      const failed = [...gaps, ...r.failed.map((x) => ({ name: x.name, reason: x.reason }))];
-      if (failed.length) setJob({ step: 'ask', zip: zipName(p.code, kind), ok: r.ok, failed });
-      else saveZip(zipName(p.code, kind), r.ok);
-    } catch (e) {
-      setJob(e instanceof ArchiveCancelled ? { step: 'end', text: 'Stahování zrušeno, nic se neuložilo.' } : { step: 'end', text: `Stahování selhalo (${(e as Error).message}).`, bad: true });
+      return;
     }
+    void run(kind, items, gaps, []);
   };
 
   // Read out once per step, not on every finished file; the buttons stay outside the live region.
@@ -457,85 +507,128 @@ function Toolbar(p: {
     job?.step === 'run'
       ? `Stahuji ${filesWord(job.total)} do ZIPu.`
       : job?.step === 'ask'
-        ? `Do ZIPu nepůjde ${job.failed.length} z položek, vyber, co dál.`
-        : (job?.text ?? '');
+        ? `Do ZIPu nepůjde ${job.failed.length + job.gaps.length} z položek, vyber, co dál.`
+        : job
+          ? `${job.text}${job.more ? ` (${job.more})` : ''}`
+          : '';
+  const some = p.chosen.length > 0;
+  // A link that failed the URL check fails the same way every time; anything else may go through on a retry.
+  const retryable = job?.step === 'ask' && job.failed.some((x) => !(x.error instanceof UnsafeIsUrlError));
 
   return (
-    <div class="fl-bar">
+    <div class="fl-bar" ref={bar}>
       <label class="fl-all">
-        <TriCheck on={allOn} mixed={p.chosen.length > 0 && !allOn} onChange={() => p.select(allOn ? [] : p.all)} />
+        <TriCheck on={allOn} mixed={some && !allOn} disabled={locked} onChange={() => p.select(allOn ? [] : p.all)} />
         Vybrat vše
       </label>
       <div class="fl-bar-acts">
-        <button type="button" class="btn btn-sm fl-dl" disabled={!p.chosen.length || running} onClick={(ev) => start('selected', ev.currentTarget)}>
-          <DownloadIcon /> {p.chosen.length ? `Stáhnout vybrané (${p.chosen.length})` : 'Stáhnout vybrané'}
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm btn-primary fl-dl"
-          disabled={running || p.pending}
-          aria-label={p.pending ? 'Stáhnout vše, čekám na podsložky' : undefined}
-          onClick={(ev) => start('all', ev.currentTarget)}
-        >
-          {p.pending ? <SpinnerIcon /> : <DownloadIcon />} Stáhnout vše
-        </button>
+        {job?.step === 'run' ? (
+          <div class="fl-strip" data-tone="run">
+            <span class="fl-strip-text" title={job.current}>
+              Stahuji {job.done}/{job.total} · {job.current}
+            </span>
+            <button type="button" class="fl-strip-btn" ref={cancelRef} onClick={() => job.ctrl.abort()} aria-label="Zrušit stahování">
+              Zrušit
+            </button>
+            <span
+              class="fl-strip-bar"
+              role="progressbar"
+              aria-label="Průběh stahování"
+              aria-valuemin={0}
+              aria-valuemax={job.total}
+              aria-valuenow={job.done}
+              style={{ width: `${(100 * job.done) / Math.max(job.total, 1)}%` }}
+            />
+          </div>
+        ) : job?.step === 'end' ? (
+          <div class="fl-strip" data-tone={job.tone}>
+            {job.tone === 'ok' && <CheckIcon />}
+            <span class="fl-strip-text" title={job.more ? `${job.text} (${job.more})` : job.text}>
+              {job.text}
+            </span>
+            <button type="button" class="fl-act fl-strip-x" ref={dismissRef} onClick={() => step(undefined)} title="Zavřít" aria-label="Zavřít zprávu">
+              <CloseIcon />
+            </button>
+          </div>
+        ) : (
+          <>
+            {some && (
+              <button type="button" class="btn btn-sm btn-ghost fl-dl fl-dl-clear" disabled={locked} onClick={() => p.select([])}>
+                Zrušit výběr
+              </button>
+            )}
+            <button
+              type="button"
+              class="btn btn-sm btn-primary fl-dl"
+              ref={primary}
+              disabled={locked || (!some && p.pending)}
+              aria-label={!some && p.pending ? 'Stáhnout vše, čekám na podsložky' : undefined}
+              onClick={() => start(some ? 'selected' : 'all')}
+            >
+              {!some && p.pending ? <SpinnerIcon /> : <DownloadIcon />}
+              {some ? `Stáhnout vybrané (${p.chosen.length})` : `Stáhnout vše (${p.all.length})`}
+            </button>
+          </>
+        )}
       </div>
       <p class="fl-sr" role="status">
         {say}
       </p>
-      {job && (
-        <div class="fl-job">
-          {job.step === 'run' && (
-            <div class="fl-job-row">
-              <span>
-                Stahuji {job.done} z {job.total}…
-              </span>
-              <progress max={job.total} value={job.done} aria-label="Průběh stahování" />
-              <button type="button" class="btn btn-sm" onClick={() => job.ctrl.abort()}>
-                Zrušit
+      {job?.step === 'ask' && (
+        <div class="fl-job-ask">
+          <p>
+            <b>Do ZIPu nepůjde:</b>
+          </p>
+          <ul>
+            {job.failed.map((x) => {
+              const why = failReason(x.error);
+              return (
+                <li key={x.path} title={why.detail}>
+                  {x.name}: {why.text}
+                </li>
+              );
+            })}
+            {job.gaps.map((x, i) => (
+              <li key={`gap-${i}`}>
+                {x.name}: {x.reason}
+              </li>
+            ))}
+          </ul>
+          <div class="fl-job-row">
+            {retryable && (
+              <button type="button" class="btn btn-sm btn-primary" ref={askFirst} onClick={() => void run(job.kind, job.failed, job.gaps, job.ok)}>
+                Zkusit znovu
               </button>
-            </div>
-          )}
-          {job.step === 'ask' && (
-            <div class="fl-job-ask">
-              <p>
-                <b>Do ZIPu nepůjde:</b>
-              </p>
-              <ul>
-                {job.failed.map((x, i) => (
-                  <li key={i}>
-                    {x.name}: {x.reason}
-                  </li>
-                ))}
-              </ul>
-              <div class="fl-job-row">
-                {job.ok.length > 0 && (
-                  <button type="button" class="btn btn-sm btn-primary" ref={askFirst} onClick={() => saveZip(job.zip, job.ok)}>
-                    Stáhnout zbytek bez nich ({filesWord(job.ok.length)})
-                  </button>
-                )}
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  ref={job.ok.length ? undefined : askFirst}
-                  onClick={() => setJob({ step: 'end', text: 'Nic se neuložilo.' })}
-                >
-                  Zrušit
-                </button>
-              </div>
-            </div>
-          )}
-          {job.step === 'end' && <p class={job.bad ? 'fl-err' : 'fl-muted'}>{job.text}</p>}
+            )}
+            {job.ok.length > 0 && (
+              <button
+                type="button"
+                class="btn btn-sm"
+                ref={retryable ? undefined : askFirst}
+                onClick={() => saveZip(job.kind, job.ok)}
+              >
+                Stáhnout zbytek bez nich ({filesWord(job.ok.length)})
+              </button>
+            )}
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost"
+              ref={retryable || job.ok.length ? undefined : askFirst}
+              onClick={() => end('Nic se neuložilo', 'info')}
+            >
+              Zrušit
+            </button>
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-/** In-page preview of a PDF or an image, stepping through the previewable files of one folder. */
+/** In-page preview of a PDF or an image, stepping through the previewable files of the panel. */
 function Preview({ list, index, onIndex, onClose }: { list: FolderFile[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
   const file = list[index];
-  const [shown, setShown] = useState<{ url: string; file: FolderFile } | { error: string; file: FolderFile }>();
+  const [shown, setShown] = useState<{ url: string; file: FolderFile } | { error: { text: string; detail: string }; file: FolderFile }>();
   const box = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const go = (d: number) => index + d >= 0 && index + d < list.length && onIndex(index + d);
@@ -550,7 +643,7 @@ function Preview({ list, index, onIndex, onClose }: { list: FolderFile[]; index:
         url = URL.createObjectURL(new Blob([blob], { type: PREVIEW_TYPE[file.type!] }));
         setShown({ url, file });
       },
-      (e: Error) => !ctrl.signal.aborted && setShown({ error: e.message, file }),
+      (e: unknown) => !ctrl.signal.aborted && setShown({ error: failReason(e), file }),
     );
     return () => {
       ctrl.abort();
@@ -596,19 +689,18 @@ function Preview({ list, index, onIndex, onClose }: { list: FolderFile[]; index:
           <span class="fl-pv-name" title={file.name}>
             {file.name}
           </span>
-          {list.length > 1 && (
-            <span class="fl-pv-nav">
-              <button type="button" class="fl-act" onClick={() => go(-1)} disabled={index === 0} title="Předchozí (←)" aria-label="Předchozí soubor">
-                <ChevronIcon left />
-              </button>
-              <span class="fl-pv-count">
-                {index + 1} / {list.length}
-              </span>
-              <button type="button" class="fl-act" onClick={() => go(1)} disabled={index === list.length - 1} title="Další (→)" aria-label="Další soubor">
-                <ChevronIcon />
-              </button>
+          {/* Shown for a single file too (1 / 1), so the header is the same wherever the preview opens. */}
+          <span class="fl-pv-nav">
+            <button type="button" class="fl-act" onClick={() => go(-1)} disabled={index === 0} title="Předchozí (←)" aria-label="Předchozí soubor">
+              <ChevronIcon left />
+            </button>
+            <span class="fl-pv-count">
+              {index + 1} / {list.length}
             </span>
-          )}
+            <button type="button" class="fl-act" onClick={() => go(1)} disabled={index === list.length - 1} title="Další (→)" aria-label="Další soubor">
+              <ChevronIcon />
+            </button>
+          </span>
           <a class="btn btn-sm" href={fileUrl(file.href!).href} download="">
             <DownloadIcon /> Stáhnout
           </a>
@@ -622,9 +714,12 @@ function Preview({ list, index, onIndex, onClose }: { list: FolderFile[]; index:
               <SpinnerIcon /> Načítám…
             </div>
           ) : 'error' in ready ? (
-            <div class="fl-pv-msg fl-err">Náhled se nepodařilo načíst ({ready.error}).</div>
+            <div class="fl-pv-msg fl-err" title={ready.error.detail}>
+              Náhled se nepodařilo načíst: {ready.error.text}.
+            </div>
           ) : file.type === 'pdf' ? (
-            <iframe src={ready.url} title={file.name} />
+            // navpanes=0: Chromium's viewer opens without its thumbnail rail.
+            <iframe src={`${ready.url}#navpanes=0`} title={file.name} />
           ) : (
             <img src={ready.url} alt={file.name} />
           )}
@@ -673,6 +768,11 @@ const FolderIcon = () => (
 const ChevronIcon = ({ left }: { left?: boolean }) => (
   <Svg size={14}>
     <path class="fl-chev" d={left ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} />
+  </Svg>
+);
+const CheckIcon = () => (
+  <Svg size={16}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
   </Svg>
 );
 const CloseIcon = () => (
