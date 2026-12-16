@@ -75,6 +75,14 @@ export function MapView({ param, navigate }: ViewProps) {
     setQuery('');
     go(`${BUILDING}${code}`);
   };
+  // A room known only by its id (the next-class shortcut): through the index when it has the room, so
+  // the building lights up at once; otherwise its IS detail names the building.
+  const openRoomId = (id: string) => {
+    const r = index.data?.find((x) => x.id === id);
+    if (r) return openRoom(r);
+    setQuery('');
+    go(id);
+  };
 
   return (
     <section class="mp">
@@ -90,7 +98,7 @@ export function MapView({ param, navigate }: ViewProps) {
       />
       <div class="mp-body" ref={body}>
         <div class="mp-top">
-          <NextClass onOpen={(roomId) => go(roomId)} />
+          <NextClass onOpen={openRoomId} />
           <Search
             query={query}
             onQuery={setQuery}
