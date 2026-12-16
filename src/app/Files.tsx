@@ -331,15 +331,22 @@ function FileRow({ file, folderHref, sel, onPreview }: { file: FolderFile; folde
         ) : (
           <span class="fl-name">{file.name}</span>
         )}
-        <span class="fl-meta">
-          {lesson && <span class="fl-lesson">{lesson.label}</span>}
-          {lesson && (when || file.author) && ' · '}
-          {when && czDate(when)}
-          {when && file.author && ' · '}
-          {file.author}
-          <span class="fl-sr"> ({label})</span>
-        </span>
-        {file.comment && !lesson && (
+        {file.attachmentOf ? (
+          // Date, author and comment are its document's, shown on the row just above.
+          <span class="fl-meta">
+            Příloha k „{file.attachmentOf}“<span class="fl-sr"> ({label})</span>
+          </span>
+        ) : (
+          <span class="fl-meta">
+            {lesson && <span class="fl-lesson">{lesson.label}</span>}
+            {lesson && (when || file.author) && ' · '}
+            {when && czDate(when)}
+            {when && file.author && ' · '}
+            {file.author}
+            <span class="fl-sr"> ({label})</span>
+          </span>
+        )}
+        {file.comment && !lesson && !file.attachmentOf && (
           <span class="fl-comment" title={file.comment}>
             {file.comment}
           </span>

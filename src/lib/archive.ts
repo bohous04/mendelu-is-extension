@@ -47,9 +47,14 @@ export function archivePlan(groups: { dir: string | null; files: FolderFile[] }[
   return groups.flatMap((g) => {
     const dir = g.dir === null ? '' : `${unique(dirs, safeName(g.dir), '')}/`;
     const names = new Set<string>();
-    return g.files.flatMap((f) =>
-      f.href ? [{ path: dir + unique(names, safeName(f.name), f.type ? `.${safeName(f.type.toLowerCase())}` : ''), href: f.href, name: f.name }] : [],
-    );
+    return g.files.flatMap((f) => {
+      if (!f.href) return [];
+      const ext = f.type ? `.${safeName(f.type.toLowerCase())}` : '';
+      // An attachment carries its IS file name, extension included.
+      let base = safeName(f.name);
+      if (ext && base.toLowerCase().endsWith(ext)) base = base.slice(0, -ext.length);
+      return [{ path: dir + unique(names, base, ext), href: f.href, name: f.name }];
+    });
   });
 }
 

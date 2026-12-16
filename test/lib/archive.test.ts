@@ -72,6 +72,12 @@ describe('archivePlan', () => {
     expect(plan.map((p) => p.path)).toEqual(['Úvod.pdf', 'úvod (2).pdf', 'Úvod (3).pdf', 'Úvod.docx', 'Cvičení/Úvod.pdf', 'cvičení (2)/Úvod.pdf']);
   });
 
+  it('does not repeat an extension the IS file name already has, and numbers clashing attachments', () => {
+    const att = (name: string, type: string) => ({ ...file(name, type), attachmentOf: 'Přednáška 3' });
+    const plan = archivePlan([{ dir: null, files: [file('Přednáška 3', 'html'), att('03_graphs.pdf', 'pdf'), att('03_graphs.PDF', 'pdf'), att('notes', 'txt')] }]);
+    expect(plan.map((p) => p.path)).toEqual(['Přednáška 3.html', '03_graphs.pdf', '03_graphs (2).pdf', 'notes.txt']);
+  });
+
   it('leaves out records without a file and keeps a file without a known type extension-less', () => {
     const plan = archivePlan([{ dir: null, files: [file('Záznam', null, null), file('Data', null)] }]);
     expect(plan.map((p) => p.path)).toEqual(['Data']);
