@@ -67,8 +67,10 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], onPick
       if (fly) {
         const bounds = s.polygon.getBounds();
         const opts = { maxZoom: 17, padding: [48, 48] as L.PointTuple };
-        if (still()) map.fitBounds(bounds, { ...opts, animate: false });
-        else map.flyToBounds(bounds, { ...opts, duration: 0.6 });
+        // Not flyToBounds: when its first animation frame comes after its whole duration (a page still busy
+        // loading), Leaflet 1.9 jumps to the end without a 'zoom' event, so the chips and the tiles keep the
+        // old view while the outlines move. An animated pan or zoom always ends with all layers in place.
+        map.fitBounds(bounds, { ...opts, animate: !still(), duration: 0.6 });
       }
     },
     destroy() {
