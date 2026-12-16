@@ -13,7 +13,6 @@ export const timeLabel = (e: CalEvent) => (e.kind === 'exam' ? `od ${hm(e.start)
 
 export const IS = 'https://is.mendelu.cz';
 export const syllabusHref = (subjectId: string) => `${IS}/auth/katalog/syllabus.pl?predmet=${subjectId};lang=cz`;
-export const roomHref = (roomId: string) => `${IS}/auth/mistnosti/index.pl?zobrazit_mistnost=${roomId};lang=cz`;
 export const personHref = (id: string) => `${IS}/auth/lide/clovek.pl?id=${id};lang=cz`;
 export const termInfoHref = (termId: string) => `${IS}/auth/student/terminy_info.pl?termin=${termId};lang=cz`;
 export const folderHref = (folderId: string) => `${IS}/auth/dok_server/slozka.pl?ds=1;id=${folderId};lang=cz`;
