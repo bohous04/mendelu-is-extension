@@ -30,6 +30,10 @@ describe('parseCampus', () => {
   it('fails loudly on a page without the building table', async () => {
     expect(await parseError('parseCampus', changed)).toMatch(/^IsPageError: /);
   });
+
+  it('fails loudly when IS renames a column it needs', async () => {
+    expect(await parseError('parseCampus', campus.replace('>Název<', '>Jméno<'))).toMatch(/^IsPageError: .*Název/);
+  });
 });
 
 describe('parseRoomList', () => {
@@ -48,9 +52,9 @@ describe('parseRoomList', () => {
     const { floors, rooms } = await parse('parseRoomList', floor);
     expect(floors).toEqual([]);
     expect(rooms).toEqual([
-      { id: '9101', code: 'A01', number: 'T1001', dept: 'Ústav testování (ÚT)', capacity: 120, floor: 'přízemí' },
-      { id: '9102', code: 'Studovna Testů', number: 'T1002', dept: 'Děkanát testů (DT)', capacity: 40, floor: 'přízemí' },
-      { id: '9103', code: 'A03', number: 'T1003', dept: 'Ústav testování (ÚT)', capacity: undefined, floor: 'přízemí' },
+      { id: '9101', code: 'A01', capacity: 120, floor: 'přízemí' },
+      { id: '9102', code: 'Studovna Testů', capacity: 40, floor: 'přízemí' },
+      { id: '9103', code: 'A03', capacity: undefined, floor: 'přízemí' },
     ]);
   });
 
@@ -60,6 +64,11 @@ describe('parseRoomList', () => {
       ['9201', 'D01', 18, undefined],
       ['9202', 'D02', 24, undefined],
     ]);
+  });
+
+  it('decodes a percent-encoded floor key, so the fetch encodes it only once', async () => {
+    const { floors } = await parse('parseRoomList', buildingFloors.replace('podlazi=neurcene', 'podlazi=1.%20patro'));
+    expect(floors[2].key).toBe('1. patro');
   });
 
   it('reads an empty floor as no rooms', async () => {
@@ -82,6 +91,11 @@ describe('parseBuilding', () => {
     });
   });
 
+  it('takes only the catalogue image script as the photo', async () => {
+    const other = building.replace('src="obrazek.pl?', 'src="/auth/jine/obrazek.pl?');
+    expect((await parse('parseBuilding', other)).photo).toBeUndefined();
+  });
+
   it('treats IS "nezadána" / "nezadán" as not filled in', async () => {
     expect(await parse('parseBuilding', buildingEmpty)).toEqual({ code: 'F10', name: 'Budova F', address: undefined, description: undefined, photo: undefined });
   });
@@ -95,7 +109,6 @@ describe('parseRoom', () => {
   it('reads the room facts, its campus and building ids and the equipment table', async () => {
     expect(await parse('parseRoom', room)).toEqual({
       code: 'A01',
-      number: 'T1001',
       kind: 'Posluchárna velká',
       capacity: 120,
       campus: { id: '9', name: 'Testov - Hlavní areál' },

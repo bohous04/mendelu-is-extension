@@ -41,7 +41,8 @@ export function MapView({ param, navigate }: ViewProps) {
   const selectedCode = roomId ? (roomBuilding?.roomId === roomId ? codeOf(roomBuilding.buildingId) : undefined) : picked;
 
   const openRoom = (r: IndexedRoom) => {
-    setPicked(codeOf(r.buildingId));
+    // The index already knows the building, so the map need not wait for the room's detail page.
+    setRoomBuilding({ roomId: r.id, buildingId: r.buildingId });
     setQuery('');
     navigate('mapa', r.id);
   };
@@ -210,9 +211,7 @@ function Search(props: {
                   <button class="mp-row" onClick={() => onOpen(r)}>
                     <span class="mp-row-code">{r.code}</span>
                     <span class="mp-row-meta">
-                      Budova {codeOf(r.buildingId)}
-                      {r.floor && ` · ${r.floor}`}
-                      {r.capacity !== undefined && ` · ${seats(r.capacity)}`}
+                      {[codeOf(r.buildingId) && `Budova ${codeOf(r.buildingId)}`, r.floor, r.capacity !== undefined && seats(r.capacity)].filter(Boolean).join(' · ')}
                     </span>
                   </button>
                 </li>

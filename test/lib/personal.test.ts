@@ -27,11 +27,13 @@ beforeEach(() => {
     'menza:skm:v1': entry,
     'menza:sklub:v1': entry,
     'mapa:campus:v1:1': entry,
+    // Which rooms a student looked up on the map is about that student.
+    'mapa:room:v1:431': entry,
   };
 });
 
 describe('purgePersonalData', () => {
-  it('deletes everything but the public menza menus and room catalogue', async () => {
+  it('deletes everything but the public menza menus and campus lists of the map', async () => {
     await purgePersonalData();
     expect(Object.keys(store).sort()).toEqual(['mapa:campus:v1:1', 'menza:sklub:v1', 'menza:skm:v1']);
   });

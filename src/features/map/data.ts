@@ -8,17 +8,24 @@ import { parseBuilding, parseCampus, parseRoom, parseRoomList, type Campus, type
 export const CAMPUS_ID = '1';
 const PAGE = '/auth/mistnosti/index.pl';
 const DAY = 24 * 60 * 60_000;
-export const MAX_AGE = { campus: 14 * DAY, details: 30 * DAY };
+const MAX_AGE = { campus: 14 * DAY, details: 30 * DAY };
 
 export type IndexedRoom = RoomRow & { buildingId: string };
 
+/** fn over items, `limit` at a time; after the first failure no further item starts. */
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
+  let failed = false;
   const worker = async () => {
-    while (next < items.length) {
+    while (next < items.length && !failed) {
       const i = next++;
-      out[i] = await fn(items[i]);
+      try {
+        out[i] = await fn(items[i]);
+      } catch (e) {
+        failed = true;
+        throw e;
+      }
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
