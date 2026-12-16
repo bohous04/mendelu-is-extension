@@ -1,6 +1,6 @@
 /* Campus map view. Colours come from the shell tokens, so light and dark follow the shell. */
-.mp { --mp-b: #3d7a0c; --mp-b-on: #d9411e; }
-@media (prefers-color-scheme: dark) { .mp { --mp-b: #9bd649; --mp-b-on: #ff6b3d; } }
+.mp { --mp-b: #3d7a0c; --mp-b-on: #d9411e; --mp-next-ink: #356b0a; }
+@media (prefers-color-scheme: dark) { .mp { --mp-b: #9bd649; --mp-b-on: #ff6b3d; --mp-next-ink: var(--accent); } }
 .mp h2, .mp h3, .mp h4, .mp p, .mp dl, .mp ul { margin: 0; }
 
 .mp-body {
@@ -8,21 +8,29 @@
   grid-template-areas: "search map" "panel map"; gap: 12px 16px;
   height: calc(100vh - var(--mp-top, 150px) - 24px); min-height: 460px;
 }
-.mp-top { grid-area: search; display: grid; gap: 8px; min-width: 0; }
+.mp-top { grid-area: search; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .mp-panel { grid-area: panel; }
 .mp-map { grid-area: map; }
 .mp-panel { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding: 2px; margin: -2px; }
 
 /* Next class (from the cached schedule) */
 .root a.mp-next {
-  display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 8px 12px; border-radius: 10px;
-  background: var(--accent-bg); color: var(--text); text-decoration: none; font-size: 13.5px;
+  display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 40px; padding: 6px 8px 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 10px;
+  background: var(--accent-bg); color: var(--text); text-decoration: none; font-size: 13.5px; line-height: 1.35;
 }
-.root a.mp-next:hover { filter: brightness(0.97); }
+.root a.mp-next:hover { background: color-mix(in srgb, var(--accent-bg), var(--accent) 8%); }
+.root a.mp-next:active, .root a.mp-next[aria-current] { background: color-mix(in srgb, var(--accent-bg), var(--accent) 14%); border-color: var(--accent); }
 .root a.mp-next:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.mp-next-label { flex: none; color: var(--accent); font-weight: 650; font-size: 12.5px; }
-.mp-next-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mp-next-text b { font-weight: 650; }
+.mp-next-icon, .mp-next-label { flex: none; color: var(--mp-next-ink); }
+.mp-next-label { font-weight: 650; font-size: 12.5px; }
+/* Two lines: in the 340 px column one line would leave the subject a few letters. */
+.mp-next-body { flex: 1; min-width: 0; display: grid; }
+.mp-next-line { min-width: 0; display: flex; }
+.mp-next-subj { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.mp-next-rest { flex: none; white-space: pre; }
+.mp-next-chev { flex: none; color: var(--muted); }
+@media (pointer: coarse) { .root a.mp-next { min-height: 44px; } }
 
 /* Search */
 .mp-search { display: grid; gap: 6px; }

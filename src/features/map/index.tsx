@@ -17,7 +17,7 @@ import { useStudentUid } from '../../lib/student';
 import { useWallClock, type WallTime } from '../../lib/time';
 import { cachedEvents } from '../schedule/data';
 import type { CalEvent } from '../schedule/model';
-import { addDays, hm } from '../schedule/time';
+import { addDays, hm, type DateKey } from '../schedule/time';
 import css from './map.css';
 
 type Chunk = typeof import('./leaflet-map');
@@ -98,7 +98,7 @@ export function MapView({ param, navigate }: ViewProps) {
       />
       <div class="mp-body" ref={body}>
         <div class="mp-top">
-          <NextClass onOpen={openRoomId} />
+          <NextClass current={roomId} onOpen={openRoomId} />
           <Search
             query={query}
             onQuery={setQuery}
@@ -185,29 +185,49 @@ function useNextClass(now: WallTime): ReturnType<typeof nextClass> {
   return events && nextClass(events, { today: now.date, min: now.min });
 }
 
-/**
- * "Příští hodina: Algoritmizace · Q01 · dnes 15:00" ("Právě probíhá" for a lesson that has just begun),
- * opening the room like #mapa:<id>; nothing when there is none.
- */
-function NextClass({ onOpen }: { onOpen: (roomId: string) => void }) {
+/** The shortcut for the student's next lesson or exam; nothing when there is none. */
+function NextClass({ current, onOpen }: { current: string | undefined; onOpen: (roomId: string) => void }) {
   const now = useWallClock(60_000);
   const found = useNextClass(now);
   if (!found?.event.roomId) return null;
-  const next = found.event;
-  const roomId = found.event.roomId;
+  return <NextClassLink event={found.event} running={found.running} today={now.date} active={found.event.roomId === current} onOpen={onOpen} />;
+}
+
+/**
+ * "Příští hodina · Algoritmizace · Q01 · dnes 15:00" ("Právě probíhá" for a lesson that has just begun),
+ * opening the room like #mapa:<id>: the label above, the event below, where only the subject is ever
+ * shortened. Exported for the layout test with a long subject.
+ */
+export function NextClassLink(props: { event: CalEvent; running: boolean; today: DateKey; active: boolean; onOpen: (roomId: string) => void }) {
+  const { event: e } = props;
+  const roomId = e.roomId!;
   return (
     <a
       class="mp-next"
       href={`#mapa:${roomId}`}
-      onClick={(e) => {
-        e.preventDefault();
-        onOpen(roomId);
+      aria-current={props.active ? 'location' : undefined}
+      onClick={(ev) => {
+        ev.preventDefault();
+        props.onOpen(roomId);
       }}
     >
-      <span class="mp-next-label">{found.running ? 'Právě probíhá' : 'Příští hodina'}</span>
-      <span class="mp-next-text">
-        <b>{next.name}</b> · {next.room} · {next.date === now.date ? 'dnes' : 'zítra'} {hm(next.start)}
+      <svg class="mp-next-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 7.5V12l3 2" />
+      </svg>
+      <span class="mp-next-body">
+        <span class="mp-next-label">{props.running ? 'Právě probíhá' : 'Příští hodina'}</span>
+        <span class="mp-next-line">
+          <span class="mp-next-subj">{e.name}</span>
+          <span class="mp-next-rest">
+            {' '}
+            · {e.room} · {e.date === props.today ? 'dnes' : 'zítra'} {hm(e.start)}
+          </span>
+        </span>
       </span>
+      <svg class="mp-next-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9.5 6l6 6-6 6" />
+      </svg>
     </a>
   );
 }
