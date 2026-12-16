@@ -202,6 +202,7 @@
 .fl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0 8px 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
 .fl-all { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; cursor: pointer; }
 .fl-dl { margin-left: auto; }
+.fl-note:empty { display: contents; }
 .fl-note { flex-basis: 100%; margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); font-size: 12.5px; line-height: 1.4; }
 
 .fl-list { list-style: none; margin: 0; padding: 0; }

@@ -18,8 +18,11 @@ export type FolderFile = {
   type: string | undefined;
 };
 
-/** `total` is the document count IS states; undefined when the page does not state one. */
-export type Folder = { files: FolderFile[]; total: number | undefined; subfolders: { id: string; name: string }[] };
+/**
+ * `total` is the document count IS states; undefined when the page does not state one. `capped`: IS has
+ * more pages than fetchFolder reads (MAX_PAGES), so files may be missing even without a stated total.
+ */
+export type Folder = { files: FolderFile[]; total: number | undefined; capped: boolean; subfolders: { id: string; name: string }[] };
 
 /** A date IS may leave empty; anything else must parse. */
 function optionalDate(text: string): string | undefined {
@@ -30,7 +33,7 @@ function optionalDate(text: string): string | undefined {
 }
 
 /** One page of slozka.pl: its files, the folder's document count, page count and subfolders. */
-export function parseFolderPage(doc: Document): Folder & { pages: number } {
+export function parseFolderPage(doc: Document): Omit<Folder, 'capped'> & { pages: number } {
   const tables = [...doc.querySelectorAll('table')].map(readTable).filter((t): t is IsTable => !!t);
   const fileTables = tables.filter((t) => t.col('Název') >= 0 && t.col('Vložil') >= 0);
   if (!fileTables.length) throw new IsPageError('Složka: chybí tabulka dokumentů');
@@ -92,7 +95,15 @@ export async function fetchFolder(folderHref: string, signal: AbortSignal): Prom
     limited(() => fetchIsDocument(`/auth/dok_server/slozka.pl?id=${id};typ=mod;on=${on};lang=cz`, signal)).then(parseFolderPage);
   const first = await page(0);
   const rest = await Promise.all(Array.from({ length: Math.min(first.pages, MAX_PAGES) - 1 }, (_, i) => page(i + 1)));
-  return { files: [...first.files, ...rest.flatMap((p) => p.files)], total: first.total, subfolders: first.subfolders };
+  // A file uploaded while the pages load shifts them, so one file can show up on two pages.
+  const seen = new Set<string>();
+  const files = [...first.files, ...rest.flatMap((p) => p.files)].filter((f) => {
+    if (!f.href) return true;
+    if (seen.has(f.href)) return false;
+    seen.add(f.href);
+    return true;
+  });
+  return { files, total: first.total, capped: first.pages > MAX_PAGES, subfolders: first.subfolders };
 }
 
 /** Same-origin path of a subfolder, for fetchFolder and for opening it in IS. */
@@ -109,8 +120,13 @@ export function newestFirst(files: FolderFile[]): FolderFile[] {
 /** Documents in the given folders as IS counts them (or as fetched, when IS states no count). */
 export const folderCount = (folders: Folder[]) => folders.reduce((n, f) => n + (f.total ?? f.files.length), 0);
 
-/** Documents IS lists in the folder that the fetch did not reach (past MAX_PAGES). */
-export const notFetched = (f: Folder) => Math.max(0, (f.total ?? f.files.length) - f.files.length);
+/** "1 soubor", "3 soubory", "5 souborů". */
+export const filesWord = (n: number) => `${n} ${n === 1 ? 'soubor' : n >= 2 && n <= 4 ? 'soubory' : 'souborů'}`;
+
+/** How much of a folder was fetched, when not all of it was (past MAX_PAGES); `total` when IS states it. */
+export function incomplete(f: Folder): { shown: number; total: number | undefined } | undefined {
+  return f.capped || (f.total ?? 0) > f.files.length ? { shown: f.files.length, total: f.total } : undefined;
+}
 
 /** The absolute URL of a file download, checked like every IS fetch; throws for anything but a slozka.pl download. */
 export function fileUrl(href: string): URL {
@@ -121,4 +137,4 @@ export function fileUrl(href: string): URL {
 }
 
 export const useFolder = (uid: string, folderHref: string) =>
-  useCached(personalKey(uid, `folder:v1:${folderHref}`), (signal) => fetchFolder(folderHref, signal), 60 * 60_000);
+  useCached(personalKey(uid, `folder:v2:${folderHref}`), (signal) => fetchFolder(folderHref, signal), 60 * 60_000);

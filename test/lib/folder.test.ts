@@ -1,6 +1,6 @@
 // The one parser of slozka.pl (document folder), against synthetic IS pages.
 import { afterAll, describe, expect, it } from 'vitest';
-import { fileUrl, folderCount, limited, newestFirst, notFetched, subfolderHref, type Folder, type FolderFile } from '../../src/lib/folder';
+import { filesWord, fileUrl, folderCount, limited, newestFirst, incomplete, subfolderHref, type Folder, type FolderFile } from '../../src/lib/folder';
 import { assertSafeIsUrl } from '../../src/lib/is';
 import { openBundle } from './browser';
 import paged from './fixtures/slozka-strankovana.html?raw';
@@ -76,7 +76,7 @@ const file = (name: string, date?: string, modified?: string): FolderFile => ({
   href: `/auth/dok_server/slozka.pl?download=${name.length};id=1;z=1;lang=cz`,
   type: 'pdf',
 });
-const folder = (files: FolderFile[], total?: number): Folder => ({ files, total, subfolders: [] });
+const folder = (files: FolderFile[], total?: number, capped = false): Folder => ({ files, total, capped, subfolders: [] });
 
 describe('newestFirst', () => {
   it('orders by document date, then modification date, undated last, ties by name', () => {
@@ -100,16 +100,21 @@ describe('newestFirst', () => {
 });
 
 describe('counts', () => {
-  it('counts what IS states, and what the fetch did not reach', () => {
+  it('counts what IS states, and says what the fetch did not reach', () => {
     const capped = folder([file('a'), file('b')], 75);
     expect(folderCount([capped])).toBe(75);
-    expect(notFetched(capped)).toBe(73);
+    expect(incomplete(capped)).toEqual({ shown: 2, total: 75 });
   });
 
   it('counts fetched files when IS states no total, with nothing missing', () => {
     const f = folder([file('a'), file('b')]);
     expect(folderCount([f])).toBe(2);
-    expect(notFetched(f)).toBe(0);
+    expect(incomplete(f)).toBeUndefined();
+  });
+
+  it('says a capped folder without a stated total is incomplete', () => {
+    const f = folder([file('a'), file('b')], undefined, true);
+    expect(incomplete(f)).toEqual({ shown: 2, total: undefined });
   });
 
   it('sums the folder and its loaded subfolders', () => {
@@ -166,4 +171,34 @@ describe('limited', () => {
     await Promise.allSettled([1, 2, 3].map(() => limited(async () => Promise.reject(new Error('x')))));
     expect(await limited(async () => 'next')).toBe('next');
   });
+});
+
+const h = await openBundle('test/lib/folder-harness.ts');
+afterAll(() => (typeof h === 'string' ? undefined : h.close()));
+
+describe.skipIf(typeof h === 'string')('fetchFolder in Chromium', () => {
+  const call = (fn: string) => (h as Exclude<typeof h, string>).call<any>(fn);
+
+  it('fetches at most six pages and marks a longer folder as capped', async () => {
+    expect(await call('capped')).toEqual({ asked: [0, 1, 2, 3, 4, 5], files: 60, capped: true, total: undefined });
+  });
+
+  it('is not capped when every page was fetched', async () => {
+    expect(await call('notCapped')).toEqual({ files: 12, capped: false, total: 12 });
+  });
+
+  it('drops a file listed twice and keeps records without a file', async () => {
+    expect(await call('dedupe')).toEqual(['A', 'Záznam', 'B', 'Záznam', 'C']);
+  });
+});
+
+describe('filesWord', () => {
+  it.each([
+    [1, '1 soubor'],
+    [2, '2 soubory'],
+    [4, '4 soubory'],
+    [5, '5 souborů'],
+    [0, '0 souborů'],
+    [21, '21 souborů'],
+  ])('%i → %s', (n, word) => expect(filesWord(n)).toBe(word));
 });

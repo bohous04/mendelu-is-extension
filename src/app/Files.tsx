@@ -3,7 +3,7 @@
 // and several files downloaded at once.
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { fileDate, fileUrl, folderCount, newestFirst, notFetched, subfolderHref, useFolder, type Folder, type FolderFile } from '../lib/folder';
+import { fileDate, filesWord, fileUrl, folderCount, newestFirst, incomplete, subfolderHref, useFolder, type Folder, type FolderFile } from '../lib/folder';
 import { fetchIsBlob } from '../lib/is';
 
 type Props = { uid: string; href: string; heading: 'h2' | 'h3' };
@@ -101,7 +101,7 @@ function Subfolder({ uid, id, name, open, onLoad, ...sel }: Selection & { uid: s
 }
 
 function FileList({ folder, href, ...sel }: Selection & { folder: Folder; href: string }) {
-  const missing = notFetched(folder);
+  const cut = incomplete(folder);
   return (
     <>
       {folder.files.length > 0 && (
@@ -111,9 +111,9 @@ function FileList({ folder, href, ...sel }: Selection & { folder: Folder; href: 
           ))}
         </ul>
       )}
-      {missing > 0 && (
+      {cut && (
         <p class="fl-muted fl-capped">
-          Zobrazeno {folder.files.length} z {folder.files.length + missing} souborů.{' '}
+          {cut.total === undefined ? `Zobrazeno prvních ${cut.shown}, další jsou jen v IS.` : `Zobrazeno ${cut.shown} z ${cut.total}.`}{' '}
           <a href={href} target="_blank" rel="noopener">
             Zbylé v IS <ExternalIcon />
           </a>
@@ -155,9 +155,8 @@ function FileRow({ file, folderHref, selected, toggle }: Selection & { file: Fol
       // IS serves files as attachments; a blob typed as PDF opens in the browser's PDF viewer instead.
       const blob = await fetchIsBlob(u.pathname + u.search);
       const obj = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+      // Never revoked on a timer: the tab would lose the PDF on reload. The URL dies with this IS page.
       tab.location.href = obj;
-      // The viewer has read the blob long before this; revoking frees the memory.
-      setTimeout(() => URL.revokeObjectURL(obj), 60_000);
     } catch (e) {
       tab.close();
       setProblem(`Náhled se nepodařilo otevřít (${(e as Error).message}).`);
@@ -274,13 +273,12 @@ function Toolbar({ all, selected, setSelected }: { all: string[]; selected: stri
       <button type="button" class={`btn btn-sm fl-dl${selected.length ? ' btn-primary' : ''}`} disabled={!selected.length || running} onClick={download}>
         <DownloadIcon /> {selected.length ? `Stáhnout vybrané (${selected.length})` : 'Stáhnout vybrané'}
       </button>
-      {status && status.total > 1 && (
-        <p class="fl-note" role="status">
-          {status.finished ? `Odesláno ke stažení: ${status.total} souborů. ` : `Stahuji ${status.done} z ${status.total}… `}
-          Prohlížeč se může zeptat, jestli stránka smí stahovat více souborů: zvol Povolit. Když to zablokuješ, stáhne se jen první
-          soubor a stránka to nepozná; povolit to jde ikonou stahování v adresním řádku.
-        </p>
-      )}
+      {/* Always in the DOM, so screen readers announce the text when it changes. */}
+      <p class="fl-note" role="status">
+        {status &&
+          status.total > 1 &&
+          `${status.finished ? `Odesláno ke stažení: ${filesWord(status.total)}.` : `Stahuji ${status.done} z ${status.total}…`} Prohlížeč se může zeptat, jestli stránka smí stahovat více souborů: zvol Povolit. Když to zablokuješ, stáhne se jen první soubor a stránka to nepozná; povolit to jde ikonou stahování v adresním řádku.`}
+      </p>
     </div>
   );
 }
