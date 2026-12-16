@@ -51,6 +51,8 @@ const ctx = await chromium.launchPersistentContext(userDataDir, {
   viewport: { width, height },
   locale: 'cs-CZ',
   colorScheme: arg('scheme', 'light'),
+  // --touch: a touch screen, so (pointer: coarse) and (hover: none) match as on a phone.
+  hasTouch: Boolean(arg('touch', false)),
   args,
 });
 const errors = [];
