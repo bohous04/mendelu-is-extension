@@ -163,12 +163,13 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * The student's next lesson or exam with a room, today or tomorrow, from what the schedule and the exam
- * list last stored (the map never fetches the schedule). undefined while the student is not known yet,
+ * list last stored (the map never fetches the schedule; exams only from a fresh list, see cachedEvents). undefined while the student is not known yet,
  * when nothing is stored, or when nothing with a room is coming.
  */
 function useNextClass(now: WallTime): CalEvent | undefined {
   const { uid } = useStudentUid();
   const [events, setEvents] = useState<CalEvent[]>();
+  // Re-read every minute (now.iso): the exam list ages out, and the other tabs may have stored fresher data.
   useEffect(() => {
     if (!uid) return;
     let alive = true;
@@ -180,7 +181,7 @@ function useNextClass(now: WallTime): CalEvent | undefined {
     return () => {
       alive = false;
     };
-  }, [uid, now.date]);
+  }, [uid, now.iso]);
   return events && nextClass(events, { today: now.date, min: now.min });
 }
 

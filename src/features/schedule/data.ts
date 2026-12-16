@@ -9,16 +9,23 @@ import { lessonYear, mondayOf, toIsDate, type DateKey } from './time';
 /** Where the schedule keeps the lessons of the academic year starting (on the Monday) `yearFrom`. */
 export const lessonsKey = (uid: string, yearFrom: DateKey) => personalKey(uid, `rozvrh:lessons:v1:${yearFrom}`);
 
+// A lesson plan changes rarely, so stored lessons are used at any age. Exam registrations change all the
+// time, also in classic IS behind our back: a term the student deregistered from there must not keep
+// showing up, so the exam list counts only while it is this fresh.
+export const TERMS_FRESH_MS = 60 * 60_000;
+
 /**
  * The lessons and registered exams on `days` as the schedule and the exam list last stored them; never
- * fetches. undefined unless both the lessons of every year those days fall in and the exam list are stored.
+ * fetches. undefined unless the lessons of every year those days fall in are stored; exams are included
+ * only when the stored exam list is younger than TERMS_FRESH_MS.
  */
-export async function cachedEvents(uid: string, days: DateKey[]): Promise<CalEvent[] | undefined> {
+export async function cachedEvents(uid: string, days: DateKey[], nowMs = Date.now()): Promise<CalEvent[] | undefined> {
   const years = [...new Set(days.map((d) => lessonYear(mondayOf(d)).from))];
-  const lessons = await Promise.all(years.map((y) => readCached<Lesson[]>(lessonsKey(uid, y))));
+  const lessons = (await Promise.all(years.map((y) => readCached<Lesson[]>(lessonsKey(uid, y))))).map((e) => e?.data);
+  if (!lessons.every((l): l is Lesson[] => !!l)) return undefined;
   const terms = await readCached<TermList>(termsKey(uid));
-  if (!terms || !lessons.every((l): l is Lesson[] => !!l)) return undefined;
-  return [...lessons.flat(), ...examEvents(terms)].filter((e) => days.includes(e.date));
+  const exams = terms && nowMs - terms.fetchedAt < TERMS_FRESH_MS ? examEvents(terms.data) : [];
+  return [...lessons.flat(), ...exams].filter((e) => days.includes(e.date));
 }
 
 export async function fetchLessons(uid: string, from: DateKey, to: DateKey, signal?: AbortSignal): Promise<Lesson[]> {

@@ -24,9 +24,9 @@ export function personalKey(uid: string, name: string): string {
   return `isplus:${uid}:${name}`;
 }
 
-/** What useCached last stored under `key`, without fetching; undefined when nothing is stored. */
-export async function readCached<T>(key: string): Promise<T | undefined> {
-  return ((await chrome.storage.local.get(key))[key] as Entry<T> | undefined)?.data;
+/** What useCached last stored under `key` and when it was fetched, without fetching; undefined when nothing is stored. */
+export async function readCached<T>(key: string): Promise<Entry<T> | undefined> {
+  return (await chrome.storage.local.get(key))[key] as Entry<T> | undefined;
 }
 
 type State<T> = { key: string; entry?: Entry<T>; error?: Error; loading: boolean };
