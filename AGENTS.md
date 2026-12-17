@@ -30,21 +30,32 @@ used only as a behavioural reference — we write our own code, never copy their
 - `src/lib/is.ts`: same-origin fetch of IS pages (the browser sends the session cookie itself) with
   session-expiry detection.
 - `src/background.ts`: service worker, proxies cross-origin text fetches for an origin allowlist (menza).
+- `src/mobile/` + `mobile/`: the iOS and Android apps. They are native WebView shells that inject one bundle
+  (`node scripts/build.mjs --mobile` → `mobile/www/isplus.js`) built from the same code; `src/mobile/shim.ts`
+  stands in for the extension API over a native bridge. The contract each shell implements is `mobile/BRIDGE.md`.
 - `.research/`: reverse-engineering and IS mapping notes (`raw/` is gitignored — it holds personal data).
 
 ## Commands
 
-- `npm run build` (→ `dist/`), `node scripts/build.mjs --outdir <dir>` for a separate output,
+- `npm run build` (→ `dist/`), `node scripts/build.mjs --outdir <dir>` for a separate output, `--mobile` for the apps' bundle,
   `npm run typecheck`, `npm test`.
 - Screenshot on live IS: `node scripts/shot.mjs --ext <dir|none> --url <url> --out <png> [--wait ms]
   [--steps '[{"click":"text"},{"css":".sel"},{"type":"Q02"},{"wait":1000},{"key":"Escape"},{"back":true},{"hover":".sel"},
   {"measure":{"name":".sel"}},{"track":".sel","ms":3000}]'] [--ready <css>] [--width --height] [--full]
   [--scheme dark|light] [--touch]`. Runs an isolated headless Chromium; prints JSON with `ms_to_ready`, console errors and
   `measures` (element boxes; `track` logs every change of an element's top edge, for layout shift).
+- Android (`mobile/android`, needs node, JDK 17+, Android SDK via `ANDROID_HOME` or `local.properties`):
+  `./gradlew assembleDebug` (rebuilds isplus.js into the app's assets), `scripts/release.sh` for the signed
+  release APK (keystore `~/.config/isplus-android/release.jks`, password in the Keychain only). Test mode on an
+  emulator: `adb shell "run-as cz.bohous04.isplus sh -c 'umask 077; mkdir -p files; cat > files/test-cookies.txt'"
+  < ~/mendelu-cookies.txt`, then `adb shell am start -n cz.bohous04.isplus/.MainActivity --ez isplus.test true
+  [--es isplus.url <IS url>]`; the app deletes the cookie file on reading it, blocked requests are in
+  `files/test-blocked.txt`; `adb shell pm clear cz.bohous04.isplus` after the run removes the session. Debug builds allow WebView remote debugging (`adb forward tcp:9333
+  localabstract:webview_devtools_remote_<pid>`, then CDP).
 
 ## Rules
 
-- IS session cookie: `~/mendelu-cookies.txt`, used only by `shot.mjs` / `curl -b`. Never print, log or commit it.
+- IS session cookie: `~/mendelu-cookies.txt`, used only by `shot.mjs` / `curl -b` / the apps' test modes (`mobile/BRIDGE.md`). Never print, log or commit it.
 - Read-only against IS: GET only, never submit forms (exam registration, enrolment, settings, messages).
   The one exception is the extension's own exam registration: it may follow IS's one-click
   register/unregister link (`prihlasit_ihned` / `odhlasit_ihned`) only from the student's confirmed click,

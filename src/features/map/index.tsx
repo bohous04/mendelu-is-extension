@@ -22,8 +22,10 @@ import css from './map.css';
 
 type Chunk = typeof import('./leaflet-map');
 let chunk: Promise<Chunk> | undefined;
-// map.js is a web-accessible file of the extension (see build.mjs and manifest.json).
-const loadChunk = () => (chunk ??= import(chrome.runtime.getURL('map.js')) as Promise<Chunk>);
+// map.js is a web-accessible file of the extension (see build.mjs and manifest.json). The mobile app has no
+// extension files: its isplus.js carries Leaflet inline (the dead branch is dropped from the other build).
+const loadChunk = () =>
+  (chunk ??= (typeof ISPLUS_MOBILE !== 'undefined' && ISPLUS_MOBILE ? import('./leaflet-map') : import(chrome.runtime.getURL('map.js'))) as Promise<Chunk>);
 
 const RESULTS = 8;
 const BUILDING = 'b-';

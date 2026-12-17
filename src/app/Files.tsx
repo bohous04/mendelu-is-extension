@@ -22,6 +22,7 @@ import {
 } from '../lib/folder';
 import { fetchIsBlob, UnsafeIsUrlError } from '../lib/is';
 import { archiveGaps, archiveGroups, archivePlan, ArchiveCancelled, buildZip, collect, failReason, zipName, type ArchiveItem, type Collected, type Sub } from '../lib/archive';
+import { nativeViewer } from '../lib/platform';
 
 /** `code`: the subject's code, dropped from subfolder names and naming the ZIP. */
 type Props = { uid: string; href: string; heading: 'h2' | 'h3'; code: string };
@@ -628,7 +629,7 @@ export function Toolbar(p: {
 /** In-page preview of a PDF or an image, stepping through the previewable files of the panel. */
 function Preview({ list, index, onIndex, onClose }: { list: FolderFile[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
   const file = list[index];
-  const [shown, setShown] = useState<{ url: string; file: FolderFile } | { error: { text: string; detail: string }; file: FolderFile }>();
+  const [shown, setShown] = useState<{ url: string; blob: Blob; file: FolderFile } | { error: { text: string; detail: string }; file: FolderFile }>();
   const box = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const go = (d: number) => index + d >= 0 && index + d < list.length && onIndex(index + d);
@@ -640,8 +641,9 @@ function Preview({ list, index, onIndex, onClose }: { list: FolderFile[]; index:
       (blob) => {
         if (ctrl.signal.aborted) return;
         // Typed by us, so the browser shows a PDF or an image and never runs anything IS sent.
-        url = URL.createObjectURL(new Blob([blob], { type: PREVIEW_TYPE[file.type!] }));
-        setShown({ url, file });
+        const typed = new Blob([blob], { type: PREVIEW_TYPE[file.type!] });
+        url = URL.createObjectURL(typed);
+        setShown({ url, blob: typed, file });
       },
       (e: unknown) => !ctrl.signal.aborted && setShown({ error: failReason(e), file }),
     );
@@ -717,6 +719,9 @@ function Preview({ list, index, onIndex, onClose }: { list: FolderFile[]; index:
             <div class="fl-pv-msg fl-err" title={ready.error.detail}>
               Náhled se nepodařilo načíst: {ready.error.text}.
             </div>
+          ) : file.type === 'pdf' && nativeViewer() ? (
+            // A phone WebView shows only a PDF's first page in a frame (iOS) or nothing at all (Android).
+            <NativePdf blob={ready.blob} name={file.name} />
           ) : file.type === 'pdf' ? (
             // navpanes=0: Chromium's viewer opens without its thumbnail rail.
             <iframe src={`${ready.url}#navpanes=0`} title={file.name} />
@@ -726,6 +731,23 @@ function Preview({ list, index, onIndex, onClose }: { list: FolderFile[]; index:
         </div>
       </div>
     </dialog>
+  );
+}
+
+/** In the mobile app, a PDF opens in the phone's own viewer (zoom, search, share). */
+function NativePdf({ blob, name }: { blob: Blob; name: string }) {
+  const [failed, setFailed] = useState<string>();
+  const open = () => {
+    setFailed(undefined);
+    nativeViewer()!(blob, name).catch((e: Error) => setFailed(e.message));
+  };
+  return (
+    <div class="fl-pv-msg">
+      <button type="button" class="btn btn-primary" onClick={open}>
+        Otevřít PDF
+      </button>
+      {failed && <span class="fl-err">Nepodařilo se otevřít: {failed}</span>}
+    </div>
   );
 }
 
