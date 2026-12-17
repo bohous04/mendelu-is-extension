@@ -43,6 +43,13 @@ used only as a behavioural reference — we write our own code, never copy their
   dashboard it is part of `app.js`; on classic IS pages `search.js` (`src/content/search.ts`, small, no Preact) adds
   the header button and imports the sheet (`search-sheet.js`, web-accessible, built from `src/app/search-sheet.tsx`)
   on first open. Pages a list may open pass `assertOpenableIsPage` in `is.ts` (no form scripts, no exports).
+- Pass rates (`src/lib/passrate.ts`): IS's own "Hodnocení úspěšnosti předmětů" (`hodnoceni.pl`) for the subject's last
+  finished run in the same semester type (syllabus → faculty and ZS/LS → the faculty's periods → that period's code → id →
+  the statistics); shown as a card in the Předměty detail and as "úspěšnost N %" on Zkoušky rows. reIS's own data CDN is gone.
+- "Kdo jde se mnou" (`src/app/PeopleList.tsx`, parsers in `src/lib/people.ts`): people on an exam term
+  (`terminy_info.pl?…;spoluzaci=1`, which leaves the student out), everyone in a subject and the student's seminar groups
+  (`spoluzaci.pl`; never its `email=1` form, which `is.ts` refuses). Loaded only when opened, 40 per IS page, the rest
+  on request; names live in component state only and are fetched with `cache: 'no-store'`.
 - `src/lib/registration.ts`: the only code that sends a request changing state in IS (see Rules).
 - `src/lib/is.ts`: same-origin fetch of IS pages (the browser sends the session cookie itself) with
   session-expiry detection.
