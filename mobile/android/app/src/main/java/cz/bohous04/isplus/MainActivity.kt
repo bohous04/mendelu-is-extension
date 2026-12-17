@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var loadError: View
     private lateinit var loadErrorText: TextView
     private lateinit var topBar: View
+    private lateinit var topEdge: View
     private lateinit var bottomBar: View
     private var test: TestSession? = null
     private var firstPageShown = false
@@ -150,9 +151,17 @@ class MainActivity : ComponentActivity() {
             .apply { isVisible = false }
         topBar = View(this)
         bottomBar = View(this)
+        // A hairline under the status bar while the page is scrolled, so content does not just end in a cut.
+        topEdge = View(this).apply {
+            setBackgroundColor(color(R.color.divider))
+            isVisible = false
+        }
+        web.setOnScrollChangeListener { _, _, y, _, _ -> topEdge.isVisible = y > 0 }
         val root = FrameLayout(this).apply {
             setBackgroundColor(color(R.color.bg))
             addView(refresh, MATCH_PARENT, MATCH_PARENT)
+            // Under the error screen, which covers it.
+            addView(topEdge, FrameLayout.LayoutParams(MATCH_PARENT, dp(1), Gravity.TOP))
             addView(loadError, MATCH_PARENT, MATCH_PARENT)
             addView(topBar, FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.TOP))
             addView(bottomBar, FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM))
@@ -167,19 +176,22 @@ class MainActivity : ComponentActivity() {
                 content.updateLayoutParams<FrameLayout.LayoutParams> { setMargins(bars.left, bars.top, bars.right, bottom) }
             }
             topBar.updateLayoutParams { height = bars.top }
+            topEdge.updateLayoutParams<FrameLayout.LayoutParams> { setMargins(bars.left, bars.top, bars.right, 0) }
             bottomBar.updateLayoutParams { height = bottom }
             WindowInsetsCompat.CONSUMED
         }
         return root
     }
 
-    private fun paintBars(top: Int, bottom: Int) {
-        topBar.setBackgroundColor(top)
-        bottomBar.setBackgroundColor(bottom)
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = ColorUtils.calculateLuminance(top) > 0.5
-            isAppearanceLightNavigationBars = ColorUtils.calculateLuminance(bottom) > 0.5
+    /** [top] null keeps the status bar as it is. */
+    private fun paintBars(top: Int?, bottom: Int) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        if (top != null) {
+            topBar.setBackgroundColor(top)
+            bars.isAppearanceLightStatusBars = ColorUtils.calculateLuminance(top) > 0.5
         }
+        bottomBar.setBackgroundColor(bottom)
+        bars.isAppearanceLightNavigationBars = ColorUtils.calculateLuminance(bottom) > 0.5
     }
 
     /**
@@ -193,12 +205,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private val sampleBars = Runnable {
-        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || !web.isAttachedToWindow) return@Runnable
-        if (web.width == 0 || web.height < dp(40) || loadError.isVisible) return@Runnable
+        // The status bar takes the page's own top (its header) or the dim of an open dialog, never whatever
+        // content has been scrolled up to it.
+        web.evaluateJavascript(MODAL_OPEN_JS) { modal -> sampleRows(withTop = modal == "true" || web.scrollY == 0) }
+    }
+
+    private fun sampleRows(withTop: Boolean) {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || !web.isAttachedToWindow) return
+        if (web.width == 0 || web.height < dp(40) || loadError.isVisible) return
         val at = IntArray(2).also(web::getLocationInWindow)
         // A little below the top edge: IS draws a thin accent line along it.
-        val rows = listOf(at[1] + dp(12), at[1] + web.height - 1)
-        val colors = IntArray(2)
+        val rows = listOf(at[1] + dp(12), at[1] + web.height - 1).let { if (withTop) it else it.drop(1) }
+        val colors = IntArray(rows.size)
         var done = 0
         rows.forEachIndexed { i, y ->
             val bitmap = Bitmap.createBitmap(web.width, 1, Bitmap.Config.ARGB_8888)
@@ -206,7 +224,7 @@ class MainActivity : ComponentActivity() {
                 PixelCopy.request(window, Rect(at[0], y, at[0] + web.width, y + 1), bitmap, { result ->
                     if (result == PixelCopy.SUCCESS) colors[i] = dominantColor(bitmap)
                     bitmap.recycle()
-                    if (++done == 2 && colors.all { it != 0 }) paintBars(colors[0], colors[1])
+                    if (++done == rows.size && colors.all { it != 0 }) paintBars(if (withTop) colors[0] else null, colors.last())
                 }, web.handler)
             } catch (_: IllegalArgumentException) {
                 // The window lost its surface between the check above and the copy; the bars keep their colours.
@@ -443,11 +461,17 @@ class MainActivity : ComponentActivity() {
         private const val BAR_SAMPLE_DELAY_MS = 300L
         private const val KEY_URL = "url"
 
-        /** Closes the topmost open modal <dialog> (in IS or the dashboard's shadow root) the way Esc does. */
+        /** The open modal <dialog>s, in IS and in the dashboard's shadow root. */
+        private const val MODALS_JS =
+            "[document, document.getElementById('isplus-root')?.shadowRoot].filter(Boolean)" +
+                ".flatMap((r) => [...r.querySelectorAll('dialog[open]')]).filter((d) => d.matches(':modal'))"
+
+        private const val MODAL_OPEN_JS = "$MODALS_JS.length > 0"
+
+        /** Closes the topmost open modal <dialog> the way Esc does. */
         private val CLOSE_DIALOG_JS = """
             (() => {
-              const roots = [document, document.getElementById('isplus-root')?.shadowRoot].filter(Boolean);
-              const open = roots.flatMap((r) => [...r.querySelectorAll('dialog[open]')]).filter((d) => d.matches(':modal'));
+              const open = $MODALS_JS;
               const top = open[open.length - 1];
               if (!top) return false;
               if (top.dispatchEvent(new Event('cancel', { cancelable: true }))) top.close();

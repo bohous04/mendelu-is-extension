@@ -8,4 +8,5 @@
     <color name="accent">#3d7a0c</color>
     <color name="accent_fill">#79be15</color>
     <color name="on_accent">#ffffff</color>
+    <color name="divider">#1f000000</color>
 </resources>
