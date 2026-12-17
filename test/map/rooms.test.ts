@@ -34,6 +34,35 @@ describe('searchRooms', () => {
   });
 });
 
+describe('searchRooms with the catalogue text', () => {
+  const catalogue = [
+    { code: 'Q07', number: 'N1037', text: 'Učebna počítačová Počítačová učebna P20+2 Ústav informatiky (ÚI)' },
+    { code: 'Q01', number: 'N1009', text: 'Posluchárna Oddělení správy a údržby (OSÚ)' },
+    { code: 'Studovna PEF', number: 'N1041', text: 'Studovna Děkanát PEF (DPEF)' },
+    { code: 'A01', number: 'N2001', text: 'Posluchárna velká' },
+  ];
+  const textOf = (r: (typeof catalogue)[number]) => r.text;
+  const find = (q: string) => searchRooms(catalogue, q, 10, textOf).map((r) => r.code);
+
+  it('finds a room by its passport number', () => {
+    expect(find('N1037')).toEqual(['Q07']);
+    expect(find('n 1037')).toEqual(['Q07']);
+  });
+
+  it('finds rooms by kind, description or department from three letters on, after code matches', () => {
+    expect(find('počítačová')).toEqual(['Q07']);
+    expect(find('informatiky')).toEqual(['Q07']);
+    expect(find('poslucharna')).toEqual(['A01', 'Q01']);
+    expect(find('údržby')).toEqual(['Q01']);
+    expect(find('ui')).toEqual([]);
+  });
+
+  it('keeps code matches before text matches', () => {
+    const withText = [...catalogue, { code: 'B12', number: 'N3001', text: 'Sklad Studovna' }];
+    expect(searchRooms(withText, 'studovna', 10, (r) => r.text).map((r) => r.code)).toEqual(['Studovna PEF', 'B12']);
+  });
+});
+
 describe('searchBuildings', () => {
   const labels = (q: string) => searchBuildings(BUILDINGS, q).map((b) => b.label);
 

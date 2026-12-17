@@ -79,3 +79,6 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], onPick
     },
   };
 }
+
+// The room catalogue rides in this chunk, so its ~40 KB load only with the Mapa tab (see catalog.ts).
+export { CATALOG, CATALOG_DATE } from './catalog';

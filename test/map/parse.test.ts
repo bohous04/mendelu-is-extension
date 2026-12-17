@@ -52,9 +52,19 @@ describe('parseRoomList', () => {
     const { floors, rooms } = await parse('parseRoomList', floor);
     expect(floors).toEqual([]);
     expect(rooms).toEqual([
-      { id: '9101', code: 'A01', capacity: 120, floor: 'přízemí' },
-      { id: '9102', code: 'Studovna Testů', capacity: 40, floor: 'přízemí' },
-      { id: '9103', code: 'A03', capacity: undefined, floor: 'přízemí' },
+      { id: '9101', code: 'A01', capacity: 120, floor: 'přízemí', number: 'T1001', department: 'Ústav testování (ÚT)' },
+      { id: '9102', code: 'Studovna Testů', capacity: 40, floor: 'přízemí', number: 'T1002', department: 'Děkanát testů (DT)' },
+      { id: '9103', code: 'A03', capacity: undefined, floor: 'přízemí', number: 'T1003', department: 'Ústav testování (ÚT)' },
+    ]);
+  });
+
+  it('still reads the rooms when IS drops the optional Číslo and Pracoviště columns', async () => {
+    const bare = floor.replace('>Číslo<', '>Jiné<').replace('>Pracoviště<', '>Útvar<');
+    const { rooms } = await parse('parseRoomList', bare);
+    expect(rooms.map((r) => [r.code, r.number, r.department])).toEqual([
+      ['A01', undefined, undefined],
+      ['Studovna Testů', undefined, undefined],
+      ['A03', undefined, undefined],
     ]);
   });
 

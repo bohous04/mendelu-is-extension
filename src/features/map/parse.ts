@@ -10,7 +10,15 @@ export type Campus = { name: string; buildings: CampusBuilding[] };
 
 /** A building's page lists either its floors (bigger buildings) or its rooms directly. */
 export type FloorLink = { key: string; name: string };
-export type RoomRow = { id: string; code: string; capacity: number | undefined; floor: string | undefined };
+/** number: the room's passport number ("N1037"); department: who runs it ("Ústav informatiky (ÚI)"). */
+export type RoomRow = {
+  id: string;
+  code: string;
+  capacity: number | undefined;
+  floor: string | undefined;
+  number: string | undefined;
+  department: string | undefined;
+};
 
 export type BuildingInfo = { code: string; name: string; address: string | undefined; description: string | undefined; photo: string | undefined };
 
@@ -83,11 +91,13 @@ export function parseRoomList(doc: Document): { floors: FloorLink[]; rooms: Room
   const t = all.find((x) => x.col('Označení') >= 0 && x.col('Kapacita') >= 0);
   if (!t) throw new IsPageError('Seznam místností v IS nemá očekávanou podobu.');
   const floor = infoRows(doc).get('Podlaží');
-  const [code, cap] = [t.col('Označení'), t.col('Kapacita')];
+  // Číslo and Pracoviště are extras for the search: a list without them is still a list of rooms.
+  const [code, cap, num, dept] = [t.col('Označení'), t.col('Kapacita'), t.col('Číslo'), t.col('Pracoviště')];
+  const optional = (r: HTMLTableRowElement, i: number) => (i < 0 ? undefined : norm(r.cells[i]?.textContent) || undefined);
   const rooms = t.rows.map((r) => {
     const id = [...r.querySelectorAll('a')].map((a) => param(a.getAttribute('href'), 'klic')).find(Boolean);
     if (!id) throw new IsPageError(`Místnost ${norm(r.cells[code]?.textContent)} nemá v IS odkaz na podrobnosti.`);
-    return { id, code: norm(r.cells[code]?.textContent), capacity: int(norm(r.cells[cap]?.textContent)), floor };
+    return { id, code: norm(r.cells[code]?.textContent), capacity: int(norm(r.cells[cap]?.textContent)), floor, number: optional(r, num), department: optional(r, dept) };
   });
   return { floors: [], rooms };
 }
