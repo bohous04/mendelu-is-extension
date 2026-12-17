@@ -9,16 +9,26 @@ export const fold = (s: string) =>
     .toLowerCase()
     .replace(/\s+/g, '');
 
+// Shorter queries would match half the descriptions ("a", "ce").
+const MIN_TEXT_QUERY = 3;
+
 /**
- * Rooms whose name contains the query: exact name first, then names starting with it, then the rest.
- * Within each group shorter names first ("Q0" lists Q01–Q09 before Q01.01), then alphabetically.
+ * Rooms whose name contains the query: exact name first, then names starting with it, then the rest; then
+ * a room whose passport number ("N1037") starts with it; then, for 3+ letters, rooms whose text (`textOf`:
+ * kind, description, department) contains it. Within each group shorter names first ("Q0" lists Q01–Q09
+ * before Q01.01), then alphabetically.
  */
-export function searchRooms<R extends { code: string }>(rooms: R[], query: string, limit: number): R[] {
+export function searchRooms<R extends { code: string; number?: string }>(rooms: R[], query: string, limit: number, textOf?: (r: R) => string): R[] {
   const q = fold(query);
   if (!q) return [];
   const rank = (r: R) => {
     const c = fold(r.code);
-    return c === q ? 0 : c.startsWith(q) ? 1 : c.includes(q) ? 2 : -1;
+    if (c === q) return 0;
+    if (c.startsWith(q)) return 1;
+    if (c.includes(q)) return 2;
+    if (r.number && fold(r.number).startsWith(q)) return 3;
+    if (textOf && q.length >= MIN_TEXT_QUERY && fold(textOf(r)).includes(q)) return 4;
+    return -1;
   };
   return rooms
     .map((r) => ({ r, k: rank(r) }))
@@ -27,9 +37,6 @@ export function searchRooms<R extends { code: string }>(rooms: R[], query: strin
     .slice(0, limit)
     .map((x) => x.r);
 }
-
-// Shorter queries would match half the descriptions ("a", "ce").
-const MIN_TEXT_QUERY = 3;
 
 /**
  * Buildings whose code or label is the query, then (for 3+ letters) those whose caption contains it,
@@ -76,3 +83,7 @@ export function equipmentItems(equipment: Equipment[]): string[] {
     return [value === 'ano' ? label : `${label}: ${value}`];
   });
 }
+
+/** What the room search matches besides a catalogue room's code and number: its kind, description and department. */
+export const catalogText = (r: { kind?: string; description?: string; department?: string }) =>
+  [r.kind, r.description, r.department].filter(Boolean).join(' ');

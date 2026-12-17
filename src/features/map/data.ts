@@ -10,10 +10,11 @@ const PAGE = '/auth/mistnosti/index.pl';
 const DAY = 24 * 60 * 60_000;
 const MAX_AGE = { campus: 14 * DAY, details: 30 * DAY };
 
-export type IndexedRoom = RoomRow & { buildingId: string };
+/** buildingId: IS's id of the building; building: its code ("Q", "D_old"). */
+export type IndexedRoom = RoomRow & { buildingId: string; building: string };
 
 /** fn over items, `limit` at a time; after the first failure no further item starts. */
-async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
   let failed = false;
@@ -52,7 +53,7 @@ export async function fetchRoomIndex(signal: AbortSignal): Promise<IndexedRoom[]
     ).rooms,
   }));
   return [...lists.map(({ building, list }) => ({ building, rooms: list.rooms })), ...floors].flatMap(({ building, rooms }) =>
-    rooms.map((r) => ({ ...r, buildingId: building.id })),
+    rooms.map((r) => ({ ...r, buildingId: building.id, building: building.code })),
   );
 }
 

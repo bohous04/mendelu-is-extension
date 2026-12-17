@@ -1,17 +1,17 @@
 // Campus map (#mapa, #mapa:<roomId>, #mapa:b-<building code>): OSM map with the Černá Pole buildings, a room search over the IS
-// room catalogue and cards for a building and a room. IS has no room positions inside a building, so a
-// room is shown by highlighting its building.
+// room catalogue (bundled, see catalog.ts) and cards for a building and a room. IS has no room positions inside a
+// building, so a room is shown by highlighting its building and naming its floor.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ViewProps } from '../registry';
 import { SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
 import { BUILDINGS, FOOTPRINTS, footprintOf, labelOf, metaOf, titleOf } from './buildings';
 import { labelPoint } from './geometry';
-import type { Cached } from '../../lib/cache';
-import { CAMPUS_ID, buildingHref, roomHref, useBuildingInfo, useCampus, useRoomIndex, useRoomInfo, type IndexedRoom } from './data';
+import { CAMPUS_ID, buildingHref, roomHref, useBuildingInfo, useCampus, useRoomInfo } from './data';
+import type { CatalogRoom } from './catalog';
 import type { CampusMap } from './leaflet-map';
 import type { CampusBuilding, RoomInfo } from './parse';
-import { equipmentItems, searchBuildings, searchRooms } from './rooms';
+import { catalogText, equipmentItems, searchBuildings, searchRooms } from './rooms';
 import { nextClass } from './nextClass';
 import { useStudentUid } from '../../lib/student';
 import { useWallClock, type WallTime } from '../../lib/time';
@@ -26,6 +26,33 @@ let chunk: Promise<Chunk> | undefined;
 // extension files: its isplus.js carries Leaflet inline (the dead branch is dropped from the other build).
 const loadChunk = () =>
   (chunk ??= (typeof ISPLUS_MOBILE !== 'undefined' && ISPLUS_MOBILE ? import('./leaflet-map') : import(chrome.runtime.getURL('map.js'))) as Promise<Chunk>);
+
+type Catalog = { rooms?: CatalogRoom[]; date?: string; error?: Error };
+
+/** The room catalogue, which ships in the map chunk with Leaflet, so it loads only with this tab. */
+function useCatalog(): Catalog {
+  const [state, setState] = useState<Catalog>({});
+  useEffect(() => {
+    let alive = true;
+    loadChunk().then(
+      (m) => alive && setState({ rooms: m.CATALOG, date: m.CATALOG_DATE }),
+      (e: unknown) => {
+        console.error('IS Mendelu+: seznam místností se nepodařilo načíst', e);
+        if (alive) setState({ error: e instanceof Error ? e : new Error(String(e)) });
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return state;
+}
+
+/** "17. 12. 2026" from "2026-12-17". */
+const czDate = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${d}. ${m}. ${y}`;
+};
 
 const RESULTS = 8;
 const BUILDING = 'b-';
@@ -51,11 +78,10 @@ const roomsWord = (n: number) => `${n} ${n === 1 ? 'místnost' : n >= 2 && n <= 
 
 export function MapView({ param, navigate }: ViewProps) {
   const campus = useCampus();
-  const index = useRoomIndex();
+  const catalog = useCatalog();
   const buildings = campus.data?.buildings;
   const { roomId, building } = parseParam(param);
-  // The room in the hash: its building (from the index on a click, else from its IS detail) and, once the
-  // card has loaded it, its IS detail.
+  // The room in the hash, once its card has loaded it from IS: its building and its detail.
   const [roomBuilding, setRoomBuilding] = useState<{ roomId: string; buildingId: string | undefined; info?: RoomInfo }>();
   const [query, setQuery] = useState('');
   const fromMap = useRef(false);
@@ -65,27 +91,22 @@ export function MapView({ param, navigate }: ViewProps) {
   const next = useNextClass(now);
 
   const codeOf = (id: string | undefined) => buildings?.find((b) => b.id === id)?.code;
-  const selectedCode = roomId ? (roomBuilding?.roomId === roomId ? codeOf(roomBuilding.buildingId) : undefined) : building;
+  // A room the catalogue knows lights its building up at once, also from a #mapa:<id> link in Rozvrh or Zkoušky; a room IS
+  // added since the catalogue was generated waits for its detail page and the campus list.
+  const selectedCode = roomId
+    ? (catalog.rooms?.find((r) => r.id === roomId)?.building ?? (roomBuilding?.roomId === roomId ? codeOf(roomBuilding.buildingId) : undefined))
+    : building;
   // Every place on the map gets its own history entry, so Back steps through what the student opened.
   const go = (p?: string) => navigate('mapa', p, { push: true });
 
-  const openRoom = (r: IndexedRoom) => {
-    // The index already knows the building, so the map need not wait for the room's detail page.
-    setRoomBuilding({ roomId: r.id, buildingId: r.buildingId });
+  const openRoomId = (id: string) => {
     setQuery('');
-    go(r.id);
+    go(id);
   };
+  const openRoom = (r: CatalogRoom) => openRoomId(r.id);
   const openBuilding = (code: string) => {
     setQuery('');
     go(`${BUILDING}${code}`);
-  };
-  // A room known only by its id (the next-class shortcut): through the index when it has the room, so
-  // the building lights up at once; otherwise its IS detail names the building.
-  const openRoomId = (id: string) => {
-    const r = index.data?.find((x) => x.id === id);
-    if (r) return openRoom(r);
-    setQuery('');
-    go(id);
   };
 
   return (
@@ -95,10 +116,10 @@ export function MapView({ param, navigate }: ViewProps) {
         title="Mapa"
         sub={
           campus.data
-            ? `${campus.data.name} · ${buildings!.length} budov${index.data ? ` · ${roomsWord(index.data.length)}` : ''}`
+            ? `${campus.data.name} · ${buildings!.length} budov${catalog.rooms ? ` · ${roomsWord(catalog.rooms.length)}` : ''}`
             : 'Areál Brno - Černá Pole'
         }
-        freshness={<SourcesFreshness sources={[campus, index]} />}
+        freshness={<SourcesFreshness sources={[campus]} />}
       />
       {/* Hidden until the shortcut is known (a frame or two after the tab opens), so it never pushes the search and the map down. */}
       <div class={`mp-body${query.trim() ? ' mp-body--searching' : ''}${next === undefined ? ' mp-body--pending' : ''}`} ref={body}>
@@ -109,9 +130,8 @@ export function MapView({ param, navigate }: ViewProps) {
           <Search
             query={query}
             onQuery={setQuery}
-            rooms={index}
+            catalog={catalog}
             buildings={buildings}
-            codeOf={codeOf}
             campusName={campus.data?.name}
             onRoom={openRoom}
             onBuilding={openBuilding}
@@ -133,8 +153,8 @@ export function MapView({ param, navigate }: ViewProps) {
               building={buildings?.find((b) => b.code === building)}
               code={building}
               campusLoaded={!!buildings}
-              rooms={index.data}
-              roomsError={index.error}
+              rooms={catalog.rooms}
+              roomsError={catalog.error}
               onRoom={openRoom}
               onBack={() => go()}
             />
@@ -377,18 +397,17 @@ function useFitList(list: { current: HTMLElement | null }) {
 function Search(props: {
   query: string;
   onQuery: (q: string) => void;
-  rooms: Cached<IndexedRoom[]>;
+  catalog: Catalog;
   buildings: CampusBuilding[] | undefined;
-  codeOf: (buildingId: string) => string | undefined;
   campusName: string | undefined;
-  onRoom: (r: IndexedRoom) => void;
+  onRoom: (r: CatalogRoom) => void;
   onBuilding: (code: string) => void;
 }) {
-  const { query, onQuery, rooms, codeOf } = props;
+  const { query, onQuery, catalog } = props;
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useFitList(list);
-  const allRooms = useMemo(() => (rooms.data ? searchRooms(rooms.data, query, Infinity) : []), [rooms.data, query]);
+  const allRooms = useMemo(() => (catalog.rooms ? searchRooms(catalog.rooms, query, Infinity, catalogText) : []), [catalog.rooms, query]);
   const roomHits = allRooms.slice(0, RESULTS);
   const more = allRooms.length - roomHits.length;
   // Only buildings of this campus: the captions cover IS codes the campus list may have dropped.
@@ -398,7 +417,7 @@ function Search(props: {
   );
   // Closes a phone's keyboard, so the map and the summary are in view; a desktop keeps the focus.
   const closeKeyboard = () => matchMedia('(pointer: coarse)').matches && input.current?.blur();
-  const openRoom = (r: IndexedRoom) => {
+  const openRoom = (r: CatalogRoom) => {
     closeKeyboard();
     props.onRoom(r);
   };
@@ -448,12 +467,13 @@ function Search(props: {
                 ))}
               </ul>
             )}
-            {!rooms.data ? (
-              <p class="mp-muted">{rooms.error ? 'Seznam místností se nepodařilo načíst.' : 'Načítám seznam místností z IS…'}</p>
+            {!catalog.rooms ? (
+              <p class="mp-muted">{catalog.error ? 'Seznam místností se nepodařilo načíst.' : 'Načítám seznam místností…'}</p>
             ) : roomHits.length ? (
               <ul class="mp-list">
                 {roomHits.map((r) => {
-                  const code = codeOf(r.buildingId);
+                  // The catalogue names the building itself, so the chip needs no campus list from IS.
+                  const code = r.building;
                   return (
                     <li key={r.id}>
                       <button class="mp-row" onClick={() => openRoom(r)}>
@@ -467,7 +487,7 @@ function Search(props: {
                         )}
                         <span class="mp-row-text">
                           <span class="mp-row-name">{r.code}</span>
-                          <span class="mp-row-meta">{[r.floor, r.capacity !== undefined && seats(r.capacity)].filter(Boolean).join(' · ')}</span>
+                          <span class="mp-row-meta">{[r.kind, r.floor, r.capacity !== undefined && seats(r.capacity)].filter(Boolean).join(' · ')}</span>
                         </span>
                       </button>
                     </li>
@@ -489,6 +509,7 @@ function Search(props: {
               Zobrazeno {buildingHits.length + roomHits.length} z {buildingHits.length + allRooms.length} výsledků
             </p>
           )}
+          {catalog.date && <p class="mp-more">Seznam místností z IS ke dni {czDate(catalog.date)}</p>}
         </div>
       )}
     </div>
@@ -543,9 +564,9 @@ function BuildingCard(props: {
   building: CampusBuilding | undefined;
   code: string;
   campusLoaded: boolean;
-  rooms: IndexedRoom[] | undefined;
+  rooms: CatalogRoom[] | undefined;
   roomsError: Error | undefined;
-  onRoom: (r: IndexedRoom) => void;
+  onRoom: (r: CatalogRoom) => void;
   onBack: () => void;
 }) {
   const { building, code } = props;
@@ -571,10 +592,10 @@ function BuildingCard(props: {
   );
 }
 
-function BuildingDetails({ building, rooms, roomsError, onRoom }: { building: CampusBuilding; rooms: IndexedRoom[] | undefined; roomsError: Error | undefined; onRoom: (r: IndexedRoom) => void }) {
+function BuildingDetails({ building, rooms, roomsError, onRoom }: { building: CampusBuilding; rooms: CatalogRoom[] | undefined; roomsError: Error | undefined; onRoom: (r: CatalogRoom) => void }) {
   const info = useBuildingInfo(building.id);
   const floors = useMemo(() => {
-    const groups = new Map<string, IndexedRoom[]>();
+    const groups = new Map<string, CatalogRoom[]>();
     for (const r of rooms ?? []) groups.set(r.floor ?? '', [...(groups.get(r.floor ?? '') ?? []), r]);
     return [...groups];
   }, [rooms]);
