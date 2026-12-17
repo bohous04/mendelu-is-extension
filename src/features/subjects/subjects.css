@@ -121,7 +121,7 @@
 .sj-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .sj-link {
   display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px;
-  text-decoration: none; font-size: 13.5px; background: var(--surface);
+  text-decoration: none; font: inherit; font-size: 13.5px; color: inherit; background: var(--surface); cursor: pointer;
 }
 .sj-link:hover { border-color: var(--muted); }
 .sj-link svg { width: 15px; height: 15px; color: var(--muted); }

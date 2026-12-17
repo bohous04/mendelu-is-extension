@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { FolderFiles } from '../../app/Files';
 import type { Data } from './index';
 import { termInfoUrl, type Term } from '../../lib/terms';
@@ -27,6 +27,7 @@ const OBLIGATION_CHIP: Record<Subject['obligation'], string> = {
 };
 
 export function SubjectDetail({ data, subject, id, back }: { data: Data; subject: Subject | undefined; id: string; back: () => void }) {
+  const sylRef = useRef<HTMLDivElement>(null);
   if (!subject)
     return (
       <>
@@ -63,9 +64,10 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
           </div>
         </div>
         <div class="sj-links" style="justify-content:flex-end;max-width:620px">
-          <a class="sj-link" href={syllabusHref(subject.id)} target="_blank">
+          {/* The syllabus is on this page now (below the cards); the button takes you there. */}
+          <button type="button" class="sj-link" onClick={() => sylRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
             <IconBook /> Sylabus
-          </a>
+          </button>
           {subject.assessmentHref && (
             <a class="sj-link" href={subject.assessmentHref} target="_blank">
               <IconChart /> Hodnoticí archy
@@ -91,7 +93,9 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
           <RequirementsCard syllabus={syllabus} />
         </div>
       </div>
-      <SyllabusCard subject={subject} syllabus={syllabus} loading={data.syllabi.loading} error={syl && 'error' in syl ? syl.error : undefined} />
+      <div ref={sylRef}>
+        <SyllabusCard subject={subject} syllabus={syllabus} loading={data.syllabi.loading} error={syl && 'error' in syl ? syl.error : undefined} />
+      </div>
     </>
   );
 }
@@ -566,12 +570,17 @@ function SyllabusCard({ subject, syllabus, loading, error }: { subject: Subject;
         )}
       </section>
     );
-  const { goal, content, literature, activities, prerequisites } = syllabus;
-  const empty = !goal && !content && !literature.length && !activities;
+  const { goal, content, literature, activities, prerequisites, unreadable } = syllabus;
+  const empty = !goal && !content && !literature.length && !activities && !unreadable.length;
   return (
     <section class="sj-card sj-syl">
       <h2>Sylabus</h2>
       {empty && <p class="sj-muted">Sylabus předmětu v IS neobsahuje žádný text. {link}</p>}
+      {unreadable.length > 0 && (
+        <p class="sj-inline-err">
+          {unreadable.join(' a ')}: tuhle část sylabu neumím přečíst. {link}
+        </p>
+      )}
       {goal && (
         <>
           <h3>Cíl předmětu a studijní výstupy</h3>

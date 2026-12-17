@@ -244,6 +244,8 @@ export type Syllabus = {
   content: { kind: 'outline'; topics: { title: string; note: string; items: string[] }[] } | { kind: 'text'; text: string } | null;
   activities: { headers: string[]; rows: string[][] } | null;
   literature: { group: string; items: string[] }[];
+  /** Text sections whose layout the parser does not know; the UI says so and links to IS. */
+  unreadable: string[];
 };
 
 /** IS lays out nested lists as tables; the rows of the table directly inside `el`, not of deeper ones. */
@@ -294,6 +296,17 @@ function syllabusLiterature(cell: HTMLTableCellElement | undefined): Syllabus['l
   return groups;
 }
 
+/** One text section; a layout it does not know is reported in `unreadable` instead of failing the whole syllabus,
+ * whose credits, teachers and requirements other cards need. */
+function readSection<T>(name: string, unreadable: string[], read: () => T, empty: T): T {
+  try {
+    return read();
+  } catch {
+    unreadable.push(name);
+    return empty;
+  }
+}
+
 export function parseSyllabus(doc: Document): Syllabus {
   const rows = [...doc.querySelectorAll('tr')];
   const pairs = new Map<string, HTMLTableCellElement>();
@@ -327,6 +340,7 @@ export function parseSyllabus(doc: Document): Syllabus {
   const completionText = norm(pairs.get('Způsob ukončení a počet kreditů')?.textContent);
   const distTable = sections.get('Rozložení požadavků na ukončení')?.querySelector('table');
   const actTable = sections.get('Studijní aktivity a metody výuky')?.querySelector('table');
+  const unreadable: string[] = [];
   return {
     credits: num(completionText.match(/(\d+)\s*kredit/)?.[1]),
     completionText: completionText.replace(/\s*\(.*\)\s*$/, ''),
@@ -344,11 +358,12 @@ export function parseSyllabus(doc: Document): Syllabus {
       : null,
     prerequisites: norm(pairs.get('Prerekvizity')?.textContent),
     goal: sections.get('Cíl předmětu a studijní výstupy') ? multiline(sections.get('Cíl předmětu a studijní výstupy')!) : '',
-    content: syllabusContent(sections.get('Obsah předmětu')),
+    content: readSection('Obsah předmětu', unreadable, () => syllabusContent(sections.get('Obsah předmětu')), null),
     activities: actTable
       ? { headers: headerTexts(actTable), rows: bodyRows(actTable, 2).map((tr) => [...tr.cells].map((c) => norm(c.textContent))) }
       : null,
-    literature: syllabusLiterature(sections.get('Studijní literatura a zdroje')),
+    literature: readSection('Studijní literatura', unreadable, () => syllabusLiterature(sections.get('Studijní literatura a zdroje')), []),
+    unreadable,
   };
 }
 

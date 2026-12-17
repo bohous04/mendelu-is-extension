@@ -144,6 +144,20 @@ describe('parseSyllabus', () => {
     expect(s.prerequisites).toBe('');
     expect(s.activities).toBeNull();
     expect(s.literature).toEqual([]);
+    expect(s.unreadable).toEqual([]);
+  });
+
+  it('names a text section it cannot read and still reads the rest of the syllabus', async () => {
+    const page = `<table><tbody>
+<tr><td><b>Kód předmětu: </b></td><td>TST-X</td></tr>
+<tr><td><b>Způsob ukončení a počet kreditů: </b></td><td>zkouška (6 kreditů)</td></tr>
+<tr><td colspan="2"><b><span>Obsah předmětu: </span></b></td></tr>
+<tr><td colspan="2"><table><tbody><tr><td>a</td><td>neznámé rozložení</td></tr></tbody></table></td></tr>
+</tbody></table>`;
+    const s = await parseFixture('parseSyllabus', page);
+    expect(s.credits).toBe(6);
+    expect(s.content).toBeNull();
+    expect(s.unreadable).toEqual(['Obsah předmětu']);
   });
 });
 
