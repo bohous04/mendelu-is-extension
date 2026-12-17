@@ -44,7 +44,7 @@ export function SubjectList({ data, open }: { data: Data; open: (id: string) => 
   return (
     <>
       <ListHeader
-        sub={[periodTitle(core.period), core.info.programme, semesterOf(core.study)].filter(Boolean).join(' · ')}
+        sub={<ListSub parts={[periodTitle(core.period), core.info.programme, semesterOf(core.study)]} />}
         freshness={<SourcesFreshness sources={data.sources} primary={[data.coreState, data.notebookState]} />}
       />
       {loadError && <ErrorNote error={loadError} onRetry={data.refreshAll} />}
@@ -88,6 +88,17 @@ function GroupCredits({ data, subjects }: { data: Data; subjects: Subject[] }) {
   if (credits.some((c) => c === null)) return null;
   const sum = credits.reduce((a, b) => a! + b!, 0)!;
   return <> · {sum} kr.</>;
+}
+
+/** period · programme · semester; a phone leaves the programme out (.sj-sub-long), so the line fits beside the age. */
+function ListSub({ parts: [period, programme, semester] }: { parts: string[] }) {
+  return (
+    <>
+      {period}
+      {programme && <span class="sj-sub-long">{period && ' · '}{programme}</span>}
+      {semester && `${period || programme ? ' · ' : ''}${semester}`}
+    </>
+  );
 }
 
 export function ListHeader({ sub, freshness }: { sub?: ComponentChildren; freshness: ComponentChildren }) {

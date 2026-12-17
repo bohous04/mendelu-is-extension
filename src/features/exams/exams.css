@@ -13,7 +13,8 @@
 }
 .ex h1, .ex h2, .ex h3, .ex p { margin: 0; }
 .ex a { color: inherit; }
-.ex svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* Not the shared page header's icons (app.css sizes those); :where keeps this rule's specificity. */
+.ex svg:not(:where(.page-head svg)) { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .ex-muted { color: var(--muted); }
 .ex-warn-text { color: var(--ex-warn); font-weight: 600; }
 .ex-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

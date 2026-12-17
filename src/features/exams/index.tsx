@@ -33,8 +33,9 @@ const Icon = {
       <path d="M6 3.5H3.5v9h9V10M9 3.5h3.5V7M12.5 3.5 7 9" />
     </svg>
   ),
+  // stroke-width: for the page header only (app.css leaves it to the icon); .ex svg sets it everywhere else.
   calendar: (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
+    <svg viewBox="0 0 16 16" stroke-width="1.3" aria-hidden="true">
       <path d="M3 4.5h10v8.5H3zM3 7.5h10M5.5 3v3M10.5 3v3" />
     </svg>
   ),

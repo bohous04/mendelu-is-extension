@@ -22,9 +22,10 @@
 .sch-empty p { margin: 0; }
 
 /* Now / next */
-.nu { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+/* One line per item, cut short with an ellipsis: in the header it must not push the actions onto a row of their own. */
+.nu { display: flex; gap: 8px; justify-content: flex-end; min-width: 0; }
 .nu-item {
-  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%;
+  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; flex: 0 1 auto; min-width: 0; max-width: 100%;
   padding: 7px 12px 7px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border);
   cursor: pointer; font-size: 13px;
 }
@@ -36,7 +37,7 @@
 .nu-item[data-kind=seminar] { --k-edge: var(--sem-edge); }
 .nu-item[data-kind=consultation] { --k-edge: var(--con-edge); }
 .nu-item[data-kind=exam] { --k-edge: var(--exam-edge); }
-.nu-text { color: var(--muted); min-width: 0; line-height: 1.35; }
+.nu-text { color: var(--muted); min-width: 0; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nu-text b { color: var(--text); font-weight: 600; }
 
 /* Week grid */
@@ -52,7 +53,6 @@
   align-self: center; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 650;
   background: var(--accent-fill); color: #0f1a06;
 }
-.wk-badge--soft { background: var(--surface-2); color: var(--muted); }
 .wk-holiday { flex-basis: 100%; font-size: 12px; color: var(--danger); }
 .wk-body {
   padding: 10px 0;
@@ -111,23 +111,11 @@
 /* Mobile agenda */
 .ag { display: flex; flex-direction: column; gap: 12px; }
 .ag-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-.ag-day {
-  all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1px;
-  padding: 8px 0 7px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); cursor: pointer;
-}
-.ag-day:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.ag-dow { font-size: 12px; color: var(--muted); font-weight: 600; }
-.ag-num { font-size: 19px; font-weight: 720; font-variant-numeric: tabular-nums; line-height: 1.2; }
-.ag-day[data-today] .ag-dow { color: var(--accent); }
-.ag-day[aria-selected=true] { background: var(--text); border-color: var(--text); color: var(--bg); }
-.ag-day[aria-selected=true] .ag-dow { color: inherit; opacity: 0.8; }
+/* The tiles themselves: .day-tile in app.css. */
 .ag-dots { display: flex; gap: 3px; height: 5px; margin-top: 3px; }
 .ag-dots small { font-size: 11px; line-height: 5px; font-weight: 700; opacity: 0.7; }
 .ag-dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.45; }
 .ag-dots i[data-exam] { width: 7px; height: 7px; margin-top: -1px; background: var(--exam-edge); opacity: 1; }
-/* On the selected (inverted) day the orange dot loses contrast in dark mode; the exam's own tint stands out in both. */
-.ag-day[aria-selected=true] .ag-dots i[data-exam] { background: var(--exam-bg); }
-.ag-title { margin: 4px 0 0; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 680; }
 .ag-free { margin: 0; color: var(--muted); }
 .ag-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .ag-item {
@@ -204,8 +192,8 @@
 }
 
 @media (max-width: 760px) {
-  .sch { gap: 12px; }
-  .sch > .page-head { margin-bottom: 4px; }
+  .sch { gap: 10px; }
+  .sch > .page-head { margin-bottom: 0; }
   .sch-range-long { display: none; }
   .sch-range-short { display: inline; }
   /* On this week "Dnes" does nothing; on a phone it would push the week's title onto two lines. */

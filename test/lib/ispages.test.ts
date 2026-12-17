@@ -1,6 +1,6 @@
 // The IS page search: the index built from the student's own IS menu, and the matcher over it.
 import { afterAll, describe, expect, it } from 'vitest';
-import { dedupe, fold, matchPages, pagesKey, PAGES_MAX_AGE_MS, pageUrl, refreshDue, RETRY_AFTER_MS, type IsPage } from '../../src/lib/ispages';
+import { dedupe, fold, matchPages, suggestedPages, pagesKey, PAGES_MAX_AGE_MS, pageUrl, refreshDue, RETRY_AFTER_MS, type IsPage } from '../../src/lib/ispages';
 import { openBundle } from './browser';
 import home from './fixtures/menu-home.html?raw';
 import portal from './fixtures/menu-portal.html?raw';
@@ -68,6 +68,33 @@ const PAGES = [
   page('Rozvrhy', ['Informace o studiu']),
 ];
 const titles = (q: string) => matchPages(q, PAGES).map((p) => p.title);
+
+describe('suggestedPages', () => {
+  const page = (title: string, ...path: string[]): IsPage => ({ title, path, url: `https://is.mendelu.cz/auth/${title}` });
+  const pages = [
+    page('Rozvrhy', 'Portál veřejných informací'),
+    page('Portál studenta', 'Moje studium'),
+    page('Testy a zkoušení', 'eLearning'),
+    page('Vývěska', 'Osobní management'),
+    page('Hodnocení úspěšnosti předmětů', 'Moje studium'),
+    page('E-index', 'Moje studium', 'Portál studenta'),
+  ];
+
+  it('puts the applications of the study sections first, then the links deeper in them, then the menu order', () => {
+    expect(suggestedPages(pages, 10).map((p) => p.title)).toEqual([
+      'Portál studenta',
+      'Hodnocení úspěšnosti předmětů',
+      'Testy a zkoušení',
+      'E-index',
+      'Rozvrhy',
+      'Vývěska',
+    ]);
+  });
+
+  it('stops at the limit', () => {
+    expect(suggestedPages(pages, 2).map((p) => p.title)).toEqual(['Portál studenta', 'Hodnocení úspěšnosti předmětů']);
+  });
+});
 
 describe('matchPages', () => {
   it('ignores case and diacritics', () => {

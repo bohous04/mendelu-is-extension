@@ -209,6 +209,7 @@
   .sj-credits > div + div { border-left: none; border-top: 1px solid var(--border); }
 }
 @media (max-width: 760px) {
+  .sj-sub-long { display: none; }
   .sj-dhead h1 { font-size: 22px; }
 }
 @media (max-width: 640px) {

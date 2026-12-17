@@ -88,6 +88,8 @@ export function App({ notices }: { notices?: Notice[] }) {
         </a>
       </nav>
       <main class="main">
+        {/* At the top of the view, before its header (on a phone it floats above the tab bar). */}
+        {notices && notices.length > 0 && <Notices notices={notices} />}
         <View param={route.param} navigate={navigate} />
         {active.id === 'rozvrh' && <NoticeBoard notices={notices} />}
         {active.isLinks && <IsLinks links={active.isLinks} />}
@@ -96,8 +98,6 @@ export function App({ notices }: { notices?: Notice[] }) {
         <div class="main-foot">
           <ThemeSwitch />
         </div>
-        {/* After the view in DOM order: it floats at the bottom, so Tab reaches it after the page content. */}
-        {notices && notices.length > 0 && <Notices notices={notices} />}
       </main>
       <Search />
     </div>

@@ -173,14 +173,16 @@ function Overview({ today, now, skm, sklub, avoided, onOpen }: DataProps & { onO
           {days.map((d) => (
             <button
               key={d}
-              class="mz-day"
+              class="day-tile"
               aria-pressed={d === day}
               data-past={d < today ? '' : undefined}
               data-today={d === today ? '' : undefined}
               onClick={() => setDay(d)}
+              aria-label={`${d === today ? 'Dnes, ' : ''}${dayName(d)} ${shortDate(d)}`}
             >
-              <span class="mz-day-name">{d === today ? 'Dnes' : dayShort(d)}</span>
-              <span class="mz-day-date">{shortDate(d)}</span>
+              <span class="day-tile-name">{d === today ? 'Dnes' : dayShort(d)}</span>
+              {/* The day number alone, as in Rozvrh's strip: "18. 12." does not fit a 360 px phone's tile. */}
+              <span class="day-tile-main">{Number(d.slice(8, 10))}</span>
             </button>
           ))}
         </div>

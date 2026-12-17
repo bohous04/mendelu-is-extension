@@ -119,6 +119,26 @@ export async function buildIndex(): Promise<IsPage[]> {
   return dedupe([...home, ...sub.flat()]);
 }
 
+/** The menu sections a student opens most, in this order; suggested before the rest of the menu. */
+const STUDY_SECTIONS = ['Moje studium', 'eLearning'];
+
+/**
+ * What the search suggests before anything is typed: the applications of the study sections (STUDY_SECTIONS),
+ * then the links one level down in them (hub pages like Portál studenta), then the rest of the menu, in menu order.
+ */
+export function suggestedPages(pages: IsPage[], limit: number): IsPage[] {
+  const rank = (p: IsPage) => {
+    const section = STUDY_SECTIONS.indexOf(p.path[0]);
+    if (section < 0) return STUDY_SECTIONS.length * 2;
+    return (p.path.length > 1 ? STUDY_SECTIONS.length : 0) + section;
+  };
+  return pages
+    .map((p, i) => ({ p, i, r: rank(p) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .slice(0, limit)
+    .map((x) => x.p);
+}
+
 /** Lower case without diacritics, so "zkouseni" finds "Testy a zkoušení". */
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
