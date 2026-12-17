@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var loadError: View
     private lateinit var loadErrorText: TextView
     private lateinit var topBar: View
+    private lateinit var topEdge: View
     private lateinit var bottomBar: View
     private var test: TestSession? = null
     private var firstPageShown = false
@@ -150,9 +151,17 @@ class MainActivity : ComponentActivity() {
             .apply { isVisible = false }
         topBar = View(this)
         bottomBar = View(this)
+        // A hairline under the status bar while the page is scrolled, so content does not just end in a cut.
+        topEdge = View(this).apply {
+            setBackgroundColor(color(R.color.divider))
+            isVisible = false
+        }
+        web.setOnScrollChangeListener { _, _, y, _, _ -> topEdge.isVisible = y > 0 }
         val root = FrameLayout(this).apply {
             setBackgroundColor(color(R.color.bg))
             addView(refresh, MATCH_PARENT, MATCH_PARENT)
+            // Under the error screen, which covers it.
+            addView(topEdge, FrameLayout.LayoutParams(MATCH_PARENT, dp(1), Gravity.TOP))
             addView(loadError, MATCH_PARENT, MATCH_PARENT)
             addView(topBar, FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.TOP))
             addView(bottomBar, FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM))
@@ -167,6 +176,7 @@ class MainActivity : ComponentActivity() {
                 content.updateLayoutParams<FrameLayout.LayoutParams> { setMargins(bars.left, bars.top, bars.right, bottom) }
             }
             topBar.updateLayoutParams { height = bars.top }
+            topEdge.updateLayoutParams<FrameLayout.LayoutParams> { setMargins(bars.left, bars.top, bars.right, 0) }
             bottomBar.updateLayoutParams { height = bottom }
             WindowInsetsCompat.CONSUMED
         }
