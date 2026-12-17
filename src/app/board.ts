@@ -2,6 +2,8 @@
 // the newest page of posts the student has not seen. Reading this page changes nothing in IS; a post
 // stops being new only when the student opens it in IS.
 
+import { assertIsUrlWithoutMutation } from '../lib/is';
+
 export const NEW_POSTS_PAGE = '/auth/vyveska/nove_prispevky.pl?zalozka=2;lang=cz';
 const PAGE_URL = `https://is.mendelu.cz${NEW_POSTS_PAGE}`;
 
@@ -41,15 +43,22 @@ export function parseNewPosts(doc: Document): Board {
       if (!date) throw unknown(`datum „${norm(cell('Vloženo')?.textContent)}“ nerozpoznáno`);
       const icon = cell('Důležitost')?.querySelector('[data-sysid^="informace-"]');
       const url = new URL(link.getAttribute('href')!, PAGE_URL);
+      // Rendered as a link: it must stay a read-only page of the IS notice board.
+      if (url.origin !== 'https://is.mendelu.cz' || !url.pathname.startsWith('/auth/vyveska/')) throw unknown('odkaz příspěvku míří mimo vývěsku');
+      assertIsUrlWithoutMutation(url);
+      // The title is everything before the cell's first <br> (text or markup); the links after it are the board folders.
+      const nodes = [...text.childNodes];
+      const br = nodes.findIndex((n) => n.nodeName === 'BR');
+      const title = norm((br < 0 ? nodes : nodes.slice(0, br)).map((n) => n.textContent).join(' '));
+      if (!title) throw unknown('příspěvek bez názvu');
       return {
         id,
-        // The title is the cell's text before its <br>; the links after it are the board folders.
-        title: norm([...text.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ')),
+        title,
         importance: icon ? icon.getAttribute('data-sysid')!.slice('informace-'.length) : null,
-        path: [...text.querySelectorAll('a')].map((a) => norm(a.textContent)).filter(Boolean),
+        path: (br < 0 ? [] : nodes.slice(br + 1)).flatMap((n) => (n instanceof Element ? [...(n.matches('a') ? [n] : n.querySelectorAll('a'))] : [])).map((a) => norm(a.textContent)).filter(Boolean),
         author: norm(cell('Vložil')?.textContent),
         date: `${date[3]}-${date[2]}-${date[1]}`,
-        href: url.pathname + url.search,
+        href: url.href,
       };
     }),
   );

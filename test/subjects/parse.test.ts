@@ -8,7 +8,8 @@ import submissions from './fixtures/submissions.html?raw';
 import syllabus from './fixtures/syllabus.html?raw';
 import testsEmpty from './fixtures/tests-empty.html?raw';
 import tests from './fixtures/tests.html?raw';
-import { completionFromCode, num, resultState } from '../../src/features/subjects/parse';
+import { completionFromCode, num, readSection, resultState } from '../../src/features/subjects/parse';
+import { IsPageError } from '../../src/lib/is';
 
 beforeAll(startParsers, 60_000);
 afterAll(stopParsers);
@@ -158,6 +159,66 @@ describe('parseSyllabus', () => {
     expect(s.credits).toBe(6);
     expect(s.content).toBeNull();
     expect(s.unreadable).toEqual(['Obsah předmětu']);
+  });
+});
+
+describe('syllabus text sections in other layouts', () => {
+  const page = (body: string) => `<table><tbody>
+<tr><td><b>Kód předmětu: </b></td><td>TST-X</td></tr>
+${body}
+</tbody></table>`;
+  const content = (rows: string) =>
+    page(`<tr><td colspan="2"><b><span>Obsah předmětu: </span></b></td></tr>
+<tr><td colspan="2"><table><tbody>${rows}</tbody></table></td></tr>`);
+  const literature = (rows: string) =>
+    page(`<tr><td colspan="2"><b><span>Studijní literatura a zdroje: </span></b></td></tr>
+<tr><td colspan="2"><table><tbody>${rows}</tbody></table></td></tr>`);
+
+  it('keeps a plain-text row under a topic as an item instead of dropping it', async () => {
+    const s = await parseFixture('parseSyllabus', content(`<tr><td><b>1.</b></td><td><b>První</b></td></tr><tr><td>&nbsp;</td><td>prostý popis tématu</td></tr>`));
+    expect(s.content).toEqual({ kind: 'outline', topics: [{ title: 'První', note: '', items: ['prostý popis tématu'] }] });
+    expect(s.unreadable).toEqual([]);
+  });
+
+  it('fails the section for text before the first topic rather than losing it', async () => {
+    const s = await parseFixture('parseSyllabus', content(`<tr><td colspan="2">Úvodní poznámka</td></tr><tr><td><b>1.</b></td><td><b>První</b></td></tr>`));
+    expect(s.content).toBeNull();
+    expect(s.unreadable).toEqual(['Obsah předmětu']);
+  });
+
+  it('does not cut a topic title when text comes before the bold part', async () => {
+    const s = await parseFixture('parseSyllabus', content(`<tr><td><b>2.</b></td><td>Téma: <b>Druhé</b> (dotace 2/0)</td></tr>`));
+    expect(s.content).toEqual({ kind: 'outline', topics: [{ title: 'Téma: Druhé (dotace 2/0)', note: '', items: [] }] });
+  });
+
+  it('reads literature entries separated by line breaks', async () => {
+    const s = await parseFixture('parseSyllabus', literature(`<tr><td><b>Základní:</b></td></tr><tr><td>PRVNÍ, Kniha.<br/>DRUHÁ, Kniha.</td></tr>`));
+    expect(s.literature).toEqual([{ group: 'Základní', items: ['PRVNÍ, Kniha.', 'DRUHÁ, Kniha.'] }]);
+  });
+
+  it('fails the section for a literature group with no entries rather than showing an empty list', async () => {
+    const s = await parseFixture('parseSyllabus', literature(`<tr><td><b>Základní:</b></td></tr><tr><td><b>Doporučená:</b></td></tr><tr><td>JEDNA, Kniha.</td></tr>`));
+    expect(s.literature).toEqual([]);
+    expect(s.unreadable).toEqual(['Studijní literatura']);
+  });
+
+  it('does not take the next heading as the text of an empty section', async () => {
+    const s = await parseFixture(
+      'parseSyllabus',
+      page(`<tr><td colspan="2"><b><span>Cíl předmětu a studijní výstupy: </span></b></td></tr>
+<tr><td colspan="2"><b><span>Obsah předmětu: </span></b></td></tr>
+<tr><td colspan="2">Obsah jako text.</td></tr>`),
+    );
+    expect(s.goal).toBe('');
+    expect(s.content).toEqual({ kind: 'text', text: 'Obsah jako text.' });
+  });
+
+  it('reports only IS layout errors as unreadable; a bug propagates', () => {
+    const unreadable: string[] = [];
+    expect(readSection('A', unreadable, () => { throw new IsPageError('layout'); }, null)).toBeNull();
+    expect(unreadable).toEqual(['A']);
+    expect(() => readSection('B', unreadable, () => { throw new TypeError('bug'); }, null)).toThrow(TypeError);
+    expect(unreadable).toEqual(['A']);
   });
 });
 

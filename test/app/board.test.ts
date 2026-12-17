@@ -23,7 +23,7 @@ describe.skipIf(typeof b === 'string')('parseNewPosts in Chromium', () => {
           path: ['Testovací fakulta', 'Studijní oddělení'],
           author: 'A. Testovací',
           date: '2030-12-16',
-          href: '/auth/vyveska/slozka.pl?zobrazeni=1;id=44;zalozka=1;klic=90003;nove=1;lang=cz',
+          href: 'https://is.mendelu.cz/auth/vyveska/slozka.pl?zobrazeni=1;id=44;zalozka=1;klic=90003;nove=1;lang=cz',
         },
         {
           id: '90002',
@@ -32,7 +32,7 @@ describe.skipIf(typeof b === 'string')('parseNewPosts in Chromium', () => {
           path: ['Inzerce', 'Ostatní', 'Nabízím'],
           author: 'B. Druhý',
           date: '2030-12-15',
-          href: '/auth/vyveska/slozka.pl?zobrazeni=1;id=83;zalozka=1;klic=90002;nove=1;lang=cz',
+          href: 'https://is.mendelu.cz/auth/vyveska/slozka.pl?zobrazeni=1;id=83;zalozka=1;klic=90002;nove=1;lang=cz',
         },
         {
           id: '90001',
@@ -41,10 +41,30 @@ describe.skipIf(typeof b === 'string')('parseNewPosts in Chromium', () => {
           path: ['Zahraniční oddělení'],
           author: '',
           date: '2030-12-01',
-          href: '/auth/vyveska/slozka.pl?zobrazeni=1;id=44;zalozka=1;klic=90001;nove=1;lang=cz',
+          href: 'https://is.mendelu.cz/auth/vyveska/slozka.pl?zobrazeni=1;id=44;zalozka=1;klic=90001;nove=1;lang=cz',
         },
       ],
     });
+  });
+
+  it('reads a title wrapped in markup and refuses a post without one', async () => {
+    const bold = newPosts.replace('Uzavření budovy Q o&nbsp;svátcích', '<b>Uzavření budovy Q o&nbsp;svátcích</b>');
+    expect(bold).not.toBe(newPosts);
+    expect(((await parse(bold)) as Board).posts[0].title).toBe('Uzavření budovy Q o svátcích');
+    const none = newPosts.replace('Uzavření budovy Q o&nbsp;svátcích', '');
+    expect(await parse(none)).toMatchObject({ error: expect.stringMatching(/bez názvu/) });
+  });
+
+  it('keeps an importance level it does not know by name', async () => {
+    const odd = newPosts.replace('informace-zasadni', 'informace-mimoradna');
+    expect(odd).not.toBe(newPosts);
+    expect(((await parse(odd)) as Board).posts[0].importance).toBe('mimoradna');
+  });
+
+  it('refuses a post link that leaves the notice board', async () => {
+    const away = newPosts.replace('slozka.pl?zobrazeni=1;id=44;zalozka=1;klic=90003', '//evil.example/x?klic=90003');
+    expect(away).not.toBe(newPosts);
+    expect(await parse(away)).toMatchObject({ error: expect.stringMatching(/mimo vývěsku/) });
   });
 
   it('reads an empty board as no posts', async () => {

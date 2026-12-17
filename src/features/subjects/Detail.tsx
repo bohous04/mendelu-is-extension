@@ -65,7 +65,7 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
         </div>
         <div class="sj-links" style="justify-content:flex-end;max-width:620px">
           {/* The syllabus is on this page now (below the cards); the button takes you there. */}
-          <button type="button" class="sj-link" onClick={() => sylRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          <button type="button" class="sj-link" onClick={() => goToSyllabus(sylRef.current)}>
             <IconBook /> Sylabus
           </button>
           {subject.assessmentHref && (
@@ -551,6 +551,16 @@ function RequirementsCard({ syllabus }: { syllabus: Syllabus | undefined }) {
 }
 
 /** The syllabus as readable text (reIS had it the same way), so nobody has to open the IS catalogue page. */
+/** The header's Sylabus button: scroll to the card (no animation when the user asked for reduced motion) and move
+ * focus to its heading, so keyboard and screen-reader users land there too. */
+function goToSyllabus(wrap: HTMLElement | null) {
+  const h = wrap?.querySelector<HTMLElement>('h2');
+  if (!wrap || !h) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  wrap.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  h.focus({ preventScroll: true });
+}
+
 function SyllabusCard({ subject, syllabus, loading, error }: { subject: Subject; syllabus: Syllabus | undefined; loading: boolean; error: string | undefined }) {
   const link = (
     <a href={syllabusHref(subject.id)} target="_blank">
@@ -571,14 +581,16 @@ function SyllabusCard({ subject, syllabus, loading, error }: { subject: Subject;
       </section>
     );
   const { goal, content, literature, activities, prerequisites, unreadable } = syllabus;
-  const empty = !goal && !content && !literature.length && !activities && !unreadable.length;
+  const hasActivities = !!activities && activities.rows.length > 0;
+  // Empty only when none of the parts below renders anything.
+  const empty = !goal && !content && !literature.length && !hasActivities && !prerequisites && !unreadable.length;
   return (
     <section class="sj-card sj-syl">
-      <h2>Sylabus</h2>
+      <h2 tabIndex={-1}>Sylabus</h2>
       {empty && <p class="sj-muted">Sylabus předmětu v IS neobsahuje žádný text. {link}</p>}
       {unreadable.length > 0 && (
         <p class="sj-inline-err">
-          {unreadable.join(' a ')}: tuhle část sylabu neumím přečíst. {link}
+          {unreadable.join(' a ')}: {unreadable.length > 1 ? 'tyhle části' : 'tuhle část'} sylabu neumím přečíst. {link}
         </p>
       )}
       {goal && (
