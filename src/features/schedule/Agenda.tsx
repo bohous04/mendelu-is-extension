@@ -15,7 +15,9 @@ export function Agenda({ days, day, setDay, events, now, onOpen }: Props) {
     <div class="ag">
       <div class="ag-strip" role="tablist" aria-label="Den v týdnu">
         {days.map((d) => {
-          const n = events.filter((e) => e.date === d).length;
+          const dayEvents = events.filter((e) => e.date === d);
+          const n = dayEvents.length;
+          const exams = dayEvents.filter((e) => e.kind === 'exam').length;
           return (
             <button
               key={d}
@@ -24,12 +26,12 @@ export function Agenda({ days, day, setDay, events, now, onOpen }: Props) {
               aria-selected={d === day}
               data-today={d === now.today || undefined}
               onClick={() => setDay(d)}
-              aria-label={`${weekday(d)} ${dayMonth(d)}, ${n ? `${n} ${n === 1 ? 'událost' : n < 5 ? 'události' : 'událostí'}` : 'volno'}`}
+              aria-label={`${weekday(d)} ${dayMonth(d)}, ${n ? `${n} ${n === 1 ? 'událost' : n < 5 ? 'události' : 'událostí'}` : 'volno'}${exams ? `, z toho ${exams} ${exams === 1 ? 'termín zkoušky' : exams < 5 ? 'termíny zkoušek' : 'termínů zkoušek'}` : ''}`}
             >
               <span class="ag-dow">{weekdayShort(d)}</span>
               <span class="ag-num">{dayNum(d)}</span>
               <span class="ag-dots" aria-hidden="true">
-                {n > 6 ? <small>{n}</small> : Array.from({ length: n }, (_, i) => <i key={i} />)}
+                {n > 6 ? <small>{n}</small> : dayEvents.map((e) => <i key={eventKey(e)} data-exam={e.kind === 'exam' || undefined} />)}
               </span>
             </button>
           );

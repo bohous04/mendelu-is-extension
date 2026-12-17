@@ -1,4 +1,4 @@
-import type { CalEvent } from './model';
+import type { CalEvent, ExamEvent } from './model';
 import { hm } from './time';
 
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -19,3 +19,9 @@ export const folderHref = (folderId: string) => `${IS}/auth/dok_server/slozka.pl
 
 export const isPast = (e: CalEvent, today: string, nowMin: number) =>
   e.date < today || (e.date === today && (e.kind === 'exam' ? e.start : e.end) <= nowMin);
+
+/** Registered exam terms that have not started yet, soonest first. */
+export const upcomingExams = (events: CalEvent[], now: { today: string; min: number }): ExamEvent[] =>
+  events
+    .filter((e): e is ExamEvent => e.kind === 'exam' && !isPast(e, now.today, now.min))
+    .sort((a, b) => (a.date === b.date ? a.start - b.start : a.date < b.date ? -1 : 1));
