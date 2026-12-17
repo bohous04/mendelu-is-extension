@@ -28,6 +28,8 @@ export class IsHttpError extends Error {
 export class IsPageError extends Error {}
 
 const ALLOWED_SCRIPTS = new Set([
+  // The IS home: its application menu (#menitko) for the IS page search.
+  '/auth/',
   '/auth/katalog/rozvrhy_view.pl',
   '/auth/katalog/syllabus.pl',
   '/auth/ca/prehled_tydnu.pl',

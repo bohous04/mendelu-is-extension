@@ -12,6 +12,7 @@ const CSS: Record<string, string> = { 'restyle.css': restyleCss };
 const JS: Record<string, () => Promise<unknown>> = {
   'restyle.js': () => import('../content/restyle'),
   'app.js': () => import('../content/app'),
+  'search.js': () => import('../content/search'),
 };
 
 async function run() {
