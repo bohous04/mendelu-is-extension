@@ -1,0 +1,118 @@
+import UIKit
+import WebKit
+
+/// The `isplus` message handler of mobile/BRIDGE.md. Every request gets exactly one reply,
+/// `{ok: true, value?}` or `{ok: false, error}`; nothing is thrown across to the page.
+@MainActor
+final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
+    static let name = "isplus"
+    /// Same list as src/background.ts.
+    static let fetchOrigins: Set<String> = ["https://sklubpixie.cz", "https://skm.mendelu.cz"]
+
+    private let storage: Storage
+    private let files: Files
+    private let toast: (String) -> Void
+    private let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieAcceptPolicy = .never
+        config.httpShouldSetCookies = false
+        config.urlCache = nil
+        return URLSession(configuration: config)
+    }()
+
+    init(storage: Storage, files: Files, toast: @escaping (String) -> Void) {
+        self.storage = storage
+        self.files = files
+        self.toast = toast
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+        let reply: (Result<Any?, Error>) -> Void = { result in
+            switch result {
+            case .success(let value):
+                var ok: [String: Any] = ["ok": true]
+                ok["value"] = value
+                replyHandler(ok, nil)
+            case .failure(let error): replyHandler(["ok": false, "error": error.localizedDescription], nil)
+            }
+        }
+        let origin = message.frameInfo.securityOrigin
+        guard message.frameInfo.isMainFrame, origin.protocol == "https", origin.host == WebViewController.isHost, origin.port == 0 else {
+            reply(.failure(BridgeFailure("Most aplikace je jen pro hlavní stránku IS.")))
+            return
+        }
+        guard let body = message.body as? [String: Any], let op = body["op"] as? String else {
+            reply(.failure(BridgeFailure("Neplatný požadavek mostu.")))
+            return
+        }
+        let args = body["args"] as? [String: Any] ?? [:]
+        Task { @MainActor in
+            do {
+                reply(.success(try await self.handle(op, args)))
+            } catch {
+                reply(.failure(error))
+            }
+        }
+    }
+
+    private func handle(_ op: String, _ args: [String: Any]) async throws -> Any? {
+        switch op {
+        case "storage.get":
+            let keys = args["keys"] as? [String]
+            if keys == nil, !(args["keys"] == nil || args["keys"] is NSNull) { throw BridgeFailure("storage.get: keys musí být seznam nebo null.") }
+            return storage.get(keys)
+        case "storage.set":
+            guard let items = args["items"] as? [String: Any] else { throw BridgeFailure("storage.set: chybí items.") }
+            try await withStorage { self.storage.set(items, done: $0) }
+            return nil
+        case "storage.remove":
+            guard let keys = args["keys"] as? [String] else { throw BridgeFailure("storage.remove: chybí keys.") }
+            try await withStorage { self.storage.remove(keys, done: $0) }
+            return nil
+        case "fetchText":
+            guard let raw = args["url"] as? String else { throw BridgeFailure("fetchText: chybí url.") }
+            return ["text": try await fetchText(raw)]
+        case "file.begin":
+            guard let name = args["name"] as? String, let size = args["size"] as? Int,
+                  let action = (args["action"] as? String).flatMap(Files.Action.init(rawValue:)) else {
+                throw BridgeFailure("file.begin: chybí name, size nebo action.")
+            }
+            return ["id": try files.begin(name: name, size: size, action: action)]
+        case "file.chunk":
+            guard let id = args["id"] as? String, let data = args["data"] as? String else { throw BridgeFailure("file.chunk: chybí id nebo data.") }
+            try files.chunk(id: id, base64: data)
+            return nil
+        case "file.end":
+            guard let id = args["id"] as? String else { throw BridgeFailure("file.end: chybí id.") }
+            try await files.end(id: id)
+            return nil
+        case "file.abort":
+            guard let id = args["id"] as? String else { throw BridgeFailure("file.abort: chybí id.") }
+            files.abort(id: id)
+            return nil
+        case "toast":
+            guard let text = args["text"] as? String else { throw BridgeFailure("toast: chybí text.") }
+            toast(text)
+            return nil
+        default:
+            throw BridgeFailure("Neznámá operace mostu: \(op)")
+        }
+    }
+
+    private func withStorage(_ start: (@escaping (Error?) -> Void) -> Void) async throws {
+        let error: Error? = await withCheckedContinuation { done in start { done.resume(returning: $0) } }
+        if let error { throw BridgeFailure("Data se nepodařilo uložit: \(error.localizedDescription)") }
+    }
+
+    private func fetchText(_ raw: String) async throws -> String {
+        guard let url = URL(string: raw), let scheme = url.scheme, let host = url.host else { throw BridgeFailure("invalid url") }
+        let origin = "\(scheme)://\(host)" + (url.port.map { ":\($0)" } ?? "")
+        guard Self.fetchOrigins.contains(origin) else { throw BridgeFailure("origin not allowed: \(origin)") }
+        let (data, response) = try await session.data(from: url)
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw BridgeFailure("HTTP \(http.statusCode)")
+        }
+        // As Response.text() in the extension: UTF-8, invalid bytes replaced.
+        return String(decoding: data, as: UTF8.self)
+    }
+}
