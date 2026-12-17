@@ -7,7 +7,7 @@ import { SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
 import { BUILDINGS, FOOTPRINTS, footprintOf, labelOf, metaOf, titleOf } from './buildings';
 import { inside, labelPoint } from './geometry';
-import { hasIndoor, loadPlan } from './indoor/plan';
+import { hasIndoor, loadPlan, roomFloor } from './indoor/plan';
 import type { IndoorFeature, IndoorPlan } from './indoor/types';
 import { CAMPUS_ID, CATALOG_HREF, buildingHref, roomHref, useBuildingInfo, useCampus, useRoomInfo } from './data';
 import type { CatalogRoom } from './catalog';
@@ -115,6 +115,7 @@ export function MapView({ param, navigate }: ViewProps) {
   // Rozvrh or Zkoušky. Once IS has answered, its building wins: the room card, its address and the directions come from
   // IS too, and a room moved since the catalogue was generated must not show two buildings.
   const selectedCode = nav ? navTarget?.building : roomId ? (liveCode ?? catalogCode) : building;
+  const selectedPlan = usePlan(roomId ? selectedCode : undefined);
   useEffect(() => {
     if (liveCode && catalogCode && liveCode !== catalogCode)
       console.warn(`IS Mendelu+: místnost ${roomId} je v IS v budově ${liveCode}, v seznamu místností z ${catalog.date} v budově ${catalogCode}`);
@@ -238,7 +239,7 @@ export function MapView({ param, navigate }: ViewProps) {
             const r = catalog.rooms?.find((x) => x.building === building && x.code === code);
             if (r) openRoomId(r.id);
           }}
-          summary={summaryOf(roomId ? (roomBuilding?.roomId === roomId ? roomBuilding.info : undefined) : null, selectedCode, buildings)}
+          summary={summaryOf(roomId ? (roomBuilding?.roomId === roomId ? roomBuilding.info : undefined) : null, selectedCode, buildings, selectedPlan)}
           onSummary={() => panel.current?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' })}
         />
       </div>
@@ -320,10 +321,10 @@ export function NextClassLink(props: { event: CalEvent; running: boolean; today:
  * One line about the selection, shown over the bottom of the map on a phone, where the card is below
  * the map: "Q02 · Budova Q · přízemí · 170 míst", "Q · Provozně ekonomická fakulta · 42 místností".
  */
-function summaryOf(room: RoomInfo | undefined | null, code: string | undefined, buildings: CampusBuilding[] | undefined) {
+function summaryOf(room: RoomInfo | undefined | null, code: string | undefined, buildings: CampusBuilding[] | undefined, plan: IndoorPlan | undefined) {
   // null: no room is open; undefined: its detail is still loading.
   if (room !== null) {
-    return room && [room.code, code && `Budova ${labelOf(code)}`, room.floor, room.capacity !== undefined && seats(room.capacity)].filter(Boolean).join(' · ');
+    return room && [room.code, code && `Budova ${labelOf(code)}`, roomFloor(plan, room.code, room.floor).floor, room.capacity !== undefined && seats(room.capacity)].filter(Boolean).join(' · ');
   }
   const building = buildings?.find((b) => b.code === code);
   if (!building) return undefined;
@@ -878,6 +879,8 @@ function RoomCard(props: {
   const code = r && props.codeOf?.(r.building?.id);
   // A building of another campus, or one nobody could place, has no footprint.
   const unknown = r && props.codeOf && !footprintOf(code);
+  const plan = usePlan(code);
+  const floor = r && roomFloor(plan, r.code, r.floor);
   const equipment = r ? equipmentItems(r.equipment) : [];
   return (
     <div class="mp-card">
@@ -899,7 +902,10 @@ function RoomCard(props: {
               {code && r.building && <Address buildingId={r.building.id} />}
             </dd>
             <dt>Podlaží</dt>
-            <dd>{r.floor ?? <span class="mp-note">IS neuvádí</span>}</dd>
+            <dd>
+              {floor?.floor ?? <span class="mp-note">IS neuvádí</span>}
+              {floor?.is && <span class="mp-note">IS uvádí: {floor.is}</span>}
+            </dd>
             {r.kind && (
               <>
                 <dt>Druh</dt>
@@ -940,6 +946,24 @@ function RoomCard(props: {
       <Links code={code} isHref={roomHref(roomId)} isLabel="Místnost v IS" />
     </div>
   );
+}
+
+/** The indoor plan of a building that has one, once loaded (the map loads it too, once per page); else undefined. */
+function usePlan(code: string | undefined): IndoorPlan | undefined {
+  const [plan, setPlan] = useState<IndoorPlan>();
+  useEffect(() => {
+    if (!hasIndoor(code)) return;
+    let alive = true;
+    // Without the plan the card shows IS's floor; the map says the plan failed to load.
+    loadPlan(code!).then(
+      (p) => alive && setPlan(p),
+      (e: unknown) => console.error(`IS Mendelu+: patro místnosti z plánu budovy ${code} nelze určit`, e),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [code]);
+  return plan?.building === code ? plan : undefined;
 }
 
 /** The building's address from its IS detail, under its name; nothing while it loads or if it fails. */

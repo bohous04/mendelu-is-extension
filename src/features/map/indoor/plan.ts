@@ -48,6 +48,18 @@ export function decodePlan(raw: RawPlan): IndoorPlan {
   };
 }
 
+/**
+ * The floor a room card shows: the plan's, where the plan has the room, and IS's floor name as `is` when that names
+ * another floor. A few rooms have the wrong floor in IS (A35 is "5. podlaží" there, but its passport number N4104
+ * and the plan put it on the 4th with A31 and A33); the navigation's steps use the plan's floors.
+ */
+export function roomFloor(plan: IndoorPlan | undefined, code: string, isFloor: string | undefined): { floor: string | undefined; is?: string } {
+  const room = plan?.features.find((f) => f.kind === 'room' && f.code === code);
+  const floor = room && plan!.floors.find((f) => f.id === room.floor)?.label;
+  if (!floor) return { floor: isFloor };
+  return isFloor && isFloor !== floor && isFloor !== 'neurčené podlaží' ? { floor, is: isFloor } : { floor };
+}
+
 /** The text build.mjs packed as gzipped base64 for the app. */
 export async function gunzipBase64(b64: string): Promise<string> {
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));

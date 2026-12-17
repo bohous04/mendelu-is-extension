@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { dp, simplifyRing } from '../../scripts/indoor-geometry.mjs';
-import { decodePlan, floorLabel, gunzipBase64, INDOOR_BUILDINGS } from '../../src/features/map/indoor/plan';
+import { decodePlan, floorLabel, gunzipBase64, INDOOR_BUILDINGS, roomFloor } from '../../src/features/map/indoor/plan';
 import type { IndoorKind, RawPlan } from '../../src/features/map/indoor/types';
 import rooms from '../../src/features/map/rooms.json';
 
@@ -124,6 +124,27 @@ describe('decodePlan', () => {
   it('reads the app bundle form (gzipped base64)', async () => {
     const text = readFileSync(new URL('E.json', DIR), 'utf8');
     expect(await gunzipBase64(gzipSync(text).toString('base64'))).toBe(text);
+  });
+});
+
+describe('roomFloor (the floor a room card shows)', () => {
+  const a = decodePlan(raws.find((r) => r.b === 'A')!);
+
+  it("takes the plan's floor and keeps IS's name for a note when they differ", () => {
+    // IS names A35's floor "5. podlaží"; its passport number N4104 and the plan put it with A31 and A33 on the 4th.
+    expect(roomFloor(a, 'A35', '5. podlaží')).toEqual({ floor: '4. podlaží', is: '5. podlaží' });
+  });
+
+  it('adds no note when IS agrees, or names no floor', () => {
+    expect(roomFloor(a, 'A31', '4. podlaží')).toEqual({ floor: '4. podlaží' });
+    expect(roomFloor(a, 'A31', undefined)).toEqual({ floor: '4. podlaží' });
+    expect(roomFloor(a, 'A31', 'neurčené podlaží')).toEqual({ floor: '4. podlaží' });
+  });
+
+  it("keeps IS's floor for a room the plan does not have, and while there is no plan", () => {
+    expect(roomFloor(a, 'XYZ', '2. podlaží')).toEqual({ floor: '2. podlaží' });
+    expect(roomFloor(undefined, 'A35', '5. podlaží')).toEqual({ floor: '5. podlaží' });
+    expect(roomFloor(undefined, 'A35', undefined)).toEqual({ floor: undefined });
   });
 });
 
