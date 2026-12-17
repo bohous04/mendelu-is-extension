@@ -1,6 +1,7 @@
 // Renders the extension icons (src/static/icon<size>.png) from the same mark as the dashboard brand
 // (green rounded square with "IS"). Run after changing the design: node scripts/icons.mjs
 import { chromium } from 'playwright';
+import fs from 'node:fs';
 
 const SIZES = [16, 32, 48, 128];
 const FILL = '#79be15'; // --accent-fill in src/app/app.css
@@ -27,10 +28,26 @@ function appIcon(size, scale) {
   return `<div style="width:${size}px;height:${size}px;background:${FILL};display:grid;place-items:center">
     <div style="transform:scale(${scale})">${mark(size).replace(/border-radius:[^;]+;/, '').replace(`background:${FILL};`, '')}</div></div>`;
 }
+// Google Play's listing icon is the same full square (Play masks it), but must be a 32-bit PNG.
 const APP_ICONS = [
   { path: 'mobile/icons/ios-1024.png', size: 1024, scale: 1 },
   { path: 'mobile/icons/android-foreground-432.png', size: 432, scale: 0.62 },
+  { path: 'mobile/icons/play-512.png', size: 512, scale: 1, alpha: true },
 ];
+
+// Chromium writes an opaque screenshot without an alpha channel; its canvas encoder always writes RGBA.
+const withAlpha = async (page, png) =>
+  Buffer.from(
+    await page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
+      c.getContext('2d').drawImage(img, 0, 0);
+      return c.toDataURL('image/png').split(',')[1];
+    }, png.toString('base64')),
+    'base64',
+  );
 
 const browser = await chromium.launch({ channel: 'chromium', headless: true });
 try {
@@ -41,10 +58,11 @@ try {
     await page.screenshot({ path: `src/static/icon${size}.png`, omitBackground: true });
     console.log(`src/static/icon${size}.png`);
   }
-  for (const { path, size, scale } of APP_ICONS) {
+  for (const { path, size, scale, alpha } of APP_ICONS) {
     await page.setViewportSize({ width: size, height: size });
     await page.setContent(`<html><body style="margin:0">${appIcon(size, scale)}</body></html>`);
-    await page.screenshot({ path });
+    const png = await page.screenshot();
+    fs.writeFileSync(path, alpha ? await withAlpha(page, png) : png);
     console.log(path);
   }
 } finally {

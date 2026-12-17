@@ -44,6 +44,8 @@ used only as a behavioural reference — we write our own code, never copy their
   {"measure":{"name":".sel"}},{"track":".sel","ms":3000}]'] [--ready <css>] [--width --height] [--full]
   [--scheme dark|light] [--touch]`. Runs an isolated headless Chromium; prints JSON with `ms_to_ready`, console errors and
   `measures` (element boxes; `track` logs every change of an element's top edge, for layout shift).
+- Google Play screenshots and feature graphic, offline from synthetic data (`scripts/store-fixtures.mjs`, no network, no cookie):
+  `node scripts/build.mjs --mobile && node scripts/store-shots.mjs --out <dir>`; the Play icon is `mobile/icons/play-512.png` (`node scripts/icons.mjs`).
 - Android (`mobile/android`, needs node, JDK 17+, Android SDK via `ANDROID_HOME` or `local.properties`):
   `./gradlew assembleDebug` (rebuilds isplus.js into the app's assets), `scripts/release.sh` for the signed
   release APK (keystore `~/.config/isplus-android/release.jks`, password in the Keychain only). Test mode on an
