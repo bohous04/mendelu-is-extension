@@ -7,7 +7,7 @@ import android.webkit.DownloadListener
 import android.webkit.URLUtil
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import java.net.URLDecoder
 import java.util.concurrent.Executors
 
@@ -49,12 +49,13 @@ class IsDownloads(private val activity: MainActivity, private val files: Files) 
 
     /** GETs [url] with the session cookies into [into]; returns the file name and type of the response. */
     private fun fetch(url: String, userAgent: String, into: File, guessed: String, mimetype: String?): Pair<String, String> {
-        var target = URL(url)
+        var target = URI(url)
         repeat(MAX_REDIRECTS + 1) {
-            // The session cookies go to IS only, so a redirect elsewhere ends the download.
-            check(IsUrls.isIs(Uri.parse(target.toString()))) { "IS přesměrovalo stahování mimo IS" }
+            // The session cookies go to IS only, so a redirect elsewhere ends the download. The strict URI is
+            // what gets checked and what gets contacted.
+            check(IsUrls.origin(target) == IsUrls.ORIGIN) { "IS přesměrovalo stahování mimo IS" }
             check(!IsUrls.MUTATING.containsMatchIn(target.toString())) { "IS přesměrovalo na odkaz, který mění data" }
-            val conn = target.openConnection() as HttpURLConnection
+            val conn = target.toURL().openConnection() as HttpURLConnection
             try {
                 conn.instanceFollowRedirects = false
                 conn.connectTimeout = TIMEOUT_MS
@@ -62,13 +63,18 @@ class IsDownloads(private val activity: MainActivity, private val files: Files) 
                 conn.setRequestProperty("User-Agent", userAgent)
                 CookieManager.getInstance().getCookie(target.toString())?.let { conn.setRequestProperty("Cookie", it) }
                 val status = conn.responseCode
-                if (status in 300..399 && conn.getHeaderField("Location") != null) {
-                    target = URL(target, conn.getHeaderField("Location"))
+                val location = conn.getHeaderField("Location")
+                if (status in 300..399 && location != null) {
+                    target = target.resolve(location)
                     return@repeat
                 }
                 check(status in 200..299) { "HTTP $status" }
+                val disposition = conn.getHeaderField("Content-Disposition")
+                // A file IS sends after a form POST: fetched again with GET, IS answers with a page instead.
+                val page = conn.contentType.orEmpty().startsWith("text/html") && !disposition.orEmpty().trimStart().startsWith("attachment", true)
+                check(!page || mimetype.orEmpty().startsWith("text/html")) { "IS místo souboru vrátil stránku, stáhni ho v klasickém IS v prohlížeči" }
                 into.outputStream().use { out -> conn.inputStream.use { it.copyTo(out) } }
-                val name = Files.cleanName(dispositionName(conn.getHeaderField("Content-Disposition")) ?: guessed)
+                val name = Files.cleanName(dispositionName(disposition) ?: guessed)
                 return name to Files.realMime(conn.contentType ?: mimetype ?: "", name)
             } finally {
                 conn.disconnect()

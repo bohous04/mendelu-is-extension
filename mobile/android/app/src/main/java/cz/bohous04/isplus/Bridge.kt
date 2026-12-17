@@ -1,17 +1,18 @@
 package cz.bohous04.isplus
 
+import android.content.Context
 import android.net.Uri
 import android.util.Log
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
+import java.net.URISyntaxException
 import java.util.concurrent.Executors
 
 /**
@@ -20,10 +21,8 @@ import java.util.concurrent.Executors
  * slow menza site does not hold up storage.
  */
 class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListener {
-    private val store = JsonStore(File(activity.filesDir, "storage.json"))
     val files = Files(activity)
-    private val serial = Executors.newSingleThreadExecutor()
-    private val network = Executors.newCachedThreadPool()
+    private val store = storeOf(activity)
 
     /** A refusal whose message is meant for the student as is. */
     private class Refused(message: String) : Exception(message)
@@ -85,19 +84,20 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
 
     /** GET without cookies from the allow-listed origins; redirects are followed only within them. */
     private fun fetchText(url: String): String {
-        var target = URL(url)
+        var target = parse(url)
         repeat(MAX_REDIRECTS + 1) {
-            val origin = IsUrls.origin(Uri.parse(target.toString()))
+            val origin = IsUrls.origin(target)
             if (origin !in IsUrls.FETCH_ORIGINS) throw Refused("origin not allowed: $origin")
-            val conn = target.openConnection() as HttpURLConnection
+            val conn = target.toURL().openConnection() as HttpURLConnection
             try {
                 conn.instanceFollowRedirects = false
                 conn.connectTimeout = TIMEOUT_MS
                 conn.readTimeout = TIMEOUT_MS
                 conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,*/*")
                 val status = conn.responseCode
-                if (status in 300..399 && conn.getHeaderField("Location") != null) {
-                    target = URL(target, conn.getHeaderField("Location"))
+                val location = conn.getHeaderField("Location")
+                if (status in 300..399 && location != null) {
+                    target = parse(target.resolve(location).toString())
                     return@repeat
                 }
                 if (status !in 200..299) throw Refused("HTTP $status")
@@ -112,7 +112,23 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
         throw Refused("Příliš mnoho přesměrování: $url")
     }
 
+    private fun parse(url: String): URI = try {
+        URI(url)
+    } catch (_: URISyntaxException) {
+        throw Refused("invalid url")
+    }
+
     companion object {
+        // One store and one ordered thread per process, not per activity: a write still queued by the page
+        // of an activity being recreated must not race the new one's, or land in a stale copy of the data.
+        private var store: JsonStore? = null
+        private val serial = Executors.newSingleThreadExecutor()
+        private val network = Executors.newCachedThreadPool()
+
+        @Synchronized
+        private fun storeOf(context: Context): JsonStore =
+            store ?: JsonStore(File(context.applicationContext.filesDir, "storage.json")).also { store = it }
+
         private const val TAG = "Isplus"
         private const val MAX_REDIRECTS = 5
         private const val TIMEOUT_MS = 20_000

@@ -16,8 +16,10 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.PixelCopy
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
@@ -42,6 +44,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.WindowCompat
 import androidx.core.view.updateLayoutParams
+import androidx.lifecycle.Lifecycle
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -62,10 +65,12 @@ class MainActivity : ComponentActivity() {
     private var firstPageShown = false
     private var inEidLogin = false
 
-    private var permissionAnswer: ((Boolean) -> Unit)? = null
+    private var rendererGone = false
+
+    private val permissionWaiters = mutableListOf<(Boolean) -> Unit>()
     private val writePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionAnswer?.invoke(granted)
-        permissionAnswer = null
+        permissionWaiters.forEach { it(granted) }
+        permissionWaiters.clear()
     }
 
     // Back closes an open dialog of the page first (as Esc would), then goes back in the WebView, then leaves.
@@ -91,6 +96,7 @@ class MainActivity : ComponentActivity() {
         // The splash stays until IS (or the dashboard) has painted, so the launch never flashes an empty WebView.
         splash.setKeepOnScreenCondition { !firstPageShown }
         enableEdgeToEdge()
+        test = TestMode.from(this, intent)
 
         val missing = missingWebViewFeatures()
         if (missing != null) {
@@ -103,7 +109,6 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        test = TestMode.from(this, intent)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         setContentView(buildContent())
         // Never keep the splash over a network that does not answer.
@@ -111,10 +116,8 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, back)
         setUpWebView()
 
-        val start = {
-            val restored = savedInstanceState?.let { web.restoreState(it) } != null
-            if (!restored) web.loadUrl(test?.startUrl ?: IsUrls.HOME)
-        }
+        // Only the address survives the activity, not the WebView's history: that can outgrow the saved state.
+        val start = { web.loadUrl(savedInstanceState?.getString(KEY_URL) ?: test?.startUrl ?: IsUrls.HOME) }
         test?.prepare(start) ?: start()
     }
 
@@ -190,6 +193,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private val sampleBars = Runnable {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || !web.isAttachedToWindow) return@Runnable
         if (web.width == 0 || web.height < dp(40) || loadError.isVisible) return@Runnable
         val at = IntArray(2).also(web::getLocationInWindow)
         // A little below the top edge: IS draws a thin accent line along it.
@@ -198,17 +202,27 @@ class MainActivity : ComponentActivity() {
         var done = 0
         rows.forEachIndexed { i, y ->
             val bitmap = Bitmap.createBitmap(web.width, 1, Bitmap.Config.ARGB_8888)
-            PixelCopy.request(window, Rect(at[0], y, at[0] + web.width, y + 1), bitmap, { result ->
-                if (result == PixelCopy.SUCCESS) colors[i] = dominantColor(bitmap)
+            try {
+                PixelCopy.request(window, Rect(at[0], y, at[0] + web.width, y + 1), bitmap, { result ->
+                    if (result == PixelCopy.SUCCESS) colors[i] = dominantColor(bitmap)
+                    bitmap.recycle()
+                    if (++done == 2 && colors.all { it != 0 }) paintBars(colors[0], colors[1])
+                }, web.handler)
+            } catch (_: IllegalArgumentException) {
+                // The window lost its surface between the check above and the copy; the bars keep their colours.
                 bitmap.recycle()
-                if (++done == 2 && colors.all { it != 0 }) paintBars(colors[0], colors[1])
-            }, web.handler)
+            }
         }
     }
 
     private fun dominantColor(row: Bitmap): Int {
         val pixels = IntArray(row.width).also { row.getPixels(it, 0, row.width, 0, 0, row.width, 1) }
         return pixels.groupBy { it }.maxBy { it.value.size }.key
+    }
+
+    /** The eID login runs from a navigation to its IS start page until the next IS page. */
+    private fun noteIsPage(uri: Uri) {
+        inEidLogin = uri.path == IsUrls.EID_LOGIN_PATH
     }
 
     private fun reload() {
@@ -235,13 +249,23 @@ class MainActivity : ComponentActivity() {
         WebViewCompat.addWebMessageListener(web, "isplusAndroid", setOf(IsUrls.ORIGIN), bridge)
         WebViewCompat.addDocumentStartJavaScript(web, assets.open("isplus.js").bufferedReader().use { it.readText() }, setOf(IsUrls.ORIGIN))
         web.setDownloadListener(IsDownloads(this, bridge.files))
-        web.webChromeClient = WebChromeClient()
+        web.webChromeClient = object : WebChromeClient() {
+            // Page console messages can carry the student's data: logcat gets them in debug builds only.
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean = !BuildConfig.DEBUG
+        }
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame) return false
                 val uri = request.url
+                // shouldInterceptRequest sees only the first URL of a redirect chain.
+                if (request.isRedirect && test?.intercept(request) != null) return true
                 if (IsUrls.isIsHost(uri)) {
-                    inEidLogin = uri.path == IsUrls.EID_LOGIN_PATH
+                    noteIsPage(uri)
+                    // Cleartext is off for the app: IS's own http → https redirect would never load.
+                    if (uri.scheme == "http") {
+                        view.loadUrl(uri.buildUpon().scheme("https").build().toString())
+                        return true
+                    }
                     return false
                 }
                 if (uri.scheme == "about" || uri.scheme == "blob" || uri.scheme == "data") return false
@@ -257,6 +281,8 @@ class MainActivity : ComponentActivity() {
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 loadError.isVisible = false
+                // Back, reload and POST navigations skip shouldOverrideUrlLoading.
+                url?.let(Uri::parse)?.takeIf(IsUrls::isIsHost)?.let(::noteIsPage)
             }
 
             override fun onPageCommitVisible(view: WebView, url: String?) {
@@ -285,7 +311,10 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                // The WebView is unusable after its renderer died; a fresh activity starts a new one.
+                // The WebView is unusable after its renderer died: drop it at once, a fresh activity starts a new one.
+                rendererGone = true
+                (view.parent as ViewGroup).removeView(view)
+                view.destroy()
                 recreate()
                 return true
             }
@@ -294,16 +323,28 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        if (::web.isInitialized) web.saveState(outState)
+        // After a renderer crash the next start goes home rather than back to the page that crashed it.
+        if (::web.isInitialized && !rendererGone) web.url?.takeIf { IsUrls.isIs(Uri.parse(it)) }?.let { outState.putString(KEY_URL, it) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::web.isInitialized) web.onResume()
     }
 
     override fun onPause() {
         super.onPause()
+        if (::web.isInitialized) web.onPause()
         CookieManager.getInstance().flush()
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (::web.isInitialized) web.removeCallbacks(sampleBars)
+    }
+
     override fun onDestroy() {
-        if (::web.isInitialized) web.destroy()
+        if (::web.isInitialized && !rendererGone) web.destroy()
         super.onDestroy()
     }
 
@@ -311,13 +352,17 @@ class MainActivity : ComponentActivity() {
     fun openExternally(uri: Uri) {
         try {
             val intent = if (uri.scheme == "intent") {
-                // An app link from a page (e.g. an identity provider's app); only what a browser would open.
-                Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply { component = null; selector = null }
+                // An app link from a page (e.g. an identity provider's app): only what a browser would open,
+                // without the page's flags (no URI grants on our files) and never a file or content URI.
+                Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply { component = null; selector = null; flags = 0 }
             } else {
                 Intent(Intent.ACTION_VIEW, uri)
             }
+            if (intent.data?.scheme == "file" || intent.data?.scheme == "content") throw URISyntaxException(uri.toString(), "local file")
             startActivity(intent.addCategory(Intent.CATEGORY_BROWSABLE))
         } catch (_: URISyntaxException) {
+            toast("Odkaz $uri nejde otevřít")
+        } catch (_: SecurityException) {
             toast("Odkaz $uri nejde otevřít")
         } catch (_: ActivityNotFoundException) {
             toast("Odkaz $uri nemá v telefonu aplikaci, která by ho otevřela")
@@ -347,8 +392,8 @@ class MainActivity : ComponentActivity() {
         val answered = CountDownLatch(1)
         var granted = false
         runOnUiThread {
-            permissionAnswer = { granted = it; answered.countDown() }
-            writePermission.launch(permission)
+            permissionWaiters += { granted = it; answered.countDown() }
+            if (permissionWaiters.size == 1) writePermission.launch(permission)
         }
         return answered.await(2, TimeUnit.MINUTES) && granted
     }
@@ -396,6 +441,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val SPLASH_MAX_MS = 4000L
         private const val BAR_SAMPLE_DELAY_MS = 300L
+        private const val KEY_URL = "url"
 
         /** Closes the topmost open modal <dialog> (in IS or the dashboard's shadow root) the way Esc does. */
         private val CLOSE_DIALOG_JS = """

@@ -26,9 +26,15 @@ class Files(private val activity: MainActivity) {
     private val incoming = HashMap<String, Incoming>()
 
     init {
-        // Files handed to a viewer must outlive the hand-over, so they are only cleared on the next launch.
-        incomingDir.deleteRecursively()
-        sharedDir.deleteRecursively()
+        // Files handed to a viewer must outlive the hand-over (and a recreated activity), so they are
+        // cleared once per process, on the next launch.
+        synchronized(Files) {
+            if (!cleaned) {
+                incomingDir.deleteRecursively()
+                sharedDir.deleteRecursively()
+                cleaned = true
+            }
+        }
     }
 
     fun begin(name: String, mime: String, size: Long, action: String): String {
@@ -117,6 +123,8 @@ class Files(private val activity: MainActivity) {
     }
 
     companion object {
+        private var cleaned = false
+
         fun cleanName(name: String): String {
             val clean = name.replace(Regex("[/\\\\:*?\"<>|\\u0000-\\u001f]"), "_").trim().trim('.').take(150)
             return clean.ifEmpty { "soubor" }

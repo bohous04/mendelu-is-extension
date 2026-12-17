@@ -50,7 +50,7 @@ used only as a behavioural reference — we write our own code, never copy their
   emulator: `adb shell "run-as cz.bohous04.isplus sh -c 'umask 077; mkdir -p files; cat > files/test-cookies.txt'"
   < ~/mendelu-cookies.txt`, then `adb shell am start -n cz.bohous04.isplus/.MainActivity --ez isplus.test true
   [--es isplus.url <IS url>]`; the app deletes the cookie file on reading it, blocked requests are in
-  `files/test-blocked.txt`. Debug builds allow WebView remote debugging (`adb forward tcp:9333
+  `files/test-blocked.txt`; `adb shell pm clear cz.bohous04.isplus` after the run removes the session. Debug builds allow WebView remote debugging (`adb forward tcp:9333
   localabstract:webview_devtools_remote_<pid>`, then CDP).
 
 ## Rules

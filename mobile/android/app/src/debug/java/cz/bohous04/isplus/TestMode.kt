@@ -17,43 +17,58 @@ import java.io.InputStream
  * MUTATING list, and records each in files/test-blocked.txt (method and URL without its query) and logcat.
  *
  * The IS session cookie comes from files/test-cookies.txt (Netscape format), streamed in with
- * `adb shell run-as cz.bohous04.isplus sh -c 'cat > files/test-cookies.txt'` and deleted here as soon
- * as it is read. Its contents are never logged.
+ * `adb shell run-as cz.bohous04.isplus sh -c 'cat > files/test-cookies.txt'` and deleted at the very start
+ * of the next launch, test mode or not. Its contents are never logged. After a run, `adb shell pm clear
+ * cz.bohous04.isplus` removes the session from the WebView's cookie store.
  */
 object TestMode {
     private const val TAG = "IsplusTest"
 
+    private var blockedLogReset = false
+
     fun from(context: Context, intent: Intent): TestSession? {
+        // The cookie file goes first, whatever else happens: it must not outlive this start.
+        val cookieLines = consumeCookieFile(File(context.filesDir, "test-cookies.txt"))
         if (!intent.getBooleanExtra("isplus.test", false)) return null
         val start = intent.getStringExtra("isplus.url")?.let { url ->
             val uri = Uri.parse(url)
             require(IsUrls.isIs(uri) && !IsUrls.MUTATING.containsMatchIn(url)) { "test mode: isplus.url must be a non-mutating IS url" }
             url
         }
-        return Session(context.filesDir, start)
+        val blockedLog = File(context.filesDir, "test-blocked.txt")
+        // Once per process: a recreated activity keeps the record of the run.
+        synchronized(this) {
+            if (!blockedLogReset) blockedLog.writeText("")
+            blockedLogReset = true
+        }
+        Log.i(TAG, "test mode on")
+        return Session(blockedLog, start, cookieLines)
     }
 
-    private class Session(private val dir: File, override val startUrl: String?) : TestSession {
-        private val blockedLog = File(dir, "test-blocked.txt").apply { writeText("") }
-
-        init {
-            Log.i(TAG, "test mode on")
+    private fun consumeCookieFile(file: File): List<String>? {
+        if (!file.exists()) return null
+        val lines = try {
+            file.readLines()
+        } finally {
+            check(file.delete()) { "test mode: could not delete ${file.name}" }
         }
+        Log.i(TAG, "cookie file read and deleted")
+        return lines
+    }
 
+    private class Session(
+        private val blockedLog: File,
+        override val startUrl: String?,
+        private val cookieLines: List<String>?,
+    ) : TestSession {
         override fun prepare(done: () -> Unit) {
-            val file = File(dir, "test-cookies.txt")
-            if (!file.exists()) {
+            if (cookieLines == null) {
                 Log.i(TAG, "no cookie file, keeping the stored session")
                 done()
                 return
             }
-            val lines = try {
-                file.readLines()
-            } finally {
-                file.delete()
-            }
-            val cookies = lines.mapNotNull(::parseNetscape)
-            Log.i(TAG, "cookie file read and deleted: ${cookies.size} IS cookie(s)")
+            val cookies = cookieLines.mapNotNull(::parseNetscape)
+            Log.i(TAG, "${cookies.size} IS cookie(s) to set")
             val manager = CookieManager.getInstance()
             var left = cookies.size
             if (left == 0) {

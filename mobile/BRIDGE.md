@@ -63,7 +63,9 @@ never logged.
   request and every request (navigation, fetch, XHR) whose URL matches the same MUTATING list as
   `scripts/shot.mjs`, and records it, so a confirmed click in a test ends in the failure state. Release builds have no test mode.
   A blocked request must fail as a network error, as shot.mjs's abort does: an invented HTTP answer
-  (a 403) reads as an expired session to `src/lib/registration.ts`.
+  (a 403) reads as an expired session to `src/lib/registration.ts`. Android sees the redirect hops of
+  top-level navigations but only the first URL of a fetch/XHR, so a fetch that IS redirects to a
+  MUTATING URL is not caught there.
 - In test mode the IS session cookie may be put into the simulator/emulator cookie store from
   `~/mendelu-cookies.txt`. It is never printed, logged, committed or left in a file inside the repo
   or the app bundle; remove it from the device after the run.
