@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { FEATURES, type FeatureId } from '../features/registry';
 import type { Notice } from './home';
 import { hideNotice, visibleNotices } from './notices';
+import { PeopleSearch } from './PeopleSearch';
 import { ClassicIcon, NAV_ICONS } from './icons';
 import { hashOf, parseHash, pushesHistory, type NavigateOptions, type Route } from './route';
 
@@ -73,6 +74,7 @@ export function App({ notices }: { notices?: Notice[] }) {
         {notices && notices.length > 0 && <Notices notices={notices} />}
         <View param={route.param} navigate={navigate} />
       </main>
+      <PeopleSearch />
     </div>
   );
 }

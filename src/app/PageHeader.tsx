@@ -1,6 +1,7 @@
 // The header every view starts with, so switching tabs never moves the title, the freshness control
 // or the start of the content.
 import type { ComponentChildren } from 'preact';
+import { SEARCH_HASH, SearchIcon } from './PeopleSearch';
 
 /**
  * title + subtitle on the left, then `middle` (fills the free space, e.g. Rozvrh's "next up"), then the
@@ -17,6 +18,9 @@ export function PageHeader(props: { title: ComponentChildren; sub?: ComponentChi
       <div class="page-actions">
         {props.actions}
         {props.freshness}
+        <a class="btn btn-icon" href={SEARCH_HASH} aria-label="Hledat lidi" title="Hledat lidi">
+          <SearchIcon />
+        </a>
       </div>
     </header>
   );
