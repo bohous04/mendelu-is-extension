@@ -8,7 +8,7 @@ import { useWallClock, wallDate } from '../../lib/time';
 import css from './menza.css';
 import { useSklubMenu, useSkmMenu } from './data';
 import { addDays, dayName, dayOn, dayShort, isoDate, longDate, mondayOf, rangeLabel, shortDate, weekday } from './dates';
-import { OUTLETS, SKLUB_INSTAGRAM_URL, SKLUB_MENU_URL, clock, openState, outletById, type Outlet } from './outlets';
+import { SKLUB_INSTAGRAM_URL, SKLUB_MENU_URL, clock, openState, outletById, type Outlet } from './outlets';
 import type { DayMenu, Dish, Pizza, Prices, SklubMenu, SkmMenu, SkmOutletId } from './types';
 import { extrasOver, packColumns, withoutSide } from './layout';
 import { ALLERGEN_SHORT, useAvoided, type Avoided } from './allergens';
@@ -56,19 +56,14 @@ export function MenzaView({ param, navigate }: ViewProps) {
         freshness={<SourcesFreshness sources={[skm, sklub]} />}
       />
 
-      <nav class="mz-places" aria-label="Výdejny">
-        <button class="mz-place-tab" aria-current={!outlet ? 'page' : undefined} onClick={() => open()}>
-          Všechny výdejny
-        </button>
-        {OUTLETS.map((o) => (
-          <button key={o.id} class="mz-place-tab" aria-current={outlet?.id === o.id ? 'page' : undefined} onClick={() => open(o.id)}>
-            {o.name}
-          </button>
-        ))}
-      </nav>
-
       {outlet ? (
-        <OutletWeek outlet={outlet} today={today} now={now} skm={skm} sklub={sklub} avoided={avoided} onOpen={open} />
+        <>
+          {/* An outlet's week opens from its card in the overview; this is the way back. */}
+          <button class="mz-link mz-back" onClick={() => open()}>
+            <Chevron /> Všechny výdejny
+          </button>
+          <OutletWeek outlet={outlet} today={today} now={now} skm={skm} sklub={sklub} avoided={avoided} onOpen={open} />
+        </>
       ) : (
         <Overview today={today} now={now} skm={skm} sklub={sklub} avoided={avoided} onOpen={open} />
       )}
@@ -157,7 +152,14 @@ function Overview({ today, now, skm, sklub, avoided, onOpen }: DataProps & { onO
       <div class="mz-toolbar">
         <div class="mz-days" role="group" aria-label="Den">
           {days.map((d) => (
-            <button key={d} class="mz-day" aria-pressed={d === day} data-past={d < today ? '' : undefined} onClick={() => setDay(d)}>
+            <button
+              key={d}
+              class="mz-day"
+              aria-pressed={d === day}
+              data-past={d < today ? '' : undefined}
+              data-today={d === today ? '' : undefined}
+              onClick={() => setDay(d)}
+            >
               <span class="mz-day-name">{d === today ? 'Dnes' : dayShort(d)}</span>
               <span class="mz-day-date">{shortDate(d)}</span>
             </button>
