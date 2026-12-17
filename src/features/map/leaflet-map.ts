@@ -194,3 +194,5 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
 
 // The room catalogue rides in this chunk, so its ~40 KB load only with the Mapa tab (see catalog.ts).
 export { CATALOG, CATALOG_DATE } from './catalog';
+// The indoor navigation's router and route layer ride in this chunk too (nav/chunk.ts).
+export { planRoute, drawRoute, fitRoute, RouteError } from './nav/chunk';

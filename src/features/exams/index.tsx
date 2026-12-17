@@ -23,6 +23,7 @@ import { addMinutes, buildIcs } from './ics';
 import { attemptIcon, chipRows, closesSoon, examGroups, heldLine, holdsTerm, isFull, isOpenNow, kindLabel, kindText, needsTerm, termState, termTitle, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
 import type { TermDetail } from './parse';
 import { reasonItems } from './reasons';
+import { navParam } from '../map/nav/param';
 import { dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel } from './time';
 
 
@@ -459,6 +460,11 @@ function MyDetail(props: { uid: string; t: Term; list: TermList; now: Date; deta
           <dt>Kde</dt>
           <dd>
             <RoomLink t={t} />
+            {t.roomId && (
+              <a class="ex-nav" href={`#mapa:${navParam(t.roomId)}`}>
+                Dovést
+              </a>
+            )}
           </dd>
         </div>
         <div>
