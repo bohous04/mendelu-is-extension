@@ -1,5 +1,6 @@
 // Fetching exam data from IS. Read-only: the list page, term details and the "why can't I register"
 // page. Links that the student clicks (registration app) are built here too, but never fetched.
+import { personalKey, type Query } from '../../lib/cache';
 import { fetchIsDocument, SessionExpiredError } from '../../lib/is';
 import { termInfoUrl, termQuery, type TermList } from '../../lib/terms';
 import { parseBlockReason, parseTermDetail, type TermDetail } from './parse';
@@ -34,6 +35,13 @@ async function pool<T>(items: T[], limit: number, run: (item: T) => Promise<void
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
+
+/** Term details and block reasons of `list`; they belong to its terms (see extrasBasis). */
+export const extrasQuery = (uid: string, list: TermList): Query<Extras> => ({
+  key: personalKey(uid, 'exams:extras:v1'),
+  fetch: (signal) => fetchExtras(list, signal),
+  fresh: 60 * 60_000,
+});
 
 export async function fetchExtras(list: TermList, signal: AbortSignal): Promise<Extras> {
   const out: Extras = { basis: extrasBasis(list), details: {}, reasons: {} };

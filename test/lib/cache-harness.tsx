@@ -1,6 +1,6 @@
 // Scenarios for useCached, run in Chromium with an in-memory chrome.storage (see cache.test.ts).
 import { render } from 'preact';
-import { useCached, type Cached } from '../../src/lib/cache';
+import { prefetch, useCached, type Cached } from '../../src/lib/cache';
 
 const store: Record<string, unknown> = {};
 const fail = { get: false, set: false };
@@ -25,7 +25,7 @@ const listeners = new Set<Listener>();
 };
 
 let last: Cached<string>;
-function Probe({ k, fetcher }: { k: string; fetcher: () => Promise<string> }) {
+function Probe({ k, fetcher }: { k: string; fetcher: (signal: AbortSignal) => Promise<string> }) {
   last = useCached(k, fetcher, 60_000);
   return null;
 }
@@ -127,4 +127,62 @@ export async function staleFetchLoses() {
   last!.refresh();
   await settle();
   return { stale, later: { data: last!.data, stored: (store.G as { data: string }).data } };
+}
+
+/** A tab opened while its data is being prefetched waits for that load: one fetch, the tab shows its data. */
+export async function joinsPrefetch() {
+  let fetches = 0;
+  let resolve!: (v: string) => void;
+  const fetcher = () => {
+    fetches++;
+    return new Promise<string>((r) => (resolve = r));
+  };
+  const pre = prefetch('P', fetcher, 60_000, new AbortController().signal);
+  await settle();
+  const root = document.createElement('div');
+  render(<Probe k="P" fetcher={fetcher} />, root);
+  await settle();
+  const during = snap();
+  resolve('p-fresh');
+  await settle();
+  return { fetches, during, after: snap(), prefetched: await pre, stored: (store.P as { data: string }).data };
+}
+
+/** A fresh stored entry is not fetched again; a stale one is. */
+export async function prefetchSkipsFresh() {
+  let fetches = 0;
+  const fetcher = async () => `q${++fetches}`;
+  store.Q = { data: 'q-stored', fetchedAt: Date.now() };
+  const fresh = await prefetch('Q', fetcher, 60_000, new AbortController().signal);
+  store.R = { data: 'r-stored', fetchedAt: Date.now() - 120_000 };
+  const stale = await prefetch('R', fetcher, 60_000, new AbortController().signal);
+  const byTest = await prefetch('Q', fetcher, () => false, new AbortController().signal);
+  return { fresh, stale, byTest, fetches };
+}
+
+/** Stopping the prefetch aborts its load when no tab waits for it, and leaves it running when one does. */
+export async function stopPrefetch() {
+  const signals: AbortSignal[] = [];
+  const fetcher = (signal: AbortSignal) => {
+    signals.push(signal);
+    return new Promise<string>((resolve, reject) => {
+      setTimeout(() => resolve('s-late'), 100);
+      signal.addEventListener('abort', () => reject(signal.reason));
+    });
+  };
+  const alone = new AbortController();
+  const lone = prefetch('S', fetcher, 60_000, alone.signal).catch((e) => `rejected: ${e.name}`);
+  await settle();
+  alone.abort();
+  const loneResult = await lone;
+
+  const shared = new AbortController();
+  const pre = prefetch('T', fetcher, 60_000, shared.signal).catch((e) => `rejected: ${e.name}`);
+  await settle();
+  const root = document.createElement('div');
+  render(<Probe k="T" fetcher={fetcher} />, root);
+  await settle();
+  shared.abort();
+  await new Promise((r) => setTimeout(r, 150));
+  return { loneAborted: signals[0].aborted, loneResult, sharedAborted: signals[1].aborted, fetches: signals.length, tab: snap(), pre: await pre };
 }

@@ -1,7 +1,7 @@
 // The one fetcher, parser and cache of the teacher's notebook (student/list.pl, "Záznamník učitele"):
 // per enrolled subject its timetable events with attendance, and the links to its document folder,
 // assessment sheets and test results. Předměty shows it; Rozvrh takes a subject's folder from it.
-import { personalKey, useCached } from './cache';
+import { personalKey, useQuery, type Query } from './cache';
 import { isPath, norm, param } from './html';
 import { fetchIsDocument, IsPageError } from './is';
 import { parseIsDate } from './time';
@@ -92,4 +92,5 @@ export function parseNotebook(doc: Document): NotebookSubject[] {
 export const fetchNotebook = (signal: AbortSignal): Promise<NotebookSubject[]> =>
   fetchIsDocument('/auth/student/list.pl?lang=cz', signal).then(parseNotebook);
 
-export const useNotebook = (uid: string) => useCached(personalKey(uid, 'notebook:v1'), fetchNotebook, 20 * 60_000);
+export const notebookQuery = (uid: string): Query<NotebookSubject[]> => ({ key: personalKey(uid, 'notebook:v1'), fetch: fetchNotebook, fresh: 20 * 60_000 });
+export const useNotebook = (uid: string) => useQuery(notebookQuery(uid));

@@ -1,5 +1,5 @@
 // IS fetchers for the schedule. All go through src/lib/is.ts (same-origin, read-only allow-list).
-import { personalKey, readCached } from '../../lib/cache';
+import { personalKey, readCached, type Query } from '../../lib/cache';
 import { fetchIsDocument, fetchIsText, SessionExpiredError } from '../../lib/is';
 import { termsKey, type TermList } from '../../lib/terms';
 import type { CalEvent, ExamEvent, Lesson, TeachingWeek } from './model';
@@ -8,6 +8,15 @@ import { lessonYear, mondayOf, toIsDate, type DateKey } from './time';
 
 /** Where the schedule keeps the lessons of the academic year starting (on the Monday) `yearFrom`. */
 export const lessonsKey = (uid: string, yearFrom: DateKey) => personalKey(uid, `rozvrh:lessons:v1:${yearFrom}`);
+
+export const LESSONS_FRESH_MS = 6 * 60 * 60_000;
+
+/** The lessons of the academic year `year` (see lessonYear), as the schedule loads them. */
+export const lessonsQuery = (uid: string, year: { from: DateKey; to: DateKey }): Query<Lesson[]> => ({
+  key: lessonsKey(uid, year.from),
+  fetch: (signal) => fetchLessons(uid, year.from, year.to, signal),
+  fresh: LESSONS_FRESH_MS,
+});
 
 // A lesson plan changes rarely, so stored lessons are used at any age. Exam registrations change all the
 // time, also in classic IS behind our back: a term the student deregistered from there must not keep

@@ -2,7 +2,8 @@
 // the newest page of posts the student has not seen. Reading this page changes nothing in IS; a post
 // stops being new only when the student opens it in IS.
 
-import { assertIsUrlWithoutMutation } from '../lib/is';
+import { personalKey, type Query } from '../lib/cache';
+import { assertIsUrlWithoutMutation, fetchIsDocument } from '../lib/is';
 
 export const NEW_POSTS_PAGE = '/auth/vyveska/nove_prispevky.pl?zalozka=2;lang=cz';
 const PAGE_URL = `https://is.mendelu.cz${NEW_POSTS_PAGE}`;
@@ -64,3 +65,9 @@ export function parseNewPosts(doc: Document): Board {
   );
   return { total, posts };
 }
+
+export const boardQuery = (uid: string): Query<Board> => ({
+  key: personalKey(uid, 'board:new-posts:v1'),
+  fetch: (signal) => fetchIsDocument(NEW_POSTS_PAGE, signal).then(parseNewPosts),
+  fresh: 30 * 60_000,
+});

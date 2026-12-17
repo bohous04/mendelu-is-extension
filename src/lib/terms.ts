@@ -9,7 +9,7 @@
 // Mutating links: the URLs of aktivace (watchdog) and terminy_prihlaseni.pl (swap app) are never stored.
 // IS's own one-click link of a row (prihlasit_ihned / odhlasit_ihned) is kept in Term.oneClick only after
 // oneClickLink accepted its exact shape, and only src/lib/registration.ts may read that field and send it.
-import { personalKey, useCached } from './cache';
+import { personalKey, useQuery, type Query } from './cache';
 import { cellLines, norm, param, readTable, type IsTable } from './html';
 import { fetchIsDocument, IsPageError, type IsFetchOptions } from './is';
 import { parseIsDateTime } from './time';
@@ -251,4 +251,5 @@ export const fetchTermList = (signal: AbortSignal, opts?: IsFetchOptions): Promi
 const MAX_AGE = 5 * 60_000;
 
 export const termsKey = (uid: string) => personalKey(uid, 'terms:v1');
-export const useTerms = (uid: string) => useCached(termsKey(uid), fetchTermList, MAX_AGE);
+export const termsQuery = (uid: string): Query<TermList> => ({ key: termsKey(uid), fetch: fetchTermList, fresh: MAX_AGE });
+export const useTerms = (uid: string) => useQuery(termsQuery(uid));

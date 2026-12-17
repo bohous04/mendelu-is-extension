@@ -47,4 +47,28 @@ describe.skipIf(typeof b === 'string')('useCached in Chromium', () => {
   it('keeps freshly fetched data when storing it fails', async () => {
     expect(await call('writeFails')).toMatchObject({ data: 'e-fresh', loading: false, error: undefined, stored: false });
   });
+
+  it('lets a tab opened during a prefetch wait for that load instead of fetching again', async () => {
+    expect(await call('joinsPrefetch')).toMatchObject({
+      fetches: 1,
+      during: { data: undefined, loading: true },
+      after: { data: 'p-fresh', loading: false },
+      prefetched: 'p-fresh',
+      stored: 'p-fresh',
+    });
+  });
+
+  it('prefetches only what is no longer fresh, by age or by a freshness test', async () => {
+    expect(await call('prefetchSkipsFresh')).toEqual({ fresh: 'q-stored', stale: 'q1', byTest: 'q2', fetches: 2 });
+  });
+
+  it('aborts a stopped prefetch nobody else waits for, but not one a tab joined', async () => {
+    expect(await call('stopPrefetch')).toMatchObject({
+      loneAborted: true,
+      loneResult: 'rejected: AbortError',
+      sharedAborted: false,
+      fetches: 2,
+      tab: { data: 's-late', loading: false },
+    });
+  });
 });
