@@ -6,16 +6,19 @@
 // mounts as a sibling of <body> and the IS markup stays hidden underneath (still in the DOM, so
 // the dashboard can read the student's id and the home notices from it without an extra request).
 // Whenever /auth/ turns out not to be the normal home, or the dashboard fails to render, it steps
-// aside and IS shows through.
+// aside: IS shows through, or, where IS's own scripts were silenced (lib/home-scripts.ts), the same URL
+// loads once more with them.
 import { render } from 'preact';
 import { App } from '../app/App';
 import appCss from '../app/app.css';
 import { Boundary } from '../app/Boundary';
 import { isNormalHome, parseHomeNotices, type Notice } from '../app/home';
-import { classicHomeUrl, silenceHomeScripts } from '../lib/home-scripts';
+import { isClassicHome } from '../lib/classic';
+import { silenceHomeScripts, unsilencedReload } from '../lib/home-scripts';
+import { isIosApp } from '../lib/platform';
 import { watchScheme } from '../lib/theme';
 
-const classic = new URLSearchParams(location.search).has('klasicky');
+const classic = isClassicHome(location.search);
 
 // Only the bare home page is replaced; /auth/index.pl?... with other params are real IS pages.
 const isHome = location.pathname === '/auth/' || (location.pathname === '/auth/index.pl' && !location.search);
@@ -43,12 +46,32 @@ if (!classic && isHome) {
     container.dataset.theme = scheme;
   });
 
-  const silenced = silenceHomeScripts(document);
+  const silenced = silenceHomeScripts(document, { ios: isIosApp() });
   let active = true;
   const stepAside = () => {
     active = false;
-    // IS's own scripts never ran on this page: show it as IS sends it, scripts and all.
-    if (silenced) return location.replace(classicHomeUrl);
+    if (silenced) {
+      // IS's own scripts never ran on this page: load it again as IS sends it, scripts and all.
+      let reloading = false;
+      try {
+        unsilencedReload();
+        reloading = true;
+      } catch (e) {
+        // Only if sessionStorage broke between document start and now: show the page without its scripts
+        // rather than keep it hidden; the student can still reload it.
+        console.error('IS Mendelu+: nepodařilo se znovu načíst IS se skripty, zobrazuji stránku bez nich.', e);
+      }
+      if (reloading) {
+        // Until the reload commits, say so instead of leaving the screen blank. This may be the render
+        // that just failed (onError), so a failure here only costs the message.
+        try {
+          render(<p class="reloading">Načítám IS…</p>, container);
+        } catch (e) {
+          console.error('IS Mendelu+: hlášku o načítání IS se nepodařilo zobrazit.', e);
+        }
+        return;
+      }
+    }
     host.remove();
     hide.remove();
     // restyle.ts flagged the page as dashboard-owned; IS is back, so the restyle background applies again.

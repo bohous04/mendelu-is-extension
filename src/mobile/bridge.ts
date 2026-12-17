@@ -42,6 +42,15 @@ export function findTransport(w: any = globalThis): Transport | undefined {
   return undefined;
 }
 
+export type Platform = 'ios' | 'android';
+
+/** Which app's bridge this page has (same checks as findTransport), or undefined outside the app. */
+export function transportPlatform(w: any = globalThis): Platform | undefined {
+  if (w.webkit?.messageHandlers?.isplus) return 'ios';
+  if (w.isplusAndroid) return 'android';
+  return undefined;
+}
+
 export function makeCall(transport: Transport) {
   return async <T>(op: string, args: Record<string, unknown> = {}): Promise<T> => {
     const r = await transport(op, args);

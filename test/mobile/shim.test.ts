@@ -1,7 +1,7 @@
 // The mobile app's stand-in for the extension API and its bridge to native code.
 import { describe, expect, it } from 'vitest';
 import manifest from '../../src/static/manifest.json';
-import { findTransport, makeCall, BridgeError, type Reply } from '../../src/mobile/bridge';
+import { findTransport, makeCall, transportPlatform, BridgeError, type Reply } from '../../src/mobile/bridge';
 import { matchPattern, scriptsFor } from '../../src/mobile/match';
 import { dispositionName, installShim, sendFile } from '../../src/mobile/shim';
 
@@ -150,5 +150,11 @@ describe('transport', () => {
     const ios = { postMessage: async (m: any) => ({ ok: true, value: m.op }) };
     expect(await makeCall(findTransport({ webkit: { messageHandlers: { isplus: ios } } })!)('ping')).toBe('ping');
     expect(findTransport({})).toBeUndefined();
+  });
+
+  it('names the platform by its bridge, which gates iOS-only behaviour', () => {
+    expect(transportPlatform({ webkit: { messageHandlers: { isplus: {} } } })).toBe('ios');
+    expect(transportPlatform({ isplusAndroid: {} })).toBe('android');
+    expect(transportPlatform({})).toBeUndefined();
   });
 });
