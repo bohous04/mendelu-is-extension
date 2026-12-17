@@ -365,7 +365,7 @@ function FilesCard({ uid, subject }: { uid: string; subject: Subject }) {
   return (
     <section class="sj-card">
       {subject.folderHref ? (
-        <FolderFiles key={subject.folderHref} uid={uid} href={subject.folderHref} heading="h2" code={subject.code} />
+        <FolderFiles key={subject.folderHref} uid={uid} href={subject.folderHref} heading="h2" code={subject.code} collapsible />
       ) : (
         <>
           <h2>Soubory</h2>

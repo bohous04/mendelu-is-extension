@@ -1,7 +1,7 @@
 // The files of a subject's IS folder, shared by the Rozvrh lesson panel and the Předměty detail: every
 // fetched file newest first, its subfolders as collapsible groups, download and in-page preview per file,
 // and all or the selected files as one ZIP.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import {
   fileDate,
@@ -25,8 +25,28 @@ import { fetchIsBlob, UnsafeIsUrlError } from '../lib/is';
 import { archiveGaps, archiveGroups, archivePlan, ArchiveCancelled, buildZip, collect, failReason, zipName, type ArchiveItem, type Collected, type Sub } from '../lib/archive';
 import { nativeViewer } from '../lib/platform';
 
-/** `code`: the subject's code, dropped from subfolder names and naming the ZIP. */
-type Props = { uid: string; href: string; heading: 'h2' | 'h3'; code: string };
+/** `code`: the subject's code, dropped from subfolder names and naming the ZIP. `collapsible`: the list
+ * starts folded under its heading (the Předměty detail, where the files are not what most visits are for). */
+type Props = { uid: string; href: string; heading: 'h2' | 'h3'; code: string; collapsible?: boolean };
+
+/** Unfolding the files once keeps them unfolded in every subject until the tab closes. */
+const OPEN_KEY = 'isplus:files-open';
+function filesOpen(): boolean {
+  // A per-session convenience only: without sessionStorage the list simply starts folded.
+  try {
+    return sessionStorage.getItem(OPEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function rememberFilesOpen(on: boolean) {
+  try {
+    if (on) sessionStorage.setItem(OPEN_KEY, '1');
+    else sessionStorage.removeItem(OPEN_KEY);
+  } catch {
+    // Not remembered; the current list still folds and unfolds.
+  }
+}
 
 /** Files the browser shows itself, with the type their blob must carry to be shown and not downloaded. */
 const PREVIEW_TYPE: Record<string, string> = {
@@ -50,8 +70,10 @@ const fetchBytes = async (href: string, signal: AbortSignal) => new Uint8Array(a
 /** The checked download URLs of a folder's files, skipping records without a file. */
 const downloadable = (f: Folder | undefined) => (f?.files ?? []).flatMap((x) => (x.href && urlOf(x).url ? [x.href] : []));
 
-export function FolderFiles({ uid, href, heading: H, code }: Props) {
+export function FolderFiles({ uid, href, heading: H, code, collapsible }: Props) {
   const root = useFolder(uid, href);
+  const [open, setOpen] = useState(() => !collapsible || filesOpen());
+  const bodyId = useId();
   const [subs, setSubs] = useState<Record<string, Folder | Error>>({});
   const [selected, setSelected] = useState<string[]>([]);
   // Checkboxes only after "Vybrat": most visits open or download one file, and on a phone the always-on
@@ -90,59 +112,82 @@ export function FolderFiles({ uid, href, heading: H, code }: Props) {
   };
   const gaps = f ? archiveGaps(f, archiveSubs) : [];
   const pending = !!f && f.subfolders.some((s) => !subs[s.id]);
+  const count = f && <span class="fl-count">{folderCount([f, ...loaded.map((s) => s.folder)])}</span>;
 
   return (
-    <div class="fl">
+    <div class="fl" data-open={open ? '' : undefined}>
       <div class="fl-top">
         <H class="fl-head">
-          Soubory
-          {f && <span class="fl-count">{folderCount([f, ...loaded.map((s) => s.folder)])}</span>}
+          {collapsible ? (
+            <button
+              type="button"
+              class="fl-head-toggle"
+              aria-expanded={open}
+              aria-controls={bodyId}
+              onClick={() => {
+                setOpen(!open);
+                rememberFilesOpen(!open);
+              }}
+            >
+              <ChevronIcon />
+              Soubory
+              {count}
+            </button>
+          ) : (
+            <>
+              Soubory
+              {count}
+            </>
+          )}
         </H>
         <a class="fl-is" href={href} target="_blank" rel="noopener">
           Otevřít v IS <ExternalIcon />
         </a>
       </div>
-      {!f ? (
-        root.error ? (
-          <p class="fl-err">Složku se nepodařilo načíst ({root.error.message}).</p>
+      {/* Folded, the list stays mounted (hidden): the count needs the subfolders, and a selection survives. */}
+      <div id={bodyId} class="fl-body" hidden={!open}>
+        {!f ? (
+          root.error ? (
+            <p class="fl-err">Složku se nepodařilo načíst ({root.error.message}).</p>
+          ) : (
+            <Skeleton />
+          )
         ) : (
-          <Skeleton />
-        )
-      ) : (
-        <>
-          {!f.files.length && !f.subfolders.length && <p class="fl-muted">Složka je zatím prázdná.</p>}
-          {multi && (
-            <Toolbar
-              all={selectable}
-              chosen={chosen}
-              select={select}
-              code={code}
-              groups={groups}
-              gaps={gaps}
-              pending={pending}
-              picking={picking}
-              setPicking={(on) => {
-                setPicking(on);
-                if (!on) setSelected([]);
-              }}
-            />
-          )}
-          <FileList folder={f} href={href} sel={sel} onPreview={onPreview} />
-          {f.subfolders.map((s) => (
-            <Subfolder
-              key={s.id}
-              uid={uid}
-              id={s.id}
-              name={folderName(s.name, code)}
-              open={isOpen(s.id)}
-              setOpen={(on) => setOverride((o) => ({ ...o, [s.id]: on }))}
-              onSettle={onSettle}
-              sel={sel}
-              onPreview={onPreview}
-            />
-          ))}
-        </>
-      )}
+          <>
+            {!f.files.length && !f.subfolders.length && <p class="fl-muted">Složka je zatím prázdná.</p>}
+            {multi && (
+              <Toolbar
+                all={selectable}
+                chosen={chosen}
+                select={select}
+                code={code}
+                groups={groups}
+                gaps={gaps}
+                pending={pending}
+                picking={picking}
+                setPicking={(on) => {
+                  setPicking(on);
+                  if (!on) setSelected([]);
+                }}
+              />
+            )}
+            <FileList folder={f} href={href} sel={sel} onPreview={onPreview} />
+            {f.subfolders.map((s) => (
+              <Subfolder
+                key={s.id}
+                uid={uid}
+                id={s.id}
+                name={folderName(s.name, code)}
+                open={isOpen(s.id)}
+                setOpen={(on) => setOverride((o) => ({ ...o, [s.id]: on }))}
+                onSettle={onSettle}
+                sel={sel}
+                onPreview={onPreview}
+              />
+            ))}
+          </>
+        )}
+      </div>
       {preview && preview.index >= 0 && (
         <Preview list={preview.list} index={preview.index} onIndex={(index) => setPreview({ ...preview, index })} onClose={() => setPreview(undefined)} />
       )}
