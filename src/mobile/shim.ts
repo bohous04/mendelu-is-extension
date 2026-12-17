@@ -1,0 +1,141 @@
+// The part of the extension API our code uses (chrome.storage.local, storage.onChanged and
+// runtime.sendMessage for the menza fetch), implemented over the native bridge, plus file saving:
+// a WebView has no download manager for blob: links or for links with a `download` attribute.
+import { assertIsUrlWithoutMutation } from '../lib/is';
+import type { Call } from './bridge';
+
+type Changes = Record<string, { oldValue?: unknown; newValue?: unknown }>;
+type Listener = (changes: Changes, area: string) => void;
+
+// Base64 over the bridge, in pieces small enough for one message on both platforms.
+const CHUNK_BYTES = 512 * 1024;
+
+export type FileAction = 'save' | 'open';
+
+/** Hands `blob` to the phone: `save` offers to keep it (share sheet / Downloads), `open` shows it in the system viewer. */
+export async function sendFile(call: Call, blob: Blob, name: string, action: FileAction): Promise<void> {
+  const { id } = await call<{ id: string }>('file.begin', { name, mime: blob.type || 'application/octet-stream', size: blob.size, action });
+  try {
+    for (let at = 0; at < blob.size; at += CHUNK_BYTES) {
+      await call('file.chunk', { id, data: await base64(blob.slice(at, at + CHUNK_BYTES)) });
+    }
+  } catch (e) {
+    // The chunk's own error is the one to report; a failed abort only leaves a partial temp file natively.
+    await call('file.abort', { id }).catch(() => {});
+    throw e;
+  }
+  await call('file.end', { id });
+}
+
+async function base64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let bin = '';
+  // fromCharCode takes arguments, so a big chunk goes in slices under the engines' argument limit.
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/** The file name in a Content-Disposition header (RFC 6266 filename* wins over filename). */
+export function dispositionName(header: string | null): string | undefined {
+  if (!header) return undefined;
+  const star = /filename\*\s*=\s*[^']*'[^']*'([^;]+)/i.exec(header);
+  if (star) {
+    try {
+      return decodeURIComponent(star[1].trim());
+    } catch {
+      // A malformed filename* falls through to the plain filename below.
+    }
+  }
+  const plain = /filename\s*=\s*("([^"]*)"|[^;]+)/i.exec(header);
+  return plain ? (plain[2] ?? plain[1]).trim() : undefined;
+}
+
+/** Saves what a link with a `download` attribute points to: a blob of ours or an IS file. Other origins are left to the WebView. */
+export async function saveLink(call: Call, a: HTMLAnchorElement): Promise<boolean> {
+  const url = new URL(a.href, location.href);
+  let blob: Blob;
+  let name = a.getAttribute('download') || undefined;
+  if (url.protocol === 'blob:') {
+    blob = await (await fetch(url.href)).blob();
+  } else if (url.origin === location.origin) {
+    assertIsUrlWithoutMutation(url);
+    const res = await fetch(url.href, { credentials: 'include' });
+    if (!res.ok) throw new Error(`IS ${url.pathname}: HTTP ${res.status}`);
+    name ??= dispositionName(res.headers.get('content-disposition'));
+    blob = await res.blob();
+  } else {
+    return false;
+  }
+  await sendFile(call, blob, name ?? (url.pathname.split('/').pop() || 'soubor'), 'save');
+  return true;
+}
+
+export function installShim(call: Call, w: Window & typeof globalThis = window): void {
+  const listeners = new Set<Listener>();
+  const fire = (changes: Changes) => listeners.forEach((l) => l(changes, 'local'));
+
+  const local = {
+    async get(keys?: string | string[] | Record<string, unknown> | null): Promise<Record<string, unknown>> {
+      const list = keys == null ? null : typeof keys === 'string' ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys);
+      const got = await call<Record<string, unknown>>('storage.get', { keys: list });
+      // The object form gives defaults for missing keys, as in chrome.storage.
+      return keys && typeof keys === 'object' && !Array.isArray(keys) ? { ...keys, ...got } : got;
+    },
+    async set(items: Record<string, unknown>): Promise<void> {
+      // JSON in and out, so what is stored is exactly what a later get returns (chrome.storage drops undefined too).
+      const json = JSON.parse(JSON.stringify(items)) as Record<string, unknown>;
+      await call('storage.set', { items: json });
+      fire(Object.fromEntries(Object.entries(json).map(([k, v]) => [k, { newValue: v }])));
+    },
+    async remove(keys: string | string[]): Promise<void> {
+      const list = typeof keys === 'string' ? [keys] : keys;
+      await call('storage.remove', { keys: list });
+      fire(Object.fromEntries(list.map((k) => [k, {}])));
+    },
+  };
+
+  const runtime = {
+    // background.ts's only message: a text fetch from an allow-listed origin (the native side checks the list).
+    async sendMessage(msg: { type?: string; url?: string }) {
+      if (msg?.type !== 'fetchText') throw new Error(`unknown message: ${String(msg?.type)}`);
+      try {
+        return { ok: true, text: (await call<{ text: string }>('fetchText', { url: msg.url })).text };
+      } catch (e) {
+        return { ok: false, error: (e as Error).message };
+      }
+    },
+    getURL(path: string): string {
+      throw new Error(`chrome.runtime.getURL(${path}): v aplikaci nejsou soubory rozšíření`);
+    },
+  };
+
+  (w as any).chrome = {
+    storage: { local, onChanged: { addListener: (l: Listener) => listeners.add(l), removeListener: (l: Listener) => listeners.delete(l) } },
+    runtime,
+  };
+
+  const save = (a: HTMLAnchorElement) => {
+    saveLink(call, a).catch((e: Error) => {
+      console.error('IS Mendelu+: soubor se nepodařilo uložit', e);
+      call('toast', { text: `Soubor se nepodařilo uložit: ${e.message}` }).catch(() => {});
+    });
+  };
+  const downloadLink = (a: HTMLAnchorElement) => a.hasAttribute('download') && (a.href.startsWith('blob:') || new URL(a.href, location.href).origin === location.origin);
+
+  // Bubble phase on window: a click our own UI already handled (preventDefault, e.g. a preview) stays handled.
+  w.addEventListener('click', (ev) => {
+    if (ev.defaultPrevented || ev.button !== 0) return;
+    const a = ev.composedPath().find((n): n is HTMLAnchorElement => n instanceof w.HTMLAnchorElement);
+    if (!a || !downloadLink(a)) return;
+    ev.preventDefault();
+    save(a);
+  });
+  // A detached <a download> clicked from code (Files' save(), the .ics export) never reaches window.
+  const click = w.HTMLAnchorElement.prototype.click;
+  w.HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+    if (!this.isConnected && downloadLink(this)) save(this);
+    else click.call(this);
+  };
+
+  (w as any).__isplusMobile = { openFile: (blob: Blob, name: string) => sendFile(call, blob, name, 'open') };
+}

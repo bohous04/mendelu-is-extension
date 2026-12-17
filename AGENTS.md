@@ -30,11 +30,14 @@ used only as a behavioural reference — we write our own code, never copy their
 - `src/lib/is.ts`: same-origin fetch of IS pages (the browser sends the session cookie itself) with
   session-expiry detection.
 - `src/background.ts`: service worker, proxies cross-origin text fetches for an origin allowlist (menza).
+- `src/mobile/` + `mobile/`: the iOS and Android apps. They are native WebView shells that inject one bundle
+  (`node scripts/build.mjs --mobile` → `mobile/www/isplus.js`) built from the same code; `src/mobile/shim.ts`
+  stands in for the extension API over a native bridge. The contract each shell implements is `mobile/BRIDGE.md`.
 - `.research/`: reverse-engineering and IS mapping notes (`raw/` is gitignored — it holds personal data).
 
 ## Commands
 
-- `npm run build` (→ `dist/`), `node scripts/build.mjs --outdir <dir>` for a separate output,
+- `npm run build` (→ `dist/`), `node scripts/build.mjs --outdir <dir>` for a separate output, `--mobile` for the apps' bundle,
   `npm run typecheck`, `npm test`.
 - Screenshot on live IS: `node scripts/shot.mjs --ext <dir|none> --url <url> --out <png> [--wait ms]
   [--steps '[{"click":"text"},{"css":".sel"},{"type":"Q02"},{"wait":1000},{"key":"Escape"},{"back":true},{"hover":".sel"},
