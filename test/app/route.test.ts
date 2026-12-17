@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameFrom, FROM_STATE, hashOf, parseHash, pushesHistory } from '../../src/app/route';
+import { cameFrom, FROM_STATE, hashOf, navigationStep, parseHash, pushesHistory, withoutFrom } from '../../src/app/route';
 
 const IDS = ['rozvrh', 'predmety'] as const;
 
@@ -51,5 +51,30 @@ describe('where an entry was opened from', () => {
     expect(cameFrom('#menza', { [FROM_STATE]: '#menza:jak' })).toBe(false);
     expect(cameFrom('#menza', null)).toBe(false);
     expect(cameFrom('#menza', 'x')).toBe(false);
+  });
+});
+
+describe('what navigate does with the history', () => {
+  const r = (tab: 'rozvrh' | 'predmety', param?: string) => ({ tab, param });
+  const from = (hash: string) => ({ [FROM_STATE]: hash });
+
+  it('steps back to the view the entry was opened from instead of stacking a second entry of it', () => {
+    expect(navigationStep(r('predmety', '1'), r('predmety'), undefined, from('#predmety'))).toBe('back');
+    expect(navigationStep(r('predmety', '1'), r('rozvrh'), undefined, from('#rozvrh'))).toBe('back');
+  });
+
+  it('pushes or replaces as pushesHistory says otherwise', () => {
+    expect(navigationStep(r('predmety', '1'), r('predmety'), undefined, null)).toBe('replace');
+    expect(navigationStep(r('rozvrh'), r('predmety', '1'), undefined, null)).toBe('push');
+    expect(navigationStep(r('predmety'), r('predmety', '1'), { push: true }, from('#predmety:1'))).toBe('push');
+    // Already there: nothing to step back to.
+    expect(navigationStep(r('predmety'), r('predmety'), undefined, from('#predmety'))).toBe('replace');
+  });
+
+  it('drops only FROM_STATE from an entry that became another view', () => {
+    expect(withoutFrom({ [FROM_STATE]: '#menza', other: 1 })).toEqual({ other: 1 });
+    expect(withoutFrom(null)).toBeNull();
+    const plain = { other: 1 };
+    expect(withoutFrom(plain)).toBe(plain);
   });
 });

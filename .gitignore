@@ -1,4 +1,5 @@
-node_modules/
+# No trailing slash: worktrees link node_modules, and a symlink is not a directory to the pattern.
+node_modules
 dist/
 .builds/
 .shots/

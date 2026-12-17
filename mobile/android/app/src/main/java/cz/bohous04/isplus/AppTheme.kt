@@ -1,13 +1,15 @@
 package cz.bohous04.isplus
 
-import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
-import android.os.Build
 
 /**
  * The dashboard's Vzhled setting (bridge op `theme.set`) for the native side: "light", "dark", or null to
  * follow the system. Kept in SharedPreferences, so a cold start already draws the chosen scheme.
+ *
+ * Not UiModeManager.setApplicationNightMode (Android 12+), although that would reach the launch splash:
+ * it has no "follow the system" value (MODE_NIGHT_AUTO and CUSTOM go by the time of day) and keeps its
+ * mode until the app's data is cleared, so "system" could never be restored.
  */
 object AppTheme {
     private const val PREFS = "isplus"
@@ -29,19 +31,5 @@ object AppTheme {
         "dark" -> Configuration.UI_MODE_NIGHT_YES
         "light" -> Configuration.UI_MODE_NIGHT_NO
         else -> null
-    }
-
-    /**
-     * Android 12+ keeps the app's night mode itself and applies it to the launch splash too, which a
-     * configuration override cannot reach. The change recreates the activity.
-     */
-    fun tellSystem(context: Context, scheme: String?) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val mode = when (scheme) {
-            "dark" -> UiModeManager.MODE_NIGHT_YES
-            "light" -> UiModeManager.MODE_NIGHT_NO
-            else -> UiModeManager.MODE_NIGHT_AUTO
-        }
-        context.getSystemService(UiModeManager::class.java).setApplicationNightMode(mode)
     }
 }

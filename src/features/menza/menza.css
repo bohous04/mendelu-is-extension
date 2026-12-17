@@ -200,6 +200,7 @@
 @media (max-width: 720px) {
   .mz-grid, .mz-grid-wide { grid-template-columns: minmax(0, 1fr); }
   /* Five days fit from 360 px; a published next week scrolls sideways instead of squeezing the columns. */
-  .mz-days { flex: 1 1 100%; min-width: 0; grid-auto-columns: minmax(56px, 1fr); gap: 4px; overflow-x: auto; }
+  /* overflow-x also clips vertically: the padding (taken back by the margin) leaves room for the focus ring. */
+  .mz-days { flex: 1 1 100%; min-width: 0; grid-auto-columns: minmax(56px, 1fr); gap: 4px; overflow-x: auto; padding: 4px; margin: -4px; }
   .mz-day { padding: 7px 2px 8px; text-align: center; }
 }
