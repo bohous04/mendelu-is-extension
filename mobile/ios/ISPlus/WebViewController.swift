@@ -119,7 +119,12 @@ final class WebViewController: UIViewController {
             DispatchQueue.main.async { self?.retryIfOffline() }
         }
         network.start(queue: .main)
-        web.load(URLRequest(url: Self.home))
+        var start = Self.home
+        #if DEBUG
+        // Test mode can start elsewhere, e.g. an unresolvable host to see the offline screen.
+        if testMode != nil, let url = ProcessInfo.processInfo.environment["ISPLUS_START"].flatMap(URL.init(string:)) { start = url }
+        #endif
+        web.load(URLRequest(url: start))
     }
 
     private func updateProgress(_ web: WKWebView) {
@@ -238,10 +243,14 @@ extension WebViewController: WKNavigationDelegate {
         let ns = error as NSError
         // Our own cancels (another navigation, a download, a blocked request) are not failures to show.
         if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
-        if ns.domain == WKError.errorDomain && ns.code == 102 /* frame load interrupted by policy change */ { return }
+        // WebKitErrorFrameLoadInterruptedByPolicyChange (WebKitErrorDomain, not WKErrorDomain): a navigation that
+        // became a download or that we cancelled in the policy decision.
+        if ns.domain == "WebKitErrorDomain" && ns.code == 102 { return }
         failedURL = (ns.userInfo[NSURLErrorFailingURLErrorKey] as? URL) ?? webView.url
-        let offline: Set<Int> = [NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff, NSURLErrorTimedOut, NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed]
-        showFailure(ns.domain == NSURLErrorDomain && offline.contains(ns.code) ? .offline(error) : .load(error))
+        // Offline is the phone without a network; IS timing out or refusing while the phone is online is a load failure.
+        let noNetwork: Set<Int> = [NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff]
+        let offline = network.currentPath.status != .satisfied || (ns.domain == NSURLErrorDomain && noNetwork.contains(ns.code))
+        showFailure(offline ? .offline(error) : .load(error))
     }
 }
 

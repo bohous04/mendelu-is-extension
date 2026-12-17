@@ -31,6 +31,9 @@ targets:
       path: ISPlus/Info.plist
       properties:
         CFBundleDisplayName: IS Mendelu+
+        # The app speaks Czech; system parts (share sheet, QuickLook, error texts) follow the phone in Czech.
+        CFBundleDevelopmentRegion: cs
+        CFBundleLocalizations: [cs]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
@@ -56,6 +59,8 @@ targets:
   ISPlusUITests:
     type: bundle.ui-testing
     platform: iOS
+    # XCTest itself needs iOS 17.
+    deploymentTarget: "17.0"
     sources:
       - path: ISPlusUITests
     dependencies:
