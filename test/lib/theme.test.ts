@@ -1,0 +1,86 @@
+// The appearance setting: follow the system, or always light / always dark.
+import { describe, expect, it } from 'vitest';
+import { readThemePref, resolveScheme, setThemePref, THEME_KEY, watchScheme, type ThemeWindow } from '../../src/lib/theme';
+
+/** A window with a settable system scheme, an in-memory localStorage and real event dispatch. */
+function fakeWindow(systemDark = false, stored: Record<string, string> = {}) {
+  const mqListeners = new Set<() => void>();
+  const listeners = new Map<string, Set<() => void>>();
+  const mq = { matches: systemDark, addEventListener: (_: 'change', f: () => void) => mqListeners.add(f), removeEventListener: (_: 'change', f: () => void) => mqListeners.delete(f) };
+  const store = { ...stored };
+  const w = {
+    matchMedia: () => mq,
+    localStorage: {
+      getItem: (k: string) => store[k] ?? null,
+      setItem: (k: string, v: string) => void (store[k] = v),
+      removeItem: (k: string) => void delete store[k],
+    },
+    addEventListener: (t: string, f: () => void) => (listeners.get(t) ?? listeners.set(t, new Set()).get(t)!).add(f),
+    removeEventListener: (t: string, f: () => void) => listeners.get(t)?.delete(f),
+    dispatchEvent: (e: { type: string }) => (listeners.get(e.type)?.forEach((f) => f()), true),
+  };
+  return {
+    w: w as unknown as ThemeWindow,
+    store,
+    setSystem(dark: boolean) {
+      mq.matches = dark;
+      mqListeners.forEach((f) => f());
+    },
+    /** Another tab changed the setting. */
+    storageEvent() {
+      listeners.get('storage')?.forEach((f) => f());
+    },
+  };
+}
+
+describe('theme preference', () => {
+  it('resolves the scheme from the preference and the system', () => {
+    expect(resolveScheme('system', true)).toBe('dark');
+    expect(resolveScheme('system', false)).toBe('light');
+    expect(resolveScheme('light', true)).toBe('light');
+    expect(resolveScheme('dark', false)).toBe('dark');
+  });
+
+  it('follows the system when nothing or something unknown is stored', () => {
+    expect(readThemePref(fakeWindow().w)).toBe('system');
+    expect(readThemePref(fakeWindow(false, { [THEME_KEY]: 'sepia' }).w)).toBe('system');
+    expect(readThemePref(fakeWindow(false, { [THEME_KEY]: 'dark' }).w)).toBe('dark');
+  });
+
+  it('follows the system when the page has no localStorage (blocked site data)', () => {
+    const w = { localStorage: undefined } as unknown as ThemeWindow;
+    Object.defineProperty(w, 'localStorage', {
+      get() {
+        throw new DOMException('denied', 'SecurityError');
+      },
+    });
+    expect(readThemePref(w)).toBe('system');
+  });
+
+  it('applies at once, then on a system change, a change here and a change in another tab', () => {
+    const f = fakeWindow(true);
+    const seen: string[] = [];
+    const stop = watchScheme((s) => seen.push(s), f.w);
+    expect(seen).toEqual(['dark']);
+    f.setSystem(false);
+    expect(seen).toEqual(['dark', 'light']);
+    setThemePref('dark', f.w);
+    expect(f.store[THEME_KEY]).toBe('dark');
+    expect(seen).toEqual(['dark', 'light', 'dark']);
+    f.setSystem(true);
+    f.setSystem(false); // the explicit choice wins over the system
+    expect(seen.slice(3)).toEqual(['dark', 'dark']);
+    f.store[THEME_KEY] = 'light';
+    f.storageEvent();
+    expect(seen.at(-1)).toBe('light');
+    stop();
+    f.setSystem(true);
+    expect(seen.at(-1)).toBe('light');
+  });
+
+  it('stores "follow the system" as no entry at all', () => {
+    const f = fakeWindow(false, { [THEME_KEY]: 'dark' });
+    setThemePref('system', f.w);
+    expect(THEME_KEY in f.store).toBe(false);
+  });
+});

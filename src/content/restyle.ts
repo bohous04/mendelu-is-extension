@@ -1,6 +1,7 @@
 // Runtime part of the global IS restyle. The stylesheet itself is injected by the manifest so it
 // applies before first paint; this script only covers what CSS cannot know from the page.
 import { purgePersonalData } from '../lib/personal';
+import { watchScheme } from '../lib/theme';
 
 // On the bare IS home the IS+ dashboard (app.tsx) replaces the page and paints its own background
 // before it mounts. Flag that case so restyle.css does not paint its page background underneath
@@ -230,6 +231,11 @@ function markIconSpriteLoaded(): void {
 }
 
 if (typeof location !== 'undefined') {
+  // First, so the page's first paint already has the chosen scheme: restyle.css (and the dashboard's
+  // boot background in app.tsx) key their dark colours on this attribute.
+  watchScheme((scheme) => {
+    document.documentElement.dataset.ispTheme = scheme;
+  });
   markIconSpriteLoaded();
   if (dashboardTakesOver(location.pathname, location.search)) {
     document.documentElement.dataset.ispDashboard = '';

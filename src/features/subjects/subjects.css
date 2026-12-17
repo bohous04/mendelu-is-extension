@@ -222,25 +222,46 @@
 @container (max-width: 940px) {
   .sj-table .sj-hide-sm { display: none; }
 }
-/* Below that, each subject is a stacked row: name and credits, completion, then what to do now. */
+/* Below that, each subject is three short lines: name and credits; code and completion; then what to do
+   now as one line led by a coloured dot (no box in a box). */
 @container (max-width: 700px) {
   .sj-table, .sj-table tbody, .sj-table tr, .sj-table td { display: block; }
   .sj-table thead { display: none; }
   .sj-table .sj-row {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name cr" "comp comp" "status status";
-    gap: 4px 12px; padding: 10px; border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "name name cr" "code comp comp" "status status status";
+    align-items: baseline; gap: 2px 0; padding: 10px 8px; border-top: 1px solid var(--border);
   }
   .sj-table .sj-row td { padding: 0; border-top: 0; }
+  .sj-table .sj-row td.c-name { display: contents; }
   .sj-row:hover td { background: none; }
   .sj-row:hover { background: color-mix(in oklab, var(--border) 35%, transparent); }
-  .sj-row .c-name { grid-area: name; min-width: 0; }
-  .sj-row .c-cr { grid-area: cr; text-align: right; }
-  .sj-row .c-comp { grid-area: comp; font-size: 13px; }
+  .sj-row .sj-name { grid-area: name; min-width: 0; max-width: none; font-size: 15px; }
+  .sj-row .sj-code { grid-area: code; }
+  .sj-row .c-cr { grid-area: cr; padding-left: 12px; text-align: right; }
+  .sj-row .c-comp { grid-area: comp; min-width: 0; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sj-row .c-comp::before { content: " · "; white-space: pre; }
   .sj-row .c-comp > div { display: inline; }
   .sj-row .c-comp > div:nth-child(2):not(:empty)::before { content: " · "; }
-  .sj-row .c-status { grid-area: status; margin-top: 2px; }
-  .sj-name { max-width: none; }
-  .sj-status { max-width: 100%; }
+  .sj-row .c-status { grid-area: status; margin-top: 6px; }
+  .sj-status {
+    display: flex; flex-flow: row wrap; align-items: baseline; gap: 0 6px; max-width: 100%;
+    padding: 0; border: 0; border-radius: 0; background: none; font-size: 13.5px;
+  }
+  .sj-status::before {
+    content: ""; flex: none; align-self: center; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--sj-dot, var(--border-strong));
+  }
+  .sj-status span { font-size: 13px; color: var(--muted); opacity: 1; }
+  .sj-status[data-tone] { background: none; }
+  .sj-status[data-tone=ok] { --sj-dot: var(--sj-ok-h); }
+  .sj-status[data-tone=warn] { --sj-dot: var(--sj-warn-h); }
+  .sj-status[data-tone=bad] { --sj-dot: var(--sj-bad-h); }
+  .sj-status[data-tone=info] { --sj-dot: var(--sj-info-h); }
+  .sj-status[data-tone=none] { padding: 0; }
+  .sj-status[data-urgency] { background: none; border: 0; color: var(--text); }
+  .sj-status[data-urgency=now] { --sj-dot: var(--sj-warn-h); color: var(--sj-warn); }
+  .sj-status[data-urgency=later] { --sj-dot: var(--accent); }
 }
 
 /* Syllabus text: full width below the detail grid, set for reading. */

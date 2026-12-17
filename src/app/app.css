@@ -1,6 +1,7 @@
 :host { all: initial; display: block; }
 
-/* Design tokens shared by every view. Light by default, dark follows the system setting. */
+/* Design tokens shared by every view. Light by default; dark when content/app.tsx sets data-theme from
+   the Vzhled setting (src/lib/theme.ts), which follows the system unless the student picked one. */
 .root {
   color-scheme: light;
   --bg: #f3f4ef;
@@ -43,40 +44,38 @@
   background: var(--bg);
   min-height: 100vh;
 }
-@media (prefers-color-scheme: dark) {
-  .root {
-    color-scheme: dark;
-    --bg: #0e110d;
-    --surface: #161a14;
-    --surface-2: #1e231b;
-    --border: #262c22;
-    --border-strong: #363e30;
-    --text: #e6e9e1;
-    --muted: #a0a897;
-    --faint: #6d7566;
-    --accent: #9bd649;
-    --accent-bg: #223219;
-    --accent-fill: #79be15;
-    --on-accent: #0f1a06;
-    --focus: #9bd649;
-    --danger: #ff8a70;
-    --warn-bg: #352a10;
-    --warn-fg: #f5d58e;
-    --warn-edge: #e0a62a;
-    --crit-bg: #3d1a14;
-    --crit-fg: #ffcfc2;
-    --now: #ff6b3d;
-    --today-bg: #161e11;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
-    --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.5);
+.root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e110d;
+  --surface: #161a14;
+  --surface-2: #1e231b;
+  --border: #262c22;
+  --border-strong: #363e30;
+  --text: #e6e9e1;
+  --muted: #a0a897;
+  --faint: #6d7566;
+  --accent: #9bd649;
+  --accent-bg: #223219;
+  --accent-fill: #79be15;
+  --on-accent: #0f1a06;
+  --focus: #9bd649;
+  --danger: #ff8a70;
+  --warn-bg: #352a10;
+  --warn-fg: #f5d58e;
+  --warn-edge: #e0a62a;
+  --crit-bg: #3d1a14;
+  --crit-fg: #ffcfc2;
+  --now: #ff6b3d;
+  --today-bg: #161e11;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.5);
 
-    --lec-bg: #22361a; --lec-fg: #dcefc5; --lec-edge: #79be15;
-    --sem-bg: #172a3e; --sem-fg: #d0e4f8; --sem-edge: #4f9ce2;
-    --con-bg: #2a2142; --con-fg: #e4daf8; --con-edge: #9d80e2;
-    --exam-bg: #3e2115; --exam-fg: #ffdac6; --exam-edge: #f2763c;
+  --lec-bg: #22361a; --lec-fg: #dcefc5; --lec-edge: #79be15;
+  --sem-bg: #172a3e; --sem-fg: #d0e4f8; --sem-edge: #4f9ce2;
+  --con-bg: #2a2142; --con-fg: #e4daf8; --con-edge: #9d80e2;
+  --exam-bg: #3e2115; --exam-fg: #ffdac6; --exam-edge: #f2763c;
 
-    --ft-pdf: #ff8f7f; --ft-slides: #f2a85e; --ft-doc: #86b4ff; --ft-sheet: #74d69a; --ft-other: #a0a897; --ft-tint: 20%;
-  }
+  --ft-pdf: #ff8f7f; --ft-slides: #f2a85e; --ft-doc: #86b4ff; --ft-sheet: #74d69a; --ft-other: #a0a897; --ft-tint: 20%;
 }
 
 .root *, .root *::before, .root *::after { box-sizing: border-box; }
@@ -106,7 +105,18 @@
 .nav-item[aria-current=page] { color: var(--text); background: var(--accent-bg); }
 .nav-item[aria-current=page] svg { color: var(--accent); }
 .nav-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.nav-classic { margin-top: auto; font-size: 13px; }
+.nav-classic { font-size: 13px; }
+
+/* Vzhled (ThemeSwitch.tsx): a row at the foot of the side nav; on a phone an icon button in the page header. */
+.theme-switch {
+  position: relative; display: flex; align-items: center; gap: 12px; margin-top: auto;
+  padding: 9px 12px; border-radius: 9px; color: var(--muted); font-weight: 500; font-size: 13px; cursor: pointer;
+}
+.theme-switch svg { flex: none; }
+.theme-switch:hover { color: var(--text); background: var(--surface-2); }
+.theme-switch:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
+.theme-switch select { all: unset; margin-left: auto; color: var(--text); font-size: 13px; cursor: pointer; }
+.page-head .theme-switch { display: none; }
 .main { padding: 24px 32px 40px; min-width: 0; max-width: 1384px; }
 .placeholder { color: var(--muted); }
 
@@ -167,14 +177,42 @@
   .brand { display: none; }
   .nav-item { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; font-size: 11px; text-align: center; }
   .nav-classic { margin-top: 0; }
+  .nav .theme-switch { display: none; }
+  .page-head .page-actions > .theme-switch {
+    display: grid; place-items: center; order: 3; width: 34px; height: 34px; margin: 0; padding: 0;
+    border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface); color: var(--text);
+  }
+  .page-head .theme-switch svg { width: 17px; height: 17px; }
+  .page-head .theme-switch-label { display: none; }
+  /* The select covers the icon, invisible, so a tap opens the phone's own picker. */
+  .page-head .theme-switch select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
   .main { padding: 16px 16px 96px; }
   .toast { left: 12px; right: 12px; width: auto; bottom: calc(78px + env(safe-area-inset-bottom)); }
   .shell:has(.toast) .main { padding-bottom: calc(78px + env(safe-area-inset-bottom) + var(--toast-h, 0px) + 16px); }
   .toast-close { width: 40px; height: 40px; margin: -8px 0; }
-  .page-head { flex-direction: column; align-items: stretch; gap: 10px; }
-  .page-head h1 { font-size: 22px; }
-  .page-actions { margin-left: 0; justify-content: flex-start; }
-  .page-middle { order: 1; display: block; }
+  /* One compact header: the title and the actions (icon buttons) on the first line, the subtitle and
+     the data's age as one small line under it. The wrappers step aside (display: contents) so their
+     children can share those lines; the empty ::after breaks the line. */
+  .page-head { flex-direction: row; align-items: center; gap: 2px 6px; margin-bottom: 12px; }
+  .page-title, .page-actions, .page-actions > .fresh { display: contents; }
+  /* The title keeps its natural width (wrapping only past a whole line); when the actions do not fit
+     beside it they move to the next line instead of squeezing the title onto three. */
+  .page-head h1 { order: 1; flex: 1 0 auto; max-width: 100%; font-size: 20px; }
+  /* .page-head raises these above .btn's `all: unset`, which comes later and would reset order. */
+  .page-head .page-actions > * { order: 2; }
+  .page-actions > .fresh > .btn { order: 3; }
+  .page-head::after { content: ''; order: 4; flex-basis: 100%; }
+  .page-head .page-sub { order: 5; margin: 0; min-height: 0; font-size: 13px; }
+  .page-head .page-sub:empty { display: none; }
+  /* The age sits at the line's end, under the refresh button. */
+  .page-actions > .fresh > .fresh-text { order: 6; margin-left: auto; font-size: 12px; }
+  .page-middle { order: 7; flex-basis: 100%; display: block; margin-top: 8px; }
+  .page-head .btn { padding: 0 10px; }
+  .page-head .fresh .btn { width: 34px; padding: 0; }
+  /* Labels stay the accessible name (aria-label on each button), only their text goes. */
+  .page-head .btn-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
 }
 
 /* People search (src/app/PeopleSearch.tsx): a sheet over the view, full screen on a phone. */

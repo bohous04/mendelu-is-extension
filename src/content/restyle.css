@@ -66,54 +66,54 @@
     color-scheme: light;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --isp-bg: #0f120f;
-      --isp-surface: #171a17;
-      --isp-surface-2: #1d211c;
-      --isp-surface-3: #262b25;
-      --isp-zebra: #1a1d19;
-      --isp-border: #2a2f29;
-      --isp-border-strong: #3a4138;
-      --isp-text: #e3e7df;
-      --isp-text-2: #c9cfc4;
-      --isp-muted: #99a294;
-      --isp-accent: oklch(from var(--accent-color, #8dbe47) 0.82 min(c, 0.13) h);
-      --isp-accent-fill: oklch(from var(--accent-color, #8dbe47) 0.74 min(c, 0.14) h);
-      --isp-on-accent: #0e130b;
-      --isp-accent-soft: oklch(from var(--accent-color, #8dbe47) 0.3 min(c, 0.05) h);
-      --isp-accent-line: oklch(from var(--accent-color, #8dbe47) 0.45 min(c, 0.08) h);
-      --isp-hover: oklch(from var(--accent-color, #8dbe47) 0.235 min(c, 0.025) h);
-      --isp-icon: #7690ec;
-      --isp-icon-default: #d2d8cd;
-      --isp-soon: #f2b66b;
-      --isp-soon-bg: #3a2a14;
-      --isp-danger: #ff9488;
-      --isp-warn: #f2b66b;
-      --isp-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
-      --isp-shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);
+  /* Dark: restyle.ts sets data-isp-theme on <html> from the Vzhled setting (src/lib/theme.ts), which
+     follows the system unless the student picked light or dark. */
+  :root[data-isp-theme="dark"] {
+    --isp-bg: #0f120f;
+    --isp-surface: #171a17;
+    --isp-surface-2: #1d211c;
+    --isp-surface-3: #262b25;
+    --isp-zebra: #1a1d19;
+    --isp-border: #2a2f29;
+    --isp-border-strong: #3a4138;
+    --isp-text: #e3e7df;
+    --isp-text-2: #c9cfc4;
+    --isp-muted: #99a294;
+    --isp-accent: oklch(from var(--accent-color, #8dbe47) 0.82 min(c, 0.13) h);
+    --isp-accent-fill: oklch(from var(--accent-color, #8dbe47) 0.74 min(c, 0.14) h);
+    --isp-on-accent: #0e130b;
+    --isp-accent-soft: oklch(from var(--accent-color, #8dbe47) 0.3 min(c, 0.05) h);
+    --isp-accent-line: oklch(from var(--accent-color, #8dbe47) 0.45 min(c, 0.08) h);
+    --isp-hover: oklch(from var(--accent-color, #8dbe47) 0.235 min(c, 0.025) h);
+    --isp-icon: #7690ec;
+    --isp-icon-default: #d2d8cd;
+    --isp-soon: #f2b66b;
+    --isp-soon-bg: #3a2a14;
+    --isp-danger: #ff9488;
+    --isp-warn: #f2b66b;
+    --isp-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --isp-shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);
 
-      --isp-tt-lec-bg: #22391a;
-      --isp-tt-lec-line: #3f6a2a;
-      --isp-tt-lec-edge: #86cc52;
-      --isp-tt-ex-bg: #14283a;
-      --isp-tt-ex-line: #2f587c;
-      --isp-tt-ex-edge: #5aa8ec;
-      --isp-tt-link: oklch(from var(--accent-color, #8dbe47) 0.86 min(c, 0.15) h);
-      --isp-tt-plain: #b4bcb0;
-      --isp-tt-other-bg: #262140;
-      --isp-tt-other-line: #5d5296;
-      --isp-tt-warn-bg: #352b12;
-      --isp-tt-warn-line: #8a6d24;
-      --isp-tt-bad-bg: #3a1d19;
-      --isp-tt-bad-line: #8f4a3f;
-      --isp-tt-grey-bg: #262b25;
-      --isp-tt-grey-line: #474f45;
+    --isp-tt-lec-bg: #22391a;
+    --isp-tt-lec-line: #3f6a2a;
+    --isp-tt-lec-edge: #86cc52;
+    --isp-tt-ex-bg: #14283a;
+    --isp-tt-ex-line: #2f587c;
+    --isp-tt-ex-edge: #5aa8ec;
+    --isp-tt-link: oklch(from var(--accent-color, #8dbe47) 0.86 min(c, 0.15) h);
+    --isp-tt-plain: #b4bcb0;
+    --isp-tt-other-bg: #262140;
+    --isp-tt-other-line: #5d5296;
+    --isp-tt-warn-bg: #352b12;
+    --isp-tt-warn-line: #8a6d24;
+    --isp-tt-bad-bg: #3a1d19;
+    --isp-tt-bad-line: #8f4a3f;
+    --isp-tt-grey-bg: #262b25;
+    --isp-tt-grey-line: #474f45;
 
-      --isp-select-arrow: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2399a294' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 6l5 5 5-5'/%3e%3c/svg%3e");
+    --isp-select-arrow: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2399a294' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 6l5 5 5-5'/%3e%3c/svg%3e");
 
-      color-scheme: dark;
-    }
+    color-scheme: dark;
   }
 
   /* univergo reads these for links, hover outlines and badges. */
@@ -1264,60 +1264,58 @@
   }
 
   /* ---------- dark-only fixes for colours IS hard-codes ---------- */
-  @media (prefers-color-scheme: dark) {
-    :root #header > .left > img#uis-logo {
-      filter: invert(1) hue-rotate(180deg) saturate(1.3);
-    }
-    :root .uis_msg {
-      --_bg_perc: 14%;
-      color: hsl(from hsl(var(--_main_color)) h min(s, 70%) 74%);
-    }
-    :root .uis_msg a {
-      color: hsl(from hsl(var(--_main_color)) h min(s, 80%) 82%);
-    }
-    :root .uis_msg.tip,
-    :root .uis_msg.nevim {
-      --_bg_perc: 10%;
-    }
-    :root .tree .node-icon {
-      filter: invert(1);
-      opacity: 0.5;
-    }
-    :root td .small {
-      color: inherit;
-    }
-    /* legacy inline colours that are unreadable on dark surfaces */
-    :root font[color="black"],
-    :root font[color="#000000"],
-    :root [style*="color:black"],
-    :root [style*="color: black"],
-    :root [style*="color:#000000"],
-    :root [style*="color: #000000"] {
-      color: var(--isp-text) !important;
-    }
-    :root [style*="color: blue"],
-    :root [style*="color:blue"],
-    :root font[color="blue"] {
-      color: #8fb4ff !important;
-    }
-    :root [bgcolor="#FFFFFF"],
-    :root [bgcolor="#ffffff"],
-    :root [bgcolor="white"] {
-      background-color: var(--isp-surface) !important;
-    }
-    :root [style*="background-color: white"],
-    :root [style*="background-color:white"],
-    :root [style*="background-color: #fff"],
-    :root [style*="background-color:#fff"],
-    :root [style*="background: white"],
-    :root [style*="background:#fff"] {
-      background-color: var(--isp-surface) !important;
-    }
-    :root img[src*="/img/flags/"] {
-      filter: none;
-    }
-    :root ::-webkit-scrollbar-corner {
-      background: transparent;
-    }
+  :root[data-isp-theme="dark"] #header > .left > img#uis-logo {
+    filter: invert(1) hue-rotate(180deg) saturate(1.3);
+  }
+  :root[data-isp-theme="dark"] .uis_msg {
+    --_bg_perc: 14%;
+    color: hsl(from hsl(var(--_main_color)) h min(s, 70%) 74%);
+  }
+  :root[data-isp-theme="dark"] .uis_msg a {
+    color: hsl(from hsl(var(--_main_color)) h min(s, 80%) 82%);
+  }
+  :root[data-isp-theme="dark"] .uis_msg.tip,
+  :root[data-isp-theme="dark"] .uis_msg.nevim {
+    --_bg_perc: 10%;
+  }
+  :root[data-isp-theme="dark"] .tree .node-icon {
+    filter: invert(1);
+    opacity: 0.5;
+  }
+  :root[data-isp-theme="dark"] td .small {
+    color: inherit;
+  }
+  /* legacy inline colours that are unreadable on dark surfaces */
+  :root[data-isp-theme="dark"] font[color="black"],
+  :root[data-isp-theme="dark"] font[color="#000000"],
+  :root[data-isp-theme="dark"] [style*="color:black"],
+  :root[data-isp-theme="dark"] [style*="color: black"],
+  :root[data-isp-theme="dark"] [style*="color:#000000"],
+  :root[data-isp-theme="dark"] [style*="color: #000000"] {
+    color: var(--isp-text) !important;
+  }
+  :root[data-isp-theme="dark"] [style*="color: blue"],
+  :root[data-isp-theme="dark"] [style*="color:blue"],
+  :root[data-isp-theme="dark"] font[color="blue"] {
+    color: #8fb4ff !important;
+  }
+  :root[data-isp-theme="dark"] [bgcolor="#FFFFFF"],
+  :root[data-isp-theme="dark"] [bgcolor="#ffffff"],
+  :root[data-isp-theme="dark"] [bgcolor="white"] {
+    background-color: var(--isp-surface) !important;
+  }
+  :root[data-isp-theme="dark"] [style*="background-color: white"],
+  :root[data-isp-theme="dark"] [style*="background-color:white"],
+  :root[data-isp-theme="dark"] [style*="background-color: #fff"],
+  :root[data-isp-theme="dark"] [style*="background-color:#fff"],
+  :root[data-isp-theme="dark"] [style*="background: white"],
+  :root[data-isp-theme="dark"] [style*="background:#fff"] {
+    background-color: var(--isp-surface) !important;
+  }
+  :root[data-isp-theme="dark"] img[src*="/img/flags/"] {
+    filter: none;
+  }
+  :root[data-isp-theme="dark"] ::-webkit-scrollbar-corner {
+    background: transparent;
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { academicYear, addDays, lessonYear, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel } from '../../src/features/schedule/time';
+import { academicYear, addDays, lessonYear, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel, weekRangeShort } from '../../src/features/schedule/time';
 
 describe('calendar helpers', () => {
   it('finds the Monday of a week', () => {
@@ -28,6 +28,10 @@ describe('calendar helpers', () => {
   it('labels a week range in Czech', () => {
     expect(weekRangeLabel('2026-12-14', '2026-12-18')).toBe('14.–18. prosince 2026');
     expect(weekRangeLabel('2026-09-28', '2026-10-02')).toBe('28. září – 2. října 2026');
+    // The phone header's form, short enough to share a line with the week buttons.
+    expect(weekRangeShort('2026-12-14', '2026-12-18')).toBe('14.–18. 12. 2026');
+    expect(weekRangeShort('2026-09-28', '2026-10-02')).toBe('28. 9.–2. 10. 2026');
+    expect(weekRangeShort('2026-12-28', '2027-01-01')).toBe('28. 12. 2026–1. 1. 2027');
     expect(weekRangeLabel('2026-12-28', '2027-01-03')).toBe('28. prosince 2026 – 3. ledna 2027');
   });
 

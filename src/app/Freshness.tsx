@@ -62,9 +62,16 @@ export function Freshness(props: FreshnessState & { onRefresh?: () => void }) {
       <span class="fresh-text" role="status" title={failed ? props.error!.message : undefined}>
         {freshnessText(props, nowMs)}
       </span>
-      <button class="btn" onClick={props.onRefresh} disabled={props.loading || !props.onRefresh} title="Načíst data znovu" data-loading={props.loading || undefined}>
+      <button
+        class="btn"
+        onClick={props.onRefresh}
+        disabled={props.loading || !props.onRefresh}
+        title="Načíst data znovu"
+        aria-label="Obnovit"
+        data-loading={props.loading || undefined}
+      >
         <RefreshIcon />
-        Obnovit
+        <span class="btn-label">Obnovit</span>
       </button>
     </div>
   );

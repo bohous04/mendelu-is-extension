@@ -2,6 +2,7 @@
 // or the start of the content.
 import type { ComponentChildren } from 'preact';
 import { SEARCH_HASH, SearchIcon } from './PeopleSearch';
+import { ThemeSwitch } from './ThemeSwitch';
 
 /**
  * title + subtitle on the left, then `middle` (fills the free space, e.g. Rozvrh's "next up"), then the
@@ -21,6 +22,8 @@ export function PageHeader(props: { title: ComponentChildren; sub?: ComponentChi
         <a class="btn btn-icon" href={SEARCH_HASH} aria-label="Hledat lidi" title="Hledat lidi">
           <SearchIcon />
         </a>
+        {/* Shown on a phone only, where the side nav with its own switch becomes the bottom tab bar. */}
+        <ThemeSwitch />
       </div>
     </header>
   );

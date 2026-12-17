@@ -209,12 +209,6 @@
   }
   .ex-strip::-webkit-scrollbar { display: none; }
   .ex-card-li { scroll-snap-align: start; }
-  /* Do kalendáře, Zkoušky v IS and Obnovit (icon only; its text stays the accessible name) in one row,
-     the freshness text under them. */
-  .ex .page-actions { flex-wrap: wrap; }
-  .ex .page-actions > .fresh { display: contents; }
-  .ex .fresh-text { order: 1; flex-basis: 100%; font-size: 12px; }
-  .ex .fresh .btn { width: 34px; padding: 0; font-size: 0; gap: 0; }
   .ex-legend-toggle { display: grid; }
   .ex-legend { display: none; margin: 0; flex-basis: 100%; }
   .ex-legend.is-open { display: flex; }
