@@ -14,8 +14,9 @@ open ISPlus.xcodeproj
 ```
 
 A build phase (`scripts/bundle-web.sh`) runs `node scripts/build.mjs --mobile` from the repo root and copies
-a fresh `isplus.js` into the app, so `npm install` must have run. Debug builds also get the MUTATING pattern
-of `scripts/shot.mjs` for the test mode.
+a fresh `isplus.js` into the app, so `npm install` must have run. It also bundles the MUTATING pattern of
+`scripts/shot.mjs` (`ISPlus/Mutating.swift`): a retry after a failure never resends such an IS link or a form
+on its own, and the Debug test mode blocks them.
 
 | File | What it does |
 |---|---|
@@ -24,6 +25,7 @@ of `scripts/shot.mjs` for the test mode.
 | `ISPlus/Storage.swift` | `chrome.storage.local`: one JSON file in Application Support, written atomically |
 | `ISPlus/Files.swift` | files from the page or from a download: share sheet (`save`) or QuickLook (`open`) |
 | `ISPlus/TestMode.swift` | Debug only: the guard for runs against live IS |
+| `ISPlus/Mutating.swift` | the MUTATING pattern: what must never be sent again without the user |
 
 ## Test mode (Debug only)
 
