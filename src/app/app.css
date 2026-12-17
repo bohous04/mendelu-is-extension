@@ -119,6 +119,15 @@
 /* The row draws the focus ring (:focus-within); a second one on the select itself would double it. */
 .theme-switch select:focus { outline: none; }
 .main-foot { display: none; }
+/* "V IS" (IsLinks.tsx): the classic IS pages behind the view, at its end on every tab that has some. */
+.is-links { margin-top: 28px; }
+/* .is-links raises it over the views' own heading resets (.ex h2). */
+.is-links .is-links-title { margin: 0 0 8px; font-size: 13px; font-weight: 650; color: var(--muted); }
+.is-links-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.is-link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-size: 13.5px; font-weight: 550; text-decoration: none; }
+.root a.is-link { color: var(--text); }
+.is-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.is-link-arrow { color: var(--muted); font-size: 12px; }
 .main { padding: 24px 32px 40px; min-width: 0; max-width: 1384px; }
 .placeholder { color: var(--muted); }
 

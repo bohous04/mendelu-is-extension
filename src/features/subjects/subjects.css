@@ -111,7 +111,7 @@
 .sj-att { font-size: 13px; margin-top: 4px; }
 
 /* ---------- lower cards on the list */
-.sj-below { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.sj-below { display: grid; gap: 16px; margin-top: 16px; }
 .sj-list { list-style: none; margin: 0; padding: 0; }
 .sj-list li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--border); }
 .sj-list li:first-child { border-top: none; padding-top: 0; }
@@ -203,7 +203,7 @@
 .sj-kv dd { margin: 0; }
 
 @media (max-width: 980px) {
-  .sj-grid, .sj-below { grid-template-columns: 1fr; }
+  .sj-grid { grid-template-columns: 1fr; }
   .sj-credits { grid-template-columns: 1fr; }
   .sj-credits > div + div { border-left: none; border-top: 1px solid var(--border); }
 }

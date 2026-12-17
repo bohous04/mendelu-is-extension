@@ -9,10 +9,7 @@ import {
   AttendanceLine,
   ErrorNote,
   IconBook,
-  IconChart,
-  IconExternal,
   IconFolder,
-  IconInbox,
   OBLIGATION,
   plural,
   StatusPill,
@@ -81,26 +78,6 @@ export function SubjectList({ data, open }: { data: Data; open: (id: string) => 
       {data.terms.error && <p class="sj-inline-err" style="margin-top:8px">Termíny zkoušek se nepodařilo načíst, sloupec „Co teď“ proto nemusí být úplný.</p>}
       <div class="sj-below">
         <Submissions data={data} />
-        <section class="sj-card">
-          <h2>V IS</h2>
-          <div class="sj-links">
-            <a class="sj-link" href="/auth/student/pruchod_studiem.pl?lang=cz">
-              <IconChart /> E-index
-            </a>
-            <a class="sj-link" href="/auth/student/list.pl?lang=cz">
-              <IconBook /> Záznamník učitele
-            </a>
-            <a class="sj-link" href="/auth/student/terminy_seznam.pl?lang=cz">
-              <IconExternal /> Přihlašování na zkoušky
-            </a>
-            <a class="sj-link" href="/auth/student/odevzdavarny.pl?lang=cz">
-              <IconInbox /> Odevzdávárny
-            </a>
-            <a class="sj-link" href="/auth/student/hodnoceni.pl?lang=cz">
-              <IconChart /> Úspěšnost předmětů
-            </a>
-          </div>
-        </section>
       </div>
     </>
   );

@@ -194,10 +194,6 @@ function ExamsHeader(props: { freshness: ComponentChildren; onCalendar?: () => v
               <span class="btn-label">Do kalendáře</span>
             </button>
           )}
-          {/* On a phone only "IS" stays visible next to the external-link icon. */}
-          <ExternalLink class="btn" href={TERMS_PAGE} label="Zkoušky v IS">
-            <span class="btn-label">Zkoušky v </span>IS
-          </ExternalLink>
         </>
       }
       freshness={props.freshness}

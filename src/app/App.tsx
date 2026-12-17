@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { FEATURES, type FeatureId } from '../features/registry';
 import { CLASSIC_HOME_URL } from '../lib/classic';
 import type { Notice } from './home';
+import { IsLinks } from './IsLinks';
 import { Notices } from './NoticeCard';
 import { Search } from './Search';
 import { ClassicIcon, NAV_ICONS } from './icons';
@@ -89,6 +90,7 @@ export function App({ notices }: { notices?: Notice[] }) {
       <main class="main">
         <View param={route.param} navigate={navigate} />
         {active.id === 'rozvrh' && <NoticeBoard notices={notices} />}
+        {active.isLinks && <IsLinks links={active.isLinks} />}
         {/* On a phone the side nav (with its Vzhled row) becomes the bottom tab bar: the setting moves here,
             one place at the end of every view instead of a fifth button in each header. */}
         <div class="main-foot">
