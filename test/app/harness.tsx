@@ -52,6 +52,25 @@ export async function noticesCard() {
     focus: document.activeElement === main ? 'main' : document.activeElement?.tagName ?? null,
   });
   const first = seen();
+  // Links stay on about:blank: the card's clicks are recorded instead of followed.
+  const opened: string[] = [];
+  main.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest('a');
+    if (a) {
+      e.preventDefault();
+      opened.push(a.href);
+    }
+  }, true);
+  // A tap on the card (not on its link) opens the notice's link.
+  (main.querySelector('.toast-level') as HTMLElement).click();
+  const next = () => (main.querySelector('.toast-next') as HTMLButtonElement).click();
+  next();
+  await frame();
+  const paged = seen().text;
+  // Paging wraps round to the first again.
+  next();
+  await frame();
+  const wrapped = seen().text;
   (main.querySelector('.toast-close') as HTMLButtonElement).click();
   await frame();
   const second = { ...seen(), stored: JSON.parse(mem.get('isplus:notices:hidden') ?? 'null') };
@@ -66,7 +85,7 @@ export async function noticesCard() {
   await frame();
   const remount = seen().text;
   shell.remove();
-  return { first, second, last, remount };
+  return { first, opened, paged, wrapped, second, last, remount };
 }
 
 /** The search links in a page header whose actions and freshness both hold a refresh control. */

@@ -17,6 +17,8 @@ export { SEARCH_HASH } from './search-nav';
 const DEBOUNCE_MS = 350;
 /** Page titles are matched locally, so a shorter query is fine, but one letter matches half the menu. */
 const MIN_PAGE_QUERY = 2;
+/** Before typing: the first pages of the student's own IS menu, in the menu's order. */
+const SUGGESTED = 6;
 
 type PeopleState =
   | { kind: 'idle' }
@@ -160,7 +162,7 @@ export function SearchSheet({ close }: { close: () => void }) {
               onInput={(e) => setQuery(e.currentTarget.value)}
             />
           </label>
-          <button type="button" class="btn btn-ghost ps-close" onClick={close}>
+          <button type="button" class="btn ps-close" onClick={close}>
             Zavřít
           </button>
         </form>
@@ -169,7 +171,15 @@ export function SearchSheet({ close }: { close: () => void }) {
         </p>
         <div class="ps-body">
           {!searching ? (
-            <p class="ps-note">Aplikace a stránky z tvého menu IS, studenti a zaměstnanci MENDELU.</p>
+            <>
+              <p class="ps-note">Aplikace a stránky z tvého menu IS, studenti a zaměstnanci MENDELU.</p>
+              {pages.index && pages.index.pages.length > 0 && (
+                <>
+                  <h2 class="ps-section">Z tvého menu IS</h2>
+                  <PageList pages={pages.index.pages.slice(0, SUGGESTED)} />
+                </>
+              )}
+            </>
           ) : (
             <>
               <h2 class="ps-section">Stránky IS</h2>
@@ -192,28 +202,35 @@ function PageResults({ query, found, state }: { query: string; found: IsPage[]; 
   return (
     <>
       {found.length ? (
-        <ul class="ps-list">
-          {found.map((p, i) => (
-            <li key={p.url}>
-              <a class="ps-row" href={p.url}>
-                <span class="ps-name">
-                  {p.title}
-                  {i === 0 && (
-                    <kbd class="ps-enter" aria-hidden="true">
-                      Enter
-                    </kbd>
-                  )}
-                </span>
-                {p.path.length > 0 && <span class="ps-info">{p.path.join(' › ')}</span>}
-              </a>
-            </li>
-          ))}
-        </ul>
+        <PageList pages={found} enter />
       ) : (
         <p class="ps-note">V menu IS nic jako „{query}“ není.</p>
       )}
       {state.error && <p class="ps-note ps-error">Seznam stránek se nepodařilo obnovit: {state.error}</p>}
     </>
+  );
+}
+
+/** enter: the first row is what Enter opens, and says so. */
+function PageList({ pages, enter }: { pages: IsPage[]; enter?: boolean }) {
+  return (
+    <ul class="ps-list">
+      {pages.map((p, i) => (
+        <li key={p.url}>
+          <a class="ps-row" href={p.url}>
+            <span class="ps-name">
+              {p.title}
+              {enter && i === 0 && (
+                <kbd class="ps-enter" aria-hidden="true">
+                  Enter
+                </kbd>
+              )}
+            </span>
+            {p.path.length > 0 && <span class="ps-info">{p.path.join(' › ')}</span>}
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 

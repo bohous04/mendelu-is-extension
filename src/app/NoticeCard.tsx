@@ -1,17 +1,20 @@
-// IS home notices as one floating card over the dashboard, one notice at a time.
-import { useLayoutEffect, useRef } from 'preact/hooks';
+// IS home notices as one card at the top of the view (a floating card above the tab bar on a phone), one at a time.
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Notice } from './home';
 import { LEVEL_LABEL, NoticeText, useHiddenNotices } from './notice-ui';
 import { hideNotice, visibleNotices } from './notices';
 
-/** IS notices as one floating card over the view, one notice at a time; a hidden notice stays hidden until IS changes it
+/** IS notices one at a time, "Další ›" pages through them; a hidden notice stays hidden until IS changes it
  * (and is listed under the timetable as "Skrytá upozornění"). */
 export function Notices({ notices }: { notices: Notice[] }) {
   const [hidden, setHidden] = useHiddenNotices();
+  const [page, setPage] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const visible = visibleNotices(notices, hidden);
-  const n = visible[0];
-  // The card's height as --toast-h on the shell, so the page keeps room to scroll clear of it and the map ends above it.
+  // Hiding the last one of several leaves the page past the end: show the one before it.
+  const i = Math.min(page, visible.length - 1);
+  const n = visible[i];
+  // On a phone the card floats over the page: its height as --toast-h on the shell keeps room to scroll clear of it.
   useLayoutEffect(() => {
     const el = ref.current;
     const shell = el?.closest<HTMLElement>('.shell');
@@ -34,13 +37,33 @@ export function Notices({ notices }: { notices: Notice[] }) {
     }
     setHidden(next);
   };
+  const following = (i + 1) % visible.length;
+  // A tap anywhere on the card opens the notice (its first link), as a notification does; its own links and
+  // buttons keep their jobs, and the keyboard reaches the same link directly.
+  const open = (e: MouseEvent) => {
+    if ((e.target as Element).closest('a, button')) return;
+    ref.current?.querySelector<HTMLAnchorElement>('.toast-text a')?.click();
+  };
+  const linked = n.opensInIs || n.parts.some((p) => p.href);
   return (
-    <div ref={ref} class={`toast notice-${n.level}`} role="status" aria-label="Oznámení z IS">
+    <div ref={ref} class={`toast notice-${n.level}`} role="status" aria-label="Oznámení z IS" data-linked={linked || undefined} onClick={open}>
       <div class="toast-body">
-        <strong class="toast-level">
-          {LEVEL_LABEL[n.level]}
-          {visible.length > 1 && <span class="toast-count"> · 1 z {visible.length}</span>}
-        </strong>
+        <div class="toast-head">
+          <strong class="toast-level">
+            {LEVEL_LABEL[n.level]}
+            {visible.length > 1 && (
+              <span class="toast-count">
+                {' '}
+                · {i + 1} z {visible.length}
+              </span>
+            )}
+          </strong>
+          {visible.length > 1 && (
+            <button type="button" class="toast-next" onClick={() => setPage(following)} aria-label={`Další oznámení (${following + 1} z ${visible.length})`}>
+              Další ›
+            </button>
+          )}
+        </div>
         <span class="toast-text">
           <NoticeText n={n} />
         </span>

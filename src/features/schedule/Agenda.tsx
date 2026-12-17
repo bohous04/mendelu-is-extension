@@ -1,8 +1,8 @@
 // Mobile layout: one day at a time with a week strip on top, instead of a squeezed 5-column grid.
 import type { CalEvent } from './model';
 import { eventKey } from './model';
-import { cap, dayContents, isPast, kindLabel } from './labels';
-import { addDays, czechHoliday, dayMonth, dayNum, durationLabel, hm, weekday, weekdayShort, type DateKey } from './time';
+import { dayContents, isPast, kindLabel } from './labels';
+import { czechHoliday, dayMonth, dayNum, durationLabel, hm, weekday, weekdayShort, type DateKey } from './time';
 import { PinIcon } from './icons';
 import type { Now } from '.';
 
@@ -22,14 +22,15 @@ export function Agenda({ days, day, setDay, events, now, onOpen }: Props) {
             <button
               key={d}
               role="tab"
-              class="ag-day"
+              class="day-tile"
               aria-selected={d === day}
               data-today={d === now.today || undefined}
+              data-past={d < now.today || undefined}
               onClick={() => setDay(d)}
               aria-label={`${weekday(d)} ${dayMonth(d)}, ${dayContents(n, exams)}`}
             >
-              <span class="ag-dow">{weekdayShort(d)}</span>
-              <span class="ag-num">{dayNum(d)}</span>
+              <span class="day-tile-name">{d === now.today ? 'Dnes' : weekdayShort(d)}</span>
+              <span class="day-tile-main">{dayNum(d)}</span>
               <span class="ag-dots" aria-hidden="true">
                 {n > 6 ? (
                   // Too many to dot: the count, and still the exam marker.
@@ -45,13 +46,6 @@ export function Agenda({ days, day, setDay, events, now, onOpen }: Props) {
           );
         })}
       </div>
-      <h2 class="ag-title">
-        <span>
-          {cap(weekday(day))} {dayMonth(day)}
-        </span>
-        {day === now.today && <span class="wk-badge">Dnes</span>}
-        {day === addDays(now.today, 1) && <span class="wk-badge wk-badge--soft">Zítra</span>}
-      </h2>
       {holiday && <p class="ag-free">{holiday}: státní svátek</p>}
       {!list.length ? (
         <p class="ag-free">{holiday ? '' : 'Žádná výuka ani termín.'}</p>

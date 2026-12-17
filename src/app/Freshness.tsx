@@ -18,6 +18,14 @@ export function agoText(fetchedAt: number, nowMs: number): string {
 
 export type FreshnessState = { loading: boolean; fetchedAt?: number; error?: Error };
 
+/** Younger data needs no age on a phone's header: it is shown only while loading, after an error or once older. */
+export const QUIET_AGE_MS = 60 * 60_000;
+
+/** Whether the line only says the data is recent (under QUIET_AGE_MS), which a phone's header leaves out. */
+export function isQuiet({ loading, fetchedAt, error }: FreshnessState, nowMs: number): boolean {
+  return !loading && !error && fetchedAt !== undefined && nowMs - fetchedAt < QUIET_AGE_MS;
+}
+
 /** The status line: loading wins over an older error, an error says how old the data on screen is. */
 export function freshnessText({ loading, fetchedAt, error }: FreshnessState, nowMs: number): string {
   if (loading) return 'Načítám…';
@@ -67,7 +75,7 @@ export function Freshness(props: FreshnessState & { onRefresh?: () => void }) {
   const failed = !!props.error && !props.loading;
   return (
     <div class={`fresh${failed ? ' fresh-error' : ''}`}>
-      <span class="fresh-text" role="status" title={failed ? props.error!.message : undefined}>
+      <span class="fresh-text" role="status" title={failed ? props.error!.message : undefined} data-quiet={isQuiet(props, nowMs) || undefined}>
         {freshnessText(props, nowMs)}
       </span>
       <div class="fresh-tools">

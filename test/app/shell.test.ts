@@ -47,12 +47,16 @@ describe.skipIf(typeof b === 'string')('root error boundary in Chromium', () => 
 });
 
 describe.skipIf(typeof b === 'string')('IS notice card in Chromium', () => {
-  it('shows one notice at a time, remembers dismissals, keeps room for itself and hands focus back', async () => {
+  it('shows one notice at a time, opens it on a tap, pages through, remembers dismissals, keeps room for itself and hands focus back', async () => {
     const r: any = await (b as Exclude<typeof b, string>).call('noticesCard');
     expect(r.error).toBeUndefined();
     expect(r.first.text).toContain('1 z 2');
     expect(r.first.text).toContain('První');
     expect(r.first.toastH).toMatch(/^\d+px$/);
+    expect(r.opened).toEqual(['https://is.mendelu.cz/a']);
+    expect(r.paged).toContain('2 z 2');
+    expect(r.paged).toContain('Druhé');
+    expect(r.wrapped).toContain('1 z 2');
     expect(r.second.text).toContain('Druhé');
     expect(r.second.text).not.toContain('1 z');
     expect(r.second.stored).toEqual(['crit:První<https://is.mendelu.cz/a>']);
