@@ -1,5 +1,5 @@
-// "Oznámení a vývěska" under the timetable: every IS notice of the home page (also the ones hidden from
-// the floating card, so they can be read again) and the newest unread posts of the IS notice board.
+// "Oznámení a vývěska" under the timetable: the IS notices the student dismissed from the floating card (so
+// they can be read again; the visible ones are only in the card) and the newest unread posts of the IS notice board.
 import { useState } from 'preact/hooks';
 import { personalKey, useCached } from '../lib/cache';
 import { fetchIsDocument, SessionExpiredError } from '../lib/is';
@@ -7,11 +7,12 @@ import { useStudentUid } from '../lib/student';
 import css from './board.css';
 import { NEW_POSTS_PAGE, parseNewPosts, type Board as BoardData, type Post } from './board';
 import type { Notice } from './home';
+import { LEVEL_LABEL, NoticeText, useHiddenNotices } from './notice-ui';
+import { hiddenNotices } from './notices';
 
 const MAX_AGE = 30 * 60_000;
 const FIRST = 4;
 
-const LEVEL: Record<Notice['level'], string> = { crit: 'Důležité', warning: 'Upozornění' };
 const IMPORTANCE: Record<string, string> = { zasadni: 'Zásadní', dulezita: 'Důležité' };
 
 const shortDate = (iso: string, now = new Date()) => {
@@ -21,27 +22,26 @@ const shortDate = (iso: string, now = new Date()) => {
 
 export function NoticeBoard({ notices }: { notices: Notice[] | undefined }) {
   const { uid, error: uidError } = useStudentUid();
+  const [hidden] = useHiddenNotices();
+  const dismissed = notices ? hiddenNotices(notices, hidden) : [];
   return (
     <section class="board" aria-labelledby="board-title">
       <style>{css}</style>
       <h2 id="board-title">Oznámení a vývěska</h2>
-      {notices && notices.length > 0 && (
-        <ul class="board-list">
-          {notices.map((n, i) => (
-            <li key={i} class={`board-notice board-${n.level}`}>
-              <span class="board-tag">{LEVEL[n.level]}</span>
-              <span>
-                {n.parts.map((p, j) => (p.href ? <a key={j} href={p.href}>{p.text}</a> : p.text))}
-                {n.opensInIs && (
-                  <>
-                    {' '}
-                    <a href="/auth/?klasicky=1">Otevřít v IS</a>
-                  </>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
+      {dismissed.length > 0 && (
+        <div class="board-hidden">
+          <h3>Skrytá upozornění</h3>
+          <ul class="board-list">
+            {dismissed.map((n, i) => (
+              <li key={i} class={`board-notice board-${n.level}`}>
+                <span class="board-tag">{LEVEL_LABEL[n.level]}</span>{' '}
+                <span>
+                  <NoticeText n={n} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {uid ? <Posts uid={uid} /> : uidError ? <p class="board-err">Vývěsku nejde načíst: {uidError.message}</p> : null}
     </section>
@@ -56,7 +56,7 @@ function Posts({ uid }: { uid: string }) {
   return (
     <div class="board-posts">
       <h3>
-        Vývěska
+        Vývěska{data && ' '}
         {data && <span class="board-count">{data.total === 0 ? 'nic nového' : `${data.total} ${data.total === 1 ? 'nový příspěvek' : data.total < 5 ? 'nové příspěvky' : 'nových příspěvků'}`}</span>}
       </h3>
       {!data && board.loading && <p class="board-muted">Načítám…</p>}
@@ -96,7 +96,11 @@ function PostRow({ p }: { p: Post }) {
   return (
     <li class="board-post">
       <a href={p.href} target="_blank" rel="noopener">
-        {tag && <span class={`board-tag board-imp-${p.importance}`}>{tag}</span>}
+        {tag && (
+          <>
+            <span class={`board-tag board-imp-${p.importance}`}>{tag}</span>{' '}
+          </>
+        )}
         {p.title}
       </a>
       <span class="board-meta">

@@ -1,24 +1,13 @@
 // IS home notices as one floating card over the dashboard, one notice at a time.
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { Notice } from './home';
+import { LEVEL_LABEL, NoticeText, useHiddenNotices } from './notice-ui';
 import { hideNotice, visibleNotices } from './notices';
 
-const LEVEL_LABEL: Record<Notice['level'], string> = { crit: 'Důležité', warning: 'Upozornění' };
-
-const HIDDEN_KEY = 'isplus:notices:hidden';
-
-function readHidden(): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]');
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
-  } catch {
-    return []; // unreadable preference: show every notice, which is the safe side
-  }
-}
-
-/** IS notices as one floating card over the view, one notice at a time; a hidden notice stays hidden until IS changes it. */
+/** IS notices as one floating card over the view, one notice at a time; a hidden notice stays hidden until IS changes it
+ * (and is listed under the timetable as "Skrytá upozornění"). */
 export function Notices({ notices }: { notices: Notice[] }) {
-  const [hidden, setHidden] = useState(readHidden);
+  const [hidden, setHidden] = useHiddenNotices();
   const ref = useRef<HTMLDivElement>(null);
   const visible = visibleNotices(notices, hidden);
   const n = visible[0];
@@ -37,7 +26,6 @@ export function Notices({ notices }: { notices: Notice[] }) {
   if (!n) return null;
   const hide = () => {
     const next = hideNotice(hidden, n, notices);
-    localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
     if (visible.length === 1) {
       // The card goes away with the focused button in it: hand focus to the page instead of <body>.
       const main = ref.current?.closest<HTMLElement>('main');
@@ -54,13 +42,7 @@ export function Notices({ notices }: { notices: Notice[] }) {
           {visible.length > 1 && <span class="toast-count"> · 1 z {visible.length}</span>}
         </strong>
         <span class="toast-text">
-          {n.parts.map((p, j) => (p.href ? <a key={j} href={p.href}>{p.text}</a> : p.text))}
-          {n.opensInIs && (
-            <>
-              {' '}
-              <a href="/auth/?klasicky=1">Otevřít v IS</a>
-            </>
-          )}
+          <NoticeText n={n} />
         </span>
       </div>
       <button class="toast-close" type="button" onClick={hide} aria-label="Skrýt oznámení" title="Skrýt, dokud IS oznámení nezmění">
