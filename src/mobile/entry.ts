@@ -6,6 +6,7 @@ import restyleCss from '../content/restyle.css';
 import { findTransport, makeCall } from './bridge';
 import { scriptsFor } from './match';
 import { installShim } from './shim';
+import { coverViewport } from './viewport';
 
 const CSS: Record<string, string> = { 'restyle.css': restyleCss };
 const JS: Record<string, () => Promise<unknown>> = {
@@ -17,6 +18,7 @@ async function run() {
   const transport = findTransport();
   if (!transport) throw new Error('IS Mendelu+: chybí nativní most aplikace');
   installShim(makeCall(transport));
+  coverViewport();
   for (const cs of scriptsFor(new URL(location.href), manifest.content_scripts)) {
     for (const file of cs.css ?? []) {
       if (!(file in CSS)) throw new Error(`isplus.js: ${file} z manifestu není v balíčku`);
