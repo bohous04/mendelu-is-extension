@@ -41,6 +41,8 @@ const ALLOWED_SCRIPTS = new Set([
   '/auth/student/hodnoceni.pl',
   '/auth/student/studijni_povinnosti.pl',
   '/auth/dok_server/slozka.pl',
+  // The notice board's list of new posts: viewing it changes nothing (a post stops being new only when opened).
+  '/auth/vyveska/nove_prispevky.pl',
   // Public room catalogue (campuses, buildings, floors, rooms): display pages only.
   '/auth/mistnosti/index.pl',
 ]);
