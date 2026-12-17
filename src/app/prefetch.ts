@@ -1,7 +1,8 @@
-// Loads every tab's data in the background once the dashboard is open, so switching to a tab shows its
-// data at once instead of starting the IS requests then. It loads exactly what the tab would (the same
-// Query: key, fetcher, freshness) and skips whatever is still fresh, so it costs IS nothing extra on a
-// visit soon after the last one. Background IS requests yield to the visible tab's (see lib/is.ts).
+// Loads every tab's first screen of data in the background once the dashboard is open, so switching to a
+// tab shows its data at once instead of starting the IS requests then. It loads what the tab loads first
+// (the same Query: key, fetcher, freshness) and skips whatever is still fresh, so it costs IS nothing extra
+// on a visit soon after the last one. Per-subject and per-term pages (dozens of IS requests) are left to
+// the tab itself. Background IS requests yield to the visible tab's (see lib/is.ts).
 import { prefetchQuery } from '../lib/cache';
 import { SessionExpiredError } from '../lib/is';
 import { notebookQuery } from '../lib/notebook';
@@ -11,9 +12,9 @@ import { termsQuery } from '../lib/terms';
 import { campusQuery } from '../features/map/data';
 import { sklubQuery, skmQuery } from '../features/menza/data';
 import type { FeatureId } from '../features/registry';
-import { lessonsQuery } from '../features/schedule/data';
-import { lessonYear, mondayOf } from '../features/schedule/time';
-import { assessmentsQuery, coreQuery, joinSubjects, submissionsQuery, syllabiQuery } from '../features/subjects/data';
+import { lessonsQuery, teachingWeeksQuery, weekContext } from '../features/schedule/data';
+import { addDays, lessonYear, mondayOf } from '../features/schedule/time';
+import { coreQuery, submissionsQuery } from '../features/subjects/data';
 import { boardQuery } from './board';
 
 type Job = (signal: AbortSignal) => Promise<unknown>;
@@ -27,20 +28,21 @@ export function tabJobs(uid: string): Record<FeatureId, Job> {
   return {
     rozvrh: async (signal) => {
       await terms(signal);
-      await prefetchQuery(lessonsQuery(uid, lessonYear(mondayOf(pragueNow().date))), signal);
+      const monday = mondayOf(pragueNow().date);
+      const lessons = await prefetchQuery(lessonsQuery(uid, lessonYear(monday)), signal);
+      const context = weekContext(lessons, addDays(monday, 6));
+      if (context?.studyId && context.periodId) await prefetchQuery(teachingWeeksQuery(uid, context.studyId, context.periodId), signal);
       await prefetchQuery(boardQuery(uid), signal);
     },
     // The term list is all the tab needs to show. Its extras (each registered term's detail, each blocked
     // term's reason: some twenty IS pages) load when the tab is opened, not on every visit ahead of time.
     zkousky: terms,
+    // The subject list. Syllabi and assessments (one or two IS pages per subject, the assessments stale
+    // after 20 minutes) load when the tab is opened.
     predmety: async (signal) => {
-      const core = await prefetchQuery(coreQuery(uid), signal);
-      const notebook = await prefetchQuery(notebookQuery(uid), signal);
+      await prefetchQuery(coreQuery(uid), signal);
+      await prefetchQuery(notebookQuery(uid), signal);
       await prefetchQuery(submissionsQuery(uid), signal);
-      if (!core || !notebook) return;
-      const subjects = joinSubjects(core.rows, notebook);
-      await prefetchQuery(syllabiQuery(uid, subjects), signal);
-      await prefetchQuery(assessmentsQuery(uid, subjects), signal);
     },
     menza: menzaJob,
     mapa: (signal) => prefetchQuery(campusQuery, signal),
@@ -92,19 +94,62 @@ export async function runJobs(jobs: Record<string, Job>, order: string[], signal
 // them in flight (and counted as foreground) before background requests line up behind them.
 const HEAD_START_MS = 1000;
 
-/** Starts the prefetch for a dashboard opened on `visible`; returns a function that stops it. */
-export function startPrefetch(visible: FeatureId, tabs: FeatureId[]): () => void {
+type PrefetchEnv = {
+  doc: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>;
+  /** navigator.locks where the browser has it: one dashboard prefetches at a time across tabs. */
+  locks?: Pick<LockManager, 'request'>;
+  uid: () => Promise<string>;
+  allowed: () => boolean;
+  headStartMs: number;
+};
+
+const defaultEnv = (): PrefetchEnv => ({
+  doc: document,
+  locks: typeof navigator !== 'undefined' ? navigator.locks : undefined,
+  uid: currentUid,
+  allowed: () => prefetchAllowed(),
+  headStartMs: HEAD_START_MS,
+});
+
+/** Resolves once the page is visible: a restored session's background tabs prefetch only when looked at. */
+function whenVisible(doc: PrefetchEnv['doc'], signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (doc.visibilityState === 'visible' || signal.aborted) return resolve();
+    const done = () => {
+      if (doc.visibilityState !== 'visible' && !signal.aborted) return;
+      doc.removeEventListener('visibilitychange', done);
+      signal.removeEventListener('abort', done);
+      resolve();
+    };
+    doc.addEventListener('visibilitychange', done);
+    signal.addEventListener('abort', done);
+  });
+}
+
+/**
+ * Starts the prefetch for a dashboard opened on `visible`; returns a function that stops it. Only a
+ * visible page prefetches, and only one dashboard at a time (several open IS tabs would each load
+ * everything); without navigator.locks every visible dashboard prefetches on its own.
+ */
+export function startPrefetch(visible: FeatureId, tabs: FeatureId[], env: PrefetchEnv = defaultEnv()): () => void {
   const ctrl = new AbortController();
-  if (!prefetchAllowed()) return () => undefined;
-  menzaJob(ctrl.signal).catch((e) => ctrl.signal.aborted || console.warn('IS Mendelu+: menu menzy se nepodařilo načíst předem', e));
-  (async () => {
-    const uid = await currentUid();
-    await new Promise((resolve) => setTimeout(resolve, HEAD_START_MS));
-    if (ctrl.signal.aborted) return;
-    await runJobs(tabJobs(uid), prefetchOrder(visible, tabs), ctrl.signal);
-  })().catch((e) => {
+  if (!env.allowed()) return () => undefined;
+  const signal = ctrl.signal;
+  const run = async () => {
+    await whenVisible(env.doc, signal);
+    if (signal.aborted) return;
+    menzaJob(signal).catch((e) => signal.aborted || console.warn('IS Mendelu+: menu menzy se nepodařilo načíst předem', e));
+    const uid = await env.uid();
+    await new Promise((resolve) => setTimeout(resolve, env.headStartMs));
+    if (signal.aborted) return;
+    await runJobs(tabJobs(uid), prefetchOrder(visible, tabs), signal);
+  };
+  const locked = env.locks
+    ? env.locks.request('isplus-prefetch', { ifAvailable: true }, (lock) => (lock ? run() : undefined))
+    : run();
+  Promise.resolve(locked).catch((e) => {
     // currentUid failed: the visible tab shows that error itself.
-    if (!ctrl.signal.aborted) console.warn('IS Mendelu+: předběžné načtení neproběhlo', e);
+    if (!signal.aborted) console.warn('IS Mendelu+: předběžné načtení neproběhlo', e);
   });
   return () => ctrl.abort();
 }

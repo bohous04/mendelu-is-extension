@@ -16,23 +16,36 @@ async function fetchText(url: string): Promise<string> {
   return res.text;
 }
 
-const HOUR = 60 * 60 * 1000;
+const MIN = 60 * 1000;
+const HOUR = 60 * MIN;
 
 /**
- * A week's menus are published once and corrected rarely, so a stored menu shows at once and is fetched
- * again in the background only when the Prague day has changed (a new day, a new week on Monday) or it
- * is four hours old (a same-day correction).
+ * A week's menus are published once and corrected rarely, so a stored menu that covers today shows at
+ * once and is fetched again in the background only when the Prague day has changed (a new day, a new
+ * week on Monday) or it is four hours old (a same-day correction). A menu without today (fetched before
+ * the new week was published, or a weekend) is fetched again after half an hour.
  */
-export const menuFresh = (fetchedAt: number, now: number) =>
-  now - fetchedAt < 4 * HOUR && pragueNow(new Date(fetchedAt)).date === pragueNow(new Date(now)).date;
+export const menuFresh = (fetchedAt: number, now: number, coversToday: boolean) =>
+  now - fetchedAt < (coversToday ? 4 * HOUR : 30 * MIN) && pragueNow(new Date(fetchedAt)).date === pragueNow(new Date(now)).date;
+
+const today = (now: number) => pragueNow(new Date(now)).date;
+
+export const skmCovers = (menu: SkmMenu | undefined, day: string) =>
+  !!menu && Object.values(menu.outlets).some((days) => days?.some((d) => d.date === day));
+
+export const sklubCovers = (menu: SklubMenu | null | undefined, day: string) => !!menu && menu.from <= day && day <= menu.to;
 
 // Public data: plain "menza:" keys, kept across students (see lib/personal.ts).
-export const skmQuery: Query<SkmMenu> = { key: 'menza:skm:v1', fetch: async () => parseSkm(await fetchText(SKM_MENU_URL)), fresh: menuFresh };
+export const skmQuery: Query<SkmMenu> = {
+  key: 'menza:skm:v1',
+  fetch: async () => parseSkm(await fetchText(SKM_MENU_URL)),
+  fresh: (fetchedAt, now, menu) => menuFresh(fetchedAt, now, skmCovers(menu, today(now))),
+};
 
 export const sklubQuery: Query<SklubMenu | null> = {
   key: 'menza:sklub:v1',
   fetch: async () => parseSklub(await fetchText(SKLUB_MENU_URL), wallDate(pragueNow().iso)),
-  fresh: menuFresh,
+  fresh: (fetchedAt, now, menu) => menuFresh(fetchedAt, now, sklubCovers(menu, today(now))),
 };
 
 export const useSkmMenu = () => useQuery(skmQuery);

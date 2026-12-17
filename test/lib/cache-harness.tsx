@@ -1,6 +1,6 @@
 // Scenarios for useCached, run in Chromium with an in-memory chrome.storage (see cache.test.ts).
 import { render } from 'preact';
-import { prefetch, useCached, type Cached } from '../../src/lib/cache';
+import { flightsForTest, prefetch, useCached, type Cached } from '../../src/lib/cache';
 
 const store: Record<string, unknown> = {};
 const fail = { get: false, set: false };
@@ -10,9 +10,9 @@ const listeners = new Set<Listener>();
   storage: {
     onChanged: { addListener: (l: Listener) => listeners.add(l), removeListener: (l: Listener) => listeners.delete(l) },
     local: {
-      get: async (k: string) => {
+      get: async (k: string | string[]) => {
         if (fail.get) throw new Error('Extension context invalidated.');
-        return { [k]: store[k] };
+        return Object.fromEntries((Array.isArray(k) ? k : [k]).filter((key) => key in store).map((key) => [key, store[key]]));
       },
       set: async (o: Record<string, unknown>) => {
         if (fail.set) throw new Error('QUOTA_BYTES quota exceeded');
@@ -185,4 +185,81 @@ export async function stopPrefetch() {
   shared.abort();
   await new Promise((r) => setTimeout(r, 150));
   return { loneAborted: signals[0].aborted, loneResult, sharedAborted: signals[1].aborted, fetches: signals.length, tab: snap(), pre: await pre };
+}
+
+/**
+ * The visible tab leaves while the prefetch still waits on the load it started: the rest of the load
+ * yields to the newly visible tab again.
+ */
+export async function foregroundLeaves() {
+  const fetcher = () => new Promise<string>(() => undefined);
+  const root = document.createElement('div');
+  render(<Probe k="U" fetcher={fetcher} />, root);
+  await settle();
+  const pre = new AbortController();
+  void prefetch('U', fetcher, 60_000, pre.signal).catch(() => undefined);
+  await settle();
+  const joined = flightsForTest().find((f) => f.key === 'U');
+  render(null, root);
+  await settle();
+  const after = flightsForTest().find((f) => f.key === 'U');
+  pre.abort();
+  await settle();
+  return { joined, after, gone: !flightsForTest().some((f) => f.key === 'U') };
+}
+
+/** Refresh never waits for a load already in flight (a hung prefetch request): it starts a new one. */
+export async function refreshRenews() {
+  let fetches = 0;
+  const fetcher = () => (++fetches === 1 ? new Promise<string>(() => undefined) : Promise.resolve(`v${fetches}`));
+  store.V = { data: 'v-old', fetchedAt: 0 };
+  const pre = new AbortController();
+  void prefetch('V', fetcher, 60_000, pre.signal).catch(() => undefined);
+  await settle();
+  const root = document.createElement('div');
+  render(<Probe k="V" fetcher={fetcher} />, root);
+  await settle();
+  const joined = snap();
+  last.refresh();
+  await settle();
+  const refreshed = snap();
+  pre.abort();
+  render(null, root);
+  return { joined, refreshed, fetches, stored: (store.V as { data: string }).data };
+}
+
+/** A prefetch load that fails gives the joined tab the same error. */
+export async function errorReachesJoiner() {
+  let reject!: (e: Error) => void;
+  const fetcher = () => new Promise<string>((_, r) => (reject = r));
+  const pre = prefetch('W', fetcher, 60_000, new AbortController().signal).catch((e) => `rejected: ${e.message}`);
+  await settle();
+  const root = document.createElement('div');
+  render(<Probe k="W" fetcher={fetcher} />, root);
+  await settle();
+  reject(new Error('IS down'));
+  await settle();
+  const tab = snap();
+  render(null, root);
+  return { tab, pre: await pre };
+}
+
+/**
+ * A personal entry is stored only while the storage still belongs to its student: not after a logout
+ * purge (no owner) or once another student claimed it.
+ */
+export async function uidGuard() {
+  const warn = console.warn;
+  console.warn = () => undefined;
+  const key = 'isplus:111:x';
+  const run = async (owner: string | undefined) => {
+    delete store[key];
+    if (owner) store['isplus:uid'] = owner;
+    else delete store['isplus:uid'];
+    const shown = await prefetch(key, async () => `x-${owner}`, 60_000, new AbortController().signal);
+    return { shown, stored: key in store };
+  };
+  const result = { same: await run('111'), other: await run('222'), purged: await run(undefined) };
+  console.warn = warn;
+  return result;
 }

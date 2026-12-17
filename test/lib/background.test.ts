@@ -5,6 +5,10 @@ import { fetchIsText, markBackground, promoteToForeground, runningIsRequests } f
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
+// Answers every request a test left unanswered, so the module's running counts start at zero for the
+// next test even when one fails halfway.
+const leftover = new Set<() => void>();
+
 /** fetch stubbed with responses that wait until answered, recording the order of requests. */
 function stubFetch() {
   const order: string[] = [];
@@ -13,7 +17,12 @@ function stubFetch() {
     const name = new URL(url).searchParams.get('n')!;
     order.push(name);
     return new Promise((resolve) => {
-      pending[name] = () => resolve(new Response('ok', { status: 200 }));
+      const answer = () => {
+        leftover.delete(answer);
+        resolve(new Response('ok', { status: 200 }));
+      };
+      pending[name] = answer;
+      leftover.add(answer);
     });
   });
   return { order, answer: (n: string) => pending[n]() };
@@ -26,7 +35,14 @@ const bg = () => {
   return c;
 };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(async () => {
+  for (let i = 0; i < 20 && (leftover.size || runningIsRequests().foreground || runningIsRequests().background); i++) {
+    [...leftover].forEach((answer) => answer());
+    await tick();
+  }
+  vi.unstubAllGlobals();
+  expect(runningIsRequests()).toEqual({ foreground: 0, background: 0 });
+});
 
 describe('background IS requests', () => {
   it('wait while a foreground request runs, then go at most two at a time', async () => {
