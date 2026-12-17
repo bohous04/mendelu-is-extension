@@ -63,16 +63,16 @@ export function Notices({ notices }: { notices: Notice[] }) {
               </span>
             )}
           </strong>
-          {visible.length > 1 && (
-            <button type="button" class="toast-next" onClick={() => setPage(following)} aria-label={`Další oznámení (${following + 1} z ${visible.length})`}>
-              Další ›
-            </button>
-          )}
         </div>
         <span class="toast-text">
           <NoticeText n={n} />
         </span>
       </div>
+      {visible.length > 1 && (
+        <button type="button" class="toast-next" onClick={() => setPage(following)} aria-label={`Další oznámení (${following + 1} z ${visible.length})`}>
+          Další ›
+        </button>
+      )}
       <button class="toast-close" type="button" onClick={hide} aria-label="Skrýt oznámení" title="Skrýt, dokud IS oznámení nezmění">
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
           <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
