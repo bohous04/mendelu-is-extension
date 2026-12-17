@@ -1,4 +1,4 @@
-// Campus map (#mapa, #mapa:<roomId>, #mapa:b-<building code>): OSM map with the Černá Pole buildings, a room search over the IS
+// Campus map (#mapa, #mapa:<roomId>, #mapa:b-<building code>, #mapa:trasa-… for the navigation, see nav/param.ts): OSM map with the Černá Pole buildings, a room search over the IS
 // room catalogue (bundled, see catalog.ts) and cards for a building and a room. IS has no room positions inside a
 // building; for the buildings My MENDELU maps (indoor/), the map draws the room's floor and highlights the room.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -14,7 +14,12 @@ import type { CatalogRoom } from './catalog';
 import type { CampusMap } from './leaflet-map';
 import type { CampusBuilding, RoomInfo } from './parse';
 import { catalogText, equipmentItems, queryNamesBuilding, searchBuildings, searchRooms } from './rooms';
-import { nextClass } from './nextClass';
+import { nextClass, previousClass } from './nextClass';
+import { NavPanel } from './nav/NavPanel';
+import { navParam, parseNavParam, type NavStart } from './nav/param';
+import { useRoute } from './nav/useRoute';
+import type { Planned } from './nav/chunk';
+import navCss from './nav/nav.css';
 import { useStudentUid } from '../../lib/student';
 import { useWallClock, type WallTime } from '../../lib/time';
 import { cachedEvents } from '../schedule/data';
@@ -82,6 +87,7 @@ export function MapView({ param, navigate }: ViewProps) {
   const campus = useCampus();
   const catalog = useCatalog();
   const buildings = campus.data?.buildings;
+  const nav = parseNavParam(param);
   const { roomId, building } = parseParam(param);
   // The room in the hash, once its card has loaded it from IS: its building and its detail.
   const [roomBuilding, setRoomBuilding] = useState<{ roomId: string; buildingId: string | undefined; info?: RoomInfo }>();
@@ -90,7 +96,16 @@ export function MapView({ param, navigate }: ViewProps) {
   const body = useFitToWindow();
   const panel = useRef<HTMLElement>(null);
   const now = useWallClock(60_000);
-  const next = useNextClass(now);
+  const events = useTodayEvents(now);
+  const next = events === undefined ? undefined : ((events && nextClass(events, { today: now.date, min: now.min })) ?? null);
+  const navTarget = nav ? catalog.rooms?.find((r) => r.id === nav.to) : undefined;
+  const lastClass = events ? previousClass(events, { today: now.date, min: now.min }) : undefined;
+  const [noStairs, setNoStairs] = useState(false);
+  const plan = useRoute(nav, catalog.rooms, noStairs, loadChunk);
+  const planned = plan && 'planned' in plan ? plan.planned : undefined;
+  // The step the student tapped; none until then (the map shows the start's floor).
+  const [step, setStep] = useState<number>();
+  useEffect(() => setStep(undefined), [planned]);
 
   const codeOf = (id: string | undefined) => buildings?.find((b) => b.id === id)?.code;
   // The room's building as IS gives it now (its detail page and the campus list), and as the bundled catalogue had it.
@@ -99,7 +114,7 @@ export function MapView({ param, navigate }: ViewProps) {
   // The catalogue only bridges the wait for IS, so a room lights its building up at once, also from a #mapa:<id> link in
   // Rozvrh or Zkoušky. Once IS has answered, its building wins: the room card, its address and the directions come from
   // IS too, and a room moved since the catalogue was generated must not show two buildings.
-  const selectedCode = roomId ? (liveCode ?? catalogCode) : building;
+  const selectedCode = nav ? navTarget?.building : roomId ? (liveCode ?? catalogCode) : building;
   useEffect(() => {
     if (liveCode && catalogCode && liveCode !== catalogCode)
       console.warn(`IS Mendelu+: místnost ${roomId} je v IS v budově ${liveCode}, v seznamu místností z ${catalog.date} v budově ${catalogCode}`);
@@ -116,10 +131,19 @@ export function MapView({ param, navigate }: ViewProps) {
     setQuery('');
     go(`${BUILDING}${code}`);
   };
+  const navigateTo = (id: string, from?: NavStart) => {
+    setQuery('');
+    go(navParam(id, from));
+  };
+  const showMap = () => {
+    // On a phone the panel is below the map: bring the map back into view.
+    if (matchMedia('(max-width: 760px)').matches) requestAnimationFrame(() => body.current?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' }));
+  };
 
   return (
     <section class="mp">
       <style>{css}</style>
+      <style>{navCss}</style>
       <PageHeader
         title="Mapa"
         sub={
@@ -146,7 +170,26 @@ export function MapView({ param, navigate }: ViewProps) {
           />
         </div>
         <aside class="mp-panel" ref={panel}>
-          {query.trim() ? null : roomId ? (
+          {query.trim() ? null : nav ? (
+            <NavPanel
+              target={navTarget}
+              targetLoading={!catalog.rooms && !catalog.error}
+              from={nav.from}
+              rooms={catalog.rooms}
+              buildings={FOOTPRINTS.map((f) => f.code)}
+              suggestion={lastClass?.roomId ? catalog.rooms?.find((r) => r.id === lastClass.roomId) : undefined}
+              plan={plan}
+              noStairs={noStairs}
+              onNoStairs={setNoStairs}
+              active={step}
+              onStep={(i) => {
+                setStep(i);
+                showMap();
+              }}
+              onFrom={(from) => navigateTo(nav.to, from)}
+              onClose={() => go(nav.to)}
+            />
+          ) : roomId ? (
             <RoomCard
               key={roomId}
               roomId={roomId}
@@ -154,6 +197,7 @@ export function MapView({ param, navigate }: ViewProps) {
               onLoaded={(info) => setRoomBuilding({ roomId, buildingId: info.building?.id, info })}
               onBack={() => go(selectedCode && `${BUILDING}${selectedCode}`)}
               backLabel={selectedCode ? `Budova ${labelOf(selectedCode)}` : 'Všechny budovy'}
+              onNavigate={() => navigateTo(roomId)}
             />
           ) : building ? (
             <BuildingCard
@@ -182,7 +226,9 @@ export function MapView({ param, navigate }: ViewProps) {
         </aside>
         <MapBox
           selected={selectedCode}
-          room={roomId ? catalog.rooms?.find((r) => r.id === roomId) : undefined}
+          room={nav ? navTarget : roomId ? catalog.rooms?.find((r) => r.id === roomId) : undefined}
+          route={planned}
+          step={step}
           fromMap={fromMap}
           onPick={(code) => {
             fromMap.current = code !== selectedCode;
@@ -203,11 +249,11 @@ export function MapView({ param, navigate }: ViewProps) {
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * The student's next lesson or exam with a room, today or tomorrow, from what the schedule and the exam
- * list last stored (the map never fetches the schedule; exams only from a fresh list, see cachedEvents).
+ * Today's and tomorrow's lessons and exams as the schedule and the exam list last stored them (the map never fetches
+ * the schedule; exams only from a fresh list, see cachedEvents), for the next class and the navigation's start.
  * undefined until that is known: the student identified and the store read; null when there is none.
  */
-function useNextClass(now: WallTime): NonNullable<ReturnType<typeof nextClass>> | null | undefined {
+function useTodayEvents(now: WallTime): CalEvent[] | null | undefined {
   const { uid, error } = useStudentUid();
   const [events, setEvents] = useState<CalEvent[] | null>();
   // Re-read every minute (now.iso): the exam list ages out, and the other tabs may have stored fresher data.
@@ -228,8 +274,7 @@ function useNextClass(now: WallTime): NonNullable<ReturnType<typeof nextClass>> 
   }, [uid, now.iso]);
   // Without a known student there is no schedule to read.
   if (error) return null;
-  if (events === undefined) return undefined;
-  return (events && nextClass(events, { today: now.date, min: now.min })) ?? null;
+  return events;
 }
 
 /**
@@ -308,6 +353,15 @@ function useFitToWindow() {
   return ref;
 }
 
+/** The indoor leg at `from`, else the next one after it, else the last one before it. */
+function indoorLegFrom(route: Planned, from: number) {
+  const legs = route.route.legs;
+  return legs.slice(from).find((l) => l.kind === 'indoor') ?? legs.slice(0, from).reverse().find((l) => l.kind === 'indoor');
+}
+
+// The pane leaflet-map.ts makes for the route (a constant of the chunk, which this file imports only as a type).
+const ROUTE_PANE = 'isp-route';
+
 /** The floor the switcher starts on: the ground floor, or the one nearest it. */
 const groundFloor = (plan: IndoorPlan) =>
   plan.floors.reduce((best, f) => (Math.abs(f.level - plan.ground) < Math.abs(best.level - plan.ground) ? f : best)).id;
@@ -322,8 +376,15 @@ function MapBox(props: {
   onRoom: (building: string, code: string) => void;
   summary: string | undefined;
   onSummary: () => void;
+  /** The navigation's route, and the step tapped in its list (its floor shows, its leg is drawn stronger). */
+  route?: Planned;
+  step?: number;
 }) {
-  const { selected, fromMap, onPick, room } = props;
+  const { selected, fromMap, onPick, room, route, step } = props;
+  // The indoor leg whose floor the map shows: the tapped step's leg (the next indoor one after a floor change or the
+  // way outside), else the start's.
+  const focusLeg = route ? indoorLegFrom(route, step === undefined ? 0 : route.steps[step].leg) : undefined;
+  const focus = focusLeg && focusLeg.kind === 'indoor' ? { building: focusLeg.building, floor: focusLeg.floor.id } : undefined;
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<CampusMap | undefined>(undefined);
   const [error, setError] = useState<string>();
@@ -336,7 +397,7 @@ function MapBox(props: {
   const [ready, setReady] = useState(false);
 
   // Whose floor to draw: the selected building's (a room's building is selected with it), else the one in view.
-  const indoorCode = hasIndoor(selected) ? selected : viewBuilding;
+  const indoorCode = focus?.building ?? (hasIndoor(selected) ? selected : viewBuilding);
   const [plan, setPlan] = useState<IndoorPlan>();
   const [planError, setPlanError] = useState<string>();
   useEffect(() => {
@@ -363,8 +424,14 @@ function MapBox(props: {
   useEffect(() => {
     setFloorPick(undefined);
     setLocalPick(undefined);
-  }, [room?.id, indoorCode]);
-  const floor = shown && (floorPick?.building === shown.building ? floorPick.floor : (roomFeature?.floor ?? groundFloor(shown)));
+  }, [room?.id, indoorCode, focus?.floor]);
+  const floor =
+    shown &&
+    (floorPick?.building === shown.building
+      ? floorPick.floor
+      : focus?.building === shown.building
+        ? focus.floor
+        : (roomFeature?.floor ?? groundFloor(shown)));
   const selectedFeature = localPick && localPick.floor === floor ? localPick.id : roomFeature?.id;
   // Fly to a room once, when it is opened (not when its floor is switched back to).
   const fitted = useRef<string | undefined>(undefined);
@@ -375,11 +442,13 @@ function MapBox(props: {
     else setLocalPick(f);
   };
 
+  const chunkRef = useRef<Chunk | undefined>(undefined);
   useEffect(() => {
     let alive = true;
     loadChunk().then(
       (m) => {
         if (!alive || !host.current) return;
+        chunkRef.current = m;
         // Leaflet owns this div; Preact renders only the summary and the floor switcher next to it.
         const style = document.createElement('style');
         style.textContent = m.leafletCss;
@@ -417,11 +486,29 @@ function MapBox(props: {
   useEffect(() => {
     if (!ready) return;
     const key = roomFeature && `${shown!.building}:${roomFeature.id}`;
-    const fit = !!key && fitted.current !== key;
+    // With a route on the map, the route decides what is in view.
+    const fit = !route && !!key && fitted.current !== key;
     if (fit) fitted.current = key;
     if (!roomFeature) fitted.current = undefined;
     map.current?.showIndoor(shown && floor !== undefined ? { plan: shown, floor, selected: selectedFeature, fit } : undefined);
-  }, [ready, shown, floor, selectedFeature, roomFeature]);
+  }, [ready, shown, floor, selectedFeature, roomFeature, route]);
+
+  // The route: drawn for the floor on show, redrawn when that or the tapped step changes.
+  const activeLeg = route && step !== undefined ? route.steps[step].leg : undefined;
+  useEffect(() => {
+    const m = chunkRef.current;
+    const leaflet = map.current?.leaflet;
+    if (!ready || !route || !m || !leaflet) return;
+    const layer = m.drawRoute(leaflet, ROUTE_PANE, route.route, shown && floor !== undefined ? { building: shown.building, floor } : undefined, activeLeg);
+    return () => {
+      layer.remove();
+    };
+  }, [ready, route, shown, floor, activeLeg]);
+  // A new route comes into view whole; a tapped step brings its leg into view.
+  useEffect(() => {
+    const leaflet = map.current?.leaflet;
+    if (ready && route && leaflet) chunkRef.current?.fitRoute(leaflet, route.route, activeLeg);
+  }, [ready, route, activeLeg]);
 
   return (
     <div class={`mp-map${props.summary ? ' mp-map--sum' : ''}`} ref={host}>
@@ -778,6 +865,8 @@ function RoomCard(props: {
   onLoaded: (room: RoomInfo) => void;
   onBack: () => void;
   backLabel: string;
+  /** Opens the navigation to this room. */
+  onNavigate: () => void;
 }) {
   const { roomId } = props;
   const room = useRoomInfo(roomId);
@@ -841,6 +930,11 @@ function RoomCard(props: {
             </>
           )}
           {unknown && <p class="mp-unknown">Poloha budovy na mapě neznámá.</p>}
+          {code && !unknown && (
+            <button class="btn btn-primary mp-nav" onClick={props.onNavigate}>
+              Dovést sem
+            </button>
+          )}
         </>
       )}
       <Links code={code} isHref={roomHref(roomId)} isLabel="Místnost v IS" />
@@ -860,7 +954,7 @@ function Links({ code, isHref, isLabel }: { code: string | undefined; isHref: st
     <p class="mp-links">
       {directions && (
         <a class="mp-is" href={directions} target="_blank" rel="noopener">
-          Navigovat ↗
+          Google Mapy ↗
         </a>
       )}
       <a class="mp-is" href={isHref} target="_blank" rel="noopener">

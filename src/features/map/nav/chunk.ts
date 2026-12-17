@@ -12,7 +12,6 @@ import { describe, type Named, type Step } from './steps';
 
 export type { Endpoint, Route, Step, Named };
 export { RouteError } from './route';
-export { metresText, minutesText } from './steps';
 
 const graphs = new WeakMap<IndoorPlan, BuildingGraph>();
 const graphOf = (plan: IndoorPlan, footprint: LonLat[] | undefined) => {
@@ -79,10 +78,11 @@ export function drawRoute(map: L.Map, pane: string, route: Route, shown: { build
   return group;
 }
 
-/** Fits the map to a leg (indoor or outdoor). */
-export function fitLeg(map: L.Map, route: Route, leg: number) {
-  const l = route.legs[leg];
-  if (!l || l.kind === 'floor') return;
+/** Fits the map to a leg (indoor or outdoor), or with `leg` undefined to the whole route. */
+export function fitRoute(map: L.Map, route: Route, leg: number | undefined) {
+  const legs = leg === undefined ? route.legs : [route.legs[leg]];
+  const pts = legs.flatMap((l) => (l && l.kind !== 'floor' ? l.points : []));
+  if (!pts.length) return;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  map.fitBounds(L.latLngBounds(l.points.map(latLng)), { maxZoom: 20, padding: [56, 56], animate: !still, duration: 0.5 });
+  map.fitBounds(L.latLngBounds(pts.map(latLng)), { maxZoom: 20, padding: [56, 56], animate: !still, duration: 0.5 });
 }

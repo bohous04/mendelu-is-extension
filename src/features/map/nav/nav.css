@@ -57,3 +57,4 @@
 }
 .nv-mark--start::before { background: var(--accent); }
 .nv-mark--end::before { width: 18px; height: 18px; background: var(--danger); }
+.mp-nav { justify-self: start; }
