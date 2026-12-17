@@ -3,7 +3,7 @@ import WebKit
 
 /// Test runs against live IS (mobile/BRIDGE.md, "Safety"). Debug builds only, switched on by the launch
 /// argument `-isplus-test-mode YES`. It blocks and records every non-GET request and every IS request matching
-/// the MUTATING pattern of scripts/shot.mjs (navigations here, fetch/XHR/beacon in the page, and a
+/// the MUTATING pattern of scripts/is-guard.mjs (navigations here, fetch/XHR/beacon in the page, and a
 /// content rule list underneath), and can load the IS session cookie from a Netscape cookie file whose
 /// path comes in the launch environment as ISPLUS_COOKIES. The cookie only ever goes into a non-persistent
 /// website data store: it is never written to disk by the app, printed or logged.

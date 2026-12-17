@@ -15,7 +15,7 @@ open ISPlus.xcodeproj
 
 A build phase (`scripts/bundle-web.sh`) runs `node scripts/build.mjs --mobile` from the repo root and copies
 a fresh `isplus.js` into the app, so `npm install` must have run. It also bundles the MUTATING pattern of
-`scripts/shot.mjs` (`ISPlus/Mutating.swift`): a retry after a failure never resends such an IS link or a form
+`scripts/is-guard.mjs` (`ISPlus/Mutating.swift`): a retry after a failure never resends such an IS link or a form
 on its own, and the Debug test mode blocks them.
 
 | File | What it does |
@@ -30,7 +30,7 @@ on its own, and the Debug test mode blocks them.
 ## Test mode (Debug only)
 
 Launch argument `-isplus-test-mode YES`. It blocks every non-GET request and every IS request matching
-`MUTATING` from `scripts/shot.mjs` (navigations in the navigation delegate, fetch/XHR/beacon in the page, and a
+`MUTATING` from `scripts/is-guard.mjs` (navigations in the navigation delegate, fetch/XHR/beacon in the page, and a
 WebKit content rule list underneath) and records each as `METHOD url-without-query` on stdout and in
 `tmp/isplus-blocked.txt` of the app container. `ISPLUS_COOKIES=<Netscape cookie file>` in the launch environment
 loads the IS session into a non-persistent data store (never written to disk). `ISPLUS_START=<url>` starts

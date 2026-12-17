@@ -68,7 +68,7 @@ never logged.
 - Test runs against live IS (simulator, emulator) use a **test mode** switched on only by a launch
   argument / instrumentation flag that exists in debug builds only. Test mode blocks every non-GET
   request and every request (navigation, fetch, XHR) whose URL matches the same MUTATING list as
-  `scripts/shot.mjs`, and records it, so a confirmed click in a test ends in the failure state. Release builds have no test mode.
+  `scripts/is-guard.mjs` (used by `scripts/shot.mjs`), and records it, so a confirmed click in a test ends in the failure state. Release builds have no test mode.
   A blocked request must fail as a network error, as shot.mjs's abort does: an invented HTTP answer
   (a 403) reads as an expired session to `src/lib/registration.ts`. Android sees the redirect hops of
   top-level navigations but only the first URL of a fetch/XHR, so a fetch that IS redirects to a

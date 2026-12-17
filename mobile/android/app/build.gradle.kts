@@ -12,10 +12,10 @@ val webRoot: File = rootDir.resolve("../..").canonicalFile
 @Suppress("UNCHECKED_CAST")
 val webVersion = (JsonSlurper().parse(webRoot.resolve("src/static/manifest.json")) as Map<String, Any>)["version"] as String
 
-// Test mode and the native download guard block the URLs scripts/shot.mjs blocks: one list for both.
-val mutatingPattern: String = Regex("""const MUTATING = /(.+)/i;""")
-    .find(webRoot.resolve("scripts/shot.mjs").readText())?.groupValues?.get(1)
-    ?: throw GradleException("scripts/shot.mjs: const MUTATING = /…/i; not found")
+// Test mode and the native download guard block the URLs scripts/is-guard.mjs blocks: one list for both.
+val mutatingPattern: String = Regex("""export const MUTATING = /(.+)/i;""")
+    .find(webRoot.resolve("scripts/is-guard.mjs").readText())?.groupValues?.get(1)
+    ?: throw GradleException("scripts/is-guard.mjs: export const MUTATING = /…/i; not found")
 
 android {
     namespace = "cz.bohous04.isplus"
