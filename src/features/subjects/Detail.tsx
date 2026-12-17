@@ -5,6 +5,7 @@ import { termInfoUrl, type Term } from '../../lib/terms';
 import { attendance, daysUntil, fmtDeadline, fmtNum, fmtTermDate, isoDeadline, prettyEvent, subjectStatus, subjectTerms, syllabusHref, type Subject } from './data';
 import { COMPLETION, resultState, type Sheet, type Syllabus, type TestResult } from './parse';
 import { assessmentOf, creditsOf } from './List';
+import { PassRateCard } from './PassRate';
 import {
   AttendanceDots,
   AttendanceLine,
@@ -84,6 +85,7 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
         <div class="sj-col">
           <ResultCard data={data} subject={subject} />
           <TermsCard data={data} subject={subject} />
+          <PassRateCard uid={data.uid} subject={subject} />
           <FilesCard uid={data.uid} subject={subject} />
         </div>
         <div class="sj-col">

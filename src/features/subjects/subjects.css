@@ -168,6 +168,16 @@
 .sj-when span { font-size: 12.5px; color: var(--muted); }
 .sj-tag { font-size: 12px; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; text-decoration: none; }
 .sj-tag:hover { color: var(--text); border-color: var(--muted); }
+.sj-rate + .sj-rate { margin-top: 18px; }
+.sj-rate-rows { margin-top: 14px; display: grid; grid-template-columns: auto 1fr auto auto; gap: 6px 12px; align-items: center; }
+.sj-rate-row { display: contents; }
+.sj-rate-row > span:first-child { font-size: 13.5px; }
+.sj-rate-row > b { font-variant-numeric: tabular-nums; text-align: right; }
+.sj-rate-bar { height: 6px; border-radius: 3px; background: var(--sj-soft); overflow: hidden; min-width: 40px; }
+.sj-rate-bar > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.sj-rate-grades { margin-top: 16px; display: flex; gap: 6px; align-items: flex-end; }
+.sj-rate-grade { flex: 1; display: grid; justify-items: center; gap: 2px; font-size: 12.5px; }
+.sj-rate-grade > i { width: 100%; max-width: 44px; background: color-mix(in oklab, var(--accent) 45%, var(--surface)); border-radius: 4px 4px 1px 1px; }
 .sj-subh { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 4px; }
 .sj-sheet { padding: 10px 0; border-top: 1px solid var(--border); }
 .sj-sheet:first-of-type { border-top: none; padding-top: 0; }

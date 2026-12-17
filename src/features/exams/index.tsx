@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Freshness, SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
 import { StorageError, useQuery, type Cached } from '../../lib/cache';
+import { endsWith, passRateQuery, percent } from '../../lib/passrate';
 import { IsPageError, SessionExpiredError } from '../../lib/is';
 import { oneClickAction } from '../../lib/registration';
 import { useStudentUid } from '../../lib/student';
@@ -373,7 +374,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
         {groups.length ? (
           <ul class="ex-glist">
             {groups.map((g) => (
-              <GroupRow key={g.key} g={g} list={list} now={now} reasons={ex?.reasons} status={extrasStatus} open={open.has(g.key)} onToggle={() => toggle(g.key)} onAct={ask} />
+              <GroupRow key={g.key} uid={props.uid} g={g} list={list} now={now} reasons={ex?.reasons} status={extrasStatus} open={open.has(g.key)} onToggle={() => toggle(g.key)} onAct={ask} />
             ))}
           </ul>
         ) : (
@@ -531,6 +532,7 @@ function Chip({ e, state, now }: { e: SubjectEntry; state: TermState; now: Date 
 }
 
 function GroupRow(props: {
+  uid: string;
   g: ExamGroup;
   list: TermList;
   now: Date;
@@ -554,6 +556,7 @@ function GroupRow(props: {
           <span class="ex-g-subj">{g.subject}</span>
           <span class="ex-g-kind">
             {kindLabel(g)}
+            <PassBadge uid={props.uid} g={g} />
             {need && <span class="ex-pill">{soonest ? `nemáš zapsáno · končí ${soonest}` : 'nemáš zapsáno'}</span>}
           </span>
         </span>
@@ -594,6 +597,27 @@ function GroupRow(props: {
         </div>
       )}
     </li>
+  );
+}
+
+/**
+ * Last year's pass rate of the kind of term the row is for (exam or credit), when IS has one. It is an extra
+ * on a row about dates: while it loads, or when it failed, the row just goes without it; the subject's
+ * page says why.
+ */
+function PassBadge({ uid, g }: { uid: string; g: ExamGroup }) {
+  const id = g.entries[0]?.t.subjectId;
+  return id ? <PassBadgeOf uid={uid} id={id} g={g} /> : null;
+}
+
+function PassBadgeOf({ uid, id, g }: { uid: string; id: string; g: ExamGroup }) {
+  const r = useQuery(passRateQuery(uid, id, g.code)).data;
+  const s = r?.kind === 'ok' ? r.rates.find((x) => endsWith(g.kind, x)) : undefined;
+  if (!s || r?.kind !== 'ok') return null;
+  return (
+    <span class="ex-rate" title={`${r.period}: ${s.passed} z ${s.students} studentů`}>
+      úspěšnost {percent(s.passed, s.students)} %
+    </span>
   );
 }
 
