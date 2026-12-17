@@ -347,7 +347,7 @@ function recordOf(file: FolderFile): { url?: URL; problem?: string } {
 const TYPE_LABEL: Record<string, string> = { pdf: 'PDF', pptx: 'PPTX', ppt: 'PPT', docx: 'DOCX', doc: 'DOC', xlsx: 'XLSX', xls: 'XLS', zip: 'ZIP', txt: 'TXT' };
 const czDate = (iso: string) => iso.split('-').reverse().map(Number).join('. ');
 
-function FileRow({ file, folderHref, sel, onPreview }: { file: FolderFile; folderHref: string; sel: Selection | undefined; onPreview: () => void }) {
+export function FileRow({ file, folderHref, sel, onPreview }: { file: FolderFile; folderHref: string; sel: Selection | undefined; onPreview: () => void }) {
   const download = urlOf(file);
   const record = recordOf(file);
   const url = download.url;
@@ -510,6 +510,17 @@ export function Toolbar(p: {
   const askFirst = useRef<HTMLButtonElement>(null);
   const dismissRef = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
+  // "Vybrat" and "Zrušit" each take their own button away: focus goes on to the control that replaces it.
+  const pickFocus = useRef(false);
+  const pick = (on: boolean) => {
+    pickFocus.current = true;
+    p.setPicking(on);
+  };
+  useEffect(() => {
+    if (!pickFocus.current) return;
+    pickFocus.current = false;
+    bar.current?.querySelector<HTMLElement>(p.picking ? '.fl-all .fl-check' : '.fl-pickbtn')?.focus();
+  }, [p.picking]);
   const allOn = p.chosen.length === p.all.length;
   const locked = job?.step === 'run' || job?.step === 'ask';
   useEffect(() => () => ctrl.current?.abort(), []);
@@ -600,7 +611,7 @@ export function Toolbar(p: {
           Vybrat vše
         </label>
       ) : (
-        <button type="button" class="btn btn-sm fl-pickbtn" disabled={locked} onClick={() => p.setPicking(true)}>
+        <button type="button" class="btn btn-sm fl-pickbtn" disabled={locked} onClick={() => pick(true)}>
           Vybrat
         </button>
       )}
@@ -636,7 +647,7 @@ export function Toolbar(p: {
         ) : (
           <>
             {p.picking && (
-              <button type="button" class="btn btn-sm btn-ghost fl-dl fl-dl-clear" disabled={locked} onClick={() => p.setPicking(false)}>
+              <button type="button" class="btn btn-sm btn-ghost fl-dl fl-dl-clear" disabled={locked} onClick={() => pick(false)}>
                 Zrušit
               </button>
             )}

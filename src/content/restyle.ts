@@ -274,11 +274,13 @@ if (typeof location !== 'undefined') {
       markSubjectCodeCells(document.querySelectorAll<HTMLTableCellElement>('td.odsazena:not([nowrap])'));
       if (location.pathname === SYLLABUS_PATH) addSyllabusTitle(document);
       // Same breakpoint as the phone layout in restyle.css; after the syllabus title, which reads main > table.
-      if (matchMedia('(width < 768px)').matches) {
-        wrapWideTables(document);
-        // Images and the icon sprite can still widen a table after this.
-        addEventListener('load', () => wrapWideTables(document), { once: true });
-      }
+      const phone = matchMedia('(width < 768px)');
+      const wrap = () => phone.matches && wrapWideTables(document);
+      wrap();
+      // Images and the icon sprite can still widen a table after this; a rotation can narrow the page. A box
+      // left over after the page widens is unstyled (restyle.css sizes it only on a phone), so it never unwraps.
+      addEventListener('load', wrap, { once: true });
+      phone.addEventListener('change', wrap);
       if (isLoginPage(document)) {
         // Signed out: nothing the dashboard stored about the last student stays in this browser.
         purgePersonalData().catch((e) => console.error('IS Mendelu+: uložená osobní data se nepodařilo smazat.', e));

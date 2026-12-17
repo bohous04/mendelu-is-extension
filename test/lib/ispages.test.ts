@@ -94,6 +94,12 @@ describe('suggestedPages', () => {
   it('stops at the limit', () => {
     expect(suggestedPages(pages, 2).map((p) => p.title)).toEqual(['Portál studenta', 'Hodnocení úspěšnosti předmětů']);
   });
+
+  it('leaves out the pages an enrolled student rarely needs', () => {
+    const more = [...pages, page('Přihláška ke studiu', 'Moje studium'), page('Přehled financování', 'Moje studium')];
+    expect(suggestedPages(more, 10).map((p) => p.title)).not.toContain('Přihláška ke studiu');
+    expect(suggestedPages(more, 10).map((p) => p.title)).not.toContain('Přehled financování');
+  });
 });
 
 describe('matchPages', () => {

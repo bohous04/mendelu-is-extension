@@ -41,8 +41,13 @@ export function Notices({ notices }: { notices: Notice[] }) {
   // A tap anywhere on the card opens the notice (its first link), as a notification does; its own links and
   // buttons keep their jobs, and the keyboard reaches the same link directly.
   const open = (e: MouseEvent) => {
-    if ((e.target as Element).closest('a, button')) return;
-    ref.current?.querySelector<HTMLAnchorElement>('.toast-text a')?.click();
+    // Selecting the notice's text with the mouse ends in a click too: that is not a tap on the card.
+    if ((e.target as Element).closest('a, button') || getSelection()?.toString()) return;
+    const link = ref.current?.querySelector<HTMLAnchorElement>('.toast-text a');
+    if (!link) return;
+    // Ctrl/Cmd/Shift+click asks for a new tab or window, which a plain .click() of the link would lose.
+    if (e.ctrlKey || e.metaKey || e.shiftKey) window.open(link.href, '_blank', 'noopener');
+    else link.click();
   };
   const linked = n.opensInIs || n.parts.some((p) => p.href);
   return (
