@@ -139,7 +139,7 @@ class Files(private val activity: MainActivity) {
 
         private fun freeFile(dir: File, name: String): File {
             val base = name.substringBeforeLast('.')
-            val ext = name.substringAfterLast('.', "").let { if (it.isEmpty() || it == name) "" else ".$it" }
+            val ext = name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
             var file = File(dir, name)
             var n = 1
             while (file.exists()) file = File(dir, "$base (${n++})$ext")
