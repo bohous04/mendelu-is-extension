@@ -150,6 +150,59 @@
   background: var(--surface); color: var(--text); font: 700 12.5px/1.35 system-ui, sans-serif; box-shadow: var(--shadow);
 }
 .mp-map .mp-label--on span { background: var(--surface); border-color: var(--mp-b-on); color: var(--text); box-shadow: 0 0 0 1.5px var(--mp-b-on); }
+/* Indoor floor (indoor/, leaflet-map.ts showIndoor). Our own palette: muted fills by what a room is for, corridors
+   as the lightest surface, doors as gaps in the room outlines, the selected room in the accent. */
+.mp {
+  --ir-corridor: #fbfbf8; --ir-line: #8f9886; --ir-room: #e8eae2; --ir-class: #d6e8c4; --ir-office: #ebe7dc;
+  --ir-wc: #d9e6ea; --ir-food: #f1e2cc; --ir-other: #e2e2dc; --ir-core: #c4c0b3; --ir-window: #7fa7c4; --ir-ink: #2d3327;
+}
+.root[data-theme="dark"] .mp {
+  --ir-corridor: #2a2e27; --ir-line: #6e7866; --ir-room: #353a31; --ir-class: #3c5130; --ir-office: #3e3a32;
+  --ir-wc: #2f3f45; --ir-food: #4a3e2c; --ir-other: #3a3a35; --ir-core: #555247; --ir-window: #6d97b5; --ir-ink: #e6eadf;
+}
+.mp-map .mp-leaflet:not(.isp-z17) .leaflet-isp-indoor-pane, .mp-map .mp-leaflet:not(.isp-z17) .leaflet-isp-indoor-labels-pane { display: none; }
+.mp-map .mp-label--indoor { display: none; }
+.mp-map .ir { stroke: var(--ir-line); stroke-opacity: 1; fill-opacity: 1; }
+.mp-map .ir--corridor { fill: var(--ir-corridor); stroke: none; }
+.mp-map .ir--room { fill: var(--ir-room); cursor: pointer; }
+.mp-map .ir--class { fill: var(--ir-class); }
+.mp-map .ir--office { fill: var(--ir-office); }
+.mp-map .ir--wc { fill: var(--ir-wc); }
+.mp-map .ir--food { fill: var(--ir-food); }
+.mp-map .ir--other { fill: var(--ir-other); }
+.mp-map .ir--room:hover { fill: color-mix(in srgb, var(--ir-class), var(--accent) 18%); }
+.mp-map .ir--stairs, .mp-map .ir--elevator, .mp-map .ir--ramp { fill: var(--ir-core); stroke: var(--ir-line); }
+.mp-map .ir--emergency { stroke-dasharray: 3 2; }
+.mp-map .ir--door { fill: none; stroke: var(--ir-corridor); stroke-width: 3; stroke-linecap: butt; }
+.mp-map .ir--window { fill: none; stroke: var(--ir-window); stroke-width: 2; }
+.mp-map .ir--on, .mp-map .ir--on:hover { fill: var(--accent); fill-opacity: 0.55; stroke: var(--mp-b-on); stroke-width: 2.5; }
+.mp-map .ir-label span {
+  position: absolute; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none;
+  color: var(--ir-ink); font: 600 10.5px/1.2 system-ui, sans-serif; text-shadow: 0 0 2px var(--ir-corridor), 0 0 2px var(--ir-corridor);
+}
+.mp-map .ir-label--code, .mp-map .ir-label--name { display: none; }
+.mp-map .isp-z19 .ir-label--code, .mp-map .isp-z20 .ir-label--name { display: block; }
+.mp-map .ir-label--name span { font-weight: 500; color: color-mix(in srgb, var(--ir-ink), transparent 25%); }
+.mp-map .ir-label--on span {
+  padding: 1px 6px; border-radius: 6px; background: var(--surface); border: 1px solid var(--mp-b-on);
+  font: 700 12.5px/1.35 system-ui, sans-serif; color: var(--text); text-shadow: none; box-shadow: var(--shadow);
+}
+/* Floor switcher, top right; the zoom buttons are top left. */
+.mp-floors {
+  position: absolute; top: 10px; right: 10px; z-index: 1000; display: flex; flex-direction: column; gap: 2px; padding: 3px;
+  max-height: calc(100% - 20px); overflow-y: auto; box-sizing: border-box;
+  border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow);
+}
+.mp-map--sum .mp-floors { max-height: calc(100% - 20px - var(--mp-sum-h) - 8px); }
+.mp-floor {
+  all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 34px; height: 32px; border-radius: 7px;
+  cursor: pointer; color: var(--muted); font: 650 13px/1 system-ui, sans-serif;
+}
+.mp-floor:hover { background: var(--surface-2); color: var(--text); }
+.mp-floor[aria-pressed="true"] { background: var(--accent-bg); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.mp-floor:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (pointer: coarse) { .mp-floor { width: 40px; height: 38px; } }
+.mp-floors-error { position: absolute; top: 10px; right: 10px; z-index: 1000; margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--surface); color: var(--danger); font-size: 12.5px; box-shadow: var(--shadow); }
 /* One-line summary of the selection over the bottom of the map; only on a phone, where the card is below. */
 .mp-sum {
   all: unset; box-sizing: border-box; position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 1000; display: none;

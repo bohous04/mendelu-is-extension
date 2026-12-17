@@ -1,12 +1,14 @@
 // The Leaflet map in headless Chromium: a selected building's outline must stay on its chip and its tiles
 // however late the browser gets to animate. Tiles are not fetched (the test never touches the network).
 import * as esbuild from 'esbuild';
+import { readFileSync } from 'node:fs';
 import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const ENTRY = `
 import { createCampusMap, leafletCss } from './src/features/map/leaflet-map';
 import { FOOTPRINTS } from './src/features/map/buildings';
+import { decodePlan } from './src/features/map/indoor/plan';
 window.make = () => {
   window.map?.destroy();
   document.body.innerHTML = '';
@@ -16,8 +18,9 @@ window.make = () => {
   const el = document.createElement('div');
   el.style.cssText = 'width: 634px; height: 591px';
   document.body.append(el);
-  return (window.map = createCampusMap(el, FOOTPRINTS, () => {}));
+  return (window.map = createCampusMap(el, FOOTPRINTS, { onPick: () => {}, onIndoorPick: (f) => (window.picked = f) }));
 };
+window.decodePlan = decodePlan;
 `;
 
 let browser: Browser;
@@ -31,6 +34,7 @@ beforeAll(async () => {
     format: 'iife',
     target: 'chrome120',
     loader: { '.css': 'text' },
+    define: { ISPLUS_MOBILE: 'false' },
   });
   browser = await chromium.launch({ channel: 'chromium', headless: true });
   page = await browser.newPage();
@@ -76,5 +80,55 @@ describe('campus map', () => {
   it('keeps the outline on its chip when the first animation frame comes after the whole animation', async () => {
     const r = await selectQ(800);
     expect(r, JSON.stringify(r)).toMatchObject({ chipOnOutline: true, centred: true });
+  });
+});
+
+describe('indoor floor', () => {
+  const raw = JSON.parse(readFileSync(new URL('../../src/features/map/indoor/data/A.json', import.meta.url), 'utf8'));
+
+  it('draws the floor of the room, flies to the room and labels it on the room', async () => {
+    const r = await page.evaluate(async (data) => {
+      const w = window as any;
+      const map = w.make();
+      const plan = w.decodePlan(data);
+      const room = plan.features.find((f: any) => f.code === 'A35');
+      map.showIndoor({ plan, floor: room.floor, selected: room.id, fit: true });
+      await new Promise((res) => setTimeout(res, 1500));
+      const poly = document.querySelector('.ir--on')!.getBoundingClientRect();
+      const label = document.querySelector('.ir-label--on')!.getBoundingClientRect();
+      const otherFloors = plan.features.filter((f: any) => f.floor !== room.floor).length;
+      return {
+        zoom: map.leaflet.getZoom(),
+        drawn: document.querySelectorAll('.ir').length,
+        onFloor: plan.features.filter((f: any) => f.floor === room.floor).length,
+        otherFloors,
+        labelOnRoom: label.x > poly.left && label.x < poly.right && label.y > poly.top && label.y < poly.bottom,
+        roomInView: poly.left > 0 && poly.right < 634 && poly.top > 0 && poly.bottom < 591,
+        attribution: document.querySelector('.leaflet-control-attribution')!.textContent,
+      };
+    }, raw);
+    expect(r.zoom).toBe(20);
+    expect(r.drawn).toBe(r.onFloor);
+    expect(r.otherFloors).toBeGreaterThan(0);
+    expect(r).toMatchObject({ labelOnRoom: true, roomInView: true });
+    expect(r.attribution).toContain('Data místností: © MENDELU (My MENDELU), upraveno');
+  });
+
+  it('reports a clicked room and removes the floor again', async () => {
+    const r = await page.evaluate(async (data) => {
+      const w = window as any;
+      const map = w.make();
+      const plan = w.decodePlan(data);
+      const room = plan.features.find((f: any) => f.code === 'A35');
+      map.showIndoor({ plan, floor: room.floor, selected: room.id, fit: true });
+      await new Promise((res) => setTimeout(res, 1200));
+      (document.querySelector('.ir--on') as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      const picked = w.picked?.code;
+      map.showIndoor(undefined);
+      return { picked, left: document.querySelectorAll('.ir').length, attribution: document.querySelector('.leaflet-control-attribution')!.textContent };
+    }, raw);
+    expect(r.picked).toBe('A35');
+    expect(r.left).toBe(0);
+    expect(r.attribution).not.toContain('My MENDELU');
   });
 });

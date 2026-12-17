@@ -36,6 +36,11 @@ used only as a behavioural reference — we write our own code, never copy their
   wait for IS; once a room's live IS detail has loaded, IS wins, and the UI names the snapshot's date wherever its
   answer could be stale. The campus list is public (`mapa:campus:` keys survive a student switch); the details of
   rooms and buildings a student opened are purged with the personal data.
+  Indoor plans (`src/features/map/indoor/`, format in `types.ts`): rooms, corridors, doors, windows, stairs,
+  elevators and ramps per floor of A B C E M Q X, from My MENDELU under a limited permission (no walls, no building
+  interior outlines, adapted): read `docs/DATA-SOURCES.md` before touching `scripts/mm-indoor.mjs` or the data.
+  The extension fetches `indoor/<code>.json` (web-accessible); the app carries them gzipped inside `isplus.js`.
+  My MENDELU numbers floors by `level` (ground 0 or 1 per building); the switcher shows IS's names (`floorLabel`).
 - IS search (`src/app/Search.tsx`): IS pages of the student's own IS menu (`src/lib/ispages.ts`, stored under
   `personalKey(uid, 'ispages')` for a day, rebuilt in the background, an hour's pause after a failed rebuild),
   then people (IS's name suggest, `src/lib/people.ts`, held only while the sheet is open). Opens on `#hledat`

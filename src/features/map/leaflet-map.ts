@@ -5,14 +5,40 @@ import * as L from 'leaflet';
 import leafletCss from 'leaflet/dist/leaflet.css';
 import type { Footprint } from './buildings';
 import { labelPoint, type LonLat } from './geometry';
+import type { IndoorFeature, IndoorPlan } from './indoor/types';
 
 export { leafletCss };
+
+/** One floor of a building's indoor plan, `selected` (a feature id) highlighted and labelled. */
+export type IndoorView = { plan: IndoorPlan; floor: number; selected?: number; fit?: boolean };
 
 export type CampusMap = {
   /** Highlights a building (undefined: none) and, with `fly`, moves the map to it. */
   select: (code: string | undefined, fly: boolean) => void;
+  /** Draws one floor of a building inside its outline (undefined: none); `fit` brings the selected room, or the building, into view. */
+  showIndoor: (view: IndoorView | undefined) => void;
+  /**
+   * The Leaflet map, for layers of other features: the indoor routing draws into the pane ROUTE_PANE, above the
+   * rooms and under the labels.
+   */
+  leaflet: L.Map;
   destroy: () => void;
 };
+
+export type CampusMapEvents = {
+  /** A building's outline or chip was clicked. */
+  onPick: (code: string) => void;
+  /** A room or corridor of the shown floor was clicked. */
+  onIndoorPick?: (feature: IndoorFeature) => void;
+  /** The view settled after a pan or zoom: the map's centre and zoom. */
+  onView?: (centre: LonLat, zoom: number) => void;
+};
+
+export const INDOOR_PANE = 'isp-indoor';
+export const ROUTE_PANE = 'isp-route';
+const INDOOR_LABEL_PANE = 'isp-indoor-labels';
+// My MENDELU's data and the permission to use it, adapted (docs/DATA-SOURCES.md).
+const INDOOR_ATTRIBUTION = 'Data místností: © MENDELU (My MENDELU), upraveno';
 
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
@@ -20,11 +46,34 @@ const ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target
 const latLng = ([lon, lat]: LonLat): L.LatLngTuple => [lat, lon];
 const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function createCampusMap(el: HTMLElement, footprints: Footprint[], onPick: (code: string) => void): CampusMap {
-  // Whole zoom levels only: OSM tiles scaled to a fractional zoom show hairline seams between them.
-  const map = L.map(el, { minZoom: 14, maxZoom: 19, attributionControl: false });
+export function createCampusMap(el: HTMLElement, footprints: Footprint[], events: CampusMapEvents): CampusMap {
+  const { onPick } = events;
+  // Whole zoom levels only: OSM tiles scaled to a fractional zoom show hairline seams between them. Past 19 (OSM's
+  // last level) the tiles are scaled up, so the rooms of a floor can be read.
+  const map = L.map(el, { minZoom: 14, maxZoom: 21, attributionControl: false });
   L.control.attribution({ prefix: false }).addAttribution(ATTRIBUTION).addTo(map);
-  L.tileLayer(TILES, { maxZoom: 19 }).addTo(map);
+  L.tileLayer(TILES, { maxZoom: 21, maxNativeZoom: 19 }).addTo(map);
+  // Above the building outlines (overlayPane, 400), under the markers (600).
+  map.createPane(INDOOR_PANE).style.zIndex = '410';
+  map.createPane(ROUTE_PANE).style.zIndex = '420';
+  map.createPane(INDOOR_LABEL_PANE).style.zIndex = '590';
+  // How much of a floor shows (see map.css): the floor from 17, room codes from 19, other names from 20.
+  const zoomClass = () => {
+    const z = map.getZoom();
+    el.classList.toggle('isp-z17', z >= 17);
+    el.classList.toggle('isp-z19', z >= 19);
+    el.classList.toggle('isp-z20', z >= 20);
+  };
+  let zooming = false;
+  map.on('zoomanim', () => (zooming = true));
+  map.on('zoomend', () => {
+    zooming = false;
+    zoomClass();
+  });
+  map.on('moveend', () => {
+    const c = map.getCenter();
+    events.onView?.([c.lng, c.lat], map.getZoom());
+  });
 
   const shapes = new Map<string, { polygon: L.Polygon; label: L.Marker }>();
   for (const f of footprints) {
@@ -51,7 +100,70 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], onPick
 
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   let selected: string | undefined;
+
+  let indoor: L.LayerGroup | undefined;
+  let indoorBuilding: string | undefined;
+  const showIndoor = (view: IndoorView | undefined) => {
+    indoor?.remove();
+    indoor = undefined;
+    if (indoorBuilding) shapes.get(indoorBuilding)?.label.getElement()?.classList.remove('mp-label--indoor');
+    indoorBuilding = view?.plan.building;
+    if (!view) return;
+    // The building's own chip would sit on its rooms.
+    shapes.get(view.plan.building)?.label.getElement()?.classList.add('mp-label--indoor');
+    const group = L.layerGroup([], { attribution: INDOOR_ATTRIBUTION });
+    const order = { corridor: 0, room: 1, stairs: 2, elevator: 2, ramp: 2, door: 3, window: 3 } as const;
+    const features = view.plan.features.filter((f) => f.floor === view.floor).sort((p, q) => order[p.kind] - order[q.kind]);
+    let chosen: L.Layer | undefined;
+    for (const f of features) {
+      const pts = f.ring.map(latLng);
+      const area = f.kind === 'room' || f.kind === 'corridor';
+      const on = f.id === view.selected;
+      const cls = ['ir', `ir--${f.kind}`, f.category && `ir--${f.category}`, f.emergency && 'ir--emergency', on && 'ir--on'].filter(Boolean).join(' ');
+      const opts = { pane: INDOOR_PANE, className: cls, interactive: area, weight: 1 };
+      const layer =
+        pts.length === 1
+          ? L.circleMarker(pts[0], { ...opts, radius: 3 })
+          : pts.length === 2 || f.kind === 'door' || f.kind === 'window'
+            ? L.polyline(pts, opts)
+            : L.polygon(pts, opts);
+      if (area) layer.on('click', () => events.onIndoorPick?.(f));
+      group.addLayer(layer);
+      if (on) chosen = layer;
+      const text = f.code ?? f.name;
+      if (area && text && pts.length >= 3) {
+        const level = on ? 'ir-label--on' : f.code ? 'ir-label--code' : 'ir-label--name';
+        group.addLayer(
+          L.marker(latLng(labelPoint(f.ring)), {
+            pane: INDOOR_LABEL_PANE,
+            icon: L.divIcon({ className: `ir-label ${level}`, html: `<span>${escape(text)}</span>`, iconSize: [0, 0] }),
+            keyboard: false,
+            interactive: false,
+          }),
+        );
+      }
+    }
+    group.addTo(map);
+    indoor = group;
+    if (view.fit) {
+      const target =
+        chosen instanceof L.Polygon ? chosen.getBounds() : shapes.get(view.plan.building)?.polygon.getBounds();
+      const fit = () => {
+        if (indoor !== group || !target) return;
+        // The panel beside the map may have changed the map's box since the ResizeObserver last told Leaflet.
+        map.invalidateSize({ pan: false });
+        map.fitBounds(target, { maxZoom: chosen ? 20 : 19, padding: [48, 48], animate: !still(), duration: 0.6 });
+      };
+      // Leaflet 1.9 drops a zoom asked for during a zoom animation (select() flying to the building, say): fit after it.
+      if (zooming) map.once('zoomend', fit);
+      else fit();
+    }
+  };
+
+  zoomClass();
   return {
+    showIndoor,
+    leaflet: map,
     select(code, fly) {
       if (selected) {
         const old = shapes.get(selected);
