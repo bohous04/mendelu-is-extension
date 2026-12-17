@@ -10,7 +10,7 @@ import { useTerms } from '../../lib/terms';
 import { useWallClock } from '../../lib/time';
 import { examEvents, fetchLessons, fetchTeachingWeeks, lessonsKey } from './data';
 import { eventKey, type CalEvent, type Lesson } from './model';
-import { addDays, lessonYear, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel, type DateKey } from './time';
+import { addDays, lessonYear, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel, weekRangeShort, type DateKey } from './time';
 import { WeekGrid } from './WeekGrid';
 import { Agenda } from './Agenda';
 import { Detail } from './Detail';
@@ -141,7 +141,12 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
   return (
     <>
       <PageHeader
-        title={weekRangeLabel(monday, addDays(monday, days.length > 5 ? 6 : 4))}
+        title={
+          <>
+            <span class="sch-range-long">{weekRangeLabel(monday, addDays(monday, days.length > 5 ? 6 : 4))}</span>
+            <span class="sch-range-short">{weekRangeShort(monday, addDays(monday, days.length > 5 ? 6 : 4))}</span>
+          </>
+        }
         sub={
           <span class="sch-week">
             {context?.studyId && context.periodId && <TeachingWeek uid={uid} studyId={context.studyId} periodId={context.periodId} monday={monday} />}

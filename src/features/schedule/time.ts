@@ -92,6 +92,16 @@ export function weekRangeLabel(monday: DateKey, lastDay: DateKey): string {
   return `${a.getDate()}.–${dayMonth(lastDay)} ${b.getFullYear()}`;
 }
 
+/** "14.–18. 12. 2026", across months "28. 9.–2. 10. 2026": the phone header's form of weekRangeLabel. */
+export function weekRangeShort(monday: DateKey, lastDay: DateKey): string {
+  const a = fromKey(monday);
+  const b = fromKey(lastDay);
+  const dm = (d: Date) => `${d.getDate()}. ${d.getMonth() + 1}.`;
+  if (a.getFullYear() !== b.getFullYear()) return `${dm(a)} ${a.getFullYear()}–${dm(b)} ${b.getFullYear()}`;
+  if (a.getMonth() !== b.getMonth()) return `${dm(a)}–${dm(b)} ${b.getFullYear()}`;
+  return `${a.getDate()}.–${dm(b)} ${b.getFullYear()}`;
+}
+
 /** "za 25 min", "za 2 h 10 min" */
 export function durationLabel(min: number): string {
   const h = Math.floor(min / 60);

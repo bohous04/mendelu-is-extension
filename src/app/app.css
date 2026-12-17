@@ -195,7 +195,9 @@
      children can share those lines; the empty ::after breaks the line. */
   .page-head { flex-direction: row; align-items: center; gap: 2px 6px; margin-bottom: 12px; }
   .page-title, .page-actions, .page-actions > .fresh { display: contents; }
-  .page-head h1 { order: 1; flex: 1 1 0; min-width: 0; font-size: 20px; }
+  /* The title keeps its natural width (wrapping only past a whole line); when the actions do not fit
+     beside it they move to the next line instead of squeezing the title onto three. */
+  .page-head h1 { order: 1; flex: 1 0 auto; max-width: 100%; font-size: 20px; }
   /* .page-head raises these above .btn's `all: unset`, which comes later and would reset order. */
   .page-head .page-actions > * { order: 2; }
   .page-actions > .fresh > .btn { order: 3; }

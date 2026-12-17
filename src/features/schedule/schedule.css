@@ -9,6 +9,8 @@
 .sch > .page-head { margin-bottom: 2px; }
 .sch-week { display: flex; gap: 8px; }
 .sch-week span + span::before { content: "·"; margin-right: 8px; color: var(--faint); }
+/* The week as numbers on a phone, so the title shares one line with the week buttons. */
+.sch-range-short { display: none; }
 .sch-nav { display: flex; gap: 4px; }
 .sch-muted { color: var(--muted); }
 .sch-notice { margin: 0; padding: 8px 12px; border-radius: 9px; background: var(--warn-bg); color: var(--warn-fg); font-size: 13px; }
@@ -204,6 +206,8 @@
 @media (max-width: 760px) {
   .sch { gap: 12px; }
   .sch > .page-head { margin-bottom: 4px; }
+  .sch-range-long { display: none; }
+  .sch-range-short { display: inline; }
   /* On this week "Dnes" does nothing; on a phone it would push the week's title onto two lines. */
   .sch-nav .btn:disabled:not(.btn-icon) { display: none; }
   .nu { flex-direction: column; gap: 6px; }
