@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { equipmentItems, fold, searchBuildings, searchRooms } from '../../src/features/map/rooms';
+import { catalogText, equipmentItems, fold, searchBuildings, searchRooms } from '../../src/features/map/rooms';
 import { BUILDINGS } from '../../src/features/map/buildings';
 
 const rooms = ['Q01', 'Q02', 'Q10', 'Q102', 'A02', 'Studovna PEF', 'Velká zasedačka PEF', 'Q2'].map((code) => ({ code }));
@@ -41,7 +41,7 @@ describe('searchRooms with the catalogue text', () => {
     { code: 'Studovna PEF', number: 'N1041', text: 'Studovna Děkanát PEF (DPEF)' },
     { code: 'A01', number: 'N2001', text: 'Posluchárna velká' },
   ];
-  const textOf = (r: (typeof catalogue)[number]) => r.text;
+  const textOf = (r: (typeof catalogue)[number]) => [r.text];
   const find = (q: string) => searchRooms(catalogue, q, 10, textOf).map((r) => r.code);
 
   it('finds a room by its passport number', () => {
@@ -59,7 +59,26 @@ describe('searchRooms with the catalogue text', () => {
 
   it('keeps code matches before text matches', () => {
     const withText = [...catalogue, { code: 'B12', number: 'N3001', text: 'Sklad Studovna' }];
-    expect(searchRooms(withText, 'studovna', 10, (r) => r.text).map((r) => r.code)).toEqual(['Studovna PEF', 'B12']);
+    expect(searchRooms(withText, 'studovna', 10, (r) => [r.text]).map((r) => r.code)).toEqual(['Studovna PEF', 'B12']);
+  });
+
+  it('matches a passport number only by enough of it, so "N1" does not list rooms by their numbers', () => {
+    expect(find('N1')).toEqual([]);
+    expect(find('N10')).toEqual([]);
+    expect(find('N103')).toEqual(['Q07']);
+    expect(find('1037')).toEqual(['Q07']);
+    expect(find('n1009')).toEqual(['Q01']);
+    // A short number matches only whole.
+    expect(searchRooms([{ code: 'Kancelář', number: 'N11' }], 'N11', 10).map((r) => r.code)).toEqual(['Kancelář']);
+  });
+
+  it('matches text within one field, not across two', () => {
+    const rooms = [{ code: 'X1', kind: 'Posluchárna', department: 'Oddělení správy' }];
+    const hit = (q: string) => searchRooms(rooms, q, 10, catalogText).map((r) => r.code);
+    expect(hit('posluchárna')).toEqual(['X1']);
+    expect(hit('oddělení správy')).toEqual(['X1']);
+    // "…poslucháRNA" + "ODDělení" would match if the fields were joined.
+    expect(hit('naodd')).toEqual([]);
   });
 });
 

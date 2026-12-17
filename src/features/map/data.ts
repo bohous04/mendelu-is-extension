@@ -38,7 +38,7 @@ const PARALLEL = 4;
 
 const fetchCampus = async (signal: AbortSignal): Promise<Campus> => parseCampus(await fetchIsDocument(`${PAGE}?areal=${CAMPUS_ID};lang=cz`, signal));
 
-/** Every room of the campus: one page per building, plus one per floor for buildings IS splits by floor. */
+/** Every room of the campus: one page per building, plus one per floor for buildings IS splits by floor (for the catalogue crawl). */
 export async function fetchRoomIndex(signal: AbortSignal): Promise<IndexedRoom[]> {
   const { buildings } = await fetchCampus(signal);
   const lists = await mapLimit(buildings, PARALLEL, async (b) => ({
@@ -59,7 +59,6 @@ export async function fetchRoomIndex(signal: AbortSignal): Promise<IndexedRoom[]
 
 /** The campus's buildings (one page), so the map and a room deep link need not wait for the room index. */
 export const useCampus = () => useCached(`mapa:campus:v2:${CAMPUS_ID}`, fetchCampus, MAX_AGE.campus);
-export const useRoomIndex = () => useCached(`mapa:rooms:v1:${CAMPUS_ID}`, fetchRoomIndex, MAX_AGE.campus);
 
 export const useBuildingInfo = (buildingId: string) =>
   useCached(
@@ -72,4 +71,6 @@ export const useRoomInfo = (roomId: string) =>
   useCached(`mapa:room:v1:${roomId}`, async (signal) => parseRoom(await fetchIsDocument(`${PAGE}?zobrazit_mistnost=${roomId};lang=cz`, signal)), MAX_AGE.details);
 
 export const roomHref = (roomId: string) => `https://is.mendelu.cz${PAGE}?zobrazit_mistnost=${roomId};lang=cz`;
+/** The campus's room catalogue in IS, for rooms added since rooms.json was generated. */
+export const CATALOG_HREF = `https://is.mendelu.cz${PAGE}?areal=${CAMPUS_ID};lang=cz`;
 export const buildingHref = (buildingId: string) => `https://is.mendelu.cz${PAGE}?areal=${CAMPUS_ID};budovapodrobne=1;klic=${buildingId};lang=cz`;

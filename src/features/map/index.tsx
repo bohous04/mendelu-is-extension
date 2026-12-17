@@ -7,7 +7,7 @@ import { SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
 import { BUILDINGS, FOOTPRINTS, footprintOf, labelOf, metaOf, titleOf } from './buildings';
 import { labelPoint } from './geometry';
-import { CAMPUS_ID, buildingHref, roomHref, useBuildingInfo, useCampus, useRoomInfo } from './data';
+import { CAMPUS_ID, CATALOG_HREF, buildingHref, roomHref, useBuildingInfo, useCampus, useRoomInfo } from './data';
 import type { CatalogRoom } from './catalog';
 import type { CampusMap } from './leaflet-map';
 import type { CampusBuilding, RoomInfo } from './parse';
@@ -91,11 +91,17 @@ export function MapView({ param, navigate }: ViewProps) {
   const next = useNextClass(now);
 
   const codeOf = (id: string | undefined) => buildings?.find((b) => b.id === id)?.code;
-  // A room the catalogue knows lights its building up at once, also from a #mapa:<id> link in Rozvrh or Zkoušky; a room IS
-  // added since the catalogue was generated waits for its detail page and the campus list.
-  const selectedCode = roomId
-    ? (catalog.rooms?.find((r) => r.id === roomId)?.building ?? (roomBuilding?.roomId === roomId ? codeOf(roomBuilding.buildingId) : undefined))
-    : building;
+  // The room's building as IS gives it now (its detail page and the campus list), and as the bundled catalogue had it.
+  const liveCode = roomId && roomBuilding?.roomId === roomId ? codeOf(roomBuilding.buildingId) : undefined;
+  const catalogCode = roomId ? catalog.rooms?.find((r) => r.id === roomId)?.building : undefined;
+  // The catalogue only bridges the wait for IS, so a room lights its building up at once, also from a #mapa:<id> link in
+  // Rozvrh or Zkoušky. Once IS has answered, its building wins: the room card, its address and the directions come from
+  // IS too, and a room moved since the catalogue was generated must not show two buildings.
+  const selectedCode = roomId ? (liveCode ?? catalogCode) : building;
+  useEffect(() => {
+    if (liveCode && catalogCode && liveCode !== catalogCode)
+      console.warn(`IS Mendelu+: místnost ${roomId} je v IS v budově ${liveCode}, v seznamu místností z ${catalog.date} v budově ${catalogCode}`);
+  }, [roomId, liveCode, catalogCode, catalog.date]);
   // Every place on the map gets its own history entry, so Back steps through what the student opened.
   const go = (p?: string) => navigate('mapa', p, { push: true });
 
@@ -154,6 +160,7 @@ export function MapView({ param, navigate }: ViewProps) {
               code={building}
               campusLoaded={!!buildings}
               rooms={catalog.rooms}
+              roomsDate={catalog.date}
               roomsError={catalog.error}
               onRoom={openRoom}
               onBack={() => go()}
@@ -499,7 +506,12 @@ function Search(props: {
               !buildingHits.length &&
               props.buildings && (
                 <p class="mp-muted">
-                  {props.campusName ? `V areálu ${props.campusName}` : 'V areálu'} není místnost ani budova „{query.trim()}“.
+                  „{query.trim()}“ není mezi budovami areálu{props.campusName ? ` ${props.campusName}` : ''} ani v seznamu místností z IS
+                  {catalog.date ? ` ke dni ${czDate(catalog.date)}` : ''}. Místnost přidaná od té doby je v{' '}
+                  <a href={CATALOG_HREF} target="_blank" rel="noopener">
+                    katalogu místností v IS
+                  </a>
+                  .
                 </p>
               )
             )}
@@ -565,6 +577,7 @@ function BuildingCard(props: {
   code: string;
   campusLoaded: boolean;
   rooms: CatalogRoom[] | undefined;
+  roomsDate: string | undefined;
   roomsError: Error | undefined;
   onRoom: (r: CatalogRoom) => void;
   onBack: () => void;
@@ -581,7 +594,9 @@ function BuildingCard(props: {
       {building ? (
         <BuildingDetails
           building={building}
-          rooms={props.rooms?.filter((r) => r.buildingId === building.id)}
+          // By building code, the same key the selection and the map use.
+          rooms={props.rooms?.filter((r) => r.building === building.code)}
+          roomsDate={props.roomsDate}
           roomsError={props.roomsError}
           onRoom={props.onRoom}
         />
@@ -592,7 +607,19 @@ function BuildingCard(props: {
   );
 }
 
-function BuildingDetails({ building, rooms, roomsError, onRoom }: { building: CampusBuilding; rooms: CatalogRoom[] | undefined; roomsError: Error | undefined; onRoom: (r: CatalogRoom) => void }) {
+function BuildingDetails({
+  building,
+  rooms,
+  roomsDate,
+  roomsError,
+  onRoom,
+}: {
+  building: CampusBuilding;
+  rooms: CatalogRoom[] | undefined;
+  roomsDate: string | undefined;
+  roomsError: Error | undefined;
+  onRoom: (r: CatalogRoom) => void;
+}) {
   const info = useBuildingInfo(building.id);
   const floors = useMemo(() => {
     const groups = new Map<string, CatalogRoom[]>();
@@ -629,7 +656,9 @@ function BuildingDetails({ building, rooms, roomsError, onRoom }: { building: Ca
       {!rooms ? (
         roomsError ? <p class="mp-muted">Seznam místností se nepodařilo načíst.</p> : <Skeleton />
       ) : (
-        !rooms.length && <p class="mp-muted">IS u budovy neuvádí žádné místnosti.</p>
+        // Not compared with the campus list's room count: IS counts more rooms there than its own room lists show
+        // (A 44 vs 43, B 41 vs 38, C 18 vs 17, Q 80 vs 79 on the day the catalogue was read), so they always differ.
+        !rooms.length && <p class="mp-muted">Seznam místností z IS{roomsDate ? ` ke dni ${czDate(roomsDate)}` : ''} u budovy nemá žádné místnosti.</p>
       )}
       {floors.map(([floor, list]) => (
         <section key={floor} class="mp-floor">

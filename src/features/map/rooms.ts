@@ -13,12 +13,25 @@ export const fold = (s: string) =>
 const MIN_TEXT_QUERY = 3;
 
 /**
- * Rooms whose name contains the query: exact name first, then names starting with it, then the rest; then
- * a room whose passport number ("N1037") starts with it; then, for 3+ letters, rooms whose text (`textOf`:
- * kind, description, department) contains it. Within each group shorter names first ("Q0" lists Q01–Q09
- * before Q01.01), then alphabetically.
+ * Whether a passport number ("N1037") answers the query: the whole number, a letter and 3+ digits it starts
+ * with, or 3+ digits of it without the letter. Shorter prefixes ("N1") have the shape of room codes and would
+ * list most of the campus, whose numbers all start like that.
  */
-export function searchRooms<R extends { code: string; number?: string }>(rooms: R[], query: string, limit: number, textOf?: (r: R) => string): R[] {
+function numberMatches(number: string, q: string): boolean {
+  const n = fold(number);
+  if (n === q) return true;
+  if (/^[a-z]\d{3,}$/.test(q)) return n.startsWith(q);
+  if (/^\d{3,}$/.test(q)) return n.replace(/^[a-z]+/, '').startsWith(q);
+  return false;
+}
+
+/**
+ * Rooms whose name contains the query: exact name first, then names starting with it, then the rest; then
+ * a room whose passport number answers it (`numberMatches`); then, for 3+ letters, rooms with a text field
+ * (`textOf`: kind, description, department) containing it, each field on its own so a query cannot run across
+ * two of them. Within each group shorter names first ("Q0" lists Q01–Q09 before Q01.01), then alphabetically.
+ */
+export function searchRooms<R extends { code: string; number?: string }>(rooms: R[], query: string, limit: number, textOf?: (r: R) => (string | undefined)[]): R[] {
   const q = fold(query);
   if (!q) return [];
   const rank = (r: R) => {
@@ -26,8 +39,8 @@ export function searchRooms<R extends { code: string; number?: string }>(rooms: 
     if (c === q) return 0;
     if (c.startsWith(q)) return 1;
     if (c.includes(q)) return 2;
-    if (r.number && fold(r.number).startsWith(q)) return 3;
-    if (textOf && q.length >= MIN_TEXT_QUERY && fold(textOf(r)).includes(q)) return 4;
+    if (r.number && numberMatches(r.number, q)) return 3;
+    if (textOf && q.length >= MIN_TEXT_QUERY && textOf(r).some((t) => t && fold(t).includes(q))) return 4;
     return -1;
   };
   return rooms
@@ -85,5 +98,4 @@ export function equipmentItems(equipment: Equipment[]): string[] {
 }
 
 /** What the room search matches besides a catalogue room's code and number: its kind, description and department. */
-export const catalogText = (r: { kind?: string; description?: string; department?: string }) =>
-  [r.kind, r.description, r.department].filter(Boolean).join(' ');
+export const catalogText = (r: { kind?: string; description?: string; department?: string }) => [r.kind, r.description, r.department];
