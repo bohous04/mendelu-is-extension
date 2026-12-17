@@ -334,6 +334,12 @@
   }
 }
 
+/* Grab handle of a bottom sheet (src/app/sheet-drag.ts): only where the sheet comes up from the bottom. */
+.sheet-handle { display: none; }
+@media (max-width: 760px) {
+  .sheet-handle { display: block; flex: none; width: 36px; height: 5px; margin: -6px auto -6px; border-radius: 999px; background: var(--border-strong); }
+}
+
 /* Buttons shared by views */
 .btn {
   all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
