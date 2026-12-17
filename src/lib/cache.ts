@@ -15,14 +15,8 @@ export type Cached<T> = {
 /** chrome.storage could not be read, typically because the extension was updated while this tab stayed open. */
 export class StorageError extends Error {}
 
-/**
- * The storage key of anything read from IS about the signed-in student. Every such key goes through
- * here, so a second student signing in on the same browser never sees the first one's data.
- */
-export function personalKey(uid: string, name: string): string {
-  if (!/^\d+$/.test(uid)) throw new Error(`personalKey: neplatné id studenta „${uid}“`);
-  return `isplus:${uid}:${name}`;
-}
+// personalKey lives in personal.ts (no UI code, for the small search.js); re-exported for the features.
+export { personalKey } from './personal';
 
 /** What useCached last stored under `key` and when it was fetched, without fetching; undefined when nothing is stored. */
 export async function readCached<T>(key: string): Promise<Entry<T> | undefined> {

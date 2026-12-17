@@ -1,25 +1,35 @@
 // The IS pages the student can search by name: every application of their own IS home menu, with the
 // section it sits in ("Moje studium › Portál studenta"), plus the links of the hub pages listed in HUBS
 // one level down. Built from the student's IS at runtime (their menu differs by role and faculty) and
-// kept in storage for a day; it is their own menu, nothing about other people.
-import { assertIsUrlWithoutMutation, fetchIsDocument, UnsafeIsUrlError } from './is';
+// kept for a day under the student's own key; it is their own menu, nothing about other people.
+import { assertOpenableIsPage, fetchIsDocument, IsPageError } from './is';
+import { personalKey } from './personal';
 
 export type IsPage = { title: string; path: string[]; url: string };
 export type PageIndex = { pages: IsPage[]; fetchedAt: number };
 
-/** Not about other people, but the menu is the signed-in student's: purgePersonalData removes it with the rest. */
-export const PAGES_KEY = 'isplus:ispages';
+export const pagesKey = (uid: string) => personalKey(uid, 'ispages');
+/** When the last rebuild failed: the background refresh waits RETRY_AFTER_MS before asking IS again. */
+const failedKey = (uid: string) => personalKey(uid, 'ispages:failedAt');
+/** Where versions before the per-student key kept the index; removed on the next rebuild. */
+const LEGACY_KEY = 'isplus:ispages';
+
 export const PAGES_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export const RETRY_AFTER_MS = 60 * 60 * 1000;
 
 /** Hub pages whose own links are indexed too. Each must be allow-listed in is.ts (display only). */
 export const HUBS = ['/auth/student/moje_studium.pl'];
+
+const BASE = 'https://is.mendelu.cz/auth/';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 /**
  * The absolute URL to open for a link on an IS page, or null for a link that is not an IS page to open:
- * script links, links elsewhere, menu set-up links, and links with a mutating parameter (logout, …).
- * The menu's tracking parameter _m and the language are dropped, so the same page from two places is one entry.
+ * script links, links elsewhere, menu set-up links, people's pages, and anything assertOpenableIsPage
+ * refuses (mutating parameters, logout, form scripts). A link it cannot even check (a malformed escape)
+ * is left out too. The menu's tracking parameter _m and the language are dropped, so the same page from
+ * two places is one entry.
  */
 export function pageUrl(href: string | null, base: string): string | null {
   if (!href || /^\s*javascript:/i.test(href)) return null;
@@ -30,14 +40,16 @@ export function pageUrl(href: string | null, base: string): string | null {
     return null;
   }
   if (url.origin !== 'https://is.mendelu.cz' || !url.pathname.startsWith('/auth/')) return null;
-  if (url.pathname.startsWith('/auth/personalizace/menu_indiv.pl') || /_menuexpand/.test(url.search)) return null;
+  if (url.pathname.startsWith('/auth/personalizace/menu_indiv.pl')) return null;
   // Opening it signs the student out: not a page to find.
   if (/\/logout\.pl$/.test(url.pathname)) return null;
+  // A person's page: about someone else, not a page of the student's IS.
+  if (url.pathname.startsWith('/auth/lide/')) return null;
   try {
-    assertIsUrlWithoutMutation(url);
-  } catch (e) {
-    if (e instanceof UnsafeIsUrlError) return null;
-    throw e;
+    assertOpenableIsPage(url);
+  } catch {
+    // Refused or not checkable (URIError from a bad escape): this link stays out, the others are kept.
+    return null;
   }
   // IS separates parameters with ; as often as with &.
   const params = url.search.replace(/^\?/, '').split(/[;&]/).filter((p) => p && !/^(_m|lang)=/.test(p));
@@ -46,10 +58,13 @@ export function pageUrl(href: string | null, base: string): string | null {
   return url.href;
 }
 
+/** A stored page still allowed by today's rules (the rules may have tightened since it was stored). */
+export const isOpenable = (page: IsPage) => pageUrl(page.url, BASE) === page.url;
+
 /** The applications of the IS home menu (#menitko): one entry per link, under its section's title. */
-export function parseHomeMenu(doc: Document, base = 'https://is.mendelu.cz/auth/'): IsPage[] {
+export function parseHomeMenu(doc: Document, base = BASE): IsPage[] {
   const menu = doc.querySelector('#menitko');
-  if (!menu) throw new Error('IS na úvodní stránce nemá menu aplikací');
+  if (!menu) throw new IsPageError('IS na úvodní stránce nemá menu aplikací');
   const pages: IsPage[] = [];
   for (const section of menu.querySelectorAll('.polozky-obal')) {
     const name = text(section.querySelector('.sekce-nadpis b'));
@@ -59,21 +74,23 @@ export function parseHomeMenu(doc: Document, base = 'https://is.mendelu.cz/auth/
       if (url && title) pages.push({ title, path: name ? [name] : [], url });
     }
   }
+  if (!pages.length) throw new IsPageError('V menu aplikací IS nejsou žádné stránky');
   return pages;
 }
 
 /**
- * The links of a hub page's content (not IS's header, menu or footer), each titled by its text or, for an
- * icon tile without text, by its icon's label.
+ * The application links of a hub page: its menu table (table.portal_menu) and its icon tiles (a.app-ikona),
+ * not the per-row icons of its tables or anything else on the page. Each is titled by its text or, for an
+ * icon without text, by its icon's label.
  */
 export function parseHubLinks(doc: Document, hub: IsPage): IsPage[] {
-  const main = doc.querySelector('main') ?? doc.querySelector('#stranka');
-  if (!main) throw new Error('IS na stránce nemá obsah');
+  const links = doc.querySelectorAll('table.portal_menu a[href], a.app-ikona[href]');
+  if (!links.length) throw new IsPageError(`IS na stránce ${hub.title} nemá odkazy aplikací`);
   const pages: IsPage[] = [];
-  for (const a of main.querySelectorAll('a[href]')) {
+  for (const a of links) {
     const url = pageUrl(a.getAttribute('href'), hub.url);
     const icon = a.querySelector('[aria-label], [title]');
-    const title = text(a) || icon?.getAttribute('aria-label')?.trim() || icon?.getAttribute('title')?.trim() || '';
+    const title = text(a) || a.getAttribute('title')?.trim() || icon?.getAttribute('aria-label')?.trim() || icon?.getAttribute('title')?.trim() || '';
     if (url && title && url !== hub.url) pages.push({ title, path: [...hub.path, hub.title], url });
   }
   return pages;
@@ -85,8 +102,16 @@ export function dedupe(pages: IsPage[]): IsPage[] {
   return pages.filter((p) => !seen.has(p.url) && seen.add(p.url));
 }
 
+const isHome = (path: string) => path === '/auth/' || path === '/auth/index.pl';
+
+/** On the IS home (or the dashboard over it) the menu is already in the page: no request for it. */
+function liveHome(): Document | undefined {
+  if (typeof document === 'undefined' || document.readyState === 'loading' || !isHome(location.pathname)) return undefined;
+  return document.querySelector('#menitko') ? document : undefined;
+}
+
 export async function buildIndex(): Promise<IsPage[]> {
-  const home = parseHomeMenu(await fetchIsDocument('/auth/?lang=cz'));
+  const home = parseHomeMenu(liveHome() ?? (await fetchIsDocument('/auth/?lang=cz')));
   const hubs = home.filter((p) => HUBS.includes(new URL(p.url).pathname));
   const sub = await Promise.all(
     hubs.map(async (hub) => parseHubLinks(await fetchIsDocument(`${new URL(hub.url).pathname}?lang=cz`), hub)),
@@ -119,23 +144,49 @@ export function matchPages(query: string, pages: IsPage[], limit = 8): IsPage[] 
   return scored.sort((a, b) => b.score - a.score).slice(0, limit).map((s) => s.page);
 }
 
-/** The stored index, or undefined when none is stored yet. */
-export async function readIndex(): Promise<PageIndex | undefined> {
-  return (await chrome.storage.local.get(PAGES_KEY))[PAGES_KEY] as PageIndex | undefined;
+/** The stored index of this student (only pages today's rules still allow), or undefined when none is stored yet. */
+export async function readIndex(uid: string): Promise<PageIndex | undefined> {
+  const stored = (await chrome.storage.local.get(pagesKey(uid)))[pagesKey(uid)] as PageIndex | undefined;
+  return stored && { ...stored, pages: stored.pages.filter(isOpenable) };
 }
 
-let refreshing: Promise<PageIndex> | undefined;
+type Refresh = Promise<PageIndex>;
+// Shared through the page's global, not this module: on classic IS pages search.js and the lazily loaded
+// sheet (search-sheet.js) each bundle their own copy of this module, but run in the same world.
+const inFlight = globalThis as { __isplusPagesRefresh?: Map<string, Refresh> };
 
-/** Rebuilds and stores the index; calls while one rebuild runs share it (the background refresh and an opened search). */
-export function refreshIndex(): Promise<PageIndex> {
-  refreshing ??= (async () => {
-    const entry = { pages: await buildIndex(), fetchedAt: Date.now() };
-    await chrome.storage.local.set({ [PAGES_KEY]: entry });
-    return entry;
-  })().finally(() => {
-    refreshing = undefined;
-  });
-  return refreshing;
+/**
+ * Rebuilds and stores the index; calls while one rebuild runs share it (the background refresh and an
+ * opened search). A failure is recorded, so the background refresh backs off (refreshIfDue), and rethrown.
+ */
+export function refreshIndex(uid: string): Refresh {
+  const running = (inFlight.__isplusPagesRefresh ??= new Map());
+  let r = running.get(uid);
+  if (!r) {
+    r = (async () => {
+      try {
+        const entry = { pages: await buildIndex(), fetchedAt: Date.now() };
+        await chrome.storage.local.set({ [pagesKey(uid)]: entry });
+        await chrome.storage.local.remove([failedKey(uid), LEGACY_KEY]);
+        return entry;
+      } catch (e) {
+        await chrome.storage.local.set({ [failedKey(uid)]: Date.now() });
+        throw e;
+      }
+    })().finally(() => running.delete(uid));
+    running.set(uid, r);
+  }
+  return r;
 }
 
 export const isStale = (index: PageIndex | undefined, now = Date.now()) => !index || now - index.fetchedAt >= PAGES_MAX_AGE_MS;
+
+/** Whether the background refresh should ask IS now: the index is stale and the last failure is old enough. */
+export const refreshDue = (index: PageIndex | undefined, failedAt: number | undefined, now = Date.now()) =>
+  isStale(index, now) && (failedAt === undefined || now - failedAt >= RETRY_AFTER_MS);
+
+/** The background refresh: rebuilds a stale index unless a rebuild failed within the last RETRY_AFTER_MS. */
+export async function refreshIfDue(uid: string, now = Date.now()): Promise<void> {
+  const stored = await chrome.storage.local.get([pagesKey(uid), failedKey(uid)]);
+  if (refreshDue(stored[pagesKey(uid)] as PageIndex | undefined, stored[failedKey(uid)] as number | undefined, now)) await refreshIndex(uid);
+}

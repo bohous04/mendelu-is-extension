@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { assertSafeIsUrl, fetchIsBlob, IsHttpError, IsPageError, SessionExpiredError, UnsafeIsUrlError } from '../src/lib/is';
+import { assertOpenableIsPage, assertSafeIsUrl, fetchIsBlob, IsHttpError, IsPageError, SessionExpiredError, UnsafeIsUrlError } from '../src/lib/is';
+import { searchUrl } from '../src/lib/people';
 
 const u = (s: string) => new URL(s, 'https://is.mendelu.cz/');
 
@@ -32,6 +33,28 @@ describe('assertSafeIsUrl', () => {
   it('rejects other origins', () => {
     expect(() => assertSafeIsUrl(new URL('https://example.com/auth/student/list.pl'))).toThrow(/not an IS url/);
   });
+
+  it('reads only the people list of the suggest script', () => {
+    expect(() => assertSafeIsUrl(u(searchUrl('nov')))).not.toThrow();
+    expect(() => assertSafeIsUrl(u('/auth/system/uissuggest.pl?_suggestKey=x&_suggestHandler=predmety'))).toThrow(/handler/);
+    expect(() => assertSafeIsUrl(u('/auth/system/uissuggest.pl?_suggestKey=x&_suggestHandler=lidex'))).toThrow(/handler/);
+  });
+
+  it('rejects the links that change the IS menu layout', () => {
+    expect(() => assertSafeIsUrl(u('/auth/?_menuexpand=27'))).toThrow(/mutating/);
+    expect(() => assertSafeIsUrl(u('/auth/?_menuexpandall=1'))).toThrow(/mutating/);
+  });
+});
+
+describe('assertOpenableIsPage', () => {
+  it('opens ordinary IS pages', () => {
+    expect(() => assertOpenableIsPage(u('/auth/student/list.pl?studium=1'))).not.toThrow();
+  });
+
+  it.each(['/auth/student/registrace.pl?studium=1', '/auth/student/odevzdavarny_odevzdani.pl?odevzdavarna=1', '/auth/student/list.pl?export_do_xls=1', '/auth/student/terminy_seznam.pl?prihlasit_ihned=1'])(
+    'refuses %s',
+    (path) => expect(() => assertOpenableIsPage(u(path))).toThrow(UnsafeIsUrlError),
+  );
 });
 
 describe('fetchIsBlob', () => {

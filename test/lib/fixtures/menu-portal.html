@@ -1,13 +1,29 @@
 <!doctype html><html><body>
+<!-- Synthetic Portál studenta, shaped like the live page (2026-12-17): a menu table, a table of studies
+     with per-row icons (not applications), and rows of icon tiles. -->
 <div id="header"><a href="/auth/system/logout.pl?lang=cz">Odhlásit</a><a href="/auth/lide/clovek.pl?id=1">Profil</a></div>
 <div id="stranka"><main>
 <h1>Portál studenta</h1>
-<a href="/auth/student/moje_studium.pl?lang=cz">Moje studium</a>
-<a href="/auth/student/pruchod_studiem.pl?studium=111;obdobi=222;lang=cz">E-index</a>
-<a href="/auth/student/spoluzaci.pl?studium=111;obdobi=222;lang=cz">Moji spolužáci</a>
-<a href="../student/terminy_seznam.pl?studium=111;obdobi=222;lang=cz"><span class="uf-icon" aria-label="Přihlašování na zkoušky" title="Přihlašování na zkoušky"> </span></a>
+<table class="portal_menu"><tbody><tr>
+<td class="odsazena"><b><a href="/auth/student/moje_studium.pl?lang=cz" title="Portál studenta">Portál studenta</a></b></td>
+<td class="odsazena"><a href="/auth/student/pruchod_studiem.pl?studium=111;obdobi=222;lang=cz" title="Průchod studiem (e-index)">E-index</a></td>
+<td class="odsazena"><a href="/auth/student/spoluzaci.pl?studium=111;obdobi=222;lang=cz" title="Moji spolužáci">Moji spolužáci</a></td>
+<td class="odsazena"><a href="../student/registrace.pl?studium=111;obdobi=222;lang=cz" title="Registrace">Registrace</a></td>
+</tr></tbody></table>
+<table><thead><tr><th>Stav</th><th>Studium</th><th>Zkoušky</th><th>Registrace</th></tr></thead><tbody><tr>
+<td class="odsazena"><span class="uf-icon xs" aria-label="Aktivní"></span></td>
+<td class="odsazena"><b>B-XX prez</b></td>
+<td class="odsazena"><a href="../student/terminy_seznam.pl?studium=111;obdobi=222;lang=cz"><span class="uf-icon sm" aria-label="Přihlašování na zkoušky" title="Přihlašování na zkoušky"> </span></a></td>
+<td class="odsazena"><a href="/auth/lide/clovek.pl?id=5">Studijní referentka</a></td>
+</tr></tbody></table>
+<div class="rada-ikon">
 <a href="/auth/katalog/rozvrhy_view.pl?zobraz=1;rozvrh_student=333;lang=cz" class="app-ikona"><span class="uf-icon sm" aria-label="Osobní rozvrh" title="Osobní rozvrh"> </span><span class="app-ikona-text">Osobní rozvrh</span></a>
-<a href="javascript:void(0)">Rozbalit</a>
-<a href="/auth/student/terminy_seznam.pl?studium=111;obdobi=222;prihlasit_ihned=5;lang=cz">Přihlásit</a>
+<a href="/auth/student/moje_omluvenky.pl?studium=111;obdobi=222;;lang=cz" class="app-ikona"><span class="uf-icon sm" aria-label="Omluvenky" title="Omluvenky"> </span></a>
+<a href="/auth/lide/clovek.pl?id=9" class="app-ikona"><span class="app-ikona-text">Vedoucí</span></a>
+<a href="javascript:void(0)" class="app-ikona"><span class="app-ikona-text">Rozbalit</span></a>
+<a href="/auth/student/terminy_seznam.pl?studium=111;obdobi=222;prihlasit_ihned=5;lang=cz" class="app-ikona"><span class="app-ikona-text">Přihlásit</span></a>
+<a href="/auth/student/bad.pl?%E0%A4%A=1" class="app-ikona"><span class="app-ikona-text">Rozbitý odkaz</span></a>
+</div>
+<p><a href="/auth/student/mimo.pl">Odkaz mimo aplikace</a></p>
 </main></div>
 </body></html>
