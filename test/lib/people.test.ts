@@ -2,11 +2,13 @@
 // registered for an exam term), against synthetic answers and pages.
 import { afterAll, describe, expect, it } from 'vitest';
 import { assertSafeIsUrl } from '../../src/lib/is';
-import { parseSuggest, personUrl, searchUrl } from '../../src/lib/people';
+import { pageUrl, parseSuggest, personUrl, searchUrl } from '../../src/lib/people';
+import { termPeopleUrl } from '../../src/lib/terms';
 import { openBundle } from './browser';
 import classmates from './fixtures/spoluzaci-predmet.html?raw';
 import examTerm from './fixtures/termin-spoluzaci.html?raw';
 import noTable from './fixtures/termin-bez-tabulky.html?raw';
+import overview from './fixtures/spoluzaci-prehled.html?raw';
 
 describe('parseSuggest', () => {
   it('reads name, id and study/workplace from the suggest answer', () => {
@@ -77,5 +79,34 @@ describe.skipIf(typeof b === 'string')('parsePeopleList in Chromium', () => {
 
   it('says the page changed when there is no list of people on it', async () => {
     expect(await parse(noTable)).toMatchObject({ name: 'IsPageError' });
+  });
+});
+
+describe.skipIf(typeof b === 'string')('parseClassmateLinks in Chromium', () => {
+  it('finds, per subject, the list of everyone and of the student’s own seminar group, never the e-mail form', async () => {
+    expect(await (b as Exclude<typeof b, string>).parse('parseClassmateLinks', overview)).toEqual({
+      '111': {
+        all: '/auth/student/spoluzaci.pl?predmet=111;;studium=222;obdobi=333;lang=cz',
+        groups: [{ label: 'Cv Po 15.00-16.50 Q05', href: '/auth/student/spoluzaci.pl?predmet=111;;studium=222;obdobi=333;skupina=444;lang=cz' }],
+      },
+      '112': { all: '/auth/student/spoluzaci.pl?predmet=112;;studium=222;obdobi=333;lang=cz', groups: [] },
+    });
+  });
+
+  it('says the page changed when it lists no subjects', async () => {
+    expect(await (b as Exclude<typeof b, string>).parse('parseClassmateLinks', noTable)).toMatchObject({ name: 'IsPageError' });
+  });
+});
+
+describe('list urls', () => {
+  it('reads the people of a term and the pages of a classmates list through allow-listed urls, never the e-mail form', () => {
+    const term = new URL(termPeopleUrl({ studium: '222', obdobi: '333' }, '555'), 'https://is.mendelu.cz/');
+    expect(term.pathname + term.search).toBe('/auth/student/terminy_info.pl?termin=555;studium=222;obdobi=333;lang=cz;spoluzaci=1');
+    expect(() => assertSafeIsUrl(term)).not.toThrow();
+    const all = '/auth/student/spoluzaci.pl?predmet=111;;studium=222;obdobi=333;lang=cz';
+    expect(pageUrl(all, 0)).toBe(all);
+    expect(pageUrl(all, 2)).toBe(`${all};on=2`);
+    expect(() => assertSafeIsUrl(new URL(pageUrl(all, 2), 'https://is.mendelu.cz/'))).not.toThrow();
+    expect(() => assertSafeIsUrl(new URL(`${all};email=1`, 'https://is.mendelu.cz/'))).toThrow();
   });
 });

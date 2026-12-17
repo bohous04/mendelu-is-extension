@@ -42,6 +42,8 @@ const ALLOWED_SCRIPTS = new Set([
   '/auth/student/odevzdavarny.pl',
   '/auth/student/hodnoceni.pl',
   '/auth/student/studijni_povinnosti.pl',
+  // "Moji spolužáci" and its lists of people: display pages; its e-mail form (email=1) is refused below.
+  '/auth/student/spoluzaci.pl',
   '/auth/dok_server/slozka.pl',
   // The notice board's list of new posts. A plain GET only lists them; the same script also marks posts read
   // through its form (oznacene + oznacit_jako_prectene / oznacit_vse_jako_prectene), which FORBIDDEN_PARAMS refuses.
@@ -53,8 +55,9 @@ const ALLOWED_SCRIPTS = new Set([
   '/auth/system/uissuggest.pl',
 ]);
 
+// email: spoluzaci.pl's form for mailing a whole group (and IS's email_on).
 // _menuexpand / _menuexpandall: links that change the student's IS menu layout (which sections are open).
-const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email_on', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit', 'oznacit', 'oznacene', '_menuexpand'];
+const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit', 'oznacit', 'oznacene', '_menuexpand'];
 
 /**
  * IS scripts whose forms change state (.research/is-live.md §7; scripts/is-guard.mjs MUTATING has them too).

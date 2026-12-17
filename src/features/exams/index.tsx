@@ -6,12 +6,14 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Freshness, SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
+import { PeopleList } from '../../app/PeopleList';
 import { StorageError, useQuery, type Cached } from '../../lib/cache';
 import { endsWith, passRateQuery, percent } from '../../lib/passrate';
 import { IsPageError, SessionExpiredError } from '../../lib/is';
 import { oneClickAction } from '../../lib/registration';
 import { useStudentUid } from '../../lib/student';
-import { termInfoUrl, TERMS_PAGE, useTerms, type Term, type TermList } from '../../lib/terms';
+import { othersOn, termInfoUrl, termPeopleUrl, TERMS_PAGE, useTerms, type Term, type TermList } from '../../lib/terms';
+import { fetchPeoplePage } from '../../lib/people';
 import { isImminent, useWallClock } from '../../lib/time';
 import css from './exams.css';
 import { ConfirmDialog, type ConfirmRequest } from './Confirm';
@@ -480,6 +482,7 @@ function MyDetail(props: { t: Term; list: TermList; now: Date; detail: TermDetai
         )}
       </dl>
       {detail?.note && <p class="ex-note">{detail.note}</p>}
+      <PeopleList key={t.id} title="Kdo jde se mnou" count={othersOn(t)} load={(page, signal) => fetchPeoplePage(termPeopleUrl(props.list, t.id), page, signal)} />
       <div class="ex-detail-foot">
         <span>
           {past ? (

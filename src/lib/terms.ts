@@ -66,6 +66,15 @@ export function termQuery(list: Pick<TermList, 'studium' | 'obdobi'>, termId: st
 
 export const termInfoUrl = (list: Pick<TermList, 'studium' | 'obdobi'>, id: string) => `${IS}/auth/student/terminy_info.pl?${termQuery(list, id)}`;
 
+/**
+ * How many others are on a term the student is registered for: IS's list of a term's people leaves the
+ * student out (checked on live terms: "obsazeno 60" lists 59), so that is the count the list will show.
+ */
+export const othersOn = (t: Pick<Term, 'taken'>) => (t.taken === undefined ? undefined : Math.max(0, t.taken - 1));
+
+/** The term's info page with the people registered for it (src/lib/people.ts reads it). */
+export const termPeopleUrl = (list: Pick<TermList, 'studium' | 'obdobi'>, id: string) => `/auth/student/terminy_info.pl?${termQuery(list, id)};spoluzaci=1`;
+
 const ONE_CLICK_PATH = '/auth/student/terminy_seznam.pl';
 const ONE_CLICK_PARAMS = new Set(['termin', 'studium', 'obdobi', 'lang', 'prihlasit_ihned', 'odhlasit_ihned']);
 

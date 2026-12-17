@@ -1,7 +1,8 @@
 // People in IS: the name search and the lists of people (classmates of a subject or a group,
 // people registered for an exam term). Other people's details are shown while the student looks
 // at them and never stored.
-import { fetchIsText, IsPageError } from './is';
+import { fetchIsDocument, fetchIsText, IsPageError } from './is';
+import { param } from './html';
 
 export type Person = { id: string; name: string; info: string };
 
@@ -58,4 +59,36 @@ export function parsePeopleList(doc: Document): { people: Person[]; pages: numbe
   const indexes = [...doc.querySelectorAll('a[href*="spoluzaci"][href*=";on="]')].map((a) => Number(a.getAttribute('href')!.match(/;on=(\d+)/)?.[1] ?? 0));
   const stated = text(doc.body).match(/\d+ až \d+ z (\d+)/)?.[1];
   return { people, pages: Math.max(0, ...indexes) + 1, total: stated ? Number(stated) : people.length };
+}
+
+/** Page `index` (from 0) of a list IS splits into pages of 40. */
+export const pageUrl = (href: string, index: number) => (index ? `${href};on=${index}` : href);
+
+export type PeoplePage = { people: Person[]; pages: number; total: number };
+
+/** One page of a list of people; never kept in the HTTP cache, since it is other people's data. */
+export const fetchPeoplePage = async (href: string, index: number, signal: AbortSignal): Promise<PeoplePage> =>
+  parsePeopleList(await fetchIsDocument(pageUrl(href, index), signal, { cache: 'no-store' }));
+
+export type ClassmateLinks = { all: string; groups: { label: string; href: string }[] };
+
+/**
+ * "Moji spolužáci" (spoluzaci.pl): per subject id, the list of everyone enrolled and of the student's own
+ * seminar groups (the "ze cvičení" column; the teacher's own groups and the e-mail form are left out).
+ */
+export function parseClassmateLinks(doc: Document): Record<string, ClassmateLinks> {
+  const out: Record<string, ClassmateLinks> = {};
+  for (const row of doc.querySelectorAll('tr')) {
+    const links = [...row.querySelectorAll<HTMLAnchorElement>('a[href*="spoluzaci.pl?predmet="]')].map((a) => a.getAttribute('href')!);
+    if (!links.length) continue;
+    const id = param(links[0], 'predmet');
+    const all = links.find((h) => !/[;&]skupina=/.test(h));
+    if (!id || !all) throw new IsPageError('IS změnil stránku Moji spolužáci');
+    const entry = (out[id] ??= { all, groups: [] });
+    const own = links.find((h) => /[;&]skupina=/.test(h) && !/[;&](vyucujici|email)=/.test(h));
+    const label = text(row.cells[2]).replace(/^\S+\s+/, '').replace(/\s*\(.*\)\s*$/, '').replace(/\s+[LS]$/, '');
+    if (own && !entry.groups.some((g) => g.href === own)) entry.groups.push({ label, href: own });
+  }
+  if (!Object.keys(out).length) throw new IsPageError('IS na stránce Moji spolužáci nemá žádný předmět');
+  return out;
 }
