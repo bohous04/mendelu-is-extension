@@ -3,12 +3,12 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ViewProps } from '../registry';
 import { SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
-import { personalKey, useCached } from '../../lib/cache';
+import { useQuery } from '../../lib/cache';
 import { SessionExpiredError } from '../../lib/is';
 import { useStudentUid } from '../../lib/student';
 import { useTerms } from '../../lib/terms';
 import { useWallClock } from '../../lib/time';
-import { examEvents, fetchLessons, fetchTeachingWeeks, lessonsKey, LESSONS_FRESH_MS } from './data';
+import { examEvents, fetchLessons, lessonsKey, lessonsQuery, teachingWeeksQuery, weekContext } from './data';
 import { eventKey, type CalEvent, type Lesson } from './model';
 import { addDays, lessonYear, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel, weekRangeShort, type DateKey } from './time';
 import { WeekGrid } from './WeekGrid';
@@ -20,8 +20,6 @@ import { isPast, upcomingExams } from './labels';
 import { UpcomingExams } from './UpcomingExams';
 import css from './schedule.css';
 
-const MIN = 60_000;
-const HOUR = 60 * MIN;
 
 export type Now = { today: DateKey; min: number };
 
@@ -62,18 +60,18 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
 
   const [quick, setQuick] = useState<{ key: string; monday: DateKey; lessons: Lesson[] }>();
   const yearKey = lessonsKey(uid, year.from);
-  const lessons = useCached(
-    yearKey,
-    async (signal) => {
-      if (!(await chrome.storage.local.get(yearKey))[yearKey]) {
-        // Cold start: the week on screen alone answers in ~0.5 s, the whole year in ~1.5 s.
-        // Its failure is not reported separately: the full fetch below fails the same way and shows it.
-        fetchLessons(uid, monday, addDays(monday, 6), signal).then((l) => setQuick({ key: yearKey, monday, lessons: l }), () => undefined);
-      }
-      return fetchLessons(uid, year.from, year.to, signal);
-    },
-    LESSONS_FRESH_MS,
-  );
+  const lessons = useQuery(useMemo(() => lessonsQuery(uid, year), [uid, year.from, year.to]));
+  useEffect(() => {
+    // Cold start: the week on screen alone answers in ~0.5 s, the whole year in ~1.5 s. Started here, not
+    // in the year's fetcher, because the year may already be loading for the prefetch.
+    // Its failure is not reported separately: the year's fetch fails the same way and shows it.
+    const ctrl = new AbortController();
+    chrome.storage.local.get(yearKey).then((got) => {
+      if (got[yearKey] || ctrl.signal.aborted) return;
+      fetchLessons(uid, monday, addDays(monday, 6), ctrl.signal).then((l) => setQuick({ key: yearKey, monday, lessons: l }), () => undefined);
+    }, () => undefined);
+    return () => ctrl.abort();
+  }, [yearKey, monday]);
   const terms = useTerms(uid);
   const exams = useMemo(() => (terms.data ? examEvents(terms.data) : undefined), [terms.data]);
 
@@ -125,10 +123,7 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
   }, [ready]);
 
   // The teaching-weeks page needs the study and period ids, which every lesson carries.
-  const context = useMemo(() => {
-    const until = (all ?? []).filter((l) => l.date <= weekEnd && l.studyId && l.periodId);
-    return until.length ? until.reduce((a, b) => (b.date > a.date ? b : a)) : all?.find((l) => l.studyId && l.periodId);
-  }, [all, weekEnd]);
+  const context = useMemo(() => weekContext(all, weekEnd), [all, weekEnd]);
 
   const upcoming = useMemo(() => upcomingExams(exams ?? [], now), [exams, now.today, now.min]);
 
@@ -231,7 +226,7 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
 }
 
 function TeachingWeek({ uid, studyId, periodId, monday }: { uid: string; studyId: string; periodId: string; monday: DateKey }) {
-  const weeks = useCached(personalKey(uid, `rozvrh:weeks:v1:${studyId}:${periodId}`), (s) => fetchTeachingWeeks(studyId, periodId, s), 12 * HOUR);
+  const weeks = useQuery(useMemo(() => teachingWeeksQuery(uid, studyId, periodId), [uid, studyId, periodId]));
   if (!weeks.data) return null;
   const w = weeks.data.find((t) => monday >= t.from && monday <= t.to);
   return <span>{w ? `${w.week}. výukový týden` : 'Mimo výukové týdny'}</span>;

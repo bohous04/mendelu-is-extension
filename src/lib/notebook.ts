@@ -89,7 +89,7 @@ export function parseNotebook(doc: Document): NotebookSubject[] {
   return subjects.filter((s) => s.id);
 }
 
-export const fetchNotebook = (signal: AbortSignal): Promise<NotebookSubject[]> =>
+const fetchNotebook = (signal: AbortSignal): Promise<NotebookSubject[]> =>
   fetchIsDocument('/auth/student/list.pl?lang=cz', signal).then(parseNotebook);
 
 export const notebookQuery = (uid: string): Query<NotebookSubject[]> => ({ key: personalKey(uid, 'notebook:v1'), fetch: fetchNotebook, fresh: 20 * 60_000 });

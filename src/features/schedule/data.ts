@@ -48,8 +48,24 @@ export async function fetchLessons(uid: string, from: DateKey, to: DateKey, sign
   throw new UnrecognisedPageError('rozvrh: IS nevrátil JSON');
 }
 
+/**
+ * The study and period ids the teaching-weeks page needs, which every lesson carries: those of the last
+ * lesson up to `weekEnd`, or of any lesson when none is that early.
+ */
+export function weekContext(lessons: Lesson[] | undefined, weekEnd: DateKey): Lesson | undefined {
+  const until = (lessons ?? []).filter((l) => l.date <= weekEnd && l.studyId && l.periodId);
+  return until.length ? until.reduce((a, b) => (b.date > a.date ? b : a)) : lessons?.find((l) => l.studyId && l.periodId);
+}
+
+/** Which teaching week a date falls in, for the study period of `studyId`/`periodId`. */
+export const teachingWeeksQuery = (uid: string, studyId: string, periodId: string): Query<TeachingWeek[]> => ({
+  key: personalKey(uid, `rozvrh:weeks:v1:${studyId}:${periodId}`),
+  fetch: (signal) => fetchTeachingWeeks(studyId, periodId, signal),
+  fresh: 12 * 60 * 60_000,
+});
+
 /** Without studium+obdobi IS answers "no period with teaching running" outside the teaching part. */
-export async function fetchTeachingWeeks(studyId: string, periodId: string, signal?: AbortSignal): Promise<TeachingWeek[]> {
+async function fetchTeachingWeeks(studyId: string, periodId: string, signal?: AbortSignal): Promise<TeachingWeek[]> {
   return parseTeachingWeeks(await fetchIsDocument(`/auth/ca/prehled_tydnu.pl?studium=${studyId};obdobi=${periodId};lang=cz`, signal));
 }
 

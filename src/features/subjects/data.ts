@@ -26,9 +26,9 @@ export type Semester = Omit<Core, 'rows'> & { subjects: Subject[] };
 
 const MIN = 60_000;
 /** Cache key of the e-index core, shared by Předměty and Zkoušky. */
-export const coreKey = (uid: string) => personalKey(uid, 'subjects:core:v2');
+const coreKey = (uid: string) => personalKey(uid, 'subjects:core:v2');
 
-export const MAX_AGE = { core: 20 * MIN, submissions: 20 * MIN, syllabi: 3 * 24 * 60 * MIN, assessment: 20 * MIN };
+const MAX_AGE = { core: 20 * MIN, submissions: 20 * MIN, syllabi: 3 * 24 * 60 * MIN, assessment: 20 * MIN };
 
 export const coreQuery = (uid: string): Query<Core> => ({ key: coreKey(uid), fetch: fetchCore, fresh: MAX_AGE.core });
 
@@ -66,7 +66,7 @@ export function joinSubjects(rows: EindexRow[], notebook: NotebookSubject[]): Su
   });
 }
 
-export async function fetchCore(signal: AbortSignal): Promise<Core> {
+async function fetchCore(signal: AbortSignal): Promise<Core> {
   const [eindex, info] = await Promise.all([
     fetchIsDocument('/auth/student/pruchod_studiem.pl?lang=cz', signal).then(parseEindex),
     fetchIsDocument('/auth/student/studium.pl?lang=cz', signal).then(parseStudyInfo),
@@ -74,7 +74,7 @@ export async function fetchCore(signal: AbortSignal): Promise<Core> {
   return { period: eindex.period, study: eindex.study, info, stats: eindex.stats, rows: eindex.rows };
 }
 
-export const fetchSubmissions = (signal: AbortSignal): Promise<Submission[]> =>
+const fetchSubmissions = (signal: AbortSignal): Promise<Submission[]> =>
   fetchIsDocument('/auth/student/odevzdavarny.pl?lang=cz', signal).then(parseSubmissions);
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -106,14 +106,14 @@ async function perSubject<T>(ids: string[], fn: (id: string) => Promise<T>, sign
 }
 
 /** `first` (the subject open in the detail view) is fetched before the others. */
-export const fetchSyllabi = (ids: string[], first?: string) => (signal: AbortSignal) => {
+const fetchSyllabi = (ids: string[], first?: string) => (signal: AbortSignal) => {
   const order = first && ids.includes(first) ? [first, ...ids.filter((id) => id !== first)] : ids;
   return perSubject(order, (id) => fetchIsDocument(`/auth/katalog/syllabus.pl?predmet=${id};lang=cz`, signal).then(parseSyllabus), signal);
 };
 
 export type Assessment = { sheets: Sheet[] | null; tests: TestResult[] | null };
 
-export const fetchAssessments = (subjects: Subject[]) => (signal: AbortSignal) => {
+const fetchAssessments = (subjects: Subject[]) => (signal: AbortSignal) => {
   const byId = new Map(subjects.map((s) => [s.id, s]));
   const ids = subjects.filter((s) => s.assessmentHref || s.testsHref).map((s) => s.id);
   return perSubject<Assessment>(

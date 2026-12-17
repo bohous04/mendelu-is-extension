@@ -2,6 +2,7 @@
 // data instantly and refreshes in the background.
 import { useEffect, useState } from 'preact/hooks';
 import { markBackground, promoteToForeground } from './is';
+import { UID_KEY } from './personal';
 
 type Entry<T> = { data: T; fetchedAt: number };
 
@@ -28,29 +29,47 @@ type State<T> = { key: string; entry?: Entry<T>; error?: Error; loading: boolean
 
 const asError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
 
-/** How long an entry counts as fresh: a maximum age in ms, or a test of when it was fetched (e.g. "today"). */
-export type Freshness = number | ((fetchedAt: number, now: number) => boolean);
+/**
+ * How long an entry counts as fresh: a maximum age in ms, or a test of when it was fetched and what it
+ * holds (e.g. "today, and the menu covers today").
+ */
+export type Freshness = number | ((fetchedAt: number, now: number, data: any) => boolean);
 
-export const isFresh = (fresh: Freshness, fetchedAt: number, now = Date.now()) =>
-  typeof fresh === 'number' ? now - fetchedAt < fresh : fresh(fetchedAt, now);
+export const isFresh = <T,>(fresh: Freshness, entry: Entry<T>, now = Date.now()) =>
+  typeof fresh === 'number' ? now - entry.fetchedAt < fresh : fresh(entry.fetchedAt, now, entry.data);
 
 type Loaded<T> = { entry: Entry<T>; error?: StorageError };
+
+/** The student a personal key (isplus:<uid>:<name>) belongs to; undefined for public keys. */
+const keyOwner = (key: string) => /^isplus:(\d+):/.exec(key)?.[1];
 
 /**
  * Fetches `key` and stores it, unless another writer stored a newer entry while the fetch ran (a
  * registration re-reads the term list): data fetched from before that must not replace it. Resolves to
  * the entry to show; a storage read failure comes along with the fresh data.
+ *
+ * A personal entry is stored only while the storage still belongs to its student: a response that arrives
+ * after a logout purge (another tab showed the IS login) or after another student claimed the storage
+ * would otherwise put the first student's data back on disk.
  */
 async function fetchAndStore<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, signal: AbortSignal): Promise<Loaded<T>> {
   const startedAt = Date.now();
   const fresh: Entry<T> = { data: await fetcher(signal), fetchedAt: Date.now() };
   let stored: Entry<T> | undefined;
+  let storageUid: unknown;
   try {
-    stored = (await chrome.storage.local.get(key))[key] as Entry<T> | undefined;
+    const got = await chrome.storage.local.get([key, UID_KEY]);
+    stored = got[key] as Entry<T> | undefined;
+    storageUid = got[UID_KEY];
   } catch (e) {
     return { entry: fresh, error: new StorageError(`Úložiště rozšíření nejde přečíst (${asError(e).message}). Obnov stránku.`) };
   }
   if (stored && stored.fetchedAt > startedAt) return { entry: stored };
+  const owner = keyOwner(key);
+  if (owner !== undefined && storageUid !== owner) {
+    console.warn('IS Mendelu+: úložiště už patří jinému přihlášení, načtená data se neukládají');
+    return { entry: fresh };
+  }
   try {
     await chrome.storage.local.set({ [key]: fresh });
   } catch (e) {
@@ -60,7 +79,7 @@ async function fetchAndStore<T>(key: string, fetcher: (signal: AbortSignal) => P
   return { entry: fresh };
 }
 
-type Flight = { promise: Promise<Loaded<unknown>>; ctrl: AbortController; users: number; background: boolean };
+type Flight = { promise: Promise<Loaded<unknown>>; ctrl: AbortController; fg: number; bg: number; background: boolean };
 
 /**
  * Loads in progress, by key: a tab opened while its data is being prefetched waits for that load
@@ -68,46 +87,66 @@ type Flight = { promise: Promise<Loaded<unknown>>; ctrl: AbortController; users:
  */
 const flights = new Map<string, Flight>();
 
-function join<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, background: boolean) {
-  let flight = flights.get(key);
-  if (!flight) {
-    const ctrl = new AbortController();
-    if (background) markBackground(ctrl.signal);
-    const promise = fetchAndStore(key, fetcher, ctrl.signal).finally(() => {
-      if (flights.get(key) === flight) flights.delete(key);
-    });
-    // A load nobody waits for any more is aborted; its rejection then has no listener.
-    promise.catch(() => undefined);
-    flight = { promise, ctrl, users: 0, background };
-    flights.set(key, flight);
-  } else if (flight.background && !background) {
-    flight.background = false;
-    promoteToForeground(flight.ctrl.signal);
+/** Loads in progress, for tests: users and whether the load currently yields to the visible tab. */
+export const flightsForTest = () => [...flights].map(([key, f]) => ({ key, fg: f.fg, bg: f.bg, background: f.background }));
+
+function start<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, background: boolean): Flight {
+  const ctrl = new AbortController();
+  if (background) markBackground(ctrl.signal);
+  const flight: Flight = { promise: undefined as never, ctrl, fg: 0, bg: 0, background };
+  flight.promise = fetchAndStore(key, fetcher, ctrl.signal).finally(() => {
+    if (flights.get(key) === flight) flights.delete(key);
+  });
+  // A load nobody waits for any more is aborted; its rejection then has no listener.
+  flight.promise.catch(() => undefined);
+  flights.set(key, flight);
+  return flight;
+}
+
+/**
+ * Waits for the load of `key`, starting it unless one is in progress. `renew` (the tab's refresh button)
+ * always starts a new load: a prefetch request already running may be the one that hangs. The older load
+ * still finishes for whoever waits on it, and fetchAndStore keeps the newer entry.
+ */
+function join<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, background: boolean, renew = false) {
+  const existing = renew ? undefined : flights.get(key);
+  const f = existing ?? start(key, fetcher, background);
+  if (background) f.bg++;
+  else f.fg++;
+  if (!background && f.background) {
+    f.background = false;
+    promoteToForeground(f.ctrl.signal);
   }
-  const f = flight;
-  f.users++;
   let released = false;
   return {
     promise: f.promise as Promise<Loaded<T>>,
     release: () => {
       if (released) return;
       released = true;
-      if (--f.users === 0 && flights.get(key) === f) {
-        flights.delete(key);
+      if (background) f.bg--;
+      else f.fg--;
+      if (f.fg + f.bg === 0) {
+        if (flights.get(key) === f) flights.delete(key);
         f.ctrl.abort();
+      } else if (f.fg === 0 && !f.background) {
+        // The visible tab closed but the prefetch still waits: the rest of the load yields again
+        // (a request already running finishes as foreground).
+        f.background = true;
+        markBackground(f.ctrl.signal);
       }
     },
   };
 }
 
 /**
- * Brings `key` up to date in the background, as useCached would when the tab opens: nothing happens
- * when the stored entry is still fresh. Resolves to the stored data (undefined when skipped as fresh);
- * a failed fetch rejects, and the tab reports it when it is opened and fetches again.
+ * Brings `key` up to date in the background, as useCached would when the tab opens: nothing is fetched
+ * when the stored entry is still fresh. Resolves to the data now stored (the fresh entry's, or the newly
+ * fetched; undefined only when nothing was stored and the fetch produced undefined); a failed fetch
+ * rejects, and the tab reports it when it is opened and fetches again.
  */
 export async function prefetch<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, fresh: Freshness, signal: AbortSignal): Promise<T | undefined> {
   const cached = (await chrome.storage.local.get(key))[key] as Entry<T> | undefined;
-  if (cached && isFresh(fresh, cached.fetchedAt)) return cached.data;
+  if (cached && isFresh(fresh, cached)) return cached.data;
   if (signal.aborted) throw signal.reason;
   const flight = join(key, fetcher, true);
   const stop = () => flight.release();
@@ -151,13 +190,13 @@ export function useCached<T>(key: string, fetcher: (signal: AbortSignal) => Prom
         update({ error: new StorageError(`Úložiště rozšíření nejde přečíst (${asError(e).message}). Obnov stránku.`), loading: false });
         return;
       }
-      if (cached && tick === 0 && isFresh(fresh, cached.fetchedAt)) {
+      if (cached && tick === 0 && isFresh(fresh, cached)) {
         update({ entry: cached, loading: false });
         return;
       }
       update({ entry: cached, loading: true });
       if (ctrl.signal.aborted) return;
-      const flight = join(key, fetcher, false);
+      const flight = join(key, fetcher, false, tick > 0);
       release = flight.release;
       let loaded: Loaded<T>;
       try {

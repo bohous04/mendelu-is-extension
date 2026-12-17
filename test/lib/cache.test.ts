@@ -71,4 +71,33 @@ describe.skipIf(typeof b === 'string')('useCached in Chromium', () => {
       tab: { data: 's-late', loading: false },
     });
   });
+
+  it('lets a load yield again once the visible tab leaves and only the prefetch waits', async () => {
+    expect(await call('foregroundLeaves')).toEqual({
+      joined: { key: 'U', fg: 1, bg: 1, background: false },
+      after: { key: 'U', fg: 0, bg: 1, background: true },
+      gone: true,
+    });
+  });
+
+  it('starts a new load on refresh instead of joining one in flight', async () => {
+    expect(await call('refreshRenews')).toMatchObject({
+      joined: { data: 'v-old', loading: true },
+      refreshed: { data: 'v2', loading: false },
+      fetches: 2,
+      stored: 'v2',
+    });
+  });
+
+  it('gives a tab that joined a prefetch the load’s error', async () => {
+    expect(await call('errorReachesJoiner')).toMatchObject({ tab: { loading: false, error: { message: 'IS down' } }, pre: 'rejected: IS down' });
+  });
+
+  it('stores a student’s data only while the storage still belongs to that student', async () => {
+    expect(await call('uidGuard')).toEqual({
+      same: { shown: 'x-111', stored: true },
+      other: { shown: 'x-222', stored: false },
+      purged: { shown: 'x-undefined', stored: false },
+    });
+  });
 });

@@ -43,7 +43,7 @@ export const extrasQuery = (uid: string, list: TermList): Query<Extras> => ({
   fresh: 60 * 60_000,
 });
 
-export async function fetchExtras(list: TermList, signal: AbortSignal): Promise<Extras> {
+async function fetchExtras(list: TermList, signal: AbortSignal): Promise<Extras> {
   const out: Extras = { basis: extrasBasis(list), details: {}, reasons: {} };
   const jobs = [
     ...list.registered.map((t) => async () => {
