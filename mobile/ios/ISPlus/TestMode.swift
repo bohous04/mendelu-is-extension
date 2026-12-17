@@ -11,19 +11,12 @@ import WebKit
 final class TestMode: NSObject, WKScriptMessageHandler {
     static var isOn: Bool { UserDefaults.standard.bool(forKey: "isplus-test-mode") }
 
-    private let mutating: NSRegularExpression
-    private let pattern: String
+    private let mutating: Mutating
+    private var pattern: String { mutating.source }
     private let log = FileManager.default.temporaryDirectory.appendingPathComponent("isplus-blocked.txt")
 
-    override init() {
-        // A missing pattern is a broken debug build; test mode must never run without its guard.
-        guard let url = Bundle.main.url(forResource: "mutating", withExtension: "txt"),
-              let pattern = try? String(contentsOf: url, encoding: .utf8),
-              let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else {
-            fatalError("test mode: mutating.txt missing or invalid in the app bundle")
-        }
-        self.pattern = pattern
-        self.mutating = regex
+    init(mutating: Mutating) {
+        self.mutating = mutating
         super.init()
         try? FileManager.default.removeItem(at: log)
     }
@@ -44,10 +37,9 @@ final class TestMode: NSObject, WKScriptMessageHandler {
 
     /// For the navigation delegate: true when this request must not leave the app.
     func blocks(_ request: URLRequest) -> Bool {
-        guard let url = request.url?.absoluteString else { return false }
-        let method = request.httpMethod ?? "GET"
-        let bad = method != "GET" || (Self.isIS(url) && mutating.firstMatch(in: url, range: NSRange(url.startIndex..., in: url)) != nil)
-        if bad { record(method: method, url: url) }
+        guard let url = request.url else { return false }
+        let bad = !mutating.safeToRepeat(request)
+        if bad { record(method: request.httpMethod ?? "GET", url: url.absoluteString) }
         return bad
     }
 
@@ -74,10 +66,6 @@ final class TestMode: NSObject, WKScriptMessageHandler {
         } else {
             try? Data(line.utf8).write(to: log)
         }
-    }
-
-    private static func isIS(_ url: String) -> Bool {
-        url.range(of: #"^https?://is\.mendelu\.cz/"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// The pattern is one group of plain alternatives; a content rule url-filter has no `|`, so one rule each.

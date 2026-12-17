@@ -7,7 +7,7 @@ import WebKit
 final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     static let name = "isplus"
     /// Same list as src/background.ts.
-    static let fetchOrigins: Set<String> = ["https://sklubpixie.cz", "https://skm.mendelu.cz"]
+    nonisolated static let fetchOrigins: Set<String> = ["https://sklubpixie.cz", "https://skm.mendelu.cz"]
 
     private let storage: Storage
     private let files: Files
@@ -45,7 +45,10 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             reply(.failure(BridgeFailure("Neplatný požadavek mostu.")))
             return
         }
-        let args = body["args"] as? [String: Any] ?? [:]
+        guard let args = body["args"] as? [String: Any] else {
+            reply(.failure(BridgeFailure("Neplatný požadavek mostu: chybí args.")))
+            return
+        }
         Task { @MainActor in
             do {
                 reply(.success(try await self.handle(op, args)))
@@ -58,8 +61,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     private func handle(_ op: String, _ args: [String: Any]) async throws -> Any? {
         switch op {
         case "storage.get":
-            let keys = args["keys"] as? [String]
-            if keys == nil, !(args["keys"] == nil || args["keys"] is NSNull) { throw BridgeFailure("storage.get: keys musí být seznam nebo null.") }
+            // null asks for everything; a missing or malformed keys must not hand out the whole store.
+            if args["keys"] is NSNull { return storage.get(nil) }
+            guard let keys = args["keys"] as? [String] else { throw BridgeFailure("storage.get: keys musí být seznam nebo null.") }
             return storage.get(keys)
         case "storage.set":
             guard let items = args["items"] as? [String: Any] else { throw BridgeFailure("storage.set: chybí items.") }
@@ -73,11 +77,11 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             guard let raw = args["url"] as? String else { throw BridgeFailure("fetchText: chybí url.") }
             return ["text": try await fetchText(raw)]
         case "file.begin":
-            guard let name = args["name"] as? String, let size = args["size"] as? Int,
+            guard let name = args["name"] as? String, let mime = args["mime"] as? String, let size = args["size"] as? Int,
                   let action = (args["action"] as? String).flatMap(Files.Action.init(rawValue:)) else {
-                throw BridgeFailure("file.begin: chybí name, size nebo action.")
+                throw BridgeFailure("file.begin: chybí name, mime, size nebo action.")
             }
-            return ["id": try files.begin(name: name, size: size, action: action)]
+            return ["id": try files.begin(name: name, mime: mime, size: size, action: action)]
         case "file.chunk":
             guard let id = args["id"] as? String, let data = args["data"] as? String else { throw BridgeFailure("file.chunk: chybí id nebo data.") }
             try files.chunk(id: id, base64: data)
@@ -104,15 +108,30 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         if let error { throw BridgeFailure("Data se nepodařilo uložit: \(error.localizedDescription)") }
     }
 
+    /// scheme://host[:port] as the web's URL.origin spells it: lowercase, default port left out.
+    nonisolated static func origin(of url: URL) -> String? {
+        guard let scheme = url.scheme?.lowercased(), let host = url.host?.lowercased() else { return nil }
+        let defaultPort = ["https": 443, "http": 80][scheme]
+        let port = url.port.flatMap { $0 == defaultPort ? nil : $0 }
+        return "\(scheme)://\(host)" + (port.map { ":\($0)" } ?? "")
+    }
+
     private func fetchText(_ raw: String) async throws -> String {
-        guard let url = URL(string: raw), let scheme = url.scheme, let host = url.host else { throw BridgeFailure("invalid url") }
-        let origin = "\(scheme)://\(host)" + (url.port.map { ":\($0)" } ?? "")
+        guard let url = URL(string: raw), let origin = Self.origin(of: url) else { throw BridgeFailure("invalid url") }
         guard Self.fetchOrigins.contains(origin) else { throw BridgeFailure("origin not allowed: \(origin)") }
-        let (data, response) = try await session.data(from: url)
+        let (data, response) = try await session.data(from: url, delegate: RedirectGuard())
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw BridgeFailure("HTTP \(http.statusCode)")
         }
         // As Response.text() in the extension: UTF-8, invalid bytes replaced.
         return String(decoding: data, as: UTF8.self)
+    }
+}
+
+/// Redirects stay within the allowlist; the extension's fetch could not leave it either (host permissions).
+private final class RedirectGuard: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? {
+        guard let url = request.url, let origin = Bridge.origin(of: url), Bridge.fetchOrigins.contains(origin) else { return nil }
+        return request
     }
 }

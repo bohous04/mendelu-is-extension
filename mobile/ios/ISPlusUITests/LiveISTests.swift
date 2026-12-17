@@ -99,6 +99,9 @@ final class LiveISTests: XCTestCase {
         sleep(1)
         shot("34-download-share-sheet")
         closeShareSheet()
+        // The download did not replace the page it started from.
+        XCTAssertTrue(isFile.waitForExistence(timeout: 5), "the IS folder page is gone after the download")
+        shot("35-after-download")
     }
 
     /// A confirmed one-click registration: test mode blocks the request, so the dialog must end in its failure state.

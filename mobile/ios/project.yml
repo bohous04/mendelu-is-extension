@@ -38,6 +38,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
+        # The share sheet offers "Save Image" for pictures from IS; without this key iOS kills the app there.
+        NSPhotoLibraryAddUsageDescription: Obrázky z IS se uloží do tvých Fotek.
         UILaunchScreen:
           UIColorName: Background
         UISupportedInterfaceOrientations:
@@ -56,6 +58,7 @@ targets:
         basedOnDependencyAnalysis: false
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/isplus.js
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/mutating.txt
   ISPlusUITests:
     type: bundle.ui-testing
     platform: iOS

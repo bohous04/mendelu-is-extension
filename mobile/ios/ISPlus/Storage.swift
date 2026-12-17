@@ -40,23 +40,28 @@ final class Storage {
 
     /// Changes memory at once (later reads see it) and replies once the file is on disk.
     func set(_ new: [String: Any], done: @escaping (Error?) -> Void) {
-        items.merge(new) { _, b in b }
-        write(done: done)
+        commit(items.merging(new) { _, b in b }, done: done)
     }
 
     func remove(_ keys: [String], done: @escaping (Error?) -> Void) {
-        keys.forEach { items.removeValue(forKey: $0) }
-        write(done: done)
+        commit(items.filter { !keys.contains($0.key) }, done: done)
     }
 
-    private func write(done: @escaping (Error?) -> Void) {
+    /// A state that cannot be written as JSON is refused before it replaces the current one.
+    private func commit(_ next: [String: Any], done: @escaping (Error?) -> Void) {
+        // JSONSerialization raises an Objective-C exception (a crash) on a non-JSON value, e.g. a JS Date.
+        guard JSONSerialization.isValidJSONObject(next) else {
+            done(BridgeFailure("hodnota není JSON"))
+            return
+        }
         let data: Data
         do {
-            data = try JSONSerialization.data(withJSONObject: items)
+            data = try JSONSerialization.data(withJSONObject: next)
         } catch {
             done(error)
             return
         }
+        items = next
         let file = self.file
         // A serial queue keeps the writes in order; each one carries the whole state, so the last one wins.
         writer.async {
@@ -67,7 +72,14 @@ final class Storage {
             } catch {
                 result = error
             }
-            DispatchQueue.main.async { done(result) }
+            DispatchQueue.main.async {
+                // A failed write (disk full) leaves memory ahead of the disk: go back to what is really stored.
+                if result != nil, let data = try? Data(contentsOf: file),
+                   let stored = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                    self.items = stored
+                }
+                done(result)
+            }
         }
     }
 }

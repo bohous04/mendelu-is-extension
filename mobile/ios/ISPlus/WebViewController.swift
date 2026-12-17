@@ -6,7 +6,7 @@ import WebKit
 /// plus the native parts around it (downloads, files, errors, pull to refresh, toasts).
 @MainActor
 final class WebViewController: UIViewController {
-    static let isHost = "is.mendelu.cz"
+    nonisolated static let isHost = "is.mendelu.cz"
     static let home = URL(string: "https://is.mendelu.cz/auth/")!
 
     private var webView: WKWebView?
@@ -17,7 +17,10 @@ final class WebViewController: UIViewController {
     private var bridge: Bridge?
     private lazy var files = Files(presenter: self)
     private let network = NWPathMonitor()
-    private var failedURL: URL?
+    private var mutating: Mutating?
+    /// The last main-frame request let through, so a retry knows what failed and whether it may be repeated.
+    private var lastRequest: URLRequest?
+    private var failedRequest: URLRequest?
     private var downloads: [ObjectIdentifier: URL] = [:]
     #if DEBUG
     private var testMode: TestMode?
@@ -34,11 +37,14 @@ final class WebViewController: UIViewController {
     }
 
     private func start() async {
+        Files.clearTemporary()
         guard let scriptURL = Bundle.main.url(forResource: "isplus", withExtension: "js"),
-              let script = try? String(contentsOf: scriptURL, encoding: .utf8) else {
+              let script = try? String(contentsOf: scriptURL, encoding: .utf8),
+              let mutating = try? Mutating() else {
             showFailure(.missingScript)
             return
         }
+        self.mutating = mutating
         let storage: Storage
         do {
             storage = try Storage(file: try Storage.defaultFile())
@@ -53,7 +59,7 @@ final class WebViewController: UIViewController {
         let config = WKWebViewConfiguration()
         #if DEBUG
         if TestMode.isOn {
-            let mode = TestMode()
+            let mode = TestMode(mutating: mutating)
             do {
                 try await mode.install(into: config)
             } catch {
@@ -87,7 +93,7 @@ final class WebViewController: UIViewController {
         web.isInspectable = true
         #endif
         let refresh = UIRefreshControl()
-        refresh.addAction(UIAction { [weak web] _ in web?.reload() }, for: .valueChanged)
+        refresh.addAction(UIAction { [weak self] _ in self?.reloadOrHome() }, for: .valueChanged)
         web.scrollView.refreshControl = refresh
         view.insertSubview(web, belowSubview: failure)
         // The status bar keeps its own strip (IS pages do not pad for it); the bottom runs under the home
@@ -130,7 +136,8 @@ final class WebViewController: UIViewController {
     private func updateProgress(_ web: WKWebView) {
         let value = Float(web.estimatedProgress)
         progress.setProgress(value, animated: value > progress.progress)
-        let done = !web.isLoading || value >= 1
+        // Pull to refresh shows its own spinner; one loading indicator is enough.
+        let done = !web.isLoading || value >= 1 || web.scrollView.refreshControl?.isRefreshing == true
         UIView.animate(withDuration: 0.25, delay: done ? 0.15 : 0) { self.progress.alpha = done ? 0 : 1 }
     }
 
@@ -152,8 +159,16 @@ final class WebViewController: UIViewController {
         default:
             failure.isHidden = true
             webView?.isHidden = false
-            webView?.load(URLRequest(url: failedURL ?? Self.home))
+            // Only a GET that changes nothing is sent again; a failed form or IS action link goes back home.
+            let again = failedRequest.flatMap { request in mutating?.safeToRepeat(request) == true ? request.url : nil }
+            webView?.load(URLRequest(url: again ?? Self.home))
         }
+    }
+
+    /// reload() does nothing before the first page committed (e.g. the web process died while loading).
+    private func reloadOrHome() {
+        guard let web = webView else { return }
+        if web.url == nil { web.load(URLRequest(url: Self.home)) } else { web.reload() }
     }
 
     private func retryIfOffline() {
@@ -164,7 +179,7 @@ final class WebViewController: UIViewController {
 // MARK: - navigation
 
 extension WebViewController: WKNavigationDelegate {
-    static func isIS(_ url: URL?) -> Bool {
+    nonisolated static func isIS(_ url: URL?) -> Bool {
         url?.host?.lowercased() == isHost && ["https", "http"].contains(url?.scheme?.lowercased() ?? "")
     }
 
@@ -180,10 +195,20 @@ extension WebViewController: WKNavigationDelegate {
             return
         }
         let mainFrame = action.targetFrame?.isMainFrame ?? true
+        if action.navigationType == .formResubmitted {
+            // Reload or back/forward onto a form result would send the form again; Safari asks first, so do we.
+            confirmResubmit { decisionHandler($0 ? .allow : .cancel) }
+            return
+        }
         switch scheme {
         case "http", "https":
             if Self.isIS(url) || !mainFrame {
+                if mainFrame { lastRequest = action.request }
                 decisionHandler(.allow)
+            } else if webView.url == nil {
+                // Nothing of IS has loaded yet and it sends us elsewhere: say so rather than leave a blank app.
+                decisionHandler(.cancel)
+                showFailure(.load(BridgeFailure("IS přesměrovalo na \(url.host ?? url.absoluteString).")))
             } else {
                 // IS logs in on its own origin (/system/login.pl), so every other site belongs in Safari.
                 UIApplication.shared.open(url)
@@ -219,6 +244,11 @@ extension WebViewController: WKNavigationDelegate {
         updateProgress(webView)
     }
 
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        // The page that was sending files is gone; its transfers will never end.
+        files.abortAll()
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         webView.scrollView.refreshControl?.endRefreshing()
         updateProgress(webView)
@@ -234,7 +264,7 @@ extension WebViewController: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        webView.reload()
+        reloadOrHome()
     }
 
     private func failed(_ webView: WKWebView, _ error: Error) {
@@ -246,7 +276,8 @@ extension WebViewController: WKNavigationDelegate {
         // WebKitErrorFrameLoadInterruptedByPolicyChange (WebKitErrorDomain, not WKErrorDomain): a navigation that
         // became a download or that we cancelled in the policy decision.
         if ns.domain == "WebKitErrorDomain" && ns.code == 102 { return }
-        failedURL = (ns.userInfo[NSURLErrorFailingURLErrorKey] as? URL) ?? webView.url
+        let failingURL = ns.userInfo[NSURLErrorFailingURLErrorKey] as? URL
+        failedRequest = lastRequest?.url == failingURL ? lastRequest : nil
         // Offline is the phone without a network; IS timing out or refusing while the phone is online is a load failure.
         let noNetwork: Set<Int> = [NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff]
         let offline = network.currentPath.status != .satisfied || (ns.domain == NSURLErrorDomain && noNetwork.contains(ns.code))
@@ -280,7 +311,7 @@ extension WebViewController: WKDownloadDelegate {
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        downloads.removeValue(forKey: ObjectIdentifier(download))
+        if let url = downloads.removeValue(forKey: ObjectIdentifier(download)) { files.discard(url) }
         banner.show("Soubor se nepodařilo stáhnout: \(error.localizedDescription)", in: view)
     }
 }
@@ -323,6 +354,15 @@ extension WebViewController: WKUIDelegate {
             dismissed()
             return
         }
-        topPresented.present(alert, animated: true)
+        Task {
+            if !(await topForPresenting().presentAsync(alert)) { dismissed() }
+        }
+    }
+
+    private func confirmResubmit(_ decide: @escaping (Bool) -> Void) {
+        let alert = UIAlertController(title: "Odeslat formulář znovu?", message: "Stránka vznikla odesláním formuláře. Když ji načteš znovu, IS ho dostane ještě jednou.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Zrušit", style: .cancel) { _ in decide(false) })
+        alert.addAction(UIAlertAction(title: "Odeslat znovu", style: .destructive) { _ in decide(true) })
+        presentDialog(alert) { decide(false) }
     }
 }
