@@ -8,6 +8,10 @@
   grid-template-areas: "search map" "panel map"; gap: 12px 16px;
   height: calc(100vh - var(--mp-top, 150px) - 24px); min-height: 460px;
 }
+/* On a desktop the map ends above the floating IS notice, so it never covers the map or its attribution. */
+@media (min-width: 761px) {
+  .shell:has(.toast) .mp-body { height: calc(100vh - var(--mp-top, 150px) - 32px - var(--toast-h, 0px)); }
+}
 .mp-top { grid-area: search; display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
 /* While searching, the results take the whole column on a desktop: the card below is hidden anyway. */
 .mp-body--searching { grid-template-areas: "search map" "search map"; }

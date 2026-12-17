@@ -123,6 +123,8 @@
 .ag-dots small { font-size: 11px; line-height: 5px; font-weight: 700; opacity: 0.7; }
 .ag-dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.45; }
 .ag-dots i[data-exam] { width: 7px; height: 7px; margin-top: -1px; background: var(--exam-edge); opacity: 1; }
+/* On the selected (inverted) day the orange dot loses contrast in dark mode; the exam's own tint stands out in both. */
+.ag-day[aria-selected=true] .ag-dots i[data-exam] { background: var(--exam-bg); }
 .ag-title { margin: 4px 0 0; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 680; }
 .ag-free { margin: 0; color: var(--muted); }
 .ag-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -233,7 +235,8 @@
 }
 .up-date b { font-size: 18px; font-weight: 720; }
 .up-date small { font-size: 11px; font-weight: 600; opacity: 0.8; }
-.up-date[data-today] { background: var(--exam-edge); color: var(--surface); }
+.up-date[data-today] { background: var(--exam-fg); color: var(--exam-bg); }
+.up-date[data-today] small { opacity: 1; }
 .up-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .up-meta { font-size: 12px; color: var(--muted); font-weight: 600; }
 .up-name { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
