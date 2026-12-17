@@ -20,6 +20,18 @@ function mark(size) {
     <span style="transform:translate(${small ? 0 : -size * 0.04}px,${small ? size * 0.02 : size * 0.03}px)">IS</span>${plus}</div>`;
 }
 
+// The mobile apps get the same mark full-bleed, with no corner and no transparency: iOS rounds the
+// corners itself and rejects an alpha channel; Android masks its adaptive icon to the launcher's shape
+// and keeps the mark inside the 66% safe zone of the 108 dp foreground.
+function appIcon(size, scale) {
+  return `<div style="width:${size}px;height:${size}px;background:${FILL};display:grid;place-items:center">
+    <div style="transform:scale(${scale})">${mark(size).replace(/border-radius:[^;]+;/, '').replace(`background:${FILL};`, '')}</div></div>`;
+}
+const APP_ICONS = [
+  { path: 'mobile/icons/ios-1024.png', size: 1024, scale: 1 },
+  { path: 'mobile/icons/android-foreground-432.png', size: 432, scale: 0.62 },
+];
+
 const browser = await chromium.launch({ channel: 'chromium', headless: true });
 try {
   const page = await browser.newPage({ deviceScaleFactor: 1 });
@@ -28,6 +40,12 @@ try {
     await page.setContent(`<html><body style="margin:0;background:transparent">${mark(size)}</body></html>`);
     await page.screenshot({ path: `src/static/icon${size}.png`, omitBackground: true });
     console.log(`src/static/icon${size}.png`);
+  }
+  for (const { path, size, scale } of APP_ICONS) {
+    await page.setViewportSize({ width: size, height: size });
+    await page.setContent(`<html><body style="margin:0">${appIcon(size, scale)}</body></html>`);
+    await page.screenshot({ path });
+    console.log(path);
   }
 } finally {
   await browser.close();
