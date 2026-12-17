@@ -72,4 +72,6 @@ export const useRoomInfo = (roomId: string) =>
   useCached(`mapa:room:v1:${roomId}`, async (signal) => parseRoom(await fetchIsDocument(`${PAGE}?zobrazit_mistnost=${roomId};lang=cz`, signal)), MAX_AGE.details);
 
 export const roomHref = (roomId: string) => `https://is.mendelu.cz${PAGE}?zobrazit_mistnost=${roomId};lang=cz`;
+/** The campus's room catalogue in IS, for rooms added since rooms.json was generated. */
+export const CATALOG_HREF = `https://is.mendelu.cz${PAGE}?areal=${CAMPUS_ID};lang=cz`;
 export const buildingHref = (buildingId: string) => `https://is.mendelu.cz${PAGE}?areal=${CAMPUS_ID};budovapodrobne=1;klic=${buildingId};lang=cz`;

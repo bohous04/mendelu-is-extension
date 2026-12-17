@@ -8,22 +8,8 @@ import type { IndexedRoom } from './data';
 
 export type CatalogRoom = IndexedRoom & { kind: string | undefined; description: string | undefined };
 
-type Raw = { id: string; code: string; buildingId: string; building: string } & Partial<Record<'floor' | 'number' | 'department' | 'kind' | 'description', string>> & {
-    capacity?: number;
-  };
-
 /** When IS was read, as YYYY-MM-DD. */
 export const CATALOG_DATE: string = data.generated;
 
-export const CATALOG: CatalogRoom[] = (data.rooms as Raw[]).map((r) => ({
-  id: r.id,
-  code: r.code,
-  buildingId: r.buildingId,
-  building: r.building,
-  floor: r.floor,
-  capacity: r.capacity,
-  number: r.number,
-  department: r.department,
-  kind: r.kind,
-  description: r.description,
-}));
+// The generator writes exactly these fields (absent ones left out); catalog.test.ts checks the file's shape.
+export const CATALOG = data.rooms as CatalogRoom[];

@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { MUTATING, guardIs } from './is-guard.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (name, def) => {
@@ -56,19 +57,8 @@ const ctx = await chromium.launchPersistentContext(userDataDir, {
   args,
 });
 const errors = [];
-// Network guard: this tool runs with the real IS session, and some plain GET links in IS change
-// state (exam registration, watchdogs, e-mail settings, logout). Abort every non-GET request to IS
-// and every URL carrying a mutating parameter or script, whatever --url or --steps ask for.
-const MUTATING = /(prihlasit_ihned|odhlasit_ihned|aktivace|email_on|logout|_odeslat|terminy_prihlaseni\.pl|odevzdavarny_odevzdani\.pl|registrace\.pl|oblibeny_predmet_conf\.pl|zadani_zadosti\.pl|oznacit_|oznacene)/i;
-const blocked = [];
-await ctx.route(/^https:\/\/is\.mendelu\.cz\//, (route) => {
-  const req = route.request();
-  if (req.method() !== 'GET' || MUTATING.test(req.url())) {
-    blocked.push(`${req.method()} ${req.url().replace(/[?;].*/, '')}`);
-    return route.abort('blockedbyclient');
-  }
-  return route.continue();
-});
+// Network guard: this tool runs with the real IS session; see is-guard.mjs.
+const blocked = await guardIs(ctx);
 if (MUTATING.test(url)) {
   console.error('refusing a mutating IS url');
   process.exit(2);

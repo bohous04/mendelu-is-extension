@@ -16,6 +16,19 @@ describe('room catalogue', () => {
     }
   });
 
+  it('holds only the fields the catalogue type names, with their types (the file is cast, not parsed)', () => {
+    const strings = ['id', 'code', 'buildingId', 'building', 'floor', 'number', 'department', 'kind', 'description'];
+    for (const r of CATALOG) {
+      for (const [k, v] of Object.entries(r)) {
+        if (k === 'capacity') expect(typeof v).toBe('number');
+        else {
+          expect(strings).toContain(k);
+          expect(typeof v).toBe('string');
+        }
+      }
+    }
+  });
+
   it('puts every room in a building the map knows: on the map, or listed as unplaced', () => {
     const unplaced = new Set(data.unplaced.map((u) => u.code));
     const known = new Set(BUILDINGS.map((b) => b.code));
@@ -30,6 +43,6 @@ describe('room catalogue', () => {
     const pc = searchRooms(CATALOG, 'počítačová', Infinity, catalogText);
     expect(pc.length).toBeGreaterThan(10);
     // Accents don't matter: IS spells one of them "Počitačová".
-    expect(pc.every((r) => fold(catalogText(r)).includes('pocitacov'))).toBe(true);
+    expect(pc.every((r) => catalogText(r).some((t) => t && fold(t).includes('pocitacov')))).toBe(true);
   });
 });

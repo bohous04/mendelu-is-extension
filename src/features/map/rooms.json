@@ -4,382 +4,15 @@
  "campus": "Brno - Černá Pole (IS areál 1)",
  "rooms": [
   {
-   "id": "126",
-   "code": "D01",
-   "buildingId": "17",
-   "building": "D_old",
-   "capacity": 18,
-   "number": "N1017",
-   "department": "Ústav chemie a biochemie (ÚCB)",
-   "kind": "Laboratoř",
-   "description": "chemická laboratoř"
-  },
-  {
-   "id": "127",
-   "code": "D02",
-   "buildingId": "17",
-   "building": "D_old",
-   "capacity": 18,
-   "number": "N1016",
-   "department": "Ústav chemie a biochemie (ÚCB)",
-   "kind": "Laboratoř",
-   "description": "chemická laboratoř"
-  },
-  {
-   "id": "128",
-   "code": "D03",
-   "buildingId": "17",
-   "building": "D_old",
-   "capacity": 18,
-   "number": "N1013",
-   "department": "Ústav chemie a biochemie (ÚCB)",
-   "kind": "Laboratoř",
-   "description": "laboratoř analytické chemie"
-  },
-  {
-   "id": "129",
-   "code": "D04",
-   "buildingId": "17",
-   "building": "D_old",
-   "capacity": 18,
-   "number": "N1009",
-   "department": "Ústav chemie a biochemie (ÚCB)",
-   "kind": "Laboratoř",
-   "description": "laboratoř organické chemie"
-  },
-  {
-   "id": "130",
-   "code": "D05",
-   "buildingId": "17",
-   "building": "D_old",
-   "capacity": 18,
-   "number": "N1008",
-   "department": "Ústav chemie a biochemie (ÚCB)",
-   "kind": "Laboratoř",
-   "description": "laboratoř biochemie"
-  },
-  {
-   "id": "3896",
-   "code": "D06",
-   "buildingId": "17",
-   "building": "D_old",
-   "capacity": 24,
-   "number": "N3014",
-   "department": "Ústav chemie a biochemie (ÚCB)",
-   "kind": "Učebna, cvičebna, malá posluchárna"
-  },
-  {
-   "id": "3861",
-   "code": "D07",
-   "buildingId": "17",
-   "building": "D_old",
-   "capacity": 18,
-   "number": "N2011",
-   "department": "Ústav chemie a biochemie (ÚCB)",
-   "kind": "Laboratoř"
-  },
-  {
-   "id": "15681",
-   "code": "Design lab MENDELU",
-   "buildingId": "704",
-   "building": "F10",
-   "capacity": 30,
-   "number": "N2005",
-   "department": "design lab MENDELU (DLM)",
-   "kind": "Učebna, cvičebna, malá posluchárna"
-  },
-  {
-   "id": "57",
-   "code": "J02",
-   "buildingId": "9",
-   "building": "J",
-   "capacity": 20,
-   "number": "N1014",
-   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
-   "description": "cvičebna"
-  },
-  {
-   "id": "132",
-   "code": "J04",
-   "buildingId": "9",
-   "building": "J",
-   "capacity": 20,
-   "number": "N1015",
-   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
-   "description": "laboratoř cvičení z fyziky"
-  },
-  {
-   "id": "8776",
-   "code": "J06",
-   "buildingId": "9",
-   "building": "J",
-   "capacity": 20,
-   "number": "N2008",
-   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
-   "kind": "Učebna specializovaná",
-   "description": "J06"
-  },
-  {
-   "id": "8767",
-   "code": "J08",
-   "buildingId": "9",
-   "building": "J",
-   "capacity": 18,
-   "number": "N1023",
-   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
-   "kind": "Laboratoř",
-   "description": "Tribologická laboratoř"
-  },
-  {
-   "id": "172",
-   "code": "N11",
-   "buildingId": "18",
-   "building": "N",
-   "capacity": 18,
-   "number": "N1021",
-   "department": "Ústav technologie potravin (ÚTP)",
-   "kind": "Laboratoř"
-  },
-  {
-   "id": "264",
-   "code": "N12",
-   "buildingId": "18",
-   "building": "N",
-   "capacity": 18,
-   "number": "N1029",
-   "department": "Ústav technologie potravin (ÚTP)",
-   "kind": "Laboratoř"
-  },
-  {
-   "id": "210",
-   "code": "N13",
-   "buildingId": "18",
-   "building": "N",
+   "id": "243",
+   "code": "A009",
+   "buildingId": "1",
+   "building": "A",
+   "floor": "1. suterén",
    "capacity": 10,
-   "number": "N1025",
-   "department": "Ústav technologie potravin (ÚTP)",
-   "kind": "Laboratoř"
-  },
-  {
-   "id": "56",
-   "code": "N21",
-   "buildingId": "18",
-   "building": "N",
-   "capacity": 24,
-   "number": "N2011",
-   "department": "Ústav technologie potravin (ÚTP)"
-  },
-  {
-   "id": "43",
-   "code": "N22",
-   "buildingId": "18",
-   "building": "N",
-   "capacity": 24,
-   "number": "N2017",
-   "department": "Ústav technologie potravin (ÚTP)"
-  },
-  {
-   "id": "9103",
-   "code": "P-ATE",
-   "buildingId": "13",
-   "building": "P",
-   "capacity": 20,
-   "number": "N1015",
-   "department": "Ústav designu a nábytku (ÚDN)",
-   "kind": "Učebna, cvičebna, malá posluchárna"
-  },
-  {
-   "id": "9102",
-   "code": "P-CAL",
-   "buildingId": "13",
-   "building": "P",
-   "capacity": 20,
-   "number": "N1014",
-   "department": "Ústav designu a nábytku (ÚDN)",
-   "kind": "Učebna, cvičebna, malá posluchárna"
-  },
-  {
-   "id": "309",
-   "code": "P-dilny",
-   "buildingId": "13",
-   "building": "P",
-   "capacity": 22,
-   "number": "N1003",
-   "department": "Ústav nauky o dřevě a dřevařských technologií (ÚNDDT)",
-   "kind": "Učebna specializovaná"
-  },
-  {
-   "id": "265",
-   "code": "P220",
-   "buildingId": "13",
-   "building": "P",
-   "capacity": 40,
-   "number": "N2017",
-   "department": "Ústav nauky o dřevě a dřevařských technologií (ÚNDDT)",
-   "kind": "Učebna, cvičebna, malá posluchárna"
-  },
-  {
-   "id": "41",
-   "code": "R204",
-   "buildingId": "15",
-   "building": "R",
-   "capacity": 30,
-   "number": "N2013",
-   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
-   "kind": "Učebna specializovaná",
-   "description": "počítačová cvičebna, 8 stud. PC + 12 míst v lavicích"
-  },
-  {
-   "id": "39",
-   "code": "R206",
-   "buildingId": "15",
-   "building": "R",
-   "capacity": 25,
-   "number": "N2008",
-   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
-   "kind": "Učebna specializovaná",
-   "description": "projekční cvičebna - řídící PC + 8 studentských monitorů"
-  },
-  {
-   "id": "40",
-   "code": "R209",
-   "buildingId": "15",
-   "building": "R",
-   "capacity": 16,
-   "number": "N2002",
-   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
-   "kind": "Učebna specializovaná",
-   "description": "cvičebna"
-  },
-  {
-   "id": "133",
-   "code": "R210",
-   "buildingId": "15",
-   "building": "R",
-   "capacity": 10,
-   "number": "N2001",
-   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
-   "kind": "Učebna, cvičebna, malá posluchárna",
-   "description": "specializovaná cvičebna MEP"
-  },
-  {
-   "id": "308",
-   "code": "T-lab",
-   "buildingId": "16",
-   "building": "T",
-   "capacity": 12,
-   "number": "P1008",
-   "department": "Ústav ekologie lesa (ÚEL)",
-   "kind": "Sklad"
-  },
-  {
-   "id": "7074",
-   "code": "T-lab 2",
-   "buildingId": "16",
-   "building": "T",
-   "capacity": 16,
-   "number": "P1001",
-   "department": "Ústav nauky o dřevě a dřevařských technologií (ÚNDDT)",
-   "kind": "Laboratoř"
-  },
-  {
-   "id": "15801",
-   "code": "T17",
-   "buildingId": "16",
-   "building": "T",
-   "capacity": 12,
-   "number": "N2006",
-   "department": "Ústav designu a nábytku (ÚDN)",
-   "kind": "Učebna specializovaná"
-  },
-  {
-   "id": "274",
-   "code": "T18",
-   "buildingId": "16",
-   "building": "T",
-   "capacity": 36,
-   "number": "N2007",
-   "department": "Ústav designu a nábytku (ÚDN)",
-   "kind": "Učebna, cvičebna, malá posluchárna"
-  },
-  {
-   "id": "276",
-   "code": "T27",
-   "buildingId": "16",
-   "building": "T",
-   "capacity": 32,
-   "number": "N3008",
-   "department": "Ústav nauky o dřevě a dřevařských technologií (ÚNDDT)",
-   "kind": "Učebna, cvičebna, malá posluchárna"
-  },
-  {
-   "id": "278",
-   "code": "T28",
-   "buildingId": "16",
-   "building": "T",
-   "capacity": 20,
-   "number": "N3010",
-   "department": "Ústav nauky o dřevě a dřevařských technologií (ÚNDDT)",
-   "kind": "Učebna počítačová"
-  },
-  {
-   "id": "62",
-   "code": "T412",
-   "buildingId": "16",
-   "building": "T",
-   "capacity": 25,
-   "number": "N4008",
-   "department": "Ústav designu a nábytku (ÚDN)",
-   "kind": "Atelier"
-  },
-  {
-   "id": "275",
-   "code": "T413",
-   "buildingId": "16",
-   "building": "T",
-   "capacity": 20,
-   "number": "N4007",
-   "department": "Ústav designu a nábytku (ÚDN)",
-   "kind": "Učebna počítačová"
-  },
-  {
-   "id": "13260",
-   "code": "P1014",
-   "buildingId": "544",
-   "building": "X",
-   "capacity": 10,
-   "department": "Ústav informatiky (ÚI)"
-  },
-  {
-   "id": "118",
-   "code": "X01",
-   "buildingId": "544",
-   "building": "X",
-   "capacity": 36,
-   "number": "N1001",
+   "number": "P1041",
    "department": "Oddělení správy a údržby (OSÚ)",
-   "kind": "Učebna specializovaná",
-   "description": "Histologická cvičebna"
-  },
-  {
-   "id": "4788",
-   "code": "X02",
-   "buildingId": "544",
-   "building": "X",
-   "capacity": 36,
-   "number": "N1002",
-   "department": "Oddělení správy a údržby (OSÚ)",
-   "kind": "Učebna, cvičebna, malá posluchárna"
-  },
-  {
-   "id": "8799",
-   "code": "X03",
-   "buildingId": "544",
-   "building": "X",
-   "capacity": 30,
-   "number": "N1003",
-   "department": "Oddělení správy a údržby (OSÚ)",
-   "kind": "Učebna, cvičebna, malá posluchárna"
+   "kind": "Přípravna"
   },
   {
    "id": "125",
@@ -403,17 +36,6 @@
    "number": "P1042",
    "department": "Oddělení správy a údržby (OSÚ)",
    "kind": "Učebna specializovaná"
-  },
-  {
-   "id": "243",
-   "code": "A009",
-   "buildingId": "1",
-   "building": "A",
-   "floor": "1. suterén",
-   "capacity": 10,
-   "number": "P1041",
-   "department": "Oddělení správy a údržby (OSÚ)",
-   "kind": "Přípravna"
   },
   {
    "id": "313",
@@ -482,17 +104,6 @@
    "kind": "Učebna specializovaná"
   },
   {
-   "id": "365",
-   "code": "A103",
-   "buildingId": "1",
-   "building": "A",
-   "floor": "2. podlaží",
-   "capacity": 20,
-   "number": "N1085",
-   "department": "Ústav chovu a šlechtění zvířat (ÚCHHZ)",
-   "kind": "Zasedací a společenská místnost"
-  },
-  {
    "id": "50",
    "code": "A12",
    "buildingId": "1",
@@ -515,15 +126,15 @@
    "kind": "Učebna, cvičebna, malá posluchárna"
   },
   {
-   "id": "367",
-   "code": "Aula",
+   "id": "365",
+   "code": "A103",
    "buildingId": "1",
    "building": "A",
-   "floor": "3. podlaží",
-   "capacity": 260,
-   "number": "N3054",
-   "department": "Oddělení správy a údržby (OSÚ)",
-   "kind": "Posluchárna velká"
+   "floor": "2. podlaží",
+   "capacity": 20,
+   "number": "N1085",
+   "department": "Ústav chovu a šlechtění zvířat (ÚCHHZ)",
+   "kind": "Zasedací a společenská místnost"
   },
   {
    "id": "22",
@@ -608,6 +219,17 @@
    "kind": "Učebna, cvičebna, malá posluchárna"
   },
   {
+   "id": "367",
+   "code": "Aula",
+   "buildingId": "1",
+   "building": "A",
+   "floor": "3. podlaží",
+   "capacity": 260,
+   "number": "N3054",
+   "department": "Oddělení správy a údržby (OSÚ)",
+   "kind": "Posluchárna velká"
+  },
+  {
    "id": "42",
    "code": "A31",
    "buildingId": "1",
@@ -653,17 +275,6 @@
    "description": "bývalá učebna, vyjmuta z rozvrhů"
   },
   {
-   "id": "3549",
-   "code": "A334",
-   "buildingId": "1",
-   "building": "A",
-   "floor": "4. podlaží",
-   "capacity": 10,
-   "number": "N3097",
-   "department": "Ústav pěstování, šlechtění rostlin a rostlinolékařství (ÚPŠRR)",
-   "kind": "Kancelář, pracovna"
-  },
-  {
    "id": "52",
    "code": "A34",
    "buildingId": "1",
@@ -698,6 +309,17 @@
    "kind": "Laboratoř"
   },
   {
+   "id": "3549",
+   "code": "A334",
+   "buildingId": "1",
+   "building": "A",
+   "floor": "4. podlaží",
+   "capacity": 10,
+   "number": "N3097",
+   "department": "Ústav pěstování, šlechtění rostlin a rostlinolékařství (ÚPŠRR)",
+   "kind": "Kancelář, pracovna"
+  },
+  {
    "id": "168",
    "code": "A35",
    "buildingId": "1",
@@ -708,6 +330,65 @@
    "department": "Ústav morfologie, fyziologie a genetiky zvířat (ÚMFGZ)",
    "kind": "Laboratoř",
    "description": "bývalá učebna, vyjmuta z rozvrhů"
+  },
+  {
+   "id": "26",
+   "code": "A43",
+   "buildingId": "1",
+   "building": "A",
+   "floor": "5. podlaží",
+   "capacity": 24,
+   "number": "N5081",
+   "department": "Ústav morfologie, fyziologie a genetiky zvířat (ÚMFGZ)",
+   "kind": "Učebna, cvičebna, malá posluchárna"
+  },
+  {
+   "id": "27",
+   "code": "A44",
+   "buildingId": "1",
+   "building": "A",
+   "floor": "5. podlaží",
+   "capacity": 26,
+   "number": "N5089",
+   "department": "Ústav chovu a šlechtění zvířat (ÚCHHZ)",
+   "kind": "Učebna, cvičebna, malá posluchárna",
+   "description": "cvičebna - chov skotu"
+  },
+  {
+   "id": "28",
+   "code": "A46",
+   "buildingId": "1",
+   "building": "A",
+   "floor": "5. podlaží",
+   "capacity": 20,
+   "number": "N5002",
+   "department": "Ústav chovu a šlechtění zvířat (ÚCHHZ)",
+   "kind": "Učebna, cvičebna, malá posluchárna",
+   "description": "cvičebna - chov drůbeže a prasat"
+  },
+  {
+   "id": "30",
+   "code": "A47",
+   "buildingId": "1",
+   "building": "A",
+   "floor": "5. podlaží",
+   "capacity": 20,
+   "number": "N5075",
+   "department": "Ústav chovu a šlechtění zvířat (ÚCHHZ)",
+   "kind": "Učebna, cvičebna, malá posluchárna",
+   "description": "cvičebna obecné zootechniky"
+  },
+  {
+   "id": "29",
+   "code": "A49",
+   "buildingId": "1",
+   "building": "A",
+   "floor": "5. podlaží",
+   "capacity": 20,
+   "number": "N5071",
+   "department": "Ústav agrosystémů a bioklimatologie (ÚAK)",
+   "kind": "Učebna, cvičebna, malá posluchárna",
+   "description": "spec. učebna bioklimatologie"
   },
   {
    "id": "5",
@@ -775,65 +456,6 @@
    "number": "N5009",
    "department": "Ústav zahradní a krajinářské architektury (ÚZAKA)",
    "kind": "Učebna počítačová"
-  },
-  {
-   "id": "26",
-   "code": "A43",
-   "buildingId": "1",
-   "building": "A",
-   "floor": "5. podlaží",
-   "capacity": 24,
-   "number": "N5081",
-   "department": "Ústav morfologie, fyziologie a genetiky zvířat (ÚMFGZ)",
-   "kind": "Učebna, cvičebna, malá posluchárna"
-  },
-  {
-   "id": "27",
-   "code": "A44",
-   "buildingId": "1",
-   "building": "A",
-   "floor": "5. podlaží",
-   "capacity": 26,
-   "number": "N5089",
-   "department": "Ústav chovu a šlechtění zvířat (ÚCHHZ)",
-   "kind": "Učebna, cvičebna, malá posluchárna",
-   "description": "cvičebna - chov skotu"
-  },
-  {
-   "id": "28",
-   "code": "A46",
-   "buildingId": "1",
-   "building": "A",
-   "floor": "5. podlaží",
-   "capacity": 20,
-   "number": "N5002",
-   "department": "Ústav chovu a šlechtění zvířat (ÚCHHZ)",
-   "kind": "Učebna, cvičebna, malá posluchárna",
-   "description": "cvičebna - chov drůbeže a prasat"
-  },
-  {
-   "id": "30",
-   "code": "A47",
-   "buildingId": "1",
-   "building": "A",
-   "floor": "5. podlaží",
-   "capacity": 20,
-   "number": "N5075",
-   "department": "Ústav chovu a šlechtění zvířat (ÚCHHZ)",
-   "kind": "Učebna, cvičebna, malá posluchárna",
-   "description": "cvičebna obecné zootechniky"
-  },
-  {
-   "id": "29",
-   "code": "A49",
-   "buildingId": "1",
-   "building": "A",
-   "floor": "5. podlaží",
-   "capacity": 20,
-   "number": "N5071",
-   "department": "Ústav agrosystémů a bioklimatologie (ÚAK)",
-   "kind": "Učebna, cvičebna, malá posluchárna",
-   "description": "spec. učebna bioklimatologie"
   },
   {
    "id": "3635",
@@ -924,28 +546,6 @@
    "kind": "Učebna počítačová"
   },
   {
-   "id": "4479",
-   "code": "BZ121",
-   "buildingId": "2",
-   "building": "B",
-   "floor": "2. podlaží",
-   "capacity": 10,
-   "number": "N2012",
-   "department": "Ústav ochrany lesů a myslivosti (ÚOLM)",
-   "kind": "Učebna specializovaná"
-  },
-  {
-   "id": "4493",
-   "code": "BZ122",
-   "buildingId": "2",
-   "building": "B",
-   "floor": "2. podlaží",
-   "capacity": 10,
-   "number": "N2027",
-   "department": "Ústav ochrany lesů a myslivosti (ÚOLM)",
-   "kind": "Učebna specializovaná"
-  },
-  {
    "id": "193",
    "code": "B11",
    "buildingId": "2",
@@ -968,6 +568,28 @@
    "kind": "Učebna, cvičebna, malá posluchárna"
   },
   {
+   "id": "4479",
+   "code": "BZ121",
+   "buildingId": "2",
+   "building": "B",
+   "floor": "2. podlaží",
+   "capacity": 10,
+   "number": "N2012",
+   "department": "Ústav ochrany lesů a myslivosti (ÚOLM)",
+   "kind": "Učebna specializovaná"
+  },
+  {
+   "id": "4493",
+   "code": "BZ122",
+   "buildingId": "2",
+   "building": "B",
+   "floor": "2. podlaží",
+   "capacity": 10,
+   "number": "N2027",
+   "department": "Ústav ochrany lesů a myslivosti (ÚOLM)",
+   "kind": "Učebna specializovaná"
+  },
+  {
    "id": "4462",
    "code": "KN413",
    "buildingId": "2",
@@ -977,17 +599,6 @@
    "number": "N2056",
    "department": "Ústav geologie a pedologie (ÚGP)",
    "kind": "Knihovna, archiv, depozitář"
-  },
-  {
-   "id": "4500",
-   "code": "BZ231",
-   "buildingId": "2",
-   "building": "B",
-   "floor": "3. podlaží",
-   "capacity": 10,
-   "number": "N3030",
-   "department": "Ústav techniky (ÚT)",
-   "kind": "Učebna specializovaná"
   },
   {
    "id": "192",
@@ -1034,6 +645,17 @@
    "kind": "Učebna specializovaná"
   },
   {
+   "id": "4500",
+   "code": "BZ231",
+   "buildingId": "2",
+   "building": "B",
+   "floor": "3. podlaží",
+   "capacity": 10,
+   "number": "N3030",
+   "department": "Ústav techniky (ÚT)",
+   "kind": "Učebna specializovaná"
+  },
+  {
    "id": "251",
    "code": "B32",
    "buildingId": "2",
@@ -1043,17 +665,6 @@
    "number": "N4017",
    "department": "Ústav inženýrských staveb, tvorby a ochrany krajiny (ÚTOK)",
    "kind": "Posluchárna velká"
-  },
-  {
-   "id": "4573",
-   "code": "B328",
-   "buildingId": "2",
-   "building": "B",
-   "floor": "4. podlaží",
-   "capacity": 10,
-   "number": "N4053",
-   "department": "Ústav inženýrských staveb, tvorby a ochrany krajiny (ÚTOK)",
-   "kind": "Knihovna, archiv, depozitář"
   },
   {
    "id": "253",
@@ -1087,6 +698,17 @@
    "number": "N4019",
    "department": "Ústav inženýrských staveb, tvorby a ochrany krajiny (ÚTOK)",
    "kind": "Učebna, cvičebna, malá posluchárna"
+  },
+  {
+   "id": "4573",
+   "code": "B328",
+   "buildingId": "2",
+   "building": "B",
+   "floor": "4. podlaží",
+   "capacity": 10,
+   "number": "N4053",
+   "department": "Ústav inženýrských staveb, tvorby a ochrany krajiny (ÚTOK)",
+   "kind": "Knihovna, archiv, depozitář"
   },
   {
    "id": "254",
@@ -1255,17 +877,6 @@
    "kind": "Učebna počítačová"
   },
   {
-   "id": "4473",
-   "code": "B106, zasedačka LDF",
-   "buildingId": "2",
-   "building": "B",
-   "floor": "neurčené podlaží",
-   "capacity": 64,
-   "number": "N2005",
-   "department": "Děkanát LDF (DLDF)",
-   "kind": "Zasedací a společenská místnost"
-  },
-  {
    "id": "4523",
    "code": "B20",
    "buildingId": "2",
@@ -1276,6 +887,17 @@
    "department": "Ústav hospodářské úpravy lesů a aplikované geoinformatiky (ÚHÚLAG)",
    "kind": "Učebna, cvičebna, malá posluchárna",
    "description": "1x multifunkční dotyková obrazovka, 1x kamera, 1x učitelský PC, 1x mikrofon s reprákem"
+  },
+  {
+   "id": "4473",
+   "code": "B106, zasedačka LDF",
+   "buildingId": "2",
+   "building": "B",
+   "floor": "neurčené podlaží",
+   "capacity": 64,
+   "number": "N2005",
+   "department": "Děkanát LDF (DLDF)",
+   "kind": "Zasedací a společenská místnost"
   },
   {
    "id": "15221",
@@ -1483,6 +1105,81 @@
    "department": "Děkanát AF (DAF)"
   },
   {
+   "id": "126",
+   "code": "D01",
+   "buildingId": "17",
+   "building": "D_old",
+   "capacity": 18,
+   "number": "N1017",
+   "department": "Ústav chemie a biochemie (ÚCB)",
+   "kind": "Laboratoř",
+   "description": "chemická laboratoř"
+  },
+  {
+   "id": "127",
+   "code": "D02",
+   "buildingId": "17",
+   "building": "D_old",
+   "capacity": 18,
+   "number": "N1016",
+   "department": "Ústav chemie a biochemie (ÚCB)",
+   "kind": "Laboratoř",
+   "description": "chemická laboratoř"
+  },
+  {
+   "id": "128",
+   "code": "D03",
+   "buildingId": "17",
+   "building": "D_old",
+   "capacity": 18,
+   "number": "N1013",
+   "department": "Ústav chemie a biochemie (ÚCB)",
+   "kind": "Laboratoř",
+   "description": "laboratoř analytické chemie"
+  },
+  {
+   "id": "129",
+   "code": "D04",
+   "buildingId": "17",
+   "building": "D_old",
+   "capacity": 18,
+   "number": "N1009",
+   "department": "Ústav chemie a biochemie (ÚCB)",
+   "kind": "Laboratoř",
+   "description": "laboratoř organické chemie"
+  },
+  {
+   "id": "130",
+   "code": "D05",
+   "buildingId": "17",
+   "building": "D_old",
+   "capacity": 18,
+   "number": "N1008",
+   "department": "Ústav chemie a biochemie (ÚCB)",
+   "kind": "Laboratoř",
+   "description": "laboratoř biochemie"
+  },
+  {
+   "id": "3896",
+   "code": "D06",
+   "buildingId": "17",
+   "building": "D_old",
+   "capacity": 24,
+   "number": "N3014",
+   "department": "Ústav chemie a biochemie (ÚCB)",
+   "kind": "Učebna, cvičebna, malá posluchárna"
+  },
+  {
+   "id": "3861",
+   "code": "D07",
+   "buildingId": "17",
+   "building": "D_old",
+   "capacity": 18,
+   "number": "N2011",
+   "department": "Ústav chemie a biochemie (ÚCB)",
+   "kind": "Laboratoř"
+  },
+  {
    "id": "15",
    "code": "E01",
    "buildingId": "4",
@@ -1625,6 +1322,58 @@
    "department": "Oddělení vzdělávání seniorů (OVS)"
   },
   {
+   "id": "15681",
+   "code": "Design lab MENDELU",
+   "buildingId": "704",
+   "building": "F10",
+   "capacity": 30,
+   "number": "N2005",
+   "department": "design lab MENDELU (DLM)",
+   "kind": "Učebna, cvičebna, malá posluchárna"
+  },
+  {
+   "id": "57",
+   "code": "J02",
+   "buildingId": "9",
+   "building": "J",
+   "capacity": 20,
+   "number": "N1014",
+   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
+   "description": "cvičebna"
+  },
+  {
+   "id": "132",
+   "code": "J04",
+   "buildingId": "9",
+   "building": "J",
+   "capacity": 20,
+   "number": "N1015",
+   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
+   "description": "laboratoř cvičení z fyziky"
+  },
+  {
+   "id": "8776",
+   "code": "J06",
+   "buildingId": "9",
+   "building": "J",
+   "capacity": 20,
+   "number": "N2008",
+   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
+   "kind": "Učebna specializovaná",
+   "description": "J06"
+  },
+  {
+   "id": "8767",
+   "code": "J08",
+   "buildingId": "9",
+   "building": "J",
+   "capacity": 18,
+   "number": "N1023",
+   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
+   "kind": "Laboratoř",
+   "description": "Tribologická laboratoř"
+  },
+  {
    "id": "13492",
    "code": "P1058",
    "buildingId": "524",
@@ -1711,39 +1460,6 @@
    "kind": "Učebna specializovaná"
   },
   {
-   "id": "13436",
-   "code": "M01.19",
-   "buildingId": "524",
-   "building": "M",
-   "floor": "neurčené podlaží",
-   "capacity": 10,
-   "number": "P1019",
-   "department": "Ústav technologie potravin (ÚTP)",
-   "kind": "Laboratoř"
-  },
-  {
-   "id": "13540",
-   "code": "M02.01",
-   "buildingId": "524",
-   "building": "M",
-   "floor": "neurčené podlaží",
-   "capacity": 20,
-   "number": "P2012",
-   "department": "Ústav technologie potravin (ÚTP)",
-   "kind": "Laboratoř"
-  },
-  {
-   "id": "13531",
-   "code": "M02.02",
-   "buildingId": "524",
-   "building": "M",
-   "floor": "neurčené podlaží",
-   "capacity": 18,
-   "number": "P2005",
-   "department": "Ústav technologie potravin (ÚTP)",
-   "kind": "Laboratoř"
-  },
-  {
    "id": "10098",
    "code": "M1.08",
    "buildingId": "524",
@@ -1777,6 +1493,39 @@
    "kind": "Učebna, cvičebna, malá posluchárna"
   },
   {
+   "id": "13436",
+   "code": "M01.19",
+   "buildingId": "524",
+   "building": "M",
+   "floor": "neurčené podlaží",
+   "capacity": 10,
+   "number": "P1019",
+   "department": "Ústav technologie potravin (ÚTP)",
+   "kind": "Laboratoř"
+  },
+  {
+   "id": "13540",
+   "code": "M02.01",
+   "buildingId": "524",
+   "building": "M",
+   "floor": "neurčené podlaží",
+   "capacity": 20,
+   "number": "P2012",
+   "department": "Ústav technologie potravin (ÚTP)",
+   "kind": "Laboratoř"
+  },
+  {
+   "id": "13531",
+   "code": "M02.02",
+   "buildingId": "524",
+   "building": "M",
+   "floor": "neurčené podlaží",
+   "capacity": 18,
+   "number": "P2005",
+   "department": "Ústav technologie potravin (ÚTP)",
+   "kind": "Laboratoř"
+  },
+  {
    "id": "13381",
    "code": "M2.13",
    "buildingId": "524",
@@ -1785,6 +1534,94 @@
    "capacity": 17,
    "number": "N2031",
    "department": "Ústav biologie rostlin (ÚBFR)",
+   "kind": "Učebna, cvičebna, malá posluchárna"
+  },
+  {
+   "id": "172",
+   "code": "N11",
+   "buildingId": "18",
+   "building": "N",
+   "capacity": 18,
+   "number": "N1021",
+   "department": "Ústav technologie potravin (ÚTP)",
+   "kind": "Laboratoř"
+  },
+  {
+   "id": "264",
+   "code": "N12",
+   "buildingId": "18",
+   "building": "N",
+   "capacity": 18,
+   "number": "N1029",
+   "department": "Ústav technologie potravin (ÚTP)",
+   "kind": "Laboratoř"
+  },
+  {
+   "id": "210",
+   "code": "N13",
+   "buildingId": "18",
+   "building": "N",
+   "capacity": 10,
+   "number": "N1025",
+   "department": "Ústav technologie potravin (ÚTP)",
+   "kind": "Laboratoř"
+  },
+  {
+   "id": "56",
+   "code": "N21",
+   "buildingId": "18",
+   "building": "N",
+   "capacity": 24,
+   "number": "N2011",
+   "department": "Ústav technologie potravin (ÚTP)"
+  },
+  {
+   "id": "43",
+   "code": "N22",
+   "buildingId": "18",
+   "building": "N",
+   "capacity": 24,
+   "number": "N2017",
+   "department": "Ústav technologie potravin (ÚTP)"
+  },
+  {
+   "id": "9103",
+   "code": "P-ATE",
+   "buildingId": "13",
+   "building": "P",
+   "capacity": 20,
+   "number": "N1015",
+   "department": "Ústav designu a nábytku (ÚDN)",
+   "kind": "Učebna, cvičebna, malá posluchárna"
+  },
+  {
+   "id": "9102",
+   "code": "P-CAL",
+   "buildingId": "13",
+   "building": "P",
+   "capacity": 20,
+   "number": "N1014",
+   "department": "Ústav designu a nábytku (ÚDN)",
+   "kind": "Učebna, cvičebna, malá posluchárna"
+  },
+  {
+   "id": "309",
+   "code": "P-dilny",
+   "buildingId": "13",
+   "building": "P",
+   "capacity": 22,
+   "number": "N1003",
+   "department": "Ústav nauky o dřevě a dřevařských technologií (ÚNDDT)",
+   "kind": "Učebna specializovaná"
+  },
+  {
+   "id": "265",
+   "code": "P220",
+   "buildingId": "13",
+   "building": "P",
+   "capacity": 40,
+   "number": "N2017",
+   "department": "Ústav nauky o dřevě a dřevařských technologií (ÚNDDT)",
    "kind": "Učebna, cvičebna, malá posluchárna"
   },
   {
@@ -2092,6 +1929,36 @@
    "department": "Odbor informačních technologií (OIT)"
   },
   {
+   "id": "673",
+   "code": "Q1.84",
+   "buildingId": "122",
+   "building": "Q",
+   "floor": "2. podlaží",
+   "capacity": 5,
+   "number": "N1084",
+   "department": "Děkanát PEF (DPEF)"
+  },
+  {
+   "id": "738",
+   "code": "Q2.32",
+   "buildingId": "122",
+   "building": "Q",
+   "floor": "2. podlaží",
+   "capacity": 15,
+   "number": "N2032",
+   "department": "Ústav informatiky (ÚI)"
+  },
+  {
+   "id": "763",
+   "code": "Q2.51",
+   "buildingId": "122",
+   "building": "Q",
+   "floor": "2. podlaží",
+   "capacity": 15,
+   "number": "N2051",
+   "department": "Ústav informatiky (ÚI)"
+  },
+  {
    "id": "446",
    "code": "Q11",
    "buildingId": "122",
@@ -2102,51 +1969,6 @@
    "department": "Ústav informatiky (ÚI)",
    "kind": "Laboratoř",
    "description": "Roboty, počítačové vidění"
-  },
-  {
-   "id": "442",
-   "code": "Q110",
-   "buildingId": "122",
-   "building": "Q",
-   "floor": "2. podlaží",
-   "capacity": 24,
-   "number": "N2016",
-   "department": "Ústav aplikované a krajinné ekologie (ÚKE)",
-   "kind": "Učebna, cvičebna, malá posluchárna"
-  },
-  {
-   "id": "443",
-   "code": "Q111",
-   "buildingId": "122",
-   "building": "Q",
-   "floor": "2. podlaží",
-   "capacity": 22,
-   "number": "N2007",
-   "department": "Ústav aplikované a krajinné ekologie (ÚKE)",
-   "kind": "Učebna, cvičebna, malá posluchárna"
-  },
-  {
-   "id": "444",
-   "code": "Q112",
-   "buildingId": "122",
-   "building": "Q",
-   "floor": "2. podlaží",
-   "capacity": 22,
-   "number": "N2001",
-   "department": "Ústav aplikované a krajinné ekologie (ÚKE)",
-   "kind": "Učebna počítačová"
-  },
-  {
-   "id": "445",
-   "code": "Q113",
-   "buildingId": "122",
-   "building": "Q",
-   "floor": "2. podlaží",
-   "capacity": 16,
-   "number": "N2002",
-   "department": "Ústav aplikované a krajinné ekologie (ÚKE)",
-   "kind": "Učebna počítačová",
-   "description": "Původně zapsáno jako P16+4"
   },
   {
    "id": "447",
@@ -2225,16 +2047,6 @@
    "kind": "Učebna specializovaná"
   },
   {
-   "id": "673",
-   "code": "Q1.84",
-   "buildingId": "122",
-   "building": "Q",
-   "floor": "2. podlaží",
-   "capacity": 5,
-   "number": "N1084",
-   "department": "Děkanát PEF (DPEF)"
-  },
-  {
    "id": "441",
    "code": "Q19",
    "buildingId": "122",
@@ -2246,24 +2058,70 @@
    "kind": "Učebna, cvičebna, malá posluchárna"
   },
   {
-   "id": "738",
-   "code": "Q2.32",
+   "id": "442",
+   "code": "Q110",
    "buildingId": "122",
    "building": "Q",
    "floor": "2. podlaží",
-   "capacity": 15,
-   "number": "N2032",
-   "department": "Ústav informatiky (ÚI)"
+   "capacity": 24,
+   "number": "N2016",
+   "department": "Ústav aplikované a krajinné ekologie (ÚKE)",
+   "kind": "Učebna, cvičebna, malá posluchárna"
   },
   {
-   "id": "763",
-   "code": "Q2.51",
+   "id": "443",
+   "code": "Q111",
    "buildingId": "122",
    "building": "Q",
    "floor": "2. podlaží",
-   "capacity": 15,
-   "number": "N2051",
-   "department": "Ústav informatiky (ÚI)"
+   "capacity": 22,
+   "number": "N2007",
+   "department": "Ústav aplikované a krajinné ekologie (ÚKE)",
+   "kind": "Učebna, cvičebna, malá posluchárna"
+  },
+  {
+   "id": "444",
+   "code": "Q112",
+   "buildingId": "122",
+   "building": "Q",
+   "floor": "2. podlaží",
+   "capacity": 22,
+   "number": "N2001",
+   "department": "Ústav aplikované a krajinné ekologie (ÚKE)",
+   "kind": "Učebna počítačová"
+  },
+  {
+   "id": "445",
+   "code": "Q113",
+   "buildingId": "122",
+   "building": "Q",
+   "floor": "2. podlaží",
+   "capacity": 16,
+   "number": "N2002",
+   "department": "Ústav aplikované a krajinné ekologie (ÚKE)",
+   "kind": "Učebna počítačová",
+   "description": "Původně zapsáno jako P16+4"
+  },
+  {
+   "id": "858",
+   "code": "Q3.57",
+   "buildingId": "122",
+   "building": "Q",
+   "floor": "3. podlaží",
+   "capacity": 20,
+   "number": "N3057",
+   "department": "Ústav financí a účetnictví (ÚFÚ)",
+   "kind": "Zasedací a společenská místnost"
+  },
+  {
+   "id": "825",
+   "code": "Q3.76",
+   "buildingId": "122",
+   "building": "Q",
+   "floor": "3. podlaží",
+   "capacity": 20,
+   "number": "N3076",
+   "department": "Ústav financí a účetnictví (ÚFÚ)"
   },
   {
    "id": "452",
@@ -2352,25 +2210,35 @@
    "department": "Ústav financí a účetnictví (ÚFÚ)"
   },
   {
-   "id": "858",
-   "code": "Q3.57",
+   "id": "892",
+   "code": "Q4.49",
    "buildingId": "122",
    "building": "Q",
-   "floor": "3. podlaží",
+   "floor": "4. podlaží",
    "capacity": 20,
-   "number": "N3057",
-   "department": "Ústav financí a účetnictví (ÚFÚ)",
+   "number": "N4049",
+   "department": "Ústav aplikované a krajinné ekologie (ÚKE)",
    "kind": "Zasedací a společenská místnost"
   },
   {
-   "id": "825",
-   "code": "Q3.76",
+   "id": "945",
+   "code": "Q4.55",
    "buildingId": "122",
    "building": "Q",
-   "floor": "3. podlaží",
+   "floor": "4. podlaží",
    "capacity": 20,
-   "number": "N3076",
-   "department": "Ústav financí a účetnictví (ÚFÚ)"
+   "number": "N4055",
+   "department": "Ústav statistiky a operačního výzkumu (ÚSO)"
+  },
+  {
+   "id": "912",
+   "code": "Q4.74",
+   "buildingId": "122",
+   "building": "Q",
+   "floor": "4. podlaží",
+   "capacity": 15,
+   "number": "N4074",
+   "department": "Ústav marketingu a obchodu (ÚMO)"
   },
   {
    "id": "460",
@@ -2462,35 +2330,25 @@
    "department": "Ústav marketingu a obchodu (ÚMO)"
   },
   {
-   "id": "892",
-   "code": "Q4.49",
+   "id": "991",
+   "code": "Q5.16",
    "buildingId": "122",
    "building": "Q",
-   "floor": "4. podlaží",
-   "capacity": 20,
-   "number": "N4049",
-   "department": "Ústav aplikované a krajinné ekologie (ÚKE)",
-   "kind": "Zasedací a společenská místnost"
+   "floor": "5. podlaží",
+   "capacity": 30,
+   "number": "N5016",
+   "department": "Ústav managementu (ÚMA)"
   },
   {
-   "id": "945",
-   "code": "Q4.55",
+   "id": "959",
+   "code": "Q5.35",
    "buildingId": "122",
    "building": "Q",
-   "floor": "4. podlaží",
-   "capacity": 20,
-   "number": "N4055",
-   "department": "Ústav statistiky a operačního výzkumu (ÚSO)"
-  },
-  {
-   "id": "912",
-   "code": "Q4.74",
-   "buildingId": "122",
-   "building": "Q",
-   "floor": "4. podlaží",
-   "capacity": 15,
-   "number": "N4074",
-   "department": "Ústav marketingu a obchodu (ÚMO)"
+   "floor": "5. podlaží",
+   "capacity": 30,
+   "number": "N5035",
+   "department": "Ústav ekonomie (ÚE)",
+   "kind": "Učebna, cvičebna, malá posluchárna"
   },
   {
    "id": "468",
@@ -2574,27 +2432,6 @@
    "department": "Ústav ekonomie (ÚE)"
   },
   {
-   "id": "991",
-   "code": "Q5.16",
-   "buildingId": "122",
-   "building": "Q",
-   "floor": "5. podlaží",
-   "capacity": 30,
-   "number": "N5016",
-   "department": "Ústav managementu (ÚMA)"
-  },
-  {
-   "id": "959",
-   "code": "Q5.35",
-   "buildingId": "122",
-   "building": "Q",
-   "floor": "5. podlaží",
-   "capacity": 30,
-   "number": "N5035",
-   "department": "Ústav ekonomie (ÚE)",
-   "kind": "Učebna, cvičebna, malá posluchárna"
-  },
-  {
    "id": "1030",
    "code": "Q6.01",
    "buildingId": "122",
@@ -2615,22 +2452,22 @@
    "department": "Ústav práva a humanitních věd (ÚPHV)"
   },
   {
-   "id": "15137",
-   "code": "virtuální - druhá",
-   "buildingId": "122",
-   "building": "Q",
-   "floor": "neurčené podlaží",
-   "number": "N6622",
-   "department": "Provozně ekonomická fakulta (PEF)",
-   "kind": "Učebna specializovaná"
-  },
-  {
    "id": "15138",
    "code": "virtuální - 3",
    "buildingId": "122",
    "building": "Q",
    "floor": "neurčené podlaží",
    "number": "N6633",
+   "department": "Provozně ekonomická fakulta (PEF)",
+   "kind": "Učebna specializovaná"
+  },
+  {
+   "id": "15137",
+   "code": "virtuální - druhá",
+   "buildingId": "122",
+   "building": "Q",
+   "floor": "neurčené podlaží",
+   "number": "N6622",
    "department": "Provozně ekonomická fakulta (PEF)",
    "kind": "Učebna specializovaná"
   },
@@ -2643,6 +2480,169 @@
    "number": "N6666",
    "department": "Provozně ekonomická fakulta (PEF)",
    "kind": "Učebna specializovaná"
+  },
+  {
+   "id": "41",
+   "code": "R204",
+   "buildingId": "15",
+   "building": "R",
+   "capacity": 30,
+   "number": "N2013",
+   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
+   "kind": "Učebna specializovaná",
+   "description": "počítačová cvičebna, 8 stud. PC + 12 míst v lavicích"
+  },
+  {
+   "id": "39",
+   "code": "R206",
+   "buildingId": "15",
+   "building": "R",
+   "capacity": 25,
+   "number": "N2008",
+   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
+   "kind": "Učebna specializovaná",
+   "description": "projekční cvičebna - řídící PC + 8 studentských monitorů"
+  },
+  {
+   "id": "40",
+   "code": "R209",
+   "buildingId": "15",
+   "building": "R",
+   "capacity": 16,
+   "number": "N2002",
+   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
+   "kind": "Učebna specializovaná",
+   "description": "cvičebna"
+  },
+  {
+   "id": "133",
+   "code": "R210",
+   "buildingId": "15",
+   "building": "R",
+   "capacity": 10,
+   "number": "N2001",
+   "department": "Ústav techniky a automobilové dopravy (ÚTAD)",
+   "kind": "Učebna, cvičebna, malá posluchárna",
+   "description": "specializovaná cvičebna MEP"
+  },
+  {
+   "id": "308",
+   "code": "T-lab",
+   "buildingId": "16",
+   "building": "T",
+   "capacity": 12,
+   "number": "P1008",
+   "department": "Ústav ekologie lesa (ÚEL)",
+   "kind": "Sklad"
+  },
+  {
+   "id": "7074",
+   "code": "T-lab 2",
+   "buildingId": "16",
+   "building": "T",
+   "capacity": 16,
+   "number": "P1001",
+   "department": "Ústav nauky o dřevě a dřevařských technologií (ÚNDDT)",
+   "kind": "Laboratoř"
+  },
+  {
+   "id": "15801",
+   "code": "T17",
+   "buildingId": "16",
+   "building": "T",
+   "capacity": 12,
+   "number": "N2006",
+   "department": "Ústav designu a nábytku (ÚDN)",
+   "kind": "Učebna specializovaná"
+  },
+  {
+   "id": "274",
+   "code": "T18",
+   "buildingId": "16",
+   "building": "T",
+   "capacity": 36,
+   "number": "N2007",
+   "department": "Ústav designu a nábytku (ÚDN)",
+   "kind": "Učebna, cvičebna, malá posluchárna"
+  },
+  {
+   "id": "276",
+   "code": "T27",
+   "buildingId": "16",
+   "building": "T",
+   "capacity": 32,
+   "number": "N3008",
+   "department": "Ústav nauky o dřevě a dřevařských technologií (ÚNDDT)",
+   "kind": "Učebna, cvičebna, malá posluchárna"
+  },
+  {
+   "id": "278",
+   "code": "T28",
+   "buildingId": "16",
+   "building": "T",
+   "capacity": 20,
+   "number": "N3010",
+   "department": "Ústav nauky o dřevě a dřevařských technologií (ÚNDDT)",
+   "kind": "Učebna počítačová"
+  },
+  {
+   "id": "62",
+   "code": "T412",
+   "buildingId": "16",
+   "building": "T",
+   "capacity": 25,
+   "number": "N4008",
+   "department": "Ústav designu a nábytku (ÚDN)",
+   "kind": "Atelier"
+  },
+  {
+   "id": "275",
+   "code": "T413",
+   "buildingId": "16",
+   "building": "T",
+   "capacity": 20,
+   "number": "N4007",
+   "department": "Ústav designu a nábytku (ÚDN)",
+   "kind": "Učebna počítačová"
+  },
+  {
+   "id": "13260",
+   "code": "P1014",
+   "buildingId": "544",
+   "building": "X",
+   "capacity": 10,
+   "department": "Ústav informatiky (ÚI)"
+  },
+  {
+   "id": "118",
+   "code": "X01",
+   "buildingId": "544",
+   "building": "X",
+   "capacity": 36,
+   "number": "N1001",
+   "department": "Oddělení správy a údržby (OSÚ)",
+   "kind": "Učebna specializovaná",
+   "description": "Histologická cvičebna"
+  },
+  {
+   "id": "4788",
+   "code": "X02",
+   "buildingId": "544",
+   "building": "X",
+   "capacity": 36,
+   "number": "N1002",
+   "department": "Oddělení správy a údržby (OSÚ)",
+   "kind": "Učebna, cvičebna, malá posluchárna"
+  },
+  {
+   "id": "8799",
+   "code": "X03",
+   "buildingId": "544",
+   "building": "X",
+   "capacity": 30,
+   "number": "N1003",
+   "department": "Oddělení správy a údržby (OSÚ)",
+   "kind": "Učebna, cvičebna, malá posluchárna"
   }
  ]
 }
