@@ -45,6 +45,8 @@ const ALLOWED_SCRIPTS = new Set([
   '/auth/vyveska/nove_prispevky.pl',
   // Public room catalogue (campuses, buildings, floors, rooms): display pages only.
   '/auth/mistnosti/index.pl',
+  // The suggest list of IS's people search (handler=lide): names, study or workplace, nothing else.
+  '/auth/system/uissuggest.pl',
 ]);
 
 const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email_on', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit'];
