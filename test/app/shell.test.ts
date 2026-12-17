@@ -60,3 +60,9 @@ describe.skipIf(typeof b === 'string')('IS notice card in Chromium', () => {
     expect(r.remount).toBeNull();
   });
 });
+
+describe.skipIf(typeof b === 'string')('page header in Chromium', () => {
+  it('has exactly one search link, however many refresh controls it holds', async () => {
+    expect(await (b as Exclude<typeof b, string>).call('headerSearchLinks')).toBe(1);
+  });
+});

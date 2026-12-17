@@ -13,7 +13,7 @@ object IsUrls {
     /** Origins fetchText may read, the same list as src/background.ts. */
     val FETCH_ORIGINS = setOf("https://sklubpixie.cz", "https://skm.mendelu.cz")
 
-    /** scripts/shot.mjs's MUTATING list, copied into BuildConfig at build time so the two cannot drift. */
+    /** scripts/is-guard.mjs's MUTATING list, copied into BuildConfig at build time so the two cannot drift. */
     val MUTATING = Regex(BuildConfig.MUTATING_PATTERN, RegexOption.IGNORE_CASE)
 
     fun origin(uri: Uri): String? = origin(uri.scheme, uri.host, uri.port)
@@ -33,6 +33,9 @@ object IsUrls {
     }
 
     fun isIs(uri: Uri): Boolean = origin(uri) == ORIGIN
+
+    /** The IS home the dashboard replaces (/auth/ or /auth/index.pl), whatever its query and hash. */
+    fun isHome(uri: Uri): Boolean = isIs(uri) && (uri.path == "/auth/" || uri.path == "/auth/index.pl")
 
     /** http://is.mendelu.cz only redirects to https, so it stays in the app too. */
     fun isIsHost(uri: Uri): Boolean = uri.host.equals("is.mendelu.cz", ignoreCase = true) &&

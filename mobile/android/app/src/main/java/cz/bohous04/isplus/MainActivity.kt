@@ -11,9 +11,9 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Looper
+import android.os.Parcel
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.PixelCopy
@@ -70,6 +70,9 @@ class MainActivity : ComponentActivity() {
 
     private var rendererGone = false
 
+    /** The night bits this activity draws with: the Vzhled setting, or the system's when it follows the system. */
+    private var drawnNight = 0
+
     private val permissionWaiters = mutableListOf<(Boolean) -> Unit>()
     private val writePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionWaiters.forEach { it(granted) }
@@ -101,18 +104,35 @@ class MainActivity : ComponentActivity() {
 
     /**
      * The page's Vzhled setting changed: the native chrome (window, refresh disc, error screen, bars) and
-     * the WebView's own prefers-color-scheme follow it from a recreated activity, which reloads the
-     * current address. Android 12+ recreates it itself.
+     * the WebView's own prefers-color-scheme follow it from a recreated activity.
      */
     fun applyScheme(scheme: String?) {
-        if (!AppTheme.save(this, scheme)) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) AppTheme.tellSystem(this, scheme) else recreate()
+        if (AppTheme.save(this, scheme)) recreateIfNightChanged()
+    }
+
+    /**
+     * uiMode is in the manifest's configChanges, so a system night toggle (scheduled dark theme, Battery
+     * Saver) does not relaunch the activity on its own: it is recreated only when the scheme it draws with
+     * changes. A pinned Vzhled therefore never reloads the page, and typing on it is never lost.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        recreateIfNightChanged()
+    }
+
+    private fun recreateIfNightChanged() {
+        // The application's configuration is the system's: the activity's own carries the Vzhled override.
+        val system = applicationContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if ((AppTheme.nightBits(AppTheme.saved(this)) ?: system) != drawnNight) recreate()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-        // The splash stays until IS (or the dashboard) has painted, so the launch never flashes an empty WebView.
+        drawnNight = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        // The splash stays until IS (or the dashboard) has painted, so the launch never flashes an empty
+        // WebView. A recreated activity (Vzhled, a configuration change) never holds it: it was already shown.
+        firstPageShown = savedInstanceState != null
         splash.setKeepOnScreenCondition { !firstPageShown }
         enableEdgeToEdge()
         test = TestMode.from(this, intent)
@@ -135,8 +155,14 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, back)
         setUpWebView()
 
-        // Only the address survives the activity, not the WebView's history: that can outgrow the saved state.
-        val start = { web.loadUrl(savedInstanceState?.getString(KEY_URL) ?: test?.startUrl ?: IsUrls.HOME) }
+        val history = savedInstanceState?.getBundle(KEY_HISTORY)
+        val start = {
+            // The history comes back (Back keeps working after a Vzhled change) only when it was saved on a
+            // dashboard page, a GET: restoreState reloads the current entry, and that must never be a form's POST.
+            if (history?.let(web::restoreState) == null) {
+                web.loadUrl(savedInstanceState?.getString(KEY_URL) ?: test?.startUrl ?: IsUrls.HOME)
+            }
+        }
         test?.prepare(start) ?: start()
     }
 
@@ -360,7 +386,29 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         // After a renderer crash the next start goes home rather than back to the page that crashed it.
-        if (::web.isInitialized && !rendererGone) web.url?.takeIf { IsUrls.isIs(Uri.parse(it)) }?.let { outState.putString(KEY_URL, it) }
+        if (!::web.isInitialized || rendererGone) return
+        // A mutating IS link is never loaded again by a recreate: that would resend it.
+        val url = web.url?.takeIf { IsUrls.isIs(Uri.parse(it)) && !IsUrls.MUTATING.containsMatchIn(it) } ?: return
+        outState.putString(KEY_URL, url)
+        if (IsUrls.isHome(Uri.parse(url))) savedHistory()?.let { outState.putBundle(KEY_HISTORY, it) }
+    }
+
+    /**
+     * The WebView's back/forward list, or null when it is too big for the saved state (a binder limit of ~1 MB)
+     * or holds a mutating IS link: Back to it after the restore would load it again from the network.
+     */
+    private fun savedHistory(): Bundle? {
+        val list = web.copyBackForwardList()
+        if ((0 until list.size).any { IsUrls.MUTATING.containsMatchIn(list.getItemAtIndex(it).url) }) return null
+        val state = Bundle()
+        if (web.saveState(state) == null) return null
+        val parcel = Parcel.obtain()
+        try {
+            state.writeToParcel(parcel, 0)
+            return state.takeIf { parcel.dataSize() <= HISTORY_MAX_BYTES }
+        } finally {
+            parcel.recycle()
+        }
     }
 
     override fun onResume() {
@@ -478,6 +526,8 @@ class MainActivity : ComponentActivity() {
         private const val SPLASH_MAX_MS = 4000L
         private const val BAR_SAMPLE_DELAY_MS = 300L
         private const val KEY_URL = "url"
+        private const val KEY_HISTORY = "history"
+        private const val HISTORY_MAX_BYTES = 256 * 1024
 
         /** The open modal <dialog>s, in IS and in the dashboard's shadow root. */
         private const val MODALS_JS =

@@ -36,3 +36,20 @@ export const FROM_STATE = 'isplusFrom';
 /** Whether the current history entry was opened from `hash`, so Back returns there. */
 export const cameFrom = (hash: string, state: unknown = history.state) =>
   typeof state === 'object' && state !== null && (state as Record<string, unknown>)[FROM_STATE] === hash;
+
+/**
+ * What navigate does with the browser history. Going to the view the current entry was opened from (the
+ * Menza tab from an outlet's week) steps back instead of replacing, which would leave two entries of the same
+ * view behind; otherwise pushesHistory decides.
+ */
+export function navigationStep<Id extends string>(from: Route<Id>, to: Route<Id>, opts?: NavigateOptions, state: unknown = history.state): 'back' | 'push' | 'replace' {
+  if (!opts?.push && hashOf(to) !== hashOf(from) && cameFrom(hashOf(to), state)) return 'back';
+  return pushesHistory(from, to, opts) ? 'push' : 'replace';
+}
+
+/** The entry's state without FROM_STATE: for an entry that has become another view. */
+export function withoutFrom(state: unknown): unknown {
+  if (typeof state !== 'object' || state === null || !(FROM_STATE in state)) return state;
+  const { [FROM_STATE]: _from, ...rest } = state as Record<string, unknown>;
+  return rest;
+}

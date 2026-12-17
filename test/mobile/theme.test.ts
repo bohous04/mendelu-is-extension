@@ -1,5 +1,5 @@
 // The app's native chrome follows the Vzhled setting through the bridge.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { makeCall } from '../../src/mobile/bridge';
 import { followTheme } from '../../src/mobile/theme';
 import { setThemePref, THEME_KEY, type ThemeWindow } from '../../src/lib/theme';
@@ -33,5 +33,19 @@ describe('theme.set', () => {
       ['theme.set', { scheme: 'dark' }],
       ['theme.set', { scheme: null }],
     ]);
+  });
+
+  it('logs a refused theme.set and still reports the next change', async () => {
+    const f = fakeWindow();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const sent: unknown[] = [];
+    followTheme(makeCall(async (op, args) => (sent.push(args), sent.length === 1 ? { ok: false, error: 'Aplikace nezná požadavek theme.set' } : { ok: true })), f.w);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(err).toHaveBeenCalledTimes(1);
+    setThemePref('light', f.w);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toEqual([{ scheme: null }, { scheme: 'light' }]);
+    expect(err).toHaveBeenCalledTimes(1);
+    err.mockRestore();
   });
 });

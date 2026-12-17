@@ -68,3 +68,13 @@ export async function noticesCard() {
   shell.remove();
   return { first, second, last, remount };
 }
+
+/** The search links in a page header whose actions and freshness both hold a refresh control. */
+export async function headerSearchLinks() {
+  const { PageHeader } = await import('../../src/app/PageHeader');
+  const { Freshness } = await import('../../src/app/Freshness');
+  const root = document.createElement('div');
+  const fresh = <Freshness loading={false} fetchedAt={Date.now()} onRefresh={() => {}} />;
+  render(<PageHeader title="T" actions={fresh} freshness={fresh} />, root);
+  return root.querySelectorAll('a[href="#hledat"]').length;
+}

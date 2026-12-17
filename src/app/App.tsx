@@ -7,7 +7,7 @@ import { Search } from './Search';
 import { ClassicIcon, NAV_ICONS } from './icons';
 import { NoticeBoard } from './NoticeBoard';
 import { startPrefetch } from './prefetch';
-import { FROM_STATE, hashOf, parseHash, pushesHistory, type NavigateOptions, type Route } from './route';
+import { FROM_STATE, hashOf, navigationStep, parseHash, withoutFrom, type NavigateOptions, type Route } from './route';
 import { ThemeSwitch } from './ThemeSwitch';
 
 const TAB_KEY = 'isplus:tab';
@@ -28,8 +28,12 @@ export function App({ notices }: { notices?: Notice[] }) {
   useEffect(() => {
     localStorage.setItem(TAB_KEY, route.tab);
     const hash = hashOf(route);
-    // Keeps the entry's state: where it was opened from (FROM_STATE) still holds after a replace.
-    if (location.hash !== hash) history.replaceState(history.state, '', hash);
+    if (location.hash !== hash) {
+      // Within one view the entry keeps where it was opened from (FROM_STATE); switched to another tab, it
+      // is another view, and a back link reading that would step somewhere unexpected.
+      const same = parseHash(location.hash, FEATURE_IDS)?.tab === route.tab;
+      history.replaceState(same ? history.state : withoutFrom(history.state), '', hash);
+    }
   }, [route]);
   useEffect(() => {
     const onHash = () => {
@@ -46,9 +50,12 @@ export function App({ notices }: { notices?: Notice[] }) {
   }, []);
   const navigate = (tab: FeatureId, param?: string, opts?: NavigateOptions) => {
     const next = { tab, param };
+    const step = navigationStep(route, next, opts);
+    // popstate then sets the route.
+    if (step === 'back') return history.back();
+    // The entry remembers where it came from, so going back there steps back instead of adding one.
     // The effect above replaces the entry otherwise.
-    // The entry remembers where it came from, so a view's own back link can step back instead of adding one.
-    if (pushesHistory(route, next, opts)) history.pushState({ [FROM_STATE]: hashOf(route) }, '', hashOf(next));
+    if (step === 'push') history.pushState({ [FROM_STATE]: hashOf(route) }, '', hashOf(next));
     setRoute(next);
   };
   const active = FEATURES.find((f) => f.id === route.tab) ?? FEATURES[0];
