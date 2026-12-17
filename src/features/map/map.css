@@ -1,6 +1,6 @@
 /* Campus map view. Colours come from the shell tokens, so light and dark follow the shell. */
 .mp { --mp-b: #3d7a0c; --mp-b-on: #1f4a04; --mp-next-ink: #356b0a; --mp-sum-h: 40px; }
-@media (prefers-color-scheme: dark) { .mp { --mp-b: #9bd649; --mp-b-on: #cdf28f; --mp-next-ink: var(--accent); } }
+.root[data-theme="dark"] .mp { --mp-b: #9bd649; --mp-b-on: #cdf28f; --mp-next-ink: var(--accent); }
 .mp h2, .mp h3, .mp h4, .mp p, .mp dl, .mp ul { margin: 0; }
 
 .mp-body {
@@ -68,11 +68,9 @@
 .mp-results .mp-muted { padding: 6px; }
 /* Outside the scrolling list, so it is always in view. */
 .mp-more { flex: none; padding: 8px 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
-@media (prefers-color-scheme: dark) {
-  /* A dark shadow barely shows on a dark page: the dropdown also sits on a lighter surface. */
-  .mp-results { background: var(--surface-2); border-color: var(--border-strong); box-shadow: 0 10px 28px rgb(0 0 0 / 0.55); }
-  .mp-results .mp-row:hover { background: color-mix(in srgb, var(--surface-2), var(--text) 7%); }
-}
+/* A dark shadow barely shows on a dark page: the dropdown also sits on a lighter surface. */
+.root[data-theme="dark"] .mp-results { background: var(--surface-2); border-color: var(--border-strong); box-shadow: 0 10px 28px rgb(0 0 0 / 0.55); }
+.root[data-theme="dark"] .mp-results .mp-row:hover { background: color-mix(in srgb, var(--surface-2), var(--text) 7%); }
 
 /* Rows and chips */
 .mp-row {
@@ -166,16 +164,14 @@
 .mp-sum:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .mp-sum-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .mp-sum-more { flex: none; color: var(--muted); font-size: 15px; }
-@media (prefers-color-scheme: dark) {
-  /* OSM has no dark tiles; inverting keeps streets and their names readable on a dark page. */
-  .mp-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.6); }
-  /* Leaflet's own stylesheet comes later in the shadow root, so these need one more class to win. */
-  .mp-map .leaflet-container .leaflet-control-attribution { background: var(--surface); color: var(--muted); }
-  .mp-map .leaflet-container .leaflet-bar a { background: var(--surface); color: var(--text); border-color: var(--border); }
-  .mp-map .leaflet-container .leaflet-control-attribution a { color: var(--text); }
-  .mp-map .leaflet-container .leaflet-bar a:hover { background: var(--surface-2); color: var(--text); }
-  .mp-map .leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--surface); color: var(--faint); }
-}
+/* OSM has no dark tiles; inverting keeps streets and their names readable on a dark page. */
+.root[data-theme="dark"] .mp-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.6); }
+/* Leaflet's own stylesheet comes later in the shadow root, so these need one more class to win. */
+.root[data-theme="dark"] .mp-map .leaflet-container .leaflet-control-attribution { background: var(--surface); color: var(--muted); }
+.root[data-theme="dark"] .mp-map .leaflet-container .leaflet-bar a { background: var(--surface); color: var(--text); border-color: var(--border); }
+.root[data-theme="dark"] .mp-map .leaflet-container .leaflet-control-attribution a { color: var(--text); }
+.root[data-theme="dark"] .mp-map .leaflet-container .leaflet-bar a:hover { background: var(--surface-2); color: var(--text); }
+.root[data-theme="dark"] .mp-map .leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--surface); color: var(--faint); }
 
 @media (max-width: 760px) {
   /* Search first: with the phone's keyboard open the results sit right under the input. */

@@ -49,3 +49,24 @@ export const ClassicIcon = () => (
     <path d="M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" />
   </Svg>
 );
+
+/** Vzhled: half-filled circle (follows the system), sun (light), moon (dark). */
+export const THEME_ICONS = {
+  system: () => (
+    <Svg>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
+    </Svg>
+  ),
+  light: () => (
+    <Svg>
+      <circle cx="12" cy="12" r="3.8" />
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
+    </Svg>
+  ),
+  dark: () => (
+    <Svg>
+      <path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" />
+    </Svg>
+  ),
+};

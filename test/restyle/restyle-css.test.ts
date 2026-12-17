@@ -34,8 +34,9 @@ describe('restyle.css', () => {
     expect(declarations).not.toMatch(/content-visibility/);
   });
 
-  it('has a dark scheme driven by prefers-color-scheme', () => {
-    expect(code).toMatch(/@media \(prefers-color-scheme: dark\)/);
+  it('has a dark scheme driven by the Vzhled setting (data-isp-theme on <html>, set by restyle.ts)', () => {
+    expect(code).toMatch(/:root\[data-isp-theme="dark"\]/);
+    expect(code).not.toMatch(/prefers-color-scheme/);
     expect(code).toMatch(/color-scheme: dark/);
   });
 

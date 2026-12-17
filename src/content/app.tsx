@@ -12,6 +12,7 @@ import { App } from '../app/App';
 import appCss from '../app/app.css';
 import { Boundary } from '../app/Boundary';
 import { isNormalHome, parseHomeNotices, type Notice } from '../app/home';
+import { watchScheme } from '../lib/theme';
 
 const classic = new URLSearchParams(location.search).has('klasicky');
 
@@ -22,7 +23,7 @@ if (!classic && isHome) {
   // Hide IS markup before first paint so the old home page never flashes.
   const hide = document.createElement('style');
   hide.textContent =
-    'html{background:#f3f4ef}body{display:none!important}@media(prefers-color-scheme:dark){html{background:#0e110d}}';
+    'html{background:#f3f4ef}body{display:none!important}html[data-isp-theme=dark]{background:#0e110d}';
   document.documentElement.append(hide);
 
   const host = document.createElement('div');
@@ -36,6 +37,10 @@ if (!classic && isHome) {
   const container = document.createElement('div');
   container.className = 'root';
   shadow.append(style, container);
+  // The shadow root cannot see <html>'s attribute, so the dashboard carries the scheme itself.
+  watchScheme((scheme) => {
+    container.dataset.theme = scheme;
+  });
 
   let active = true;
   const stepAside = () => {

@@ -182,17 +182,22 @@ function ExamsHeader(props: { freshness: ComponentChildren; onCalendar?: () => v
   return (
     <PageHeader
       title="Zkoušky"
-      sub="Přihlásit i odhlásit se můžeš přímo tady, vždy s potvrzením"
       actions={
         <>
           {props.onCalendar && (
-            <button class="btn" onClick={props.onCalendar} title="Stáhne zapsané termíny jako .ics pro Google, Outlook nebo Apple kalendář">
+            <button
+              class="btn"
+              onClick={props.onCalendar}
+              aria-label="Do kalendáře"
+              title="Stáhne zapsané termíny jako .ics pro Google, Outlook nebo Apple kalendář"
+            >
               {Icon.calendar}
-              Do kalendáře
+              <span class="btn-label">Do kalendáře</span>
             </button>
           )}
-          <ExternalLink class="btn" href={TERMS_PAGE}>
-            Zkoušky v IS
+          {/* On a phone only "IS" stays visible next to the external-link icon. */}
+          <ExternalLink class="btn" href={TERMS_PAGE} label="Zkoušky v IS">
+            <span class="btn-label">Zkoušky v </span>IS
           </ExternalLink>
         </>
       }

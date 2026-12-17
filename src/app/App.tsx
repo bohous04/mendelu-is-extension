@@ -6,6 +6,7 @@ import { PeopleSearch } from './PeopleSearch';
 import { ClassicIcon, NAV_ICONS } from './icons';
 import { NoticeBoard } from './NoticeBoard';
 import { hashOf, parseHash, pushesHistory, type NavigateOptions, type Route } from './route';
+import { ThemeSwitch } from './ThemeSwitch';
 
 const TAB_KEY = 'isplus:tab';
 const FEATURE_IDS = FEATURES.map((f) => f.id);
@@ -66,6 +67,7 @@ export function App({ notices }: { notices?: Notice[] }) {
             </button>
           );
         })}
+        <ThemeSwitch />
         <a class="nav-item nav-classic" href="/auth/?klasicky=1" title="Původní úvodní stránka IS">
           <ClassicIcon />
           <span>Klasický IS</span>

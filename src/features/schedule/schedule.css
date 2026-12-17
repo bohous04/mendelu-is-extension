@@ -204,6 +204,8 @@
 @media (max-width: 760px) {
   .sch { gap: 12px; }
   .sch > .page-head { margin-bottom: 4px; }
+  /* On this week "Dnes" does nothing; on a phone it would push the week's title onto two lines. */
+  .sch-nav .btn:disabled:not(.btn-icon) { display: none; }
   .nu { flex-direction: column; gap: 6px; }
   .nu-item { width: 100%; }
   .sk-grid { grid-template-columns: minmax(0, 1fr); height: 360px; }
