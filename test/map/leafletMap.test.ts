@@ -93,7 +93,9 @@ describe('indoor floor', () => {
       const plan = w.decodePlan(data);
       const room = plan.features.find((f: any) => f.code === 'A35');
       map.showIndoor({ plan, floor: room.floor, selected: room.id, fit: true });
-      await new Promise((res) => setTimeout(res, 1500));
+      // Until the fly has ended (a loaded test machine can take far longer than its 0.6 s), then a frame more.
+      for (let t = 0; t < 100 && map.leaflet.getZoom() !== 20; t++) await new Promise((res) => setTimeout(res, 100));
+      await new Promise((res) => setTimeout(res, 300));
       const poly = document.querySelector('.ir--on')!.getBoundingClientRect();
       const label = document.querySelector('.ir-label--on')!.getBoundingClientRect();
       const otherFloors = plan.features.filter((f: any) => f.floor !== room.floor).length;
@@ -120,8 +122,7 @@ describe('indoor floor', () => {
       const map = w.make();
       const plan = w.decodePlan(data);
       const room = plan.features.find((f: any) => f.code === 'A35');
-      map.showIndoor({ plan, floor: room.floor, selected: room.id, fit: true });
-      await new Promise((res) => setTimeout(res, 1200));
+      map.showIndoor({ plan, floor: room.floor, selected: room.id });
       (document.querySelector('.ir--on') as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
       const picked = w.picked?.code;
       map.showIndoor(undefined);
