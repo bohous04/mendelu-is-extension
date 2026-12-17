@@ -129,24 +129,28 @@
 @keyframes fresh-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .fresh .btn[data-loading] svg { animation: none; } }
 
-/* Critical and warning notices from the IS home, above every view. */
-.notices { display: grid; gap: 6px; margin: 0 0 16px; }
-.notice {
-  display: flex; align-items: baseline; gap: 4px 12px; margin: 0;
-  padding: 6px 8px 6px 12px; border-radius: 8px; border-left: 3px solid; font-size: 13px; line-height: 1.4;
+/* Critical and warning notices from the IS home: one floating card, clear of the content and the tab bar. */
+.toast {
+  position: fixed; z-index: 50; right: 20px; bottom: 20px; width: min(380px, calc(100vw - 40px));
+  display: flex; align-items: flex-start; gap: 4px; box-sizing: border-box;
+  padding: 10px 6px 10px 14px; border-radius: var(--radius); border-left: 3px solid;
+  font-size: 13px; line-height: 1.4; box-shadow: var(--shadow-lg);
+  animation: toast-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 .notice-crit { background: var(--crit-bg); color: var(--crit-fg); border-color: var(--danger); }
 .notice-warning { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-edge); }
-.notice-level { font-weight: 700; white-space: nowrap; }
-.notice-text { flex: 1 1 auto; min-width: 0; }
-.notice a { font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
-.notice-open { white-space: nowrap; }
-.notice-hide {
-  all: unset; cursor: pointer; white-space: nowrap; font-size: 12px; padding: 2px 6px; border-radius: 6px; opacity: 0.75;
+.toast-body { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.toast-level { font-weight: 700; }
+.toast-count { font-weight: 500; opacity: 0.75; }
+.toast a { font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.toast-close {
+  all: unset; flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin: -6px 0;
+  border-radius: 8px; cursor: pointer; opacity: 0.7;
 }
-.notice-hide:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
-.notice-hide:focus-visible { outline: 2px solid var(--focus); }
-@media (max-width: 760px) { .notice { flex-wrap: wrap; } }
+.toast-close:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+.toast-close:focus-visible { outline: 2px solid var(--focus); opacity: 1; }
 
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
@@ -160,6 +164,9 @@
   .nav-item { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; font-size: 11px; text-align: center; }
   .nav-classic { margin-top: 0; }
   .main { padding: 16px 16px 96px; }
+  .toast { left: 12px; right: 12px; width: auto; bottom: calc(78px + env(safe-area-inset-bottom)); }
+  /* Room to scroll the last item out from under the card. */
+  .shell:has(.toast) .main { padding-bottom: 170px; }
   .page-head { flex-direction: column; align-items: stretch; gap: 10px; }
   .page-head h1 { font-size: 22px; }
   .page-actions { margin-left: 0; justify-content: flex-start; }

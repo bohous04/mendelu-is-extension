@@ -16,7 +16,8 @@ import { Agenda } from './Agenda';
 import { Detail } from './Detail';
 import { NextUp } from './NextUp';
 import { ChevronLeft, ChevronRight } from './icons';
-import { isPast } from './labels';
+import { isPast, upcomingExams } from './labels';
+import { UpcomingExams } from './UpcomingExams';
 import css from './schedule.css';
 
 const MIN = 60_000;
@@ -129,6 +130,8 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
     return until.length ? until.reduce((a, b) => (b.date > a.date ? b : a)) : all?.find((l) => l.studyId && l.periodId);
   }, [all, weekEnd]);
 
+  const upcoming = useMemo(() => upcomingExams(exams ?? [], now), [exams, now.today, now.min]);
+
   const nextWithEvents = useMemo(() => {
     if (!loaded || weekEvents.length) return undefined;
     const later = events.filter((e) => e.date > weekEnd).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
@@ -192,6 +195,18 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
         <Agenda days={days} day={day} setDay={setDay} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
       ) : (
         <WeekGrid days={days} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
+      )}
+
+      {loaded && (
+        <UpcomingExams
+          exams={upcoming}
+          today={now.today}
+          onGo={(e) => {
+            setDay(e.date);
+            goWeek(mondayOf(e.date));
+            scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+          }}
+        />
       )}
 
       {selectedEvent && (

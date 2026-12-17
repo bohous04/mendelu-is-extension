@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { FEATURES, type FeatureId } from '../features/registry';
 import type { Notice } from './home';
+import { hideNotice, visibleNotices } from './notices';
 import { ClassicIcon, NAV_ICONS } from './icons';
 import { hashOf, parseHash, pushesHistory, type NavigateOptions, type Route } from './route';
 
@@ -79,7 +80,6 @@ export function App({ notices }: { notices?: Notice[] }) {
 const LEVEL_LABEL: Record<Notice['level'], string> = { crit: 'Důležité', warning: 'Upozornění' };
 
 const HIDDEN_KEY = 'isplus:notices:hidden';
-const noticeId = (n: Notice) => `${n.level}:${n.parts.map((p) => p.text).join('')}`;
 
 function readHidden(): string[] {
   try {
@@ -90,35 +90,39 @@ function readHidden(): string[] {
   }
 }
 
-/** Compact notice strip. A hidden notice stays hidden only while IS shows the same text, so a new or changed notice always appears. */
+/** IS notices as one floating card over the view, one notice at a time; a hidden notice stays hidden until IS changes it. */
 function Notices({ notices }: { notices: Notice[] }) {
   const [hidden, setHidden] = useState(readHidden);
-  const visible = notices.filter((n) => !hidden.includes(noticeId(n)));
-  if (!visible.length) return null;
-  const hide = (n: Notice) => {
-    // Keep only ids of notices IS still shows, so the list cannot grow forever.
-    const next = [...hidden, noticeId(n)].filter((id) => notices.some((x) => noticeId(x) === id));
+  const visible = visibleNotices(notices, hidden);
+  const n = visible[0];
+  if (!n) return null;
+  const hide = () => {
+    const next = hideNotice(hidden, n, notices);
     localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
     setHidden(next);
   };
   return (
-    <section class="notices" aria-label="Upozornění z IS">
-      {visible.map((n) => (
-        <p key={noticeId(n)} class={`notice notice-${n.level}`}>
-          <strong class="notice-level">{LEVEL_LABEL[n.level]}</strong>
-          <span class="notice-text">
-            {n.parts.map((p, j) => (p.href ? <a key={j} href={p.href}>{p.text}</a> : p.text))}
-          </span>
+    <div class={`toast notice-${n.level}`} role="status" aria-label="Oznámení z IS">
+      <div class="toast-body">
+        <strong class="toast-level">
+          {LEVEL_LABEL[n.level]}
+          {visible.length > 1 && <span class="toast-count"> · 1 z {visible.length}</span>}
+        </strong>
+        <span class="toast-text">
+          {n.parts.map((p, j) => (p.href ? <a key={j} href={p.href}>{p.text}</a> : p.text))}
           {n.opensInIs && (
-            <a class="notice-open" href="/auth/?klasicky=1">
-              Otevřít v IS
-            </a>
+            <>
+              {' '}
+              <a href="/auth/?klasicky=1">Otevřít v IS</a>
+            </>
           )}
-          <button class="notice-hide" type="button" onClick={() => hide(n)} title="Skrýt, dokud IS oznámení nezmění">
-            Skrýt
-          </button>
-        </p>
-      ))}
-    </section>
+        </span>
+      </div>
+      <button class="toast-close" type="button" onClick={hide} aria-label="Skrýt oznámení" title="Skrýt, dokud IS oznámení nezmění">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+      </button>
+    </div>
   );
 }
