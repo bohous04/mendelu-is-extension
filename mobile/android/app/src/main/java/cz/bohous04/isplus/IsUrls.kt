@@ -6,6 +6,9 @@ object IsUrls {
     const val ORIGIN = "https://is.mendelu.cz"
     const val HOME = "$ORIGIN/auth/"
 
+    /** The login form's "eID (NIA)" button: IS redirects from here to nia.identita.gov.cz (SAML). */
+    const val EID_LOGIN_PATH = "/system/nia.pl"
+
     /** Origins fetchText may read, the same list as src/background.ts. */
     val FETCH_ORIGINS = setOf("https://sklubpixie.cz", "https://skm.mendelu.cz")
 

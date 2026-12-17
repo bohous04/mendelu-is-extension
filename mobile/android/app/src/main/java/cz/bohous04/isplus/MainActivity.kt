@@ -45,6 +45,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import java.net.URISyntaxException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
@@ -59,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var bottomBar: View
     private var test: TestSession? = null
     private var firstPageShown = false
+    private var inEidLogin = false
 
     private var permissionAnswer: ((Boolean) -> Unit)? = null
     private val writePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -95,7 +97,7 @@ class MainActivity : ComponentActivity() {
             firstPageShown = true
             setContentView(messageScreen(
                 title = "Aplikaci nejde spustit",
-                body = "IS Mendelu+ potřebuje novější Android System WebView ($missing). Aktualizujte ho v Obchodě Play a aplikaci spusťte znovu.",
+                body = "IS Mendelu+ potřebuje novější Android System WebView ($missing). Aktualizuj ho v Obchodě Play a spusť aplikaci znovu.",
                 action = "Aktualizovat WebView",
             ) { openWebViewUpdate() })
             return
@@ -238,7 +240,14 @@ class MainActivity : ComponentActivity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame) return false
                 val uri = request.url
-                if (IsUrls.isIsHost(uri) || uri.scheme == "about" || uri.scheme == "blob" || uri.scheme == "data") return false
+                if (IsUrls.isIsHost(uri)) {
+                    inEidLogin = uri.path == IsUrls.EID_LOGIN_PATH
+                    return false
+                }
+                if (uri.scheme == "about" || uri.scheme == "blob" || uri.scheme == "data") return false
+                // The eID login (IS → NIA → the identity provider the student picks → back to IS) must run in
+                // this WebView, or IS never gets the answer; its pages are not known in advance.
+                if (inEidLogin && uri.scheme == "https") return false
                 openExternally(uri)
                 return true
             }
@@ -268,7 +277,7 @@ class MainActivity : ComponentActivity() {
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (!request.isForMainFrame) return
                 // The native screen replaces the WebView's own error page.
-                loadErrorText.text = "Zkontrolujte připojení k internetu. (${error.description})"
+                loadErrorText.text = "Zkontroluj připojení k internetu.\n(${error.description})"
                 loadError.isVisible = true
                 paintBars(color(R.color.bg), color(R.color.bg))
                 refresh.isRefreshing = false
@@ -301,7 +310,15 @@ class MainActivity : ComponentActivity() {
     /** Links that leave IS: the system browser, mail or phone app. */
     fun openExternally(uri: Uri) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+            val intent = if (uri.scheme == "intent") {
+                // An app link from a page (e.g. an identity provider's app); only what a browser would open.
+                Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply { component = null; selector = null }
+            } else {
+                Intent(Intent.ACTION_VIEW, uri)
+            }
+            startActivity(intent.addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (_: URISyntaxException) {
+            toast("Odkaz $uri nejde otevřít")
         } catch (_: ActivityNotFoundException) {
             toast("Odkaz $uri nemá v telefonu aplikaci, která by ho otevřela")
         }

@@ -12,10 +12,19 @@ on the web side goes through `src/mobile/` or `src/lib/platform.ts`.
 - Inject `isplus.js` at **document start**, **main frame only**, on `https://is.mendelu.cz` pages.
   iOS: a `WKUserScript` (`.atDocumentStart`, `forMainFrameOnly: true`) in the `.page` content world
   (the dashboard reads the IS DOM and its own shadow root; a separate world is not needed).
-  Android: `WebViewCompat.addDocumentStartJavaScript` with the origin rule `https://is.mendelu.cz`.
+  Android: `WebViewCompat.addDocumentStartJavaScript` with the origin rule `https://is.mendelu.cz`
+  (it has no main-frame option and also runs in IS iframes: `entry.ts` acts only in the top window,
+  and the Android bridge refuses messages from other frames).
 - Keep top-level navigation inside IS in the WebView, including `target="_blank"` links (open them
   in the same WebView, back gesture / back button returns). Other origins open in the system browser,
-  except a login flow IS itself sends the user through (check the live login page before deciding).
+  except the eID login: the login form's "eID (NIA)" button goes to `/system/nia.pl`, which redirects
+  to `nia.identita.gov.cz` (SAML) and on to whichever identity provider the student picks (banks,
+  MojeID, …) before the answer is posted back to IS. From a navigation to `/system/nia.pl` until the
+  next IS page, every https page stays in the WebView. The password login (with its 2FA code field)
+  is a plain form on IS itself. (Live login page checked 2026-12-17.)
+- The user agent must not look like the old Android browser. Android WebView's default one carries
+  `Version/4.0`, for which IS serves a reduced home without `#menitko` (so the dashboard steps aside)
+  under an "unsupported browser" notice; the Android app drops that token.
 - Downloads IS starts by navigation (a response with `Content-Disposition: attachment` or a type the
   WebView cannot show) are saved natively with the session cookies. Links with a `download`
   attribute and `blob:` links never reach the native side as navigations: the shim handles them.
@@ -53,6 +62,8 @@ never logged.
   argument / instrumentation flag that exists in debug builds only. Test mode blocks every non-GET
   request and every request (navigation, fetch, XHR) whose URL matches the same MUTATING list as
   `scripts/shot.mjs`, and records it, so a confirmed click in a test ends in the failure state. Release builds have no test mode.
+  A blocked request must fail as a network error, as shot.mjs's abort does: an invented HTTP answer
+  (a 403) reads as an expired session to `src/lib/registration.ts`.
 - In test mode the IS session cookie may be put into the simulator/emulator cookie store from
   `~/mendelu-cookies.txt`. It is never printed, logged, committed or left in a file inside the repo
   or the app bundle; remove it from the device after the run.
