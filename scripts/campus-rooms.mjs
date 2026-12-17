@@ -33,7 +33,7 @@ const cookies = fs
     return { name, value, domain, path: cpath, secure: secure === 'TRUE', httpOnly: true, sameSite: 'Lax' };
   });
 
-const MUTATING = /(prihlasit_ihned|odhlasit_ihned|aktivace|email_on|logout|_odeslat|terminy_prihlaseni\.pl|odevzdavarny_odevzdani\.pl|registrace\.pl|oblibeny_predmet_conf\.pl|zadani_zadosti\.pl)/i;
+const MUTATING = /(prihlasit_ihned|odhlasit_ihned|aktivace|email_on|logout|_odeslat|terminy_prihlaseni\.pl|odevzdavarny_odevzdani\.pl|registrace\.pl|oblibeny_predmet_conf\.pl|zadani_zadosti\.pl|oznacit_|oznacene)/i;
 const browser = await chromium.launch({ channel: 'chromium', headless: true });
 try {
   const ctx = await browser.newContext({ locale: 'cs-CZ' });

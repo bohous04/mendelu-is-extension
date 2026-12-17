@@ -43,7 +43,9 @@ const ALLOWED_SCRIPTS = new Set([
   '/auth/student/hodnoceni.pl',
   '/auth/student/studijni_povinnosti.pl',
   '/auth/dok_server/slozka.pl',
-  // The notice board's list of new posts: viewing it changes nothing (a post stops being new only when opened).
+  // The notice board's list of new posts. A plain GET only lists them; the same script also marks posts read
+  // through its form (oznacene + oznacit_jako_prectene / oznacit_vse_jako_prectene), which FORBIDDEN_PARAMS refuses.
+  // Evidence: .research/vyveska-form.md.
   '/auth/vyveska/nove_prispevky.pl',
   // Public room catalogue (campuses, buildings, floors, rooms): display pages only.
   '/auth/mistnosti/index.pl',
@@ -51,7 +53,7 @@ const ALLOWED_SCRIPTS = new Set([
   '/auth/system/uissuggest.pl',
 ]);
 
-const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email_on', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit'];
+const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email_on', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit', 'oznacit', 'oznacene'];
 
 // IS separates query params with ';' as well as '&'.
 function paramNames(search: string): string[] {

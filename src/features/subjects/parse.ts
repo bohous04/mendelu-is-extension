@@ -1,6 +1,7 @@
 // Pure parsers for the IS pages behind the subjects view. Each takes a parsed Document and
 // returns plain JSON-safe data (it goes into chrome.storage). Tables are located by their
 // header texts, never by position or the volatile tmtab_N / table_N ids.
+import { IsPageError } from '../../lib/is';
 
 /** zk = zkouška, zap = zápočet, zak = zakončení kurzu (e.g. sport), kz = klasifikovaný zápočet. */
 export type Completion = 'zk' | 'zap' | 'zak' | 'kz' | 'other';
@@ -254,7 +255,22 @@ const ownRows = (el: Element | null | undefined): HTMLTableRowElement[] => {
   return table ? [...table.tBodies].flatMap((b) => [...b.rows]) : [];
 };
 
-/** "Obsah předmětu": numbered topics (bold title, optional "(dotace …)") each followed by a row of lettered items. */
+/** Text of `cell` without its nested tables (an item list in a row of its own is read separately). */
+const ownText = (nodes: Iterable<Node>) =>
+  norm([...nodes].filter((n) => n.nodeName !== 'TABLE').map((n) => n.textContent ?? '').join(' '));
+
+/** A topic row's text: the bold title and what follows it ("(dotace 2/0)"). Text before the bold part means
+ * another layout, so the whole text is the title rather than a title cut at the wrong place. */
+function topicTitle(body: HTMLTableCellElement): { title: string; note: string } {
+  const b = body.querySelector(':scope > b');
+  const nodes = [...body.childNodes];
+  const before = b ? ownText(nodes.slice(0, nodes.indexOf(b))) : '';
+  if (!b || before || !norm(b.textContent)) return { title: ownText(nodes), note: '' };
+  return { title: norm(b.textContent), note: ownText(nodes.slice(nodes.indexOf(b) + 1)) };
+}
+
+/** "Obsah předmětu": numbered topics (bold title, optional "(dotace …)") each followed by a row of lettered items.
+ * Text the layout does not place under a topic fails the section rather than being dropped. */
 function syllabusContent(cell: HTMLTableCellElement | undefined): Syllabus['content'] {
   if (!cell) return null;
   const rows = ownRows(cell);
@@ -265,19 +281,26 @@ function syllabusContent(cell: HTMLTableCellElement | undefined): Syllabus['cont
   const topics: { title: string; note: string; items: string[] }[] = [];
   for (const tr of rows) {
     const [head, body] = [tr.cells[0], tr.cells[1]];
-    if (!body) continue;
-    if (/^\d+\.$/.test(norm(head?.textContent))) {
-      const title = norm(body.querySelector(':scope > b')?.textContent) || norm(body.textContent);
-      topics.push({ title, note: norm(body.textContent).slice(title.length).trim(), items: [] });
-    } else if (topics.length) {
-      topics[topics.length - 1].items.push(...ownRows(body).map((r) => norm(r.cells[r.cells.length - 1]?.textContent)).filter(Boolean));
+    if (body && /^\d+\.$/.test(norm(head?.textContent))) {
+      const t = topicTitle(body);
+      if (!t.title) throw new IsPageError('Sylabus: téma bez názvu');
+      topics.push({ ...t, items: [] });
+      continue;
     }
+    const nested = body ? ownRows(body) : [];
+    const items = nested.length
+      ? nested.map((r) => norm(r.cells[r.cells.length - 1]?.textContent)).filter(Boolean)
+      : [norm(tr.textContent)].filter(Boolean);
+    if (!items.length) continue;
+    if (!topics.length) throw new IsPageError('Sylabus: text obsahu před prvním tématem');
+    topics[topics.length - 1].items.push(...items);
   }
-  if (!topics.length) throw new Error('Sylabus: obsah předmětu nerozpoznán');
+  if (!topics.length) throw new IsPageError('Sylabus: obsah předmětu nerozpoznán');
   return { kind: 'outline', topics };
 }
 
-/** "Studijní literatura a zdroje": a bold group name ("Základní:") followed by a row with a table of entries. */
+/** "Studijní literatura a zdroje": a bold group name ("Základní:") followed by a row with a table of entries
+ * (or entries separated by <br>). A group that ends up empty fails the section instead of showing an empty list. */
 function syllabusLiterature(cell: HTMLTableCellElement | undefined): Syllabus['literature'] {
   if (!cell) return [];
   const rows = ownRows(cell);
@@ -288,23 +311,40 @@ function syllabusLiterature(cell: HTMLTableCellElement | undefined): Syllabus['l
   const groups: Syllabus['literature'] = [];
   for (const tr of rows) {
     const td = tr.cells[0];
-    const name = norm(td?.querySelector(':scope > b')?.textContent).replace(/:$/, '');
-    if (name) groups.push({ group: name, items: [] });
-    else if (groups.length && td) groups[groups.length - 1].items.push(...ownRows(td).map((r) => norm(r.textContent)).filter(Boolean));
+    if (!td) continue;
+    const name = norm(td.querySelector(':scope > b')?.textContent).replace(/:$/, '');
+    if (name) {
+      groups.push({ group: name, items: [] });
+      continue;
+    }
+    const nested = ownRows(td);
+    const items = nested.length ? nested.map((r) => norm(r.textContent)).filter(Boolean) : multiline(td).split('\n').filter(Boolean);
+    if (!items.length) continue;
+    if (!groups.length) throw new IsPageError('Sylabus: literatura před první skupinou');
+    groups[groups.length - 1].items.push(...items);
   }
-  if (!groups.length) throw new Error('Sylabus: literatura nerozpoznána');
+  if (!groups.length) throw new IsPageError('Sylabus: literatura nerozpoznána');
+  if (groups.some((g) => !g.items.length)) throw new IsPageError('Sylabus: skupina literatury bez položek');
   return groups;
 }
 
-/** One text section; a layout it does not know is reported in `unreadable` instead of failing the whole syllabus,
- * whose credits, teachers and requirements other cards need. */
-function readSection<T>(name: string, unreadable: string[], read: () => T, empty: T): T {
+/** One text section; a layout it does not know (IsPageError) is reported in `unreadable` instead of failing the
+ * whole syllabus, whose credits, teachers and requirements other cards need. Any other error is a bug and propagates. */
+export function readSection<T>(name: string, unreadable: string[], read: () => T, empty: T): T {
   try {
     return read();
-  } catch {
+  } catch (e) {
+    if (!(e instanceof IsPageError)) throw e;
     unreadable.push(name);
     return empty;
   }
+}
+
+/** A section heading row of the syllabus: one cell holding only a bold label ("Obsah předmětu:"). */
+function isHeadingRow(tr: Element): boolean {
+  const tds = tr.querySelectorAll(':scope > td');
+  const b = tds[0]?.querySelector(':scope > b');
+  return tds.length === 1 && !!b && norm(b.textContent) !== '' && norm(tds[0].textContent) === norm(b.textContent);
 }
 
 export function parseSyllabus(doc: Document): Syllabus {
@@ -316,8 +356,9 @@ export function parseSyllabus(doc: Document): Syllabus {
     const label = norm(tds[0]?.querySelector(':scope > b')?.textContent).replace(/:$/, '');
     if (!label) return;
     if (tds.length === 2 && !pairs.has(label)) pairs.set(label, tds[1]);
-    if (tds.length === 1 && !sections.has(label)) {
-      const next = rows[i + 1]?.querySelector<HTMLTableCellElement>(':scope > td');
+    // A heading directly followed by another heading has no text of its own.
+    if (tds.length === 1 && !sections.has(label) && rows[i + 1] && !isHeadingRow(rows[i + 1])) {
+      const next = rows[i + 1].querySelector<HTMLTableCellElement>(':scope > td');
       if (next) sections.set(label, next);
     }
   });

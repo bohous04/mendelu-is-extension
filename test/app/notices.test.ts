@@ -1,7 +1,7 @@
 // Which IS notices the floating notification still shows, and how hiding one is remembered.
 import { describe, expect, it } from 'vitest';
 import type { Notice } from '../../src/app/home';
-import { hideNotice, noticeId, visibleNotices } from '../../src/app/notices';
+import { hiddenNotices, hideNotice, noticeId, visibleNotices } from '../../src/app/notices';
 
 const crit: Notice = { level: 'crit', parts: [{ text: 'Změna distribučního serveru', href: 'https://is.mendelu.cz/x' }], opensInIs: false };
 const warn: Notice = { level: 'warning', parts: [{ text: 'Registrace předmětů do LS 2026/2027' }], opensInIs: true };
@@ -30,5 +30,11 @@ describe('IS notices', () => {
     // Hiding another notice must not forget the old id while IS still shows that notice.
     expect(hideNotice([legacy], warn, [crit, warn])).toEqual([legacy, noticeId(warn)]);
     expect(hideNotice([legacy], warn, [warn])).toEqual([noticeId(warn)]);
+  });
+
+  it('lists the dismissed notices IS still shows, legacy ids included, for the board', () => {
+    expect(hiddenNotices([crit, warn], [])).toEqual([]);
+    expect(hiddenNotices([crit, warn], [noticeId(warn), 'crit:Změna distribučního serveru'])).toEqual([crit, warn]);
+    expect(hiddenNotices([warn], [noticeId(crit)])).toEqual([]);
   });
 });

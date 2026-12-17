@@ -16,6 +16,10 @@ describe('assertSafeIsUrl', () => {
     '/auth/student/terminy_seznam.pl?termin=5&aktivace=1',
     '/auth/student/list.pl?predmet_e=1;email_on=1',
     '/auth/student/terminy_seznam.pl?termin=5;PRIHLASIT_IHNED=1',
+    // The new-posts page marks posts read through its own form, by POST or the same parameters in a GET.
+    '/auth/vyveska/nove_prispevky.pl?oznacene=90001;oznacit_jako_prectene=1;lang=cz',
+    '/auth/vyveska/nove_prispevky.pl?oznacit_vse_jako_prectene=1;lang=cz',
+    '/auth/vyveska/nove_prispevky.pl?on=2;oznacene=90001',
   ])('rejects mutating parameter in %s', (path) => {
     expect(() => assertSafeIsUrl(u(path))).toThrow(/mutating/);
   });

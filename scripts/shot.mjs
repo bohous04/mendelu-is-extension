@@ -59,7 +59,7 @@ const errors = [];
 // Network guard: this tool runs with the real IS session, and some plain GET links in IS change
 // state (exam registration, watchdogs, e-mail settings, logout). Abort every non-GET request to IS
 // and every URL carrying a mutating parameter or script, whatever --url or --steps ask for.
-const MUTATING = /(prihlasit_ihned|odhlasit_ihned|aktivace|email_on|logout|_odeslat|terminy_prihlaseni\.pl|odevzdavarny_odevzdani\.pl|registrace\.pl|oblibeny_predmet_conf\.pl|zadani_zadosti\.pl)/i;
+const MUTATING = /(prihlasit_ihned|odhlasit_ihned|aktivace|email_on|logout|_odeslat|terminy_prihlaseni\.pl|odevzdavarny_odevzdani\.pl|registrace\.pl|oblibeny_predmet_conf\.pl|zadani_zadosti\.pl|oznacit_|oznacene)/i;
 const blocked = [];
 await ctx.route(/^https:\/\/is\.mendelu\.cz\//, (route) => {
   const req = route.request();
