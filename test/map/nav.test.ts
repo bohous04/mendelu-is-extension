@@ -64,7 +64,7 @@ describe('indoor graph (synthetic building)', () => {
     // R1's door at x 34 → stairs at x ~0 → R2 at x ~14: about 34 + 14 m, plus the stairs.
     expect(r.metres).toBeGreaterThan(40);
     expect(r.metres).toBeLessThan(60);
-    expect(r.guessedDoor).toBe(true);
+    expect(r.guessedDoors).toEqual(['S']);
     const steps = stepsOf(r, { building: 'S', code: 'R1' }, { building: 'S', code: 'R2' }, (c) => c);
     expect(steps.map((s) => s.text)).toEqual([
       'Vyjdi z místnosti R1.',

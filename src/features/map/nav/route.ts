@@ -20,8 +20,8 @@ export type Route = {
   legs: RouteLeg[];
   metres: number;
   seconds: number;
-  /** The route starts or ends at a guessed room door (the plan has none there). */
-  guessedDoor: boolean;
+  /** Buildings where the route starts or ends at a guessed room door (their plan has none there). */
+  guessedDoors: string[];
   /** The target is a room the routing cannot reach inside its building: the route ends at the building. */
   toBuildingOnly: boolean;
   /** Where the room the route ends at lies, for "je vlevo/vpravo". */
@@ -120,7 +120,7 @@ export function findRoute(from: Endpoint, to: Endpoint, ctx: RouteContext, noSta
   };
 
   // Endpoints.
-  let guessedDoor = false;
+  const guessedDoors: string[] = [];
   let toBuildingOnly = false;
   let target: XY | undefined;
   const ends = (e: Endpoint, isTarget: boolean): Map<number, number> => {
@@ -130,7 +130,7 @@ export function findRoute(from: Endpoint, to: Endpoint, ctx: RouteContext, noSta
       const entries = g.entries.get(e.code);
       if (entries?.length) {
         for (const en of entries) out.set(base.get(g)! + en.cell, 0);
-        if (entries.every((en) => en.approx)) guessedDoor = true;
+        if (entries.every((en) => en.approx) && !guessedDoors.includes(e.building)) guessedDoors.push(e.building);
         if (isTarget) target = g.rooms.get(e.code)?.at;
         return out;
       }
@@ -256,7 +256,7 @@ export function findRoute(from: Endpoint, to: Endpoint, ctx: RouteContext, noSta
     flush(to.building);
   } else flush();
 
-  return { legs: mergeFloors(legs), metres, seconds: Math.round(found.cost), guessedDoor, toBuildingOnly, target };
+  return { legs: mergeFloors(legs), metres, seconds: Math.round(found.cost), guessedDoors, toBuildingOnly, target };
 }
 
 /** Going up several floors passes each one on a stair landing: one floor change from the first to the last. */

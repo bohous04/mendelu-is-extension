@@ -31,7 +31,24 @@ export function rememberStart(roomId: string) {
 
 export type PlanState = { loading: true } | { planned: Planned } | { error: string } | undefined;
 
-const ICON: Record<StepIcon, string> = { start: '●', walk: '↑', left: '↰', right: '↱', up: '⇡', down: '⇣', elevator: '⇅', out: '⇱', in: '⇲', arrive: '◎' };
+// Stroke icons (24-unit box) for the step kinds.
+const ICON: Record<StepIcon, string> = {
+  start: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z',
+  walk: 'M12 19V5M6 11l6-6 6 6',
+  left: 'M18 19v-6a4 4 0 0 0-4-4H6M10 5L6 9l4 4',
+  right: 'M6 19v-6a4 4 0 0 1 4-4h8M14 5l4 4-4 4',
+  up: 'M4 20h4v-4h4v-4h4V8h4M14 4h6v6',
+  down: 'M4 8h4v4h4v4h4v4h4M4 14V8h6',
+  elevator: 'M6 3h12v18H6zM9.5 10L12 7.5 14.5 10M9.5 14l2.5 2.5 2.5-2.5',
+  out: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',
+  in: 'M14 4h5v16h-5M9 8l4 4-4 4M13 12H4',
+  arrive: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7.5a2 2 0 1 0 0 4a2 2 0 1 0 0-4z',
+};
+const StepGlyph = ({ icon }: { icon: StepIcon }) => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d={ICON[icon]} />
+  </svg>
+);
 
 export function NavPanel(props: {
   target: CatalogRoom | undefined;
@@ -99,14 +116,19 @@ function Steps(props: { plan: PlanState; active: number | undefined; onStep: (i:
           <li key={i}>
             <button class={`nv-step${props.active === i ? ' nv-step--on' : ''}`} aria-current={props.active === i ? 'step' : undefined} onClick={() => props.onStep(i)}>
               <span class={`nv-ic nv-ic--${s.icon}`} aria-hidden="true">
-                {ICON[s.icon]}
+                <StepGlyph icon={s.icon} />
               </span>
               <span>{s.text}</span>
             </button>
           </li>
         ))}
       </ol>
-      {route.guessedDoor && <p class="nv-note">Plán téhle budovy nemá dveře do místností; kudy se do místnosti vchází, mapa odhaduje.</p>}
+      {route.guessedDoors.length > 0 && (
+        <p class="nv-note">
+          Plán {route.guessedDoors.length > 1 ? 'budov' : 'budovy'} {route.guessedDoors.map(labelOf).join(' a ')} nemá dveře do místností; kudy se do místnosti vchází,
+          mapa odhaduje.
+        </p>
+      )}
     </>
   );
 }
