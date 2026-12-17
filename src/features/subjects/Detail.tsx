@@ -91,6 +91,7 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
           <RequirementsCard syllabus={syllabus} />
         </div>
       </div>
+      <SyllabusCard subject={subject} syllabus={syllabus} loading={data.syllabi.loading} error={syl && 'error' in syl ? syl.error : undefined} />
     </>
   );
 }
@@ -539,6 +540,110 @@ function RequirementsCard({ syllabus }: { syllabus: Syllabus | undefined }) {
         <details>
           <summary>Rozsah výuky</summary>
           <p class="sj-pre">{syllabus.hours}</p>
+        </details>
+      )}
+    </section>
+  );
+}
+
+/** The syllabus as readable text (reIS had it the same way), so nobody has to open the IS catalogue page. */
+function SyllabusCard({ subject, syllabus, loading, error }: { subject: Subject; syllabus: Syllabus | undefined; loading: boolean; error: string | undefined }) {
+  const link = (
+    <a href={syllabusHref(subject.id)} target="_blank">
+      Sylabus v IS
+    </a>
+  );
+  if (!syllabus)
+    return (
+      <section class="sj-card sj-syl">
+        <h2>Sylabus</h2>
+        {error ? (
+          <p class="sj-inline-err">
+            Sylabus se nepodařilo načíst ({error}). {link}
+          </p>
+        ) : (
+          <p class="sj-muted">{loading ? 'Načítám sylabus…' : <>Sylabus zatím není načtený. {link}</>}</p>
+        )}
+      </section>
+    );
+  const { goal, content, literature, activities, prerequisites } = syllabus;
+  const empty = !goal && !content && !literature.length && !activities;
+  return (
+    <section class="sj-card sj-syl">
+      <h2>Sylabus</h2>
+      {empty && <p class="sj-muted">Sylabus předmětu v IS neobsahuje žádný text. {link}</p>}
+      {goal && (
+        <>
+          <h3>Cíl předmětu a studijní výstupy</h3>
+          <p class="sj-pre">{goal}</p>
+        </>
+      )}
+      {content && (
+        <>
+          <h3>Obsah předmětu</h3>
+          {content.kind === 'text' ? (
+            <p class="sj-pre">{content.text}</p>
+          ) : (
+            <ol class="sj-outline">
+              {content.topics.map((t) => (
+                <li>
+                  <b>{t.title}</b>
+                  {t.note && <span class="sj-muted"> {t.note}</span>}
+                  {t.items.length > 0 && (
+                    <ul>
+                      {t.items.map((i) => (
+                        <li>{i}</li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
+      {literature.length > 0 && (
+        <details>
+          <summary>Literatura</summary>
+          {literature.map((g) => (
+            <>
+              {g.group && <h4>{g.group}</h4>}
+              <ul class="sj-lit">
+                {g.items.map((i) => (
+                  <li>{i}</li>
+                ))}
+              </ul>
+            </>
+          ))}
+        </details>
+      )}
+      {activities && activities.rows.length > 0 && (
+        <details>
+          <summary>Studijní zátěž</summary>
+          <table class="sj-dist">
+            <thead>
+              <tr>
+                {activities.headers.map((h) => (
+                  <th>{h.replace(' studium', '')}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {activities.rows.map((r) => (
+                <tr>
+                  {r.map((c) => (
+                    <td>{c}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+      {prerequisites && (
+        <details>
+          <summary>Prerekvizity</summary>
+          <p class="sj-pre">{prerequisites}</p>
         </details>
       )}
     </section>

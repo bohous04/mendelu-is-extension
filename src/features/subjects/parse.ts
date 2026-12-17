@@ -238,7 +238,61 @@ export type Syllabus = {
   teachers: Teacher[];
   requirements: string;
   distribution: { headers: string[]; rows: string[][] } | null;
+  /** The syllabus text, as reIS showed it; '' / null / [] when the page has no such section. */
+  prerequisites: string;
+  goal: string;
+  content: { kind: 'outline'; topics: { title: string; note: string; items: string[] }[] } | { kind: 'text'; text: string } | null;
+  activities: { headers: string[]; rows: string[][] } | null;
+  literature: { group: string; items: string[] }[];
 };
+
+/** IS lays out nested lists as tables; the rows of the table directly inside `el`, not of deeper ones. */
+const ownRows = (el: Element | null | undefined): HTMLTableRowElement[] => {
+  const table = el?.querySelector<HTMLTableElement>(':scope > table');
+  return table ? [...table.tBodies].flatMap((b) => [...b.rows]) : [];
+};
+
+/** "Obsah předmětu": numbered topics (bold title, optional "(dotace …)") each followed by a row of lettered items. */
+function syllabusContent(cell: HTMLTableCellElement | undefined): Syllabus['content'] {
+  if (!cell) return null;
+  const rows = ownRows(cell);
+  if (!rows.length) {
+    const text = multiline(cell);
+    return text ? { kind: 'text', text } : null;
+  }
+  const topics: { title: string; note: string; items: string[] }[] = [];
+  for (const tr of rows) {
+    const [head, body] = [tr.cells[0], tr.cells[1]];
+    if (!body) continue;
+    if (/^\d+\.$/.test(norm(head?.textContent))) {
+      const title = norm(body.querySelector(':scope > b')?.textContent) || norm(body.textContent);
+      topics.push({ title, note: norm(body.textContent).slice(title.length).trim(), items: [] });
+    } else if (topics.length) {
+      topics[topics.length - 1].items.push(...ownRows(body).map((r) => norm(r.cells[r.cells.length - 1]?.textContent)).filter(Boolean));
+    }
+  }
+  if (!topics.length) throw new Error('Sylabus: obsah předmětu nerozpoznán');
+  return { kind: 'outline', topics };
+}
+
+/** "Studijní literatura a zdroje": a bold group name ("Základní:") followed by a row with a table of entries. */
+function syllabusLiterature(cell: HTMLTableCellElement | undefined): Syllabus['literature'] {
+  if (!cell) return [];
+  const rows = ownRows(cell);
+  if (!rows.length) {
+    const items = multiline(cell).split('\n').filter(Boolean);
+    return items.length ? [{ group: '', items }] : [];
+  }
+  const groups: Syllabus['literature'] = [];
+  for (const tr of rows) {
+    const td = tr.cells[0];
+    const name = norm(td?.querySelector(':scope > b')?.textContent).replace(/:$/, '');
+    if (name) groups.push({ group: name, items: [] });
+    else if (groups.length && td) groups[groups.length - 1].items.push(...ownRows(td).map((r) => norm(r.textContent)).filter(Boolean));
+  }
+  if (!groups.length) throw new Error('Sylabus: literatura nerozpoznána');
+  return groups;
+}
 
 export function parseSyllabus(doc: Document): Syllabus {
   const rows = [...doc.querySelectorAll('tr')];
@@ -272,6 +326,7 @@ export function parseSyllabus(doc: Document): Syllabus {
 
   const completionText = norm(pairs.get('Způsob ukončení a počet kreditů')?.textContent);
   const distTable = sections.get('Rozložení požadavků na ukončení')?.querySelector('table');
+  const actTable = sections.get('Studijní aktivity a metody výuky')?.querySelector('table');
   return {
     credits: num(completionText.match(/(\d+)\s*kredit/)?.[1]),
     completionText: completionText.replace(/\s*\(.*\)\s*$/, ''),
@@ -287,6 +342,13 @@ export function parseSyllabus(doc: Document): Syllabus {
           rows: bodyRows(distTable, 2).map((tr) => [...tr.cells].map((c) => norm(c.textContent))),
         }
       : null,
+    prerequisites: norm(pairs.get('Prerekvizity')?.textContent),
+    goal: sections.get('Cíl předmětu a studijní výstupy') ? multiline(sections.get('Cíl předmětu a studijní výstupy')!) : '',
+    content: syllabusContent(sections.get('Obsah předmětu')),
+    activities: actTable
+      ? { headers: headerTexts(actTable), rows: bodyRows(actTable, 2).map((tr) => [...tr.cells].map((c) => norm(c.textContent))) }
+      : null,
+    literature: syllabusLiterature(sections.get('Studijní literatura a zdroje')),
   };
 }
 
