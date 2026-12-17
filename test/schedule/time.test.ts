@@ -32,6 +32,12 @@ describe('calendar helpers', () => {
     expect(weekRangeShort('2026-12-14', '2026-12-18')).toBe('14.–18. 12. 2026');
     expect(weekRangeShort('2026-09-28', '2026-10-02')).toBe('28. 9.–2. 10. 2026');
     expect(weekRangeShort('2026-12-28', '2027-01-01')).toBe('28. 12. 2026–1. 1. 2027');
+    // The current year goes without saying.
+    expect(weekRangeShort('2026-12-14', '2026-12-18', 2026)).toBe('14.–18. 12.');
+    expect(weekRangeShort('2026-09-28', '2026-10-02', 2026)).toBe('28. 9.–2. 10.');
+    expect(weekRangeShort('2027-01-04', '2027-01-08', 2026)).toBe('4.–8. 1. 2027');
+    expect(weekRangeShort('2026-12-28', '2027-01-01', 2026)).toBe('28. 12.–1. 1. 2027');
+    expect(weekRangeShort('2026-12-28', '2027-01-01', 2027)).toBe('28. 12. 2026–1. 1.');
     expect(weekRangeLabel('2026-12-28', '2027-01-03')).toBe('28. prosince 2026 – 3. ledna 2027');
   });
 

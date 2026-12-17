@@ -7,7 +7,7 @@ import { Search } from './Search';
 import { ClassicIcon, NAV_ICONS } from './icons';
 import { NoticeBoard } from './NoticeBoard';
 import { startPrefetch } from './prefetch';
-import { hashOf, parseHash, pushesHistory, type NavigateOptions, type Route } from './route';
+import { FROM_STATE, hashOf, parseHash, pushesHistory, type NavigateOptions, type Route } from './route';
 import { ThemeSwitch } from './ThemeSwitch';
 
 const TAB_KEY = 'isplus:tab';
@@ -28,7 +28,8 @@ export function App({ notices }: { notices?: Notice[] }) {
   useEffect(() => {
     localStorage.setItem(TAB_KEY, route.tab);
     const hash = hashOf(route);
-    if (location.hash !== hash) history.replaceState(null, '', hash);
+    // Keeps the entry's state: where it was opened from (FROM_STATE) still holds after a replace.
+    if (location.hash !== hash) history.replaceState(history.state, '', hash);
   }, [route]);
   useEffect(() => {
     const onHash = () => {
@@ -46,7 +47,8 @@ export function App({ notices }: { notices?: Notice[] }) {
   const navigate = (tab: FeatureId, param?: string, opts?: NavigateOptions) => {
     const next = { tab, param };
     // The effect above replaces the entry otherwise.
-    if (pushesHistory(route, next, opts)) history.pushState(null, '', hashOf(next));
+    // The entry remembers where it came from, so a view's own back link can step back instead of adding one.
+    if (pushesHistory(route, next, opts)) history.pushState({ [FROM_STATE]: hashOf(route) }, '', hashOf(next));
     setRoute(next);
   };
   const active = FEATURES.find((f) => f.id === route.tab) ?? FEATURES[0];
@@ -80,6 +82,11 @@ export function App({ notices }: { notices?: Notice[] }) {
       <main class="main">
         <View param={route.param} navigate={navigate} />
         {active.id === 'rozvrh' && <NoticeBoard notices={notices} />}
+        {/* On a phone the side nav (with its Vzhled row) becomes the bottom tab bar: the setting moves here,
+            one place at the end of every view instead of a fifth button in each header. */}
+        <div class="main-foot">
+          <ThemeSwitch />
+        </div>
         {/* After the view in DOM order: it floats at the bottom, so Tab reaches it after the page content. */}
         {notices && notices.length > 0 && <Notices notices={notices} />}
       </main>

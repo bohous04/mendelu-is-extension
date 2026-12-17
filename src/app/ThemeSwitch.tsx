@@ -1,5 +1,5 @@
 // The Vzhled setting. A native <select>, so a phone shows its own picker and no popup code is needed:
-// in the side nav it reads as a row, on a phone it is an icon button in the page header (app.css).
+// a row in the side nav, and on a phone (where the nav is the bottom tab bar) a row at the end of the view.
 import { useEffect, useState } from 'preact/hooks';
 import { readThemePref, setThemePref, THEME_PREFS, watchScheme, type ThemePref } from '../lib/theme';
 import { THEME_ICONS } from './icons';

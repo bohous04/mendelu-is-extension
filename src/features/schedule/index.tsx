@@ -144,7 +144,7 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
         title={
           <>
             <span class="sch-range-long">{weekRangeLabel(monday, addDays(monday, days.length > 5 ? 6 : 4))}</span>
-            <span class="sch-range-short">{weekRangeShort(monday, addDays(monday, days.length > 5 ? 6 : 4))}</span>
+            <span class="sch-range-short">{weekRangeShort(monday, addDays(monday, days.length > 5 ? 6 : 4), Number(now.today.slice(0, 4)))}</span>
           </>
         }
         sub={

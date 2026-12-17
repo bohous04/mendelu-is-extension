@@ -1,8 +1,8 @@
 // The header every view starts with, so switching tabs never moves the title, the freshness control
 // or the start of the content.
 import type { ComponentChildren } from 'preact';
+import { FreshnessTail } from './Freshness';
 import { SEARCH_HASH, SearchIcon } from './Search';
-import { ThemeSwitch } from './ThemeSwitch';
 
 /**
  * title + subtitle on the left, then `middle` (fills the free space, e.g. Rozvrh's "next up"), then the
@@ -18,12 +18,15 @@ export function PageHeader(props: { title: ComponentChildren; sub?: ComponentChi
       {props.middle && <div class="page-middle">{props.middle}</div>}
       <div class="page-actions">
         {props.actions}
-        {props.freshness}
-        <a class="btn btn-icon" href={SEARCH_HASH} aria-label="Hledat v IS" title="Hledat v IS (Ctrl+K)">
-          <SearchIcon />
-        </a>
-        {/* Shown on a phone only, where the side nav with its own switch becomes the bottom tab bar. */}
-        <ThemeSwitch />
+        <FreshnessTail.Provider
+          value={
+            <a class="btn btn-icon" href={SEARCH_HASH} aria-label="Hledat v IS" title="Hledat v IS (Ctrl+K)">
+              <SearchIcon />
+            </a>
+          }
+        >
+          {props.freshness}
+        </FreshnessTail.Provider>
       </div>
     </header>
   );
