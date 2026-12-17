@@ -1,7 +1,8 @@
 // The files toolbar rendered in Chromium against a stubbed IS: retry, focus and single-file paths.
 import { render } from 'preact';
+import { useState } from 'preact/hooks';
 import { unzipSync } from 'fflate';
-import { Toolbar } from '../../src/app/Files';
+import { FileRow, Toolbar } from '../../src/app/Files';
 import type { FolderFile } from '../../src/lib/folder';
 
 const file = (name: string, id: number): FolderFile => ({
@@ -118,4 +119,50 @@ export async function singleFile() {
   primary.click();
   await new Promise((r) => setTimeout(r, 50));
   return { text, saved: is.saved, strip: !!host.querySelector('.fl-strip'), fetched: is.fetched.length };
+}
+
+/** "Vybrat" and "Zrušit" hand focus to the control that replaces them instead of dropping it to <body>. */
+export async function pickFocus() {
+  const host = document.createElement('div');
+  document.body.replaceChildren(host);
+  function Bar() {
+    const [picking, setPicking] = useState(false);
+    return <Toolbar all={files.map((f) => f.href!)} chosen={[]} select={() => undefined} code="TST" groups={[{ dir: null, files }]} gaps={[]} pending={false} picking={picking} setPicking={setPicking} />;
+  }
+  render(<Bar />, host);
+  // Preact runs effects after the next frame, or after 100 ms when the page gets no frames.
+  const tick = () => new Promise((r) => setTimeout(r, 150));
+  await tick();
+  host.querySelector<HTMLButtonElement>('.fl-pickbtn')!.click();
+  await tick();
+  const entered = document.activeElement?.closest('.fl-all')?.textContent?.trim();
+  host.querySelector<HTMLButtonElement>('.fl-dl-clear')!.click();
+  await tick();
+  return { entered, left: document.activeElement?.textContent?.trim() };
+}
+
+/** A tap on a file row, outside its link: the preview opens and nothing is fetched or saved; while picking it toggles the file. */
+export async function rowTap() {
+  const is = stubIs(undefined);
+  const host = document.createElement('div');
+  document.body.replaceChildren(host);
+  const tick = () => new Promise((r) => setTimeout(r, 20));
+  let previews = 0;
+  const toggles: [string[], boolean][] = [];
+  const row = (sel?: { chosen: string[]; toggle: (h: string[], on: boolean) => void }) => {
+    render(
+      <ul>
+        <FileRow file={files[0]} folderHref="/auth/dok_server/slozka.pl?id=1;z=1;lang=cz" sel={sel} onPreview={() => previews++} />
+      </ul>,
+      host,
+    );
+    return host.querySelector<HTMLLIElement>('.fl-row')!;
+  };
+  row().click();
+  await tick();
+  const plain = { previews, saved: is.saved.length, fetched: is.fetched.length };
+  previews = 0;
+  row({ chosen: [], toggle: (h, on) => toggles.push([h, on]) }).click();
+  await tick();
+  return { plain, picking: { previews, toggles, saved: is.saved.length, fetched: is.fetched.length } };
 }

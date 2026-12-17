@@ -4,15 +4,19 @@ import { useStudentUid } from '../lib/student';
 
 export type IsLink = { href: string; label: string };
 
-/** links: built from the student's IS id (Rozvrh's page needs it); nothing shows until the id is known. */
-export function IsLinks({ links }: { links: (uid: string) => IsLink[] }) {
+/** Fixed links, or links built from the student's IS id (Rozvrh's page needs it). */
+export type IsLinksOf = IsLink[] | ((uid: string) => IsLink[]);
+
+/** Links built from the IS id show once the id is known; fixed ones right away. */
+export function IsLinks({ links }: { links: IsLinksOf }) {
   const { uid } = useStudentUid();
-  if (!uid) return null;
+  const list = typeof links === 'function' ? (uid ? links(uid) : undefined) : links;
+  if (!list) return null;
   return (
     <section class="is-links" aria-label="V IS">
       <h2 class="is-links-title">V IS</h2>
       <ul class="is-links-list">
-        {links(uid).map((l) => (
+        {list.map((l) => (
           <li key={l.href}>
             <a class="is-link" href={l.href}>
               {l.label}

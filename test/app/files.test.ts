@@ -35,4 +35,15 @@ describe.skipIf(typeof b === 'string')('files toolbar in Chromium', () => {
     expect(r.strip).toBe(false);
     expect(r.fetched).toBe(0);
   });
+
+  it('moves focus to "Vybrat vše" when picking starts and back to "Vybrat" when it ends', async () => {
+    expect(await call('pickFocus')).toEqual({ entered: 'Vybrat vše', left: 'Vybrat' });
+  });
+
+  it('a row tap only previews, never downloads; while picking it toggles the file instead', async () => {
+    expect(await call('rowTap')).toEqual({
+      plain: { previews: 1, saved: 0, fetched: 0 },
+      picking: { previews: 0, toggles: [[['/auth/dok_server/slozka.pl?download=1;id=1;z=1;lang=cz'], true]], saved: 0, fetched: 0 },
+    });
+  });
 });

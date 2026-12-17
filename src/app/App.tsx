@@ -12,6 +12,19 @@ import { FROM_STATE, hashOf, navigationStep, parseHash, withoutFrom, type Naviga
 import { ThemeSwitch } from './ThemeSwitch';
 
 const TAB_KEY = 'isplus:tab';
+// The phone layout's breakpoint in app.css.
+const PHONE = '(max-width: 760px)';
+
+function usePhone(): boolean {
+  const [phone, setPhone] = useState(() => matchMedia(PHONE).matches);
+  useEffect(() => {
+    const mq = matchMedia(PHONE);
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
 const FEATURE_IDS = FEATURES.map((f) => f.id);
 
 function initialRoute(): Route<FeatureId> {
@@ -24,6 +37,7 @@ function initialRoute(): Route<FeatureId> {
 /** notices: the IS home's critical and warning notices; undefined until the IS page has been parsed. */
 export function App({ notices }: { notices?: Notice[] }) {
   const [route, setRoute] = useState<Route<FeatureId>>(initialRoute);
+  const phone = usePhone();
   // Once per open, from the tab it opened on.
   useEffect(() => startPrefetch(route.tab, FEATURE_IDS), []);
   useEffect(() => {
@@ -61,6 +75,7 @@ export function App({ notices }: { notices?: Notice[] }) {
   };
   const active = FEATURES.find((f) => f.id === route.tab) ?? FEATURES[0];
   const View = active.View;
+  const card = notices && notices.length > 0 && <Notices notices={notices} />;
   return (
     <div class="shell">
       <nav class="nav" aria-label="Sekce">
@@ -88,8 +103,9 @@ export function App({ notices }: { notices?: Notice[] }) {
         </a>
       </nav>
       <main class="main">
-        {/* At the top of the view, before its header (on a phone it floats above the tab bar). */}
-        {notices && notices.length > 0 && <Notices notices={notices} />}
+        {/* At the top of the view, before its header. On a phone it floats above the tab bar, so it comes last
+            in the DOM there: Tab and a screen reader reach the view's header first, the card where it shows. */}
+        {!phone && card}
         <View param={route.param} navigate={navigate} />
         {active.id === 'rozvrh' && <NoticeBoard notices={notices} />}
         {active.isLinks && <IsLinks links={active.isLinks} />}
@@ -98,6 +114,7 @@ export function App({ notices }: { notices?: Notice[] }) {
         <div class="main-foot">
           <ThemeSwitch />
         </div>
+        {phone && card}
       </main>
       <Search />
     </div>

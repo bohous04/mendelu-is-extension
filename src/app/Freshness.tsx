@@ -63,8 +63,11 @@ const RefreshIcon = () => (
  */
 export const FreshnessTail = createContext<ComponentChildren>(null);
 
-/** onRefresh undefined (nothing to reload yet) disables the button. */
-export function Freshness(props: FreshnessState & { onRefresh?: () => void }) {
+/**
+ * onRefresh undefined (nothing to reload yet) disables the button. `busy` (default: `loading`) is whether
+ * any load is still running: it keeps the button disabled even when the text no longer says "Načítám…".
+ */
+export function Freshness(props: FreshnessState & { busy?: boolean; onRefresh?: () => void }) {
   const [nowMs, setNowMs] = useState(Date.now);
   useEffect(() => {
     setNowMs(Date.now());
@@ -82,10 +85,10 @@ export function Freshness(props: FreshnessState & { onRefresh?: () => void }) {
         <button
           class="btn fresh-btn"
           onClick={props.onRefresh}
-          disabled={props.loading || !props.onRefresh}
+          disabled={(props.busy ?? props.loading) || !props.onRefresh}
           title="Načíst data znovu"
           aria-label="Obnovit"
-          data-loading={props.loading || undefined}
+          data-loading={(props.busy ?? props.loading) || undefined}
         >
           <RefreshIcon />
           <span class="btn-label">Obnovit</span>
@@ -96,14 +99,20 @@ export function Freshness(props: FreshnessState & { onRefresh?: () => void }) {
   );
 }
 
+type Source = Pick<Cached<unknown>, 'loading' | 'fetchedAt' | 'error'>;
+
 /**
- * Freshness of several cached sources, refreshing all of them (or calling onRefresh instead).
  * `primary` are the sources the view's main content waits for: only they make the line say "Načítám…",
  * so slow extras loading behind content already on screen don't read as the whole view still loading.
- * The age and the error still cover every source.
+ * The age and the error still cover every source, and `busy` (the refresh button) every load: a refresh
+ * while an extra is still loading would abort it and ask IS for it again.
  */
-export function SourcesFreshness({ sources, primary, onRefresh }: { sources: Cached<unknown>[]; primary?: Cached<unknown>[]; onRefresh?: () => void }) {
+export function sourcesState(sources: Source[], primary?: Source[]): FreshnessState & { busy: boolean } {
   const state = combine(sources);
-  if (primary) state.loading = primary.some((s) => s.loading);
-  return <Freshness {...state} onRefresh={onRefresh ?? (() => sources.forEach((s) => s.refresh()))} />;
+  return { ...state, busy: state.loading, loading: primary ? primary.some((s) => s.loading) : state.loading };
+}
+
+/** Freshness of several cached sources (see sourcesState), refreshing all of them (or calling onRefresh instead). */
+export function SourcesFreshness({ sources, primary, onRefresh }: { sources: Cached<unknown>[]; primary?: Cached<unknown>[]; onRefresh?: () => void }) {
+  return <Freshness {...sourcesState(sources, primary)} onRefresh={onRefresh ?? (() => sources.forEach((s) => s.refresh()))} />;
 }

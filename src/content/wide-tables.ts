@@ -3,7 +3,8 @@
 //
 // Left alone: tables inside a table already boxed (the outer one scrolls), and the tables restyle.css
 // lays out through a child selector of their parent (a wrapper between them would undo that styling).
-const PARENT_STYLED = '.portal_menu_wrapper, form[name="post_slozka"], .zasadka';
+// IS's own univergo.css lays out the TODO timeline through .timeline-container > .task-list > form > table.
+const PARENT_STYLED = '.portal_menu_wrapper, form[name="post_slozka"], .zasadka, .task-list > form';
 
 /** Wraps every overflowing table in div.isp-scroll; returns how many it wrapped. Run once layout exists. */
 export function wrapWideTables(doc: Document): number {

@@ -37,6 +37,14 @@ export function creditsOf(data: Data, s: Subject): number | null {
   return entry && 'ok' in entry ? entry.ok.credits : null;
 }
 
+/** Why a subject's credits show as "–": the title of the dash. */
+function missingCredits(data: Data, s: Subject): string {
+  const entry = data.syllabi.data?.[s.id];
+  if (entry && 'error' in entry) return `Kredity se ze sylabu nepodařilo zjistit (${entry.error}).`;
+  if (entry) return 'Sylabus předmětu kredity neuvádí.';
+  return data.syllabi.error ? `Sylaby se nepodařilo načíst (${data.syllabi.error.message}).` : 'Sylabus předmětu zatím není načtený.';
+}
+
 export function SubjectList({ data, open }: { data: Data; open: (id: string) => void }) {
   const { core } = data;
   const groups = GROUP_ORDER.map((o) => ({ o, subjects: core.subjects.filter((s) => s.obligation === o) })).filter((g) => g.subjects.length);
@@ -220,7 +228,7 @@ function Row({ data, s, open }: { data: Data; s: Subject; open: (id: string) => 
       </td>
       <td class="c-cr">
         <span class="sj-cr">
-          {credits ?? (!data.syllabi.data && data.syllabi.loading ? <span class="sj-skel" style="width:22px" /> : <span class="sj-muted">–</span>)}
+          {credits ?? (!data.syllabi.data && data.syllabi.loading ? <span class="sj-skel" style="width:22px" /> : <span class="sj-muted" title={missingCredits(data, s)}>–</span>)}
           {credits !== null && <small>kr.</small>}
         </span>
       </td>

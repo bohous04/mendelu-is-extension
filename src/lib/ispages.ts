@@ -121,6 +121,8 @@ export async function buildIndex(): Promise<IsPage[]> {
 
 /** The menu sections a student opens most, in this order; suggested before the rest of the menu. */
 const STUDY_SECTIONS = ['Moje studium', 'eLearning'];
+/** Pages in those sections an enrolled student rarely needs: still found by the search, never suggested. */
+const NOT_SUGGESTED = ['Přihláška ke studiu', 'Přehled financování'];
 
 /**
  * What the search suggests before anything is typed: the applications of the study sections (STUDY_SECTIONS),
@@ -134,6 +136,7 @@ export function suggestedPages(pages: IsPage[], limit: number): IsPage[] {
   };
   return pages
     .map((p, i) => ({ p, i, r: rank(p) }))
+    .filter((x) => !NOT_SUGGESTED.includes(x.p.title))
     .sort((a, b) => a.r - b.r || a.i - b.i)
     .slice(0, limit)
     .map((x) => x.p);
