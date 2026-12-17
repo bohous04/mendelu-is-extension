@@ -49,6 +49,18 @@
         "app.js"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://is.mendelu.cz/auth/*"
+      ],
+      "exclude_matches": [
+        "https://is.mendelu.cz/*/elis/ot/*"
+      ],
+      "js": [
+        "search.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [

@@ -1,7 +1,7 @@
 // The header every view starts with, so switching tabs never moves the title, the freshness control
 // or the start of the content.
 import type { ComponentChildren } from 'preact';
-import { SEARCH_HASH, SearchIcon } from './PeopleSearch';
+import { SEARCH_HASH, SearchIcon } from './Search';
 import { ThemeSwitch } from './ThemeSwitch';
 
 /**
@@ -19,7 +19,7 @@ export function PageHeader(props: { title: ComponentChildren; sub?: ComponentChi
       <div class="page-actions">
         {props.actions}
         {props.freshness}
-        <a class="btn btn-icon" href={SEARCH_HASH} aria-label="Hledat lidi" title="Hledat lidi">
+        <a class="btn btn-icon" href={SEARCH_HASH} aria-label="Hledat v IS" title="Hledat v IS (Ctrl+K)">
           <SearchIcon />
         </a>
         {/* Shown on a phone only, where the side nav with its own switch becomes the bottom tab bar. */}

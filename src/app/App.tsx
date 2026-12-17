@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { FEATURES, type FeatureId } from '../features/registry';
 import type { Notice } from './home';
 import { Notices } from './NoticeCard';
-import { PeopleSearch } from './PeopleSearch';
+import { Search } from './Search';
 import { ClassicIcon, NAV_ICONS } from './icons';
 import { NoticeBoard } from './NoticeBoard';
 import { hashOf, parseHash, pushesHistory, type NavigateOptions, type Route } from './route';
@@ -79,7 +79,7 @@ export function App({ notices }: { notices?: Notice[] }) {
         {/* After the view in DOM order: it floats at the bottom, so Tab reaches it after the page content. */}
         {notices && notices.length > 0 && <Notices notices={notices} />}
       </main>
-      <PeopleSearch />
+      <Search />
     </div>
   );
 }

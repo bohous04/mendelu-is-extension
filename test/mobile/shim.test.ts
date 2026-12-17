@@ -9,11 +9,11 @@ const at = (u: string) => new URL(u);
 const files = (u: string) => scriptsFor(at(u), manifest.content_scripts).flatMap((s) => [...(s.css ?? []), ...(s.js ?? [])]);
 
 describe('content scripts by URL, as the manifest says', () => {
-  it('runs the restyle everywhere on IS and the dashboard only on the home', () => {
-    expect(files('https://is.mendelu.cz/auth/')).toEqual(['restyle.css', 'restyle.js', 'app.js']);
-    expect(files('https://is.mendelu.cz/auth/?klasicky=1')).toEqual(['restyle.css', 'restyle.js', 'app.js']);
-    expect(files('https://is.mendelu.cz/auth/index.pl')).toEqual(['restyle.css', 'restyle.js', 'app.js']);
-    expect(files('https://is.mendelu.cz/auth/student/terminy_seznam.pl?studium=1;lang=cz')).toEqual(['restyle.css', 'restyle.js']);
+  it('runs the restyle everywhere on IS, the search on signed-in pages and the dashboard only on the home', () => {
+    expect(files('https://is.mendelu.cz/auth/')).toEqual(['restyle.css', 'restyle.js', 'app.js', 'search.js']);
+    expect(files('https://is.mendelu.cz/auth/?klasicky=1')).toEqual(['restyle.css', 'restyle.js', 'app.js', 'search.js']);
+    expect(files('https://is.mendelu.cz/auth/index.pl')).toEqual(['restyle.css', 'restyle.js', 'app.js', 'search.js']);
+    expect(files('https://is.mendelu.cz/auth/student/terminy_seznam.pl?studium=1;lang=cz')).toEqual(['restyle.css', 'restyle.js', 'search.js']);
     expect(files('https://is.mendelu.cz/system/login.pl')).toEqual(['restyle.css', 'restyle.js']);
   });
 
