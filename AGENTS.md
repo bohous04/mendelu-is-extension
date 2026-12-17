@@ -83,3 +83,7 @@ used only as a behavioural reference — we write our own code, never copy their
   real personal data scraped from IS.
 - Perf: IS `/auth/` has ~1.2 s TTFB. The dashboard should render at `document_start` without waiting for
   DOMContentLoaded, and show cached data instantly while refreshing in the background.
+  Each cached source is a `Query` (key, fetcher, freshness) in its feature's data module; the tab loads it with
+  `useQuery`, and `src/app/prefetch.ts` loads the other tabs' queries in the background after the dashboard
+  opens. Background IS requests wait while any foreground one runs and run at most two at once
+  (`markBackground` in `src/lib/is.ts`); a tab opened during a prefetch joins that load instead of fetching again.
