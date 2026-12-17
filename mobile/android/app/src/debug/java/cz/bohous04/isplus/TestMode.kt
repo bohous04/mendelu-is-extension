@@ -7,8 +7,9 @@ import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
-import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 
 /**
  * Test mode, debug builds only: `adb shell am start -n cz.bohous04.isplus/.MainActivity --ez isplus.test true
@@ -91,7 +92,15 @@ object TestMode {
             val entry = "${request.method} ${url.replace(Regex("[?;].*"), "")}"
             Log.w(TAG, "blocked $entry")
             synchronized(this) { blockedLog.appendText("$entry\n") }
-            return WebResourceResponse("text/plain", "utf-8", 403, "Blocked by test mode", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            // A stream that fails before the headers makes WebView fail the request as a network error, so the
+            // page sees what shot.mjs's route.abort('blockedbyclient') gives it, not an IS answer (a 403 would read
+            // as an expired session).
+            return WebResourceResponse("text/plain", "utf-8", FailingStream)
         }
     }
+}
+
+private object FailingStream : InputStream() {
+    override fun available(): Int = throw IOException("blocked by test mode")
+    override fun read(): Int = throw IOException("blocked by test mode")
 }

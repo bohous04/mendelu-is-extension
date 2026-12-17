@@ -66,8 +66,21 @@ class MainActivity : ComponentActivity() {
         permissionAnswer = null
     }
 
-    private val back = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = web.goBack()
+    // Back closes an open dialog of the page first (as Esc would), then goes back in the WebView, then leaves.
+    private val back = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            web.evaluateJavascript(CLOSE_DIALOG_JS) { closed ->
+                when {
+                    closed == "true" -> matchBarsToPage()
+                    web.canGoBack() -> web.goBack()
+                    else -> {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                        isEnabled = true
+                    }
+                }
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -116,7 +129,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun buildContent(): View {
-        web = PullableWebView(this).apply { setBackgroundColor(color(R.color.bg)) }
+        web = PullableWebView(this).apply {
+            setBackgroundColor(color(R.color.bg))
+            // A tap can open a dialog or a sheet that dims the page, so the bars follow after each gesture.
+            onGestureEnd = ::matchBarsToPage
+        }
         refresh = PullToRefresh(this, web).apply {
             addView(web, MATCH_PARENT, MATCH_PARENT)
             setColorSchemeColors(color(R.color.accent))
@@ -245,7 +262,6 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                back.isEnabled = view.canGoBack()
                 matchBarsToPage()
             }
 
@@ -363,12 +379,30 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val SPLASH_MAX_MS = 4000L
         private const val BAR_SAMPLE_DELAY_MS = 300L
+
+        /** Closes the topmost open modal <dialog> (in IS or the dashboard's shadow root) the way Esc does. */
+        private val CLOSE_DIALOG_JS = """
+            (() => {
+              const roots = [document, document.getElementById('isplus-root')?.shadowRoot].filter(Boolean);
+              const open = roots.flatMap((r) => [...r.querySelectorAll('dialog[open]')]).filter((d) => d.matches(':modal'));
+              const top = open[open.length - 1];
+              if (!top) return false;
+              if (top.dispatchEvent(new Event('cancel', { cancelable: true }))) top.close();
+              return true;
+            })()
+        """.trimIndent()
     }
 }
 
 /** A WebView that notes when a drag pulls past the top of the page that nothing inside the page took. */
 class PullableWebView(context: Context) : WebView(context) {
     var pulledPastTop = false
+    var onGestureEnd: () -> Unit = {}
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) onGestureEnd()
+        return super.dispatchTouchEvent(ev)
+    }
 
     override fun onOverScrolled(scrollX: Int, scrollY: Int, clampedX: Boolean, clampedY: Boolean) {
         super.onOverScrolled(scrollX, scrollY, clampedX, clampedY)
