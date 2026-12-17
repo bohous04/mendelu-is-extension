@@ -9,10 +9,10 @@ on the web side goes through `src/mobile/` or `src/lib/platform.ts`.
 ## What the shell must do
 
 - Start at `https://is.mendelu.cz/auth/`. Cookies persist across launches (the IS login stays).
-- Send a user agent IS takes for a supported browser. IS serves an "unsupported browser" home without
-  `#menitko` to WKWebView's own agent (no `Version/… Safari/…`), and the dashboard then steps aside. iOS
-  appends `Version/<iOS major.minor> Mobile/15E148 Safari/604.1` (`applicationNameForUserAgent`); check
-  Android's agent against the live `/auth/` the same way.
+- Send a user agent IS takes for a supported browser, or IS serves an "unsupported browser" home without
+  `#menitko` and the dashboard steps aside. iOS: WKWebView's own agent has no `Version/… Safari/…`, so the
+  app appends `Version/<iOS major.minor> Mobile/15E148 Safari/604.1` (`applicationNameForUserAgent`).
+  Android: WebView's default carries the old-browser token `Version/4.0`, which the app drops.
 - Safe areas: `isplus.js` adds `viewport-fit=cover` to IS's viewport meta (`src/mobile/viewport.ts`), so
   `env(safe-area-inset-*)` reports whatever the shell lets the web view cover. IS pages do not pad for a top
   inset, so the web view starts below the status bar; it may run under the home indicator / gesture bar,
@@ -22,10 +22,16 @@ on the web side goes through `src/mobile/` or `src/lib/platform.ts`.
 - Inject `isplus.js` at **document start**, **main frame only**, on `https://is.mendelu.cz` pages.
   iOS: a `WKUserScript` (`.atDocumentStart`, `forMainFrameOnly: true`) in the `.page` content world
   (the dashboard reads the IS DOM and its own shadow root; a separate world is not needed).
-  Android: `WebViewCompat.addDocumentStartJavaScript` with the origin rule `https://is.mendelu.cz`.
+  Android: `WebViewCompat.addDocumentStartJavaScript` with the origin rule `https://is.mendelu.cz`
+  (it has no main-frame option and also runs in IS iframes: `entry.ts` acts only in the top window,
+  and the Android bridge refuses messages from other frames).
 - Keep top-level navigation inside IS in the WebView, including `target="_blank"` links (open them
   in the same WebView, back gesture / back button returns). Other origins open in the system browser,
-  except a login flow IS itself sends the user through (check the live login page before deciding).
+  except the eID login: the login form's "eID (NIA)" button goes to `/system/nia.pl`, which redirects
+  to `nia.identita.gov.cz` (SAML) and on to whichever identity provider the student picks (banks,
+  MojeID, …) before the answer is posted back to IS. From a navigation to `/system/nia.pl` until the
+  next IS page, every https page stays in the WebView. The password login (with its 2FA code field)
+  is a plain form on IS itself. (Live login page checked 2026-12-17.)
 - Downloads IS starts by navigation (a response with `Content-Disposition: attachment` or a type the
   WebView cannot show) are saved natively with the session cookies. Links with a `download`
   attribute and `blob:` links never reach the native side as navigations: the shim handles them.
@@ -63,6 +69,10 @@ never logged.
   argument / instrumentation flag that exists in debug builds only. Test mode blocks every non-GET
   request and every request (navigation, fetch, XHR) whose URL matches the same MUTATING list as
   `scripts/shot.mjs`, and records it, so a confirmed click in a test ends in the failure state. Release builds have no test mode.
+  A blocked request must fail as a network error, as shot.mjs's abort does: an invented HTTP answer
+  (a 403) reads as an expired session to `src/lib/registration.ts`. Android sees the redirect hops of
+  top-level navigations but only the first URL of a fetch/XHR, so a fetch that IS redirects to a
+  MUTATING URL is not caught there.
 - iOS: launch argument `-isplus-test-mode YES` (Debug builds only); `ISPLUS_COOKIES=<cookie file>` in the
   launch environment loads the cookie into a non-persistent data store, so it never reaches the disk;
   blocked requests go to stdout and `tmp/isplus-blocked.txt` in the app container. See `mobile/ios/README.md`.
