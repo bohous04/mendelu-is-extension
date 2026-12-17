@@ -6,6 +6,7 @@ import { attendance, daysUntil, fmtDeadline, fmtNum, fmtTermDate, isoDeadline, p
 import { COMPLETION, resultState, type Sheet, type Syllabus, type TestResult } from './parse';
 import { assessmentOf, creditsOf } from './List';
 import { PassRateCard } from './PassRate';
+import { useMatrosUrl } from '../../lib/matros';
 import { ClassmatesCard } from './Classmates';
 import {
   AttendanceDots,
@@ -20,6 +21,9 @@ import {
   initials,
   plural,
 } from './ui';
+
+/** Matroš has no page per subject that we can link (src/lib/matros.ts), so the link says where it really goes. */
+const MATROS_TITLE = 'Studentské materiály PEF na mendelu.matros.cz (předmět si najdeš tam, po přihlášení)';
 
 const OBLIGATION_CHIP: Record<Subject['obligation'], string> = {
   povinny: 'Povinný',
@@ -80,6 +84,7 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
               <IconChart /> Celkové hodnocení
             </a>
           )}
+          <MatrosLink uid={data.uid} id={subject.id} />
         </div>
       </header>
       <div class="sj-grid">
@@ -102,6 +107,15 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
       </div>
     </>
   );
+}
+
+function MatrosLink({ uid, id }: { uid: string; id: string }) {
+  const href = useMatrosUrl(uid, id);
+  return href ? (
+    <a class="sj-link" href={href} target="_blank" rel="noopener noreferrer" title={MATROS_TITLE}>
+      <IconExternal /> Materiály (Matroš)
+    </a>
+  ) : null;
 }
 
 function BackLink({ back }: { back: () => void }) {

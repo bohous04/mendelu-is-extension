@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Freshness, SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
 import { PeopleList } from '../../app/PeopleList';
+import { useMatrosUrl } from '../../lib/matros';
 import { StorageError, useQuery, type Cached } from '../../lib/cache';
 import { endsWith, passRateQuery, percent } from '../../lib/passrate';
 import { IsPageError, SessionExpiredError } from '../../lib/is';
@@ -349,6 +350,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
             </ul>
             {chosen && (
               <MyDetail
+                uid={props.uid}
                 t={chosen}
                 list={list}
                 now={now}
@@ -427,7 +429,7 @@ function MyCard(props: { t: Term; now: Date; selected: boolean; onSelect: () => 
   );
 }
 
-function MyDetail(props: { t: Term; list: TermList; now: Date; detail: TermDetail | null | undefined; onClose: () => void; onUnregister: () => void }) {
+function MyDetail(props: { uid: string; t: Term; list: TermList; now: Date; detail: TermDetail | null | undefined; onClose: () => void; onUnregister: () => void }) {
   const { t, now, detail } = props;
   const start = toDate(t.start);
   const past = start < now;
@@ -504,6 +506,7 @@ function MyDetail(props: { t: Term; list: TermList; now: Date; detail: TermDetai
           <ExternalLink class="ex-link" href={termInfoUrl(props.list, t.id)}>
             Detail v IS
           </ExternalLink>
+          {t.subjectId && <MatrosLink uid={props.uid} id={t.subjectId} />}
           {oneClick ? (
             <button class="btn btn-sm" onClick={props.onUnregister}>
               Odhlásit
@@ -520,6 +523,17 @@ function MyDetail(props: { t: Term; list: TermList; now: Date; detail: TermDetai
       </div>
     </div>
   );
+}
+
+/** PEF's materials on Matroš: a section, not the subject's page, which Matroš does not let us find (src/lib/matros.ts). */
+function MatrosLink({ uid, id }: { uid: string; id: string }) {
+  const href = useMatrosUrl(uid, id);
+  return href ? (
+    <a class="ex-link" href={href} target="_blank" rel="noopener noreferrer" title="Studentské materiály PEF na mendelu.matros.cz (předmět si najdeš tam, po přihlášení)">
+      Materiály (Matroš)
+      {Icon.external}
+    </a>
+  ) : null;
 }
 
 function Chip({ e, state, now }: { e: SubjectEntry; state: TermState; now: Date }) {
