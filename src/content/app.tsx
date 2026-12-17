@@ -12,6 +12,7 @@ import { App } from '../app/App';
 import appCss from '../app/app.css';
 import { Boundary } from '../app/Boundary';
 import { isNormalHome, parseHomeNotices, type Notice } from '../app/home';
+import { classicHomeUrl, silenceHomeScripts } from '../lib/home-scripts';
 import { watchScheme } from '../lib/theme';
 
 const classic = new URLSearchParams(location.search).has('klasicky');
@@ -42,9 +43,12 @@ if (!classic && isHome) {
     container.dataset.theme = scheme;
   });
 
+  const silenced = silenceHomeScripts(document);
   let active = true;
   const stepAside = () => {
     active = false;
+    // IS's own scripts never ran on this page: show it as IS sends it, scripts and all.
+    if (silenced) return location.replace(classicHomeUrl);
     host.remove();
     hide.remove();
     // restyle.ts flagged the page as dashboard-owned; IS is back, so the restyle background applies again.
