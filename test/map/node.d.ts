@@ -10,3 +10,6 @@ declare module '*/scripts/indoor-geometry.mjs' {
   export function dp(pts: Pt[], tol: number): Pt[];
   export function simplifyRing(ring: Pt[], tol: number): Pt[];
 }
+declare module '*/scripts/indoor-stub.mjs' {
+  export const indoorStub: import('esbuild').Plugin;
+}

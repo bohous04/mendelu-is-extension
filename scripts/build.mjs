@@ -3,6 +3,7 @@
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
+import { indoorStub } from './indoor-stub.mjs';
 import zlib from 'node:zlib';
 
 const argv = process.argv.slice(2);
@@ -46,7 +47,7 @@ const builds = mobile
     [{ entryPoints: { isplus: 'src/mobile/entry.ts' }, format: 'iife', target: ['chrome120', 'safari16.4'], plugins: [indoorGzip] }]
   : [
       // Content scripts must be classic scripts, hence IIFE.
-      { entryPoints: { app: 'src/content/app.tsx' }, format: 'iife' },
+      { entryPoints: { app: 'src/content/app.tsx' }, format: 'iife', plugins: [indoorStub] },
       { entryPoints: { restyle: 'src/content/restyle.ts' }, format: 'iife' },
       // The IS search on classic IS pages (button in IS's header, Ctrl/Cmd+K); small, it runs on every IS page.
       { entryPoints: { search: 'src/content/search.ts' }, format: 'iife' },
