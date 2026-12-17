@@ -29,6 +29,8 @@ beforeEach(() => {
     'mapa:campus:v1:1': entry,
     // Which rooms a student looked up on the map is about that student.
     'mapa:room:v1:431': entry,
+    // The room index older versions cached; the map now ships its rooms, so nothing reads it any more.
+    'mapa:rooms:v1:1': entry,
   };
 });
 
