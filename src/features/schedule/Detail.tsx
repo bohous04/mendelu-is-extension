@@ -9,6 +9,7 @@ import { isPast, kindLabel, personHref, syllabusHref, termInfoHref, timeLabel } 
 import { dayMonth, durationLabel, fromKey, hm, weekday, weekdayShort } from './time';
 import { CloseIcon, ExternalIcon } from './icons';
 import type { Now } from '.';
+import { useSheetDrag } from '../../app/sheet-drag';
 
 type Props = {
   uid: string;
@@ -22,6 +23,9 @@ type Props = {
 
 export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  useSheetDrag(sheetRef, onClose, backdropRef);
   useEffect(() => {
     const before = (document.getElementById('isplus-root')?.shadowRoot?.activeElement as HTMLElement | null) ?? null;
     closeRef.current?.focus();
@@ -42,8 +46,9 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
 
   return (
     <div class="dt-wrap">
-      <div class="dt-backdrop" onClick={onClose} />
-      <div class="dt" role="dialog" aria-modal="true" aria-labelledby="dt-title">
+      <div ref={backdropRef} class="dt-backdrop" onClick={onClose} />
+      <div ref={sheetRef} class="dt" role="dialog" aria-modal="true" aria-labelledby="dt-title">
+        <div class="sheet-handle" aria-hidden="true" />
         <header class="dt-head">
           <span class={`chip kind--${e.kind}`}>{kindLabel(e)}</span>
           <span class="dt-date">

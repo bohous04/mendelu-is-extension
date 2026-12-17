@@ -334,6 +334,12 @@
   }
 }
 
+/* Grab handle of a bottom sheet (src/app/sheet-drag.ts): only where the sheet comes up from the bottom. */
+.sheet-handle { display: none; }
+@media (max-width: 760px) {
+  .sheet-handle { display: block; flex: none; width: 36px; height: 5px; margin: -6px auto -6px; border-radius: 999px; background: var(--border-strong); }
+}
+
 /* Buttons shared by views */
 .btn {
   all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -362,6 +368,14 @@
   min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted);
   font-size: 12px; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums;
 }
+.fl-head-toggle {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-left: -4px; padding: 0 6px 0 4px;
+  border-radius: 8px; cursor: pointer;
+}
+.fl-head-toggle > svg { flex: none; color: var(--muted); }
+.fl .fl-head-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.fl[data-open] .fl-head-toggle .fl-chev { transform: rotate(90deg); }
+.fl:not([data-open]) .fl-top { margin-bottom: 0; }
 .fl-is { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; font-weight: 500; text-decoration: none; }
 .fl-is:hover { color: var(--text); text-decoration: underline; }
 .fl-muted { margin: 4px 0; color: var(--muted); font-size: 13px; }
@@ -509,7 +523,10 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
   all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 40px; padding: 6px 0;
   color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer;
 }
-.fl-group-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+/* The ring goes round the whole row (inside it, so the card's edge cannot crop it), not just the name; `.fl` outranks
+   the hosts' own `.sj :focus-visible`. */
+.fl .fl-group-toggle:focus-visible { outline: none; }
+.fl-group-head:has(> .fl-group-toggle:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
 .fl-group-toggle > svg { flex: none; color: var(--muted); }
 .fl-chev { transition: transform 0.15s ease-out; transform-origin: 12px 12px; }
 .fl-group[data-open] .fl-chev { transform: rotate(90deg); }
@@ -535,6 +552,9 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
   .fl-type[data-t=record] { font-size: 8.5px; }
   .fl-pick .fl-type { display: none; }
   .fl-pick:not(:has(input, .fl-check-gap)) { display: none; }
+  /* Without the (hidden) checkbox column a row has two columns: otherwise the name sat in the auto column and
+     the actions and counts in the 1fr one, at a different x on every row. */
+  :is(.fl-row, .fl-group-head):not(:has(> .fl-pick :is(input, .fl-check-gap))) { grid-template-columns: minmax(0, 1fr) auto; }
   .fl-type-inline { display: inline; }
   /* No chip on a phone: the name moves in instead, and the line bends at its first line. */
   .fl-row[data-att] { --fl-guide: 10px; --fl-bend: 19px; }

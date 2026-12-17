@@ -1,0 +1,110 @@
+// Swipe down to close a bottom sheet: the release rule in Node, and real touch drags in Chromium on the
+// Rozvrh detail (phone) and on a scrolled sheet. Skipped when Chromium cannot start.
+import * as esbuild from 'esbuild';
+import { chromium, type Browser, type CDPSession, type Page } from 'playwright';
+import { afterAll, describe, expect, it } from 'vitest';
+import { closesOnRelease } from '../../src/app/sheet-drag';
+
+describe('closesOnRelease', () => {
+  it('closes past a quarter of the sheet, capped at 160 px', () => {
+    expect(closesOnRelease(99, 0, 400)).toBe(false);
+    expect(closesOnRelease(100, 0, 400)).toBe(true);
+    expect(closesOnRelease(159, 0, 1000)).toBe(false);
+    expect(closesOnRelease(160, 0, 1000)).toBe(true);
+  });
+
+  it('closes on a downward flick past the slop, never upwards', () => {
+    expect(closesOnRelease(20, 0.6, 800)).toBe(true);
+    expect(closesOnRelease(6, 2, 800)).toBe(false);
+    expect(closesOnRelease(-200, 3, 800)).toBe(false);
+    expect(closesOnRelease(0, 0, 800)).toBe(false);
+  });
+});
+
+async function launch(): Promise<Browser | string> {
+  try {
+    return await chromium.launch({ channel: 'chromium', headless: true });
+  } catch (e) {
+    return `Chromium unavailable: ${(e as Error).message.split('\n')[0]}`;
+  }
+}
+const browser = await launch();
+afterAll(() => (typeof browser === 'string' ? undefined : browser.close()));
+
+const bundle = async () =>
+  (
+    await esbuild.build({
+      entryPoints: ['test/app/sheet-harness.tsx'],
+      bundle: true,
+      write: false,
+      format: 'iife',
+      globalName: 'T',
+      target: 'chrome120',
+      jsx: 'automatic',
+      jsxImportSource: 'preact',
+      loader: { '.css': 'text' },
+    })
+  ).outputFiles[0].text;
+
+async function open(phone: boolean): Promise<{ page: Page; cdp: CDPSession }> {
+  const ctx = await (browser as Browser).newContext(
+    phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 800 } },
+  );
+  const page = await ctx.newPage();
+  await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><title>t</title>');
+  await page.addScriptTag({ content: await bundle() });
+  return { page, cdp: await ctx.newCDPSession(page) };
+}
+
+const call = <T>(page: Page, fn: string, ...args: unknown[]) => page.evaluate(([f, a]) => (globalThis as any).T[f](...a), [fn, args] as const) as Promise<T>;
+
+/** One finger from (x, y) down by `dy` px in `steps` moves `gap` ms apart, then lifted. */
+async function swipe(cdp: CDPSession, x: number, y: number, dy: number, steps: number, gap: number) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (dy * i) / steps }] });
+    if (gap) await new Promise((r) => setTimeout(r, gap));
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await new Promise((r) => setTimeout(r, 300));
+}
+
+type Status = { closed: number; open: boolean; transform: string | null; scrollTop: number | null; focus: string | null };
+
+describe.skipIf(typeof browser === 'string')('swipe to close in Chromium', () => {
+  it('closes the Rozvrh detail on a long slow drag, like its close button: unmounted, focus back on the opener', async () => {
+    const { page, cdp } = await open(true);
+    const m = await call<{ media: boolean; top: number; height: number; handleShown: boolean }>(page, 'mountDetail');
+    expect(m.media).toBe(true);
+    expect(m.handleShown).toBe(true);
+    await swipe(cdp, 195, m.top + 12, 200, 10, 40);
+    expect(await call<Status>(page, 'status')).toMatchObject({ closed: 1, open: false, focus: 'opener' });
+  });
+
+  it('springs back on a short slow drag and closes on a short fast flick', async () => {
+    const { page, cdp } = await open(true);
+    const m = await call<{ top: number; height: number }>(page, 'mountDetail');
+    await swipe(cdp, 195, m.top + 12, 40, 8, 40);
+    expect(await call<Status>(page, 'status')).toMatchObject({ closed: 0, open: true, transform: '' });
+    // Short of the distance rule, so only the speed can close it.
+    expect(70).toBeLessThan(Math.min(m.height / 4, 160));
+    await swipe(cdp, 195, m.top + 12, 70, 2, 0);
+    expect(await call<Status>(page, 'status')).toMatchObject({ closed: 1, open: false });
+  });
+
+  it('scrolls content that is scrolled down instead of dragging the sheet', async () => {
+    const { page, cdp } = await open(true);
+    const m = await call<{ top: number }>(page, 'mountScroller', 300);
+    await swipe(cdp, 195, m.top + 100, 200, 10, 30);
+    const s = await call<Status>(page, 'status');
+    expect(s.closed).toBe(0);
+    expect(s.transform).toBe('');
+    expect(s.scrollTop).toBeLessThan(300);
+  });
+
+  it('leaves the desktop side panel alone: no handle', async () => {
+    const { page } = await open(false);
+    const m = await call<{ media: boolean; handleShown: boolean }>(page, 'mountDetail');
+    expect(m).toMatchObject({ media: false, handleShown: false });
+  });
+});
