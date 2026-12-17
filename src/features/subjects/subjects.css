@@ -118,6 +118,7 @@
 .sj-list a { text-decoration: none; }
 .sj-list a:hover { text-decoration: underline; }
 .sj-empty { color: var(--muted); font-size: 13.5px; }
+.sj-sub-st { flex: none; text-align: right; }
 .sj-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .sj-link {
   display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px;
@@ -213,6 +214,21 @@
 @media (max-width: 640px) {
   .sj-dhead { flex-direction: column; align-items: flex-start; }
   .sj-term { grid-template-columns: 1fr; gap: 4px; }
+}
+@media (max-width: 520px) {
+  /* 20 px sides left the file names and syllabus text a narrow column on a 360 px phone. */
+  .sj-card { padding: 14px 12px; }
+  .sj-credits { padding: 0; }
+  .sj-credits > div { padding: 14px 12px; }
+  /* The legend under the big number, at full width, instead of a narrow column beside it. */
+  .sj-cr-sem { flex-wrap: wrap; gap: 10px; }
+  .sj-cr-detail { flex: 1 1 100%; }
+  .sj-tcard { padding: 4px 4px 2px; }
+  /* The status goes under the title: side by side, long assignment names broke into four lines. */
+  .sj-list li.sj-sub { flex-direction: column; gap: 2px; }
+  .sj-sub-st { text-align: left; }
+  .sj-sub-st > div { display: inline; }
+  .sj-sub-st > div::before { content: " · "; }
 }
 
 /* Table columns by the width the view actually has (the shell's nav takes part of the window). */

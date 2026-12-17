@@ -4,6 +4,7 @@ import {
   attendance,
   creditSummary,
   daysUntil,
+  fmtDeadline,
   fmtTermDate,
   grantedState,
   isoDeadline,
@@ -273,6 +274,11 @@ describe('formatting', () => {
     expect(isoDeadline('8.1.2031')).toBe('2031-01-08');
   });
   it('fmtTermDate', () => expect(fmtTermDate('2030-12-18T09:00')).toBe('st 18. 12. 9:00'));
+  it('fmtDeadline reads IS deadlines like term dates, with or without a time', () => {
+    expect(fmtDeadline('08.11.2030 23:59')).toBe('pá 8. 11. 23:59');
+    expect(fmtDeadline('8.1.2031')).toBe('st 8. 1.');
+    expect(fmtDeadline('neuvedeno')).toBe('neuvedeno');
+  });
   it('daysUntil counts calendar days', () => {
     expect(daysUntil('2030-12-15T23:00', NOW)).toBe(0);
     expect(daysUntil('2030-12-16T08:00', NOW)).toBe(1);

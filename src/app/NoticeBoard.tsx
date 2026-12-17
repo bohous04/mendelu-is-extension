@@ -1,5 +1,5 @@
-// "Oznámení a vývěska" under the timetable: the IS notices the student dismissed from the floating card (so
-// they can be read again; the visible ones are only in the card) and the newest unread posts of the IS notice board.
+// "Vývěska" under the timetable: the newest unread posts of the IS notice board, then the IS notices the
+// student dismissed from the floating card (so they can be read again; the visible ones are only in the card).
 import { useState } from 'preact/hooks';
 import { useQuery } from '../lib/cache';
 import { SessionExpiredError } from '../lib/is';
@@ -24,9 +24,9 @@ export function NoticeBoard({ notices }: { notices: Notice[] | undefined }) {
   const [hidden] = useHiddenNotices();
   const dismissed = notices ? hiddenNotices(notices, hidden) : [];
   return (
-    <section class="board" aria-labelledby="board-title">
+    <section class="board" aria-label="Vývěska">
       <style>{css}</style>
-      <h2 id="board-title">Oznámení a vývěska</h2>
+      {uid ? <Posts uid={uid} /> : uidError ? <p class="board-err">Vývěsku nejde načíst: {uidError.message}</p> : null}
       {dismissed.length > 0 && (
         <div class="board-hidden">
           <h3>Skrytá upozornění</h3>
@@ -42,7 +42,6 @@ export function NoticeBoard({ notices }: { notices: Notice[] | undefined }) {
           </ul>
         </div>
       )}
-      {uid ? <Posts uid={uid} /> : uidError ? <p class="board-err">Vývěsku nejde načíst: {uidError.message}</p> : null}
     </section>
   );
 }
@@ -54,16 +53,16 @@ function Posts({ uid }: { uid: string }) {
   const shown = data ? (all ? data.posts : data.posts.slice(0, FIRST)) : [];
   return (
     <div class="board-posts">
-      <h3>
+      <h2>
         Vývěska{data && ' '}
         {data && <span class="board-count">{data.total === 0 ? 'nic nového' : `${data.total} ${data.total === 1 ? 'nový příspěvek' : data.total < 5 ? 'nové příspěvky' : 'nových příspěvků'}`}</span>}
-      </h3>
+      </h2>
       {!data && board.loading && <p class="board-muted">Načítám…</p>}
       {board.error && (
         <p class="board-err">
           {board.error instanceof SessionExpiredError ? 'Přihlášení do IS vypršelo.' : `Vývěsku se nepodařilo načíst (${board.error.message}).`}{' '}
           <a href={NEW_POSTS_PAGE} target="_blank" rel="noopener">
-            Vývěska v IS
+            Vývěska v IS ↗
           </a>
         </p>
       )}
@@ -78,11 +77,12 @@ function Posts({ uid }: { uid: string }) {
         <div class="board-more">
           {data.posts.length > FIRST && (
             <button type="button" class="board-link" onClick={() => setAll(!all)} aria-expanded={all}>
-              {all ? 'Méně' : `Dalších ${data.posts.length - FIRST}`}
+              {all ? 'Zobrazit méně' : `Zobrazit dalších ${data.posts.length - FIRST}`}
             </button>
           )}
-          <a href={NEW_POSTS_PAGE} target="_blank" rel="noopener">
-            {data.total > data.posts.length ? `Všech ${data.total} v IS` : 'Vývěska v IS'}
+          {/* The page holds only the newest posts; "Všech N" only when IS has more than all of them. */}
+          <a class="board-link" href={NEW_POSTS_PAGE} target="_blank" rel="noopener">
+            {data.total > data.posts.length ? `Všech ${data.total} v IS ↗` : 'Vývěska v IS ↗'}
           </a>
         </div>
       )}

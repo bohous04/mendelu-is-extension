@@ -1,8 +1,8 @@
 /* "Oznámení a vývěska" under the timetable: quiet, read-only, below the day's content. */
 .board { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border); max-width: 760px; }
-.board h2 { font-size: 15px; font-weight: 650; margin: 0 0 12px; }
+.board h2 { font-size: 15px; font-weight: 650; margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; }
 .board h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 6px; display: flex; gap: 8px; align-items: baseline; }
-.board-count { font-weight: 500; }
+.board-count { font-weight: 500; font-size: 13px; color: var(--muted); }
 .board-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .board-notice { display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; border-radius: var(--radius); font-size: 13.5px; line-height: 1.45; }
 .board-notice a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
@@ -11,15 +11,17 @@
 .board-tag { flex: none; font-size: 12px; font-weight: 700; }
 .board-post { display: grid; gap: 1px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .board-post:last-child { border-bottom: 0; }
-.board-post a { color: var(--text); font-size: 14px; font-weight: 550; text-decoration: none; line-height: 1.4; }
+.board-post a { color: var(--text); font-size: 14px; font-weight: 500; text-decoration: none; line-height: 1.4; }
 .board-post a:hover { text-decoration: underline; }
 .board-post .board-tag { margin-right: 6px; padding: 1px 6px; border-radius: 6px; vertical-align: 1px; }
 .board-imp-zasadni { background: var(--crit-bg); color: var(--crit-fg); }
 .board-imp-dulezita { background: var(--warn-bg); color: var(--warn-fg); }
 .board-meta { color: var(--muted); font-size: 12.5px; }
-.board-more { display: flex; gap: 16px; align-items: center; margin-top: 8px; font-size: 13px; }
-.board-more a { color: var(--accent); font-weight: 600; }
-.board-link { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; padding: 6px 0; }
+.board-more { display: flex; flex-wrap: wrap; gap: 0 20px; align-items: center; margin-top: 4px; font-size: 13px; }
+/* The expander and the IS link look alike: both are "more of this list", one here, one in IS. */
+.board .board-link { all: unset; display: inline-flex; align-items: center; min-height: 36px; cursor: pointer; color: var(--accent); font-weight: 600; }
+.board .board-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 520px) { .board .board-link { min-height: 44px; } }
 .board-link:focus-visible { outline: 2px solid var(--focus); border-radius: 4px; }
 .board-muted { color: var(--muted); font-size: 13px; }
 .board-err { color: var(--danger); font-size: 13px; }

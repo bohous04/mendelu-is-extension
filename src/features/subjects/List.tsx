@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
 import type { Data } from './index';
-import { assessmentFacts, attendance, creditSummary, daysUntil, grantedState, isoDeadline, subjectStatus, syllabusHref, type Subject } from './data';
+import { assessmentFacts, attendance, creditSummary, daysUntil, fmtDeadline, grantedState, isoDeadline, subjectStatus, syllabusHref, type Subject } from './data';
 import { COMPLETION, type Obligation, type Submission } from './parse';
 import {
   AttendanceDots,
@@ -45,7 +45,7 @@ export function SubjectList({ data, open }: { data: Data; open: (id: string) => 
     <>
       <ListHeader
         sub={[periodTitle(core.period), core.info.programme, semesterOf(core.study)].filter(Boolean).join(' · ')}
-        freshness={<SourcesFreshness sources={data.sources} />}
+        freshness={<SourcesFreshness sources={data.sources} primary={[data.coreState, data.notebookState]} />}
       />
       {loadError && <ErrorNote error={loadError} onRetry={data.refreshAll} />}
       <Credits data={data} />
@@ -129,10 +129,8 @@ function Credits({ data }: { data: Data }) {
           </div>
           <div class="sj-legend" aria-busy={pending || undefined}>
             {pending ? (
-              <>
-                <span class="sj-skel" style="width:70%" />
-                <span class="sj-skel" style="width:45%" />
-              </>
+              // Words, not skeleton bars: next to bars the real "0 / 31" above read as placeholder data.
+              <div class="sj-muted">Počítám, kolik kreditů zbývá…</div>
             ) : remaining === 0 && granted === 0 ? (
               <div>Všechny zapsané kredity máš získané.</div>
             ) : (
@@ -211,7 +209,7 @@ function Row({ data, s, open }: { data: Data; s: Subject; open: (id: string) => 
       </td>
       <td class="c-cr">
         <span class="sj-cr">
-          {credits ?? (data.syllabi.loading ? <span class="sj-skel" style="width:22px" /> : '–')}
+          {credits ?? (!data.syllabi.data && data.syllabi.loading ? <span class="sj-skel" style="width:22px" /> : <span class="sj-muted">–</span>)}
           {credits !== null && <small>kr.</small>}
         </span>
       </td>
@@ -262,7 +260,7 @@ function Row({ data, s, open }: { data: Data; s: Subject; open: (id: string) => 
 function AssessmentCell({ data, s }: { data: Data; s: Subject }) {
   if (!s.assessmentHref && !s.testsHref) return <span class="sj-muted" title="K předmětu nejsou vedené hodnoticí archy ani testy">–</span>;
   const entry = data.assessments.data?.[s.id];
-  if (!entry) return data.assessments.loading ? <span class="sj-skel" style="width:110px" /> : <span class="sj-muted">–</span>;
+  if (!entry) return !data.assessments.data && data.assessments.loading ? <span class="sj-skel" style="width:110px" /> : <span class="sj-muted">–</span>;
   if ('error' in entry) return <span class="sj-inline-err">Nenačteno</span>;
   const facts = assessmentFacts(entry.ok);
   if (!facts.length) return <span class="sj-muted sj-small">Zatím nic zapsáno</span>;
@@ -302,36 +300,36 @@ function Submissions({ data }: { data: Data }) {
       ) : (
         <ul class="sj-list">
           {open.map((x) => (
-            <li>
+            <li class="sj-sub">
               <span>
                 <a href={`#predmety:${x.subjectId}`}>{x.name}</a>
                 <div class="sj-small sj-muted">{name(x.subjectId)}</div>
               </span>
-              <span class="sj-small" style="text-align:right">
-                do {x.deadline}
+              <span class="sj-small sj-sub-st">
+                do {fmtDeadline(x.deadline)}
                 <div class="sj-muted">{deadlineIn(x.deadline, data.now)}</div>
               </span>
             </li>
           ))}
           {done.map((x) => (
-            <li>
+            <li class="sj-sub">
               <span>
                 <a href={`#predmety:${x.subjectId}`}>{x.name}</a>
                 <div class="sj-small sj-muted">{name(x.subjectId)}</div>
               </span>
-              <span class="sj-small" style="text-align:right;color:var(--sj-ok)">
+              <span class="sj-small sj-sub-st" style="color:var(--sj-ok)">
                 Odevzdáno{x.points ? ` · ${x.points} b.` : ''}
               </span>
             </li>
           ))}
           {missed.map((x) => (
-            <li>
+            <li class="sj-sub">
               <span>
                 <a href={`#predmety:${x.subjectId}`}>{x.name}</a>
                 <div class="sj-small sj-muted">{name(x.subjectId)}</div>
               </span>
-              <span class="sj-small sj-muted" style="text-align:right">
-                Zavřeno {x.deadline.split(' ')[0]}
+              <span class="sj-small sj-muted sj-sub-st">
+                Zavřeno {fmtDeadline(x.deadline.split(' ')[0])}
                 <div>bez odevzdání</div>
               </span>
             </li>

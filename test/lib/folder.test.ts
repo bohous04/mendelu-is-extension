@@ -1,6 +1,6 @@
 // The one parser of slozka.pl (document folder), against synthetic IS pages.
 import { afterAll, describe, expect, it } from 'vitest';
-import { filesWord, fileUrl, folderCount, folderName, lessonLabel, limited, newestFirst, incomplete, openGroups, recordUrl, subfolderHref, type Folder, type FolderFile } from '../../src/lib/folder';
+import { filesWord, fileUrl, folderCount, folderName, lessonLabel, limited, newestFirst, firstDocuments, incomplete, openGroups, recordUrl, subfolderHref, type Folder, type FolderFile } from '../../src/lib/folder';
 import { assertSafeIsUrl } from '../../src/lib/is';
 import { openBundle } from './browser';
 import paged from './fixtures/slozka-strankovana.html?raw';
@@ -134,6 +134,24 @@ describe('newestFirst', () => {
     const files = [file('A', '2030-01-01'), file('B', '2030-02-01')];
     newestFirst(files);
     expect(files.map((f) => f.name)).toEqual(['A', 'B']);
+  });
+});
+
+describe('firstDocuments', () => {
+  const doc = (n: number) => file(`D${n}`);
+  const att = (n: number, name: string) => ({ ...file(name), attachmentOf: `D${n}` });
+
+  it('keeps the first n documents with their attachments and counts the rest', () => {
+    const files = [doc(1), att(1, 'a'), doc(2), doc(3), att(3, 'b'), att(3, 'c'), doc(4)];
+    const r = firstDocuments(files, 2);
+    expect(r.shown.map((f) => f.name)).toEqual(['D1', 'a', 'D2']);
+    expect(r.hidden).toBe(4);
+  });
+
+  it('hides nothing when there are at most n documents', () => {
+    const files = [doc(1), att(1, 'a'), doc(2)];
+    expect(firstDocuments(files, 2)).toEqual({ shown: files, hidden: 0 });
+    expect(firstDocuments([], 5)).toEqual({ shown: [], hidden: 0 });
   });
 });
 

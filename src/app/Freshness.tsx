@@ -88,7 +88,14 @@ export function Freshness(props: FreshnessState & { onRefresh?: () => void }) {
   );
 }
 
-/** Freshness of several cached sources, refreshing all of them (or calling onRefresh instead). */
-export function SourcesFreshness({ sources, onRefresh }: { sources: Cached<unknown>[]; onRefresh?: () => void }) {
-  return <Freshness {...combine(sources)} onRefresh={onRefresh ?? (() => sources.forEach((s) => s.refresh()))} />;
+/**
+ * Freshness of several cached sources, refreshing all of them (or calling onRefresh instead).
+ * `primary` are the sources the view's main content waits for: only they make the line say "Načítám…",
+ * so slow extras loading behind content already on screen don't read as the whole view still loading.
+ * The age and the error still cover every source.
+ */
+export function SourcesFreshness({ sources, primary, onRefresh }: { sources: Cached<unknown>[]; primary?: Cached<unknown>[]; onRefresh?: () => void }) {
+  const state = combine(sources);
+  if (primary) state.loading = primary.some((s) => s.loading);
+  return <Freshness {...state} onRefresh={onRefresh ?? (() => sources.forEach((s) => s.refresh()))} />;
 }

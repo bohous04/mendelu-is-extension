@@ -155,6 +155,16 @@ export function newestFirst(files: FolderFile[]): FolderFile[] {
   return [...files].sort((a, b) => (byNumber ? num(a, b) || date(a, b) : date(a, b) || num(a, b)) || key(a).localeCompare(key(b), 'cs'));
 }
 
+/**
+ * The first `n` documents of an ordered list, each with the attachments that follow it, so a shortened list
+ * never cuts a document from its attachments. `hidden` counts every file left out, attachments included.
+ */
+export function firstDocuments(files: FolderFile[], n: number): { shown: FolderFile[]; hidden: number } {
+  let docs = 0;
+  const cut = files.findIndex((f) => !f.attachmentOf && ++docs > n);
+  return cut < 0 ? { shown: files, hidden: 0 } : { shown: files.slice(0, cut), hidden: files.length - cut };
+}
+
 /** A subfolder name without the "EBC-TZI / " IS puts in front; another subject's code is kept as a tag. */
 export function folderName(name: string, code: string | undefined): { name: string; tag?: string } {
   const m = /^([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+) \/ (.+)$/.exec(name);

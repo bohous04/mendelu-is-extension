@@ -11,7 +11,7 @@ import { CAMPUS_ID, CATALOG_HREF, buildingHref, roomHref, useBuildingInfo, useCa
 import type { CatalogRoom } from './catalog';
 import type { CampusMap } from './leaflet-map';
 import type { CampusBuilding, RoomInfo } from './parse';
-import { catalogText, equipmentItems, searchBuildings, searchRooms } from './rooms';
+import { catalogText, equipmentItems, queryNamesBuilding, searchBuildings, searchRooms } from './rooms';
 import { nextClass } from './nextClass';
 import { useStudentUid } from '../../lib/student';
 import { useWallClock, type WallTime } from '../../lib/time';
@@ -422,6 +422,9 @@ function Search(props: {
     () => searchBuildings(BUILDINGS, query).flatMap((m) => props.buildings?.filter((b) => b.code === m.code) ?? []),
     [props.buildings, query],
   );
+  // No building chip when the query names the building all rooms are in ("Q01"); building rows above keep
+  // the chips, so their column still lines up.
+  const roomChips = buildingHits.length > 0 || !queryNamesBuilding(query, roomHits, labelOf);
   // Closes a phone's keyboard, so the map and the summary are in view; a desktop keeps the focus.
   const closeKeyboard = () => matchMedia('(pointer: coarse)').matches && input.current?.blur();
   const openRoom = (r: CatalogRoom) => {
@@ -485,7 +488,7 @@ function Search(props: {
                     <li key={r.id}>
                       <button class="mp-row" onClick={() => openRoom(r)}>
                         {/* The building in the slot where building rows have their chip, so all rows line up. */}
-                        {code ? (
+                        {!roomChips ? null : code ? (
                           <span class="mp-chip mp-chip-room" title={`Budova ${labelOf(code)}`}>
                             {labelOf(code)}
                           </span>

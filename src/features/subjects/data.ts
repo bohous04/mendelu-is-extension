@@ -302,6 +302,16 @@ export function fmtTermDate(iso: string): string {
   return `${WEEKDAYS[day]} ${Number(m[3])}. ${Number(m[2])}. ${Number(m[4])}:${m[5]}`;
 }
 
+/** An IS deadline ("08.11.2026 23:59" or a bare date) as fmtTermDate writes dates; unrecognised text as it is. */
+export function fmtDeadline(s: string): string {
+  const iso = isoDeadline(s);
+  if (iso.includes('T')) return fmtTermDate(iso);
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return s;
+  const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay();
+  return `${WEEKDAYS[day]} ${Number(m[3])}. ${Number(m[2])}.`;
+}
+
 /** Days from `now` to the start of `iso` (calendar days, local). */
 export function daysUntil(iso: string, now: string): number {
   const d = (s: string) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)));

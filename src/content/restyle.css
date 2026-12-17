@@ -1252,6 +1252,12 @@
       min-width: 0;
       overflow-x: auto;
     }
+    /* restyle.ts boxes each table wider than the card, so only the table scrolls, not the text around it. */
+    :root .isp-scroll {
+      max-width: 100%;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+    }
     :root #stranka {
       margin: 0.75rem auto 1rem;
       padding-inline: 0.5rem;

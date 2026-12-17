@@ -7,6 +7,7 @@ import {
   fileDate,
   filesWord,
   fileUrl,
+  firstDocuments,
   folderCount,
   folderName,
   incomplete,
@@ -53,6 +54,9 @@ export function FolderFiles({ uid, href, heading: H, code }: Props) {
   const root = useFolder(uid, href);
   const [subs, setSubs] = useState<Record<string, Folder | Error>>({});
   const [selected, setSelected] = useState<string[]>([]);
+  // Checkboxes only after "Vybrat": most visits open or download one file, and on a phone the always-on
+  // checkbox column took a quarter of each row.
+  const [picking, setPicking] = useState(false);
   const [override, setOverride] = useState<Record<string, boolean>>({});
   const f = root.data;
   const loaded = (f?.subfolders ?? []).flatMap((s) => (subs[s.id] && !(subs[s.id] instanceof Error) ? [{ id: s.id, folder: subs[s.id] as Folder }] : []));
@@ -69,7 +73,7 @@ export function FolderFiles({ uid, href, heading: H, code }: Props) {
     const opened = loaded.filter((s) => downloadable(s.folder).some((h) => next.includes(h))).map((s) => [s.id, true]);
     if (opened.length) setOverride((o) => ({ ...o, ...Object.fromEntries(opened) }));
   };
-  const sel: Selection | undefined = multi
+  const sel: Selection | undefined = multi && picking
     ? { chosen, toggle: (hrefs, on) => select(on ? [...new Set([...chosen, ...hrefs])] : chosen.filter((h) => !hrefs.includes(h))) }
     : undefined;
   const onSettle = (id: string, r: Folder | Error) => setSubs((s) => (s[id] === r ? s : { ...s, [id]: r }));
@@ -116,6 +120,11 @@ export function FolderFiles({ uid, href, heading: H, code }: Props) {
               groups={groups}
               gaps={gaps}
               pending={pending}
+              picking={picking}
+              setPicking={(on) => {
+                setPicking(on);
+                if (!on) setSelected([]);
+              }}
             />
           )}
           <FileList folder={f} href={href} sel={sel} onPreview={onPreview} />
@@ -235,16 +244,28 @@ function Subfolder(p: {
   );
 }
 
+/** Documents a list shows before "Další": the newest are what a student comes for mid-semester. */
+const SHOWN_FIRST = 5;
+
 function FileList({ folder, href, sel, onPreview }: { folder: Folder; href: string; sel: Selection | undefined; onPreview: OnPreview }) {
   const cut = incomplete(folder);
+  const [all, setAll] = useState(false);
+  const sorted = newestFirst(folder.files);
+  // While picking, every file is listed, so nothing gets selected out of sight.
+  const { shown, hidden } = all || sel ? { shown: sorted, hidden: 0 } : firstDocuments(sorted, SHOWN_FIRST);
   return (
     <>
       {folder.files.length > 0 && (
         <ul class="fl-list">
-          {newestFirst(folder.files).map((file, i) => (
+          {shown.map((file, i) => (
             <FileRow key={file.href ?? file.view ?? i} file={file} folderHref={href} sel={sel} onPreview={() => onPreview(file)} />
           ))}
         </ul>
+      )}
+      {hidden > 0 && (
+        <button type="button" class="fl-more" onClick={() => setAll(true)}>
+          Další ({hidden})
+        </button>
       )}
       {cut && (
         <p class="fl-muted fl-capped">
@@ -306,7 +327,19 @@ function FileRow({ file, folderHref, sel, onPreview }: { file: FolderFile; folde
   );
 
   return (
-    <li class="fl-row" data-checked={checked ? '' : undefined} data-inert={!url && !record.url ? '' : undefined} data-att={file.attachmentOf ? '' : undefined}>
+    <li
+      class="fl-row"
+      data-checked={checked ? '' : undefined}
+      data-inert={!url && !record.url ? '' : undefined}
+      data-att={file.attachmentOf ? '' : undefined}
+      data-tap={(sel && url) || canPreview ? '' : undefined}
+      // The whole row is the target on a phone; keyboard users have the name link and the checkbox.
+      onClick={(ev) => {
+        if ((ev.target as Element).closest('a, button, input, label')) return;
+        if (sel && url) sel.toggle([file.href!], !checked);
+        else if (canPreview) onPreview();
+      }}
+    >
       {url && sel ? (
         <label class="fl-pick">
           <input type="checkbox" class="fl-check" checked={checked} onChange={() => sel.toggle([file.href!], !checked)} aria-label={`Vybrat: ${file.name}`} />
@@ -367,11 +400,6 @@ function FileRow({ file, folderHref, sel, onPreview }: { file: FolderFile; folde
         {(download.problem ?? record.problem) && <span class="fl-err">{download.problem ?? record.problem}</span>}
       </div>
       <div class="fl-acts">
-        {canPreview && (
-          <button type="button" class="fl-act" tabIndex={-1} onClick={onPreview} title="Náhled" aria-label={`Náhled: ${file.name}`}>
-            <EyeIcon />
-          </button>
-        )}
         {url && (
           <a class="fl-act" href={url.href} download="" title="Stáhnout" aria-label={`Stáhnout: ${file.name}`}>
             <DownloadIcon />
@@ -425,6 +453,9 @@ export function Toolbar(p: {
   groups: { dir: string | null; files: FolderFile[] }[];
   gaps: { name: string; reason: string }[];
   pending: boolean;
+  /** Whether the checkboxes are out; leaving clears the selection. */
+  picking: boolean;
+  setPicking: (on: boolean) => void;
 }) {
   const [job, setJob] = useState<Job>();
   const ctrl = useRef<AbortController | undefined>(undefined);
@@ -518,10 +549,16 @@ export function Toolbar(p: {
 
   return (
     <div class="fl-bar" ref={bar}>
-      <label class="fl-all">
-        <TriCheck on={allOn} mixed={some && !allOn} disabled={locked} onChange={() => p.select(allOn ? [] : p.all)} />
-        Vybrat vše
-      </label>
+      {p.picking ? (
+        <label class="fl-all">
+          <TriCheck on={allOn} mixed={some && !allOn} disabled={locked} onChange={() => p.select(allOn ? [] : p.all)} />
+          Vybrat vše
+        </label>
+      ) : (
+        <button type="button" class="btn btn-sm fl-pickbtn" disabled={locked} onClick={() => p.setPicking(true)}>
+          Vybrat
+        </button>
+      )}
       <div class="fl-bar-acts">
         {job?.step === 'run' ? (
           <div class="fl-strip" data-tone="run">
@@ -553,9 +590,9 @@ export function Toolbar(p: {
           </div>
         ) : (
           <>
-            {some && (
-              <button type="button" class="btn btn-sm btn-ghost fl-dl fl-dl-clear" disabled={locked} onClick={() => p.select([])}>
-                Zrušit výběr
+            {p.picking && (
+              <button type="button" class="btn btn-sm btn-ghost fl-dl fl-dl-clear" disabled={locked} onClick={() => p.setPicking(false)}>
+                Zrušit
               </button>
             )}
             <button
@@ -769,12 +806,6 @@ const Svg = ({ children, size = 16 }: { children: ComponentChildren; size?: numb
 const DownloadIcon = () => (
   <Svg>
     <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
-  </Svg>
-);
-const EyeIcon = () => (
-  <Svg>
-    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
-    <circle cx="12" cy="12" r="2.8" />
   </Svg>
 );
 const SpinnerIcon = () => (

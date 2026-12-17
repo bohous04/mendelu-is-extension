@@ -53,7 +53,7 @@ function mount(chosen: string[]) {
   const outside = document.createElement('button');
   document.body.replaceChildren(host, outside);
   render(
-    <Toolbar all={files.map((f) => f.href!)} chosen={chosen} select={() => undefined} code="TST" groups={[{ dir: null, files }]} gaps={[]} pending={false} />,
+    <Toolbar all={files.map((f) => f.href!)} chosen={chosen} select={() => undefined} code="TST" groups={[{ dir: null, files }]} gaps={[]} pending={false} picking={chosen.length > 0} setPicking={() => undefined} />,
     host,
   );
   return { host, outside };
