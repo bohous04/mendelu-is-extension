@@ -24,3 +24,47 @@ export async function boundaryCatches() {
   await new Promise((r) => setTimeout(r, 20));
   return { errors, html: root.innerHTML };
 }
+
+/** The floating IS notice card: one at a time with a count, dismissals remembered, room kept for it, focus handed back. */
+export async function noticesCard() {
+  const { Notices } = await import('../../src/app/NoticeCard');
+  // The test page is about:blank, which has no localStorage: an in-memory one stands in.
+  const mem = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) },
+  });
+  const shell = document.createElement('div');
+  shell.className = 'shell';
+  const main = document.createElement('main');
+  shell.append(main);
+  document.body.append(shell);
+  const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 20)));
+  const ns = [
+    { level: 'crit' as const, parts: [{ text: 'První', href: 'https://is.mendelu.cz/a' }], opensInIs: false },
+    { level: 'warning' as const, parts: [{ text: 'Druhé' }], opensInIs: true },
+  ];
+  render(<Notices notices={ns} />, main);
+  await frame();
+  const seen = () => ({
+    text: main.querySelector('.toast')?.textContent ?? null,
+    toastH: shell.style.getPropertyValue('--toast-h'),
+    focus: document.activeElement === main ? 'main' : document.activeElement?.tagName ?? null,
+  });
+  const first = seen();
+  (main.querySelector('.toast-close') as HTMLButtonElement).click();
+  await frame();
+  const second = { ...seen(), stored: JSON.parse(mem.get('isplus:notices:hidden') ?? 'null') };
+  const btn = main.querySelector('.toast-close') as HTMLButtonElement;
+  btn.focus();
+  btn.click();
+  await frame();
+  const last = { ...seen(), stored: JSON.parse(mem.get('isplus:notices:hidden') ?? 'null') };
+  // A fresh mount reads the remembered dismissals: nothing to show.
+  render(null, main);
+  render(<Notices notices={ns} />, main);
+  await frame();
+  const remount = seen().text;
+  shell.remove();
+  return { first, second, last, remount };
+}

@@ -1,7 +1,7 @@
 // Mobile layout: one day at a time with a week strip on top, instead of a squeezed 5-column grid.
 import type { CalEvent } from './model';
 import { eventKey } from './model';
-import { cap, isPast, kindLabel } from './labels';
+import { cap, dayContents, isPast, kindLabel } from './labels';
 import { addDays, czechHoliday, dayMonth, dayNum, durationLabel, hm, weekday, weekdayShort, type DateKey } from './time';
 import { PinIcon } from './icons';
 import type { Now } from '.';
@@ -15,7 +15,7 @@ export function Agenda({ days, day, setDay, events, now, onOpen }: Props) {
     <div class="ag">
       <div class="ag-strip" role="tablist" aria-label="Den v týdnu">
         {days.map((d) => {
-          const dayEvents = events.filter((e) => e.date === d);
+          const dayEvents = events.filter((e) => e.date === d).sort((a, b) => a.start - b.start);
           const n = dayEvents.length;
           const exams = dayEvents.filter((e) => e.kind === 'exam').length;
           return (
@@ -26,12 +26,20 @@ export function Agenda({ days, day, setDay, events, now, onOpen }: Props) {
               aria-selected={d === day}
               data-today={d === now.today || undefined}
               onClick={() => setDay(d)}
-              aria-label={`${weekday(d)} ${dayMonth(d)}, ${n ? `${n} ${n === 1 ? 'událost' : n < 5 ? 'události' : 'událostí'}` : 'volno'}${exams ? `, z toho ${exams} ${exams === 1 ? 'termín zkoušky' : exams < 5 ? 'termíny zkoušek' : 'termínů zkoušek'}` : ''}`}
+              aria-label={`${weekday(d)} ${dayMonth(d)}, ${dayContents(n, exams)}`}
             >
               <span class="ag-dow">{weekdayShort(d)}</span>
               <span class="ag-num">{dayNum(d)}</span>
               <span class="ag-dots" aria-hidden="true">
-                {n > 6 ? <small>{n}</small> : dayEvents.map((e) => <i key={eventKey(e)} data-exam={e.kind === 'exam' || undefined} />)}
+                {n > 6 ? (
+                  // Too many to dot: the count, and still the exam marker.
+                  <>
+                    <small>{n}</small>
+                    {exams > 0 && <i data-exam />}
+                  </>
+                ) : (
+                  dayEvents.map((e) => <i key={eventKey(e)} data-exam={e.kind === 'exam' || undefined} />)
+                )}
               </span>
             </button>
           );

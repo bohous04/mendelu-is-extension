@@ -45,3 +45,18 @@ describe.skipIf(typeof b === 'string')('root error boundary in Chromium', () => 
     expect(await (b as Exclude<typeof b, string>).call('boundaryCatches')).toEqual({ errors: ['URIError: URI malformed'], html: '' });
   });
 });
+
+describe.skipIf(typeof b === 'string')('IS notice card in Chromium', () => {
+  it('shows one notice at a time, remembers dismissals, keeps room for itself and hands focus back', async () => {
+    const r: any = await (b as Exclude<typeof b, string>).call('noticesCard');
+    expect(r.error).toBeUndefined();
+    expect(r.first.text).toContain('1 z 2');
+    expect(r.first.text).toContain('První');
+    expect(r.first.toastH).toMatch(/^\d+px$/);
+    expect(r.second.text).toContain('Druhé');
+    expect(r.second.text).not.toContain('1 z');
+    expect(r.second.stored).toEqual(['crit:První<https://is.mendelu.cz/a>']);
+    expect(r.last).toEqual({ text: null, toastH: '', focus: 'main', stored: ['crit:První<https://is.mendelu.cz/a>', 'warning:Druhé'] });
+    expect(r.remount).toBeNull();
+  });
+});

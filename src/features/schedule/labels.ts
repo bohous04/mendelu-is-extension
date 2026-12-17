@@ -25,3 +25,11 @@ export const upcomingExams = (events: CalEvent[], now: { today: string; min: num
   events
     .filter((e): e is ExamEvent => e.kind === 'exam' && !isPast(e, now.today, now.min))
     .sort((a, b) => (a.date === b.date ? a.start - b.start : a.date < b.date ? -1 : 1));
+
+const plural = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n < 5 ? few : many}`;
+
+/** What a day of the week strip holds, for its accessible name: "2 události, z toho 1 termín zkoušky". */
+export const dayContents = (events: number, exams: number) =>
+  events
+    ? `${plural(events, 'událost', 'události', 'událostí')}${exams ? `, z toho ${plural(exams, 'termín zkoušky', 'termíny zkoušek', 'termínů zkoušek')}` : ''}`
+    : 'volno';

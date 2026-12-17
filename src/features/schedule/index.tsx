@@ -202,9 +202,10 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
           exams={upcoming}
           today={now.today}
           onGo={(e) => {
+            // Its week and day behind, and the exam's own detail on top: the detail takes focus and gives it back on close.
             setDay(e.date);
             goWeek(mondayOf(e.date));
-            scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            setSelected(eventKey(e));
           }}
         />
       )}

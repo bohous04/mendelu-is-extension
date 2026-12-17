@@ -273,8 +273,8 @@ function summaryOf(room: RoomInfo | undefined | null, code: string | undefined, 
 
 /**
  * Sets --mp-top on the map area to its distance from the page top, so the map ends at the window's
- * bottom (scrolling the page over a map would zoom the map instead). Notices above the view can
- * appear after the first render, which changes the main column's size.
+ * bottom (scrolling the page over a map would zoom the map instead). Content above the map can
+ * change height after the first render, which changes the main column's size.
  */
 function useFitToWindow() {
   const ref = useRef<HTMLDivElement>(null);

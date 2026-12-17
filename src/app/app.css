@@ -151,6 +151,10 @@
 }
 .toast-close:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
 .toast-close:focus-visible { outline: 2px solid var(--focus); opacity: 1; }
+/* Room to scroll the last item out from under the card: its offset, its measured height (--toast-h) and air. */
+.shell:has(.toast) .main { padding-bottom: calc(20px + var(--toast-h, 0px) + 16px); }
+/* Focused only to take focus back from a dismissed notice. */
+.main:focus { outline: none; }
 
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
@@ -165,8 +169,8 @@
   .nav-classic { margin-top: 0; }
   .main { padding: 16px 16px 96px; }
   .toast { left: 12px; right: 12px; width: auto; bottom: calc(78px + env(safe-area-inset-bottom)); }
-  /* Room to scroll the last item out from under the card. */
-  .shell:has(.toast) .main { padding-bottom: 170px; }
+  .shell:has(.toast) .main { padding-bottom: calc(78px + env(safe-area-inset-bottom) + var(--toast-h, 0px) + 16px); }
+  .toast-close { width: 40px; height: 40px; margin: -8px 0; }
   .page-head { flex-direction: column; align-items: stretch; gap: 10px; }
   .page-head h1 { font-size: 22px; }
   .page-actions { margin-left: 0; justify-content: flex-start; }

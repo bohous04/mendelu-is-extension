@@ -8,7 +8,7 @@ used only as a behavioural reference — we write our own code, never copy their
 ## Layout
 
 - `src/content/app.tsx`: content script on the IS home (`/auth/`), replaces it with our dashboard in a
-  shadow root, with the home's critical and warning notices above every view. `/auth/?klasicky=1` shows
+  shadow root, with the home's critical and warning notices in one floating, dismissible card. `/auth/?klasicky=1` shows
   the original IS home for that URL only. It steps aside (IS shows through) whenever `/auth/` is not
   the normal home of a signed-in student (login form, any other page) or the dashboard fails to render.
 - Personal data in `chrome.storage.local` is keyed by the student's IS id (`personalKey`) and read

@@ -23,4 +23,12 @@ describe('IS notices', () => {
     expect(visibleNotices([{ ...crit, parts: [{ text: 'Změna distribučního serveru 2' }] }], hidden)).toHaveLength(1);
     expect(visibleNotices([{ ...crit, parts: [{ text: crit.parts[0].text, href: 'https://is.mendelu.cz/y' }] }], hidden)).toHaveLength(1);
   });
+
+  it('keeps a notice hidden that an earlier version hid by its text alone', () => {
+    const legacy = 'crit:Změna distribučního serveru';
+    expect(visibleNotices([crit, warn], [legacy])).toEqual([warn]);
+    // Hiding another notice must not forget the old id while IS still shows that notice.
+    expect(hideNotice([legacy], warn, [crit, warn])).toEqual([legacy, noticeId(warn)]);
+    expect(hideNotice([legacy], warn, [warn])).toEqual([noticeId(warn)]);
+  });
 });
