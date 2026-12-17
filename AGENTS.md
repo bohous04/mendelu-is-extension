@@ -55,9 +55,11 @@ used only as a behavioural reference — we write our own code, never copy their
   (`terminy_info.pl?…;spoluzaci=1`, which leaves the student out), everyone in a subject and the student's seminar groups
   (`spoluzaci.pl`; never its `email=1` form, which `is.ts` refuses). Loaded only when opened, 40 per IS page, the rest
   on request; names live in component state only and are fetched with `cache: 'no-store'`.
-- "Materiály (Matroš)" (`src/lib/matros.ts`): a link to the PEF materials section of the student site mendelu.matros.cz,
-  not to the subject's own page: Matroš numbers subjects its own way (`?t=freema&tp=<id>`) and keeps that list behind its
-  login, and only PEF has a section. Shown only for subjects whose syllabus says PEF (workplace id 2).
+- "Materiály (Matroš)" (`src/lib/matros.ts`): a link to the student site mendelu.matros.cz, which has only a PEF
+  section and keeps everything behind its own login. `src/lib/matros-subjects.json` ([tp, abbreviation, name]) is a
+  one-off snapshot of its subject list; a PEF subject links to its own page (`?t=freema&tp=<id>`) only when the
+  abbreviation is its IS code (or the part after the prefix) and the names agree, else to the PEF materials section
+  ("Materiály PEF"). Subjects of other faculties (syllabus "Fakulta:", PEF = workplace id 2) get no link.
 - `src/lib/registration.ts`: the only code that sends a request changing state in IS (see Rules).
 - `src/lib/is.ts`: same-origin fetch of IS pages (the browser sends the session cookie itself) with
   session-expiry detection.

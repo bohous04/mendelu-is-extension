@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Freshness, SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
 import { PeopleList } from '../../app/PeopleList';
-import { useMatrosUrl } from '../../lib/matros';
+import { useMatrosLink } from '../../lib/matros';
 import { StorageError, useQuery, type Cached } from '../../lib/cache';
 import { endsWith, passRateQuery, percent } from '../../lib/passrate';
 import { IsPageError, SessionExpiredError } from '../../lib/is';
@@ -506,7 +506,7 @@ function MyDetail(props: { uid: string; t: Term; list: TermList; now: Date; deta
           <ExternalLink class="ex-link" href={termInfoUrl(props.list, t.id)}>
             Detail v IS
           </ExternalLink>
-          {t.subjectId && <MatrosLink uid={props.uid} id={t.subjectId} />}
+          {t.subjectId && <MatrosLink uid={props.uid} id={t.subjectId} t={t} />}
           {oneClick ? (
             <button class="btn btn-sm" onClick={props.onUnregister}>
               Odhlásit
@@ -525,12 +525,12 @@ function MyDetail(props: { uid: string; t: Term; list: TermList; now: Date; deta
   );
 }
 
-/** PEF's materials on Matroš: a section, not the subject's page, which Matroš does not let us find (src/lib/matros.ts). */
-function MatrosLink({ uid, id }: { uid: string; id: string }) {
-  const href = useMatrosUrl(uid, id);
-  return href ? (
-    <a class="ex-link" href={href} target="_blank" rel="noopener noreferrer" title="Studentské materiály PEF na mendelu.matros.cz (předmět si najdeš tam, po přihlášení)">
-      Materiály (Matroš)
+/** The subject's page on Matroš, or PEF's materials section when Matroš has no match (src/lib/matros.ts). */
+function MatrosLink({ uid, id, t }: { uid: string; id: string; t: Term }) {
+  const link = useMatrosLink(uid, id, t.code, t.subject);
+  return link ? (
+    <a class="ex-link" href={link.href} target="_blank" rel="noopener noreferrer" title={link.title}>
+      {link.exact ? 'Materiály (Matroš)' : 'Materiály PEF (Matroš)'}
       {Icon.external}
     </a>
   ) : null;
