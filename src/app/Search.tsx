@@ -5,7 +5,7 @@
 // Other people's details live only while the sheet is open.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { assertOpenableIsPage, IsPageError, SessionExpiredError } from '../lib/is';
-import { isStale, matchPages, readIndex, refreshIndex, type IsPage, type PageIndex } from '../lib/ispages';
+import { isStale, matchPages, readIndex, refreshIndex, suggestedPages, type IsPage, type PageIndex } from '../lib/ispages';
 import { MIN_QUERY, personUrl, searchPeople, type Person } from '../lib/people';
 import { currentUid } from '../lib/uid';
 import { closeSearch, watchSearch } from './search-nav';
@@ -17,8 +17,8 @@ export { SEARCH_HASH } from './search-nav';
 const DEBOUNCE_MS = 350;
 /** Page titles are matched locally, so a shorter query is fine, but one letter matches half the menu. */
 const MIN_PAGE_QUERY = 2;
-/** Before typing: the first pages of the student's own IS menu, in the menu's order. */
-const SUGGESTED = 6;
+/** Before typing: this many of the student's own IS menu pages (suggestedPages). */
+const SUGGESTED = 7;
 
 type PeopleState =
   | { kind: 'idle' }
@@ -176,7 +176,7 @@ export function SearchSheet({ close }: { close: () => void }) {
               {pages.index && pages.index.pages.length > 0 && (
                 <>
                   <h2 class="ps-section">Z tvého menu IS</h2>
-                  <PageList pages={pages.index.pages.slice(0, SUGGESTED)} />
+                  <PageList pages={suggestedPages(pages.index.pages, SUGGESTED)} />
                 </>
               )}
             </>
