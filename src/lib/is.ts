@@ -53,7 +53,15 @@ const ALLOWED_SCRIPTS = new Set([
   '/auth/system/uissuggest.pl',
 ]);
 
-const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email_on', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit', 'oznacit', 'oznacene'];
+// _menuexpand / _menuexpandall: links that change the student's IS menu layout (which sections are open).
+const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email_on', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit', 'oznacit', 'oznacene', '_menuexpand'];
+
+/**
+ * IS scripts whose forms change state (.research/is-live.md §7; scripts/is-guard.mjs MUTATING has them too).
+ * A plain GET of one only shows its form, but none is a page to open from a list without the student
+ * seeing where it leads: assertOpenableIsPage refuses them.
+ */
+const FORM_SCRIPTS = /\/(terminy_prihlaseni|odevzdavarny_odevzdani|registrace|oblibeny_predmet_conf|zadani_zadosti)\.pl$/;
 
 // IS separates query params with ';' as well as '&'.
 function paramNames(search: string): string[] {
@@ -66,6 +74,9 @@ function paramNames(search: string): string[] {
 
 export function assertSafeIsUrl(url: URL): void {
   if (!ALLOWED_SCRIPTS.has(url.pathname)) throw new UnsafeIsUrlError(`script not allow-listed: ${url.pathname}`);
+  // The suggest script serves many lists; only the people one (names, study or workplace) is read.
+  if (url.pathname === '/auth/system/uissuggest.pl' && !/(?:^\?|[;&])_suggestHandler=lide(?:[;&]|$)/.test(url.search))
+    throw new UnsafeIsUrlError('suggest handler not allow-listed');
   assertIsUrlWithoutMutation(url);
 }
 
@@ -74,6 +85,12 @@ export function assertIsUrlWithoutMutation(url: URL): void {
   if (url.origin !== 'https://is.mendelu.cz') throw new UnsafeIsUrlError(`not an IS url: ${url.origin}`);
   const bad = paramNames(url.search).find((p) => FORBIDDEN_PARAMS.some((f) => p.includes(f)));
   if (bad) throw new UnsafeIsUrlError(`mutating parameter: ${bad}`);
+}
+
+/** An IS page a list may open (the IS page search): no mutating parameter, no state-changing form script, no export. */
+export function assertOpenableIsPage(url: URL): void {
+  assertIsUrlWithoutMutation(url);
+  if (FORM_SCRIPTS.test(url.pathname) || /export_do_xls/i.test(url.pathname + url.search)) throw new UnsafeIsUrlError(`form page: ${url.pathname}`);
 }
 
 /** `cache: 'no-store'` for a read that must show IS as it is now, past the HTTP cache. */

@@ -34,8 +34,10 @@ const builds = mobile
       // Content scripts must be classic scripts, hence IIFE.
       { entryPoints: { app: 'src/content/app.tsx' }, format: 'iife' },
       { entryPoints: { restyle: 'src/content/restyle.ts' }, format: 'iife' },
-      // The IS search on classic IS pages (button in IS's header, Ctrl/Cmd+K).
-      { entryPoints: { search: 'src/content/search.tsx' }, format: 'iife' },
+      // The IS search on classic IS pages (button in IS's header, Ctrl/Cmd+K); small, it runs on every IS page.
+      { entryPoints: { search: 'src/content/search.ts' }, format: 'iife' },
+      // Its sheet, imported by search.js the first time the search opens (web-accessible, see manifest.json).
+      { entryPoints: { 'search-sheet': 'src/app/search-sheet.tsx' }, format: 'esm' },
       { entryPoints: { background: 'src/background.ts' }, format: 'esm' },
       // Leaflet, imported by app.js only when the Mapa tab opens (web-accessible, see manifest.json).
       { entryPoints: { map: 'src/features/map/leaflet-map.ts' }, format: 'esm' },

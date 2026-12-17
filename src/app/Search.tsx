@@ -1,20 +1,22 @@
 // One search over IS: the student's IS pages (their own IS menu, src/lib/ispages.ts) first, then people
-// (IS's own name suggest). Opens on the #hledat hash, so Back and the Android back button close it, from
-// the search button in every view's header, the one restyle adds to classic IS pages (content/search.tsx),
-// or Ctrl/Cmd+K. Other people's details live only while the sheet is open.
+// (IS's own name suggest). Opens on the #hledat hash (search-nav.ts), so Back and the Android back button
+// close it, from the search button in every view's header, the one content/search.ts adds to classic IS
+// pages, or Ctrl/Cmd+K. A native modal <dialog>: the page under it is inert, Escape closes it.
+// Other people's details live only while the sheet is open.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { IsPageError, SessionExpiredError } from '../lib/is';
+import { assertOpenableIsPage, IsPageError, SessionExpiredError } from '../lib/is';
 import { isStale, matchPages, readIndex, refreshIndex, type IsPage, type PageIndex } from '../lib/ispages';
 import { MIN_QUERY, personUrl, searchPeople, type Person } from '../lib/people';
+import { currentUid } from '../lib/uid';
+import { closeSearch, watchSearch } from './search-nav';
+import { BACKGROUND_REFRESH_MS, refreshPagesInBackground } from './search-refresh';
 
-export const SEARCH_HASH = '#hledat';
+export { SEARCH_HASH } from './search-nav';
 
 /** Waits this long after the last keystroke, so typing a name sends one request, not one per letter. */
 const DEBOUNCE_MS = 350;
 /** Page titles are matched locally, so a shorter query is fine, but one letter matches half the menu. */
 const MIN_PAGE_QUERY = 2;
-/** The background refresh of a stale page index waits until the page itself has loaded what it needs. */
-const BACKGROUND_REFRESH_MS = 4000;
 
 type PeopleState =
   | { kind: 'idle' }
@@ -26,66 +28,46 @@ type PagesState = { index?: PageIndex; loading: boolean; error?: string };
 
 function errorText(e: unknown): string {
   if (e instanceof SessionExpiredError) return 'Přihlášení do IS vypršelo. Přihlas se znovu a obnov stránku.';
-  if (e instanceof IsPageError) return `${e.message}. IS možná změnil hledání.`;
+  if (e instanceof IsPageError) return `${e.message}. IS možná změnil stránku.`;
   return 'IS teď neodpovídá.';
 }
 
-const isShortcut = (e: KeyboardEvent) => e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
-
+/** The dashboard's search: content/app.tsx renders it inside the dashboard. */
 export function Search() {
-  // Opens only on a hash change: a reload with #hledat lands on the dashboard (App rewrites the hash).
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    const sync = () => setOpen(location.hash === SEARCH_HASH);
-    const onKey = (e: KeyboardEvent) => {
-      if (!isShortcut(e)) return;
-      e.preventDefault();
-      if (location.hash !== SEARCH_HASH) location.hash = SEARCH_HASH;
-    };
-    addEventListener('hashchange', sync);
-    addEventListener('popstate', sync);
-    addEventListener('keydown', onKey);
-    // A failed background refresh is only logged: opening the search retries it and shows the error.
-    const timer = setTimeout(() => {
-      readIndex()
-        .then((index): unknown => isStale(index) && refreshIndex())
-        .catch((e) => console.warn('IS Mendelu+: seznam stránek IS se nepodařilo obnovit', e));
-    }, BACKGROUND_REFRESH_MS);
+    const stop = watchSearch(setOpen);
+    const timer = setTimeout(refreshPagesInBackground, BACKGROUND_REFRESH_MS);
     return () => {
       clearTimeout(timer);
-      removeEventListener('hashchange', sync);
-      removeEventListener('popstate', sync);
-      removeEventListener('keydown', onKey);
+      stop();
     };
   }, []);
-  // The link pushed #hledat onto the history, so closing steps back to what was under it.
-  const close = () => (location.hash === SEARCH_HASH ? history.back() : setOpen(false));
-  return open ? <SearchSheet close={close} /> : null;
+  return open ? <SearchSheet close={closeSearch} /> : null;
 }
 
-/** The stored page index right away, refreshed in the background when it is older than a day. */
+/** The stored page index right away, rebuilt when it is older than a day (the student asked: no back-off). */
 function usePageIndex(): PagesState {
   const [state, setState] = useState<PagesState>({ loading: true });
   useEffect(() => {
     const ctl = new AbortController();
+    const set = (s: PagesState) => ctl.signal.aborted || setState(s);
     (async () => {
+      let uid: string;
       let index: PageIndex | undefined;
       try {
-        index = await readIndex();
+        uid = await currentUid();
+        index = await readIndex(uid);
       } catch (e) {
-        setState({ loading: false, error: `Úložiště rozšíření nejde přečíst (${(e as Error).message}). Obnov stránku.` });
+        set({ loading: false, error: e instanceof IsPageError ? errorText(e) : `Úložiště rozšíření nejde přečíst (${(e as Error).message}). Obnov stránku.` });
         return;
       }
-      if (!isStale(index)) {
-        setState({ index, loading: false });
-        return;
-      }
-      setState({ index, loading: true });
+      if (!isStale(index)) return set({ index, loading: false });
+      set({ index, loading: true });
       try {
-        const fresh = await refreshIndex();
-        if (!ctl.signal.aborted) setState({ index: fresh, loading: false });
+        set({ index: await refreshIndex(uid), loading: false });
       } catch (e) {
-        if (!ctl.signal.aborted) setState({ index, loading: false, error: errorText(e) });
+        set({ index, loading: false, error: errorText(e) });
       }
     })();
     return () => ctl.abort();
@@ -93,12 +75,20 @@ function usePageIndex(): PagesState {
   return state;
 }
 
-function SearchSheet({ close }: { close: () => void }) {
+const plural = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
+
+export function SearchSheet({ close }: { close: () => void }) {
   const [query, setQuery] = useState('');
   const [people, setPeople] = useState<PeopleState>({ kind: 'idle' });
   const pages = usePageIndex();
+  const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
+  useEffect(() => {
+    const d = dialog.current!;
+    d.showModal();
+    input.current?.focus();
+    return () => d.open && d.close();
+  }, []);
 
   const q = query.trim().replace(/\s+/g, ' ');
   useEffect(() => {
@@ -110,7 +100,7 @@ function SearchSheet({ close }: { close: () => void }) {
     const timer = setTimeout(() => {
       setPeople({ kind: 'loading', query: q });
       searchPeople(q, ctl.signal).then(
-        (r) => setPeople({ kind: 'done', query: q, ...r }),
+        (r) => ctl.signal.aborted || setPeople({ kind: 'done', query: q, ...r }),
         (e) => ctl.signal.aborted || setPeople({ kind: 'error', query: q, message: errorText(e) }),
       );
     }, DEBOUNCE_MS);
@@ -120,17 +110,41 @@ function SearchSheet({ close }: { close: () => void }) {
     };
   }, [q]);
 
-  const found = q.length >= MIN_PAGE_QUERY && pages.index ? matchPages(q, pages.index.pages) : [];
-  // Enter opens the best page, as a launcher does.
+  const searching = q.length >= MIN_PAGE_QUERY;
+  const found = searching && pages.index ? matchPages(q, pages.index.pages) : [];
+  // Enter opens the best page, as a launcher does; checked again against today's rules before it opens.
   const onSubmit = (e: Event) => {
     e.preventDefault();
-    if (found[0]) location.href = found[0].url;
+    if (!found[0]) return;
+    assertOpenableIsPage(new URL(found[0].url));
+    location.href = found[0].url;
   };
 
+  // Read out once per change instead of the whole result lists on every keystroke.
+  const status = !searching
+    ? ''
+    : [
+        pages.index && plural(found.length, 'stránka', 'stránky', 'stránek'),
+        people.kind === 'done' && plural(people.people.length, 'člověk', 'lidé', 'lidí'),
+        found[0] && `Enter otevře ${found[0].title}`,
+      ]
+        .filter(Boolean)
+        .join(', ');
+
   return (
-    <div class="ps-wrap" onKeyDown={(e) => e.key === 'Escape' && close()}>
-      <div class="ps-backdrop" onClick={close} />
-      <div class="ps" role="dialog" aria-modal="true" aria-label="Hledat v IS">
+    <dialog
+      ref={dialog}
+      class="ps"
+      aria-label="Hledat v IS"
+      // Escape: close through the history, like every other way out.
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      // The dialog element itself is hit only outside its content, on the backdrop.
+      onClick={(e) => e.target === e.currentTarget && close()}
+    >
+      <div class="ps-in">
         <form class="ps-head" onSubmit={onSubmit}>
           <label class="ps-field">
             <SearchIcon />
@@ -150,8 +164,11 @@ function SearchSheet({ close }: { close: () => void }) {
             Zavřít
           </button>
         </form>
-        <div class="ps-body" aria-live="polite">
-          {q.length < MIN_PAGE_QUERY ? (
+        <p class="ps-sr" role="status">
+          {status}
+        </p>
+        <div class="ps-body">
+          {!searching ? (
             <p class="ps-note">Aplikace a stránky z tvého menu IS, studenti a zaměstnanci MENDELU.</p>
           ) : (
             <>
@@ -163,7 +180,7 @@ function SearchSheet({ close }: { close: () => void }) {
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -176,10 +193,17 @@ function PageResults({ query, found, state }: { query: string; found: IsPage[]; 
     <>
       {found.length ? (
         <ul class="ps-list">
-          {found.map((p) => (
+          {found.map((p, i) => (
             <li key={p.url}>
               <a class="ps-row" href={p.url}>
-                <span class="ps-name">{p.title}</span>
+                <span class="ps-name">
+                  {p.title}
+                  {i === 0 && (
+                    <kbd class="ps-enter" aria-hidden="true">
+                      Enter
+                    </kbd>
+                  )}
+                </span>
                 {p.path.length > 0 && <span class="ps-info">{p.path.join(' › ')}</span>}
               </a>
             </li>

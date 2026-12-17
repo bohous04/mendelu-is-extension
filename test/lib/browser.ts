@@ -14,7 +14,8 @@ export type Bundle = {
   close: () => Promise<void>;
 };
 
-export async function openBundle(entry: string): Promise<Bundle | string> {
+/** `url`: serve the empty page from this address instead of about:blank (history needs a real origin). */
+export async function openBundle(entry: string, url?: string): Promise<Bundle | string> {
   let browser: Browser;
   try {
     browser = await chromium.launch({ channel: 'chromium', headless: true });
@@ -32,7 +33,12 @@ export async function openBundle(entry: string): Promise<Bundle | string> {
     jsxImportSource: 'preact',
   });
   const page = await browser.newPage();
-  await page.setContent('<!doctype html><title>t</title>');
+  const blank = '<!doctype html><title>t</title>';
+  if (url) {
+    // Answered here, nothing is fetched.
+    await page.route(url, (r) => r.fulfill({ contentType: 'text/html', body: blank }));
+    await page.goto(url);
+  } else await page.setContent(blank);
   await page.addScriptTag({ content: out.outputFiles[0].text });
   const evaluate = (fn: string, args: unknown[], asDoc: boolean) =>
     page.evaluate(

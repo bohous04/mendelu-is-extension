@@ -1,6 +1,15 @@
 // Which extension storage entries are about a student. Kept free of UI code because restyle.ts
 // (on every IS page) clears them when IS shows its login form.
 
+/**
+ * The storage key of anything read from IS about the signed-in student. Every such key goes through
+ * here, so a second student signing in on the same browser never sees the first one's data.
+ */
+export function personalKey(uid: string, name: string): string {
+  if (!/^\d+$/.test(uid)) throw new Error(`personalKey: neplatné id studenta „${uid}“`);
+  return `isplus:${uid}:${name}`;
+}
+
 /** Where the id of the student the stored data belongs to is kept. */
 export const UID_KEY = 'isplus:uid';
 

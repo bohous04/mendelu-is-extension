@@ -15,7 +15,7 @@ used only as a behavioural reference — we write our own code, never copy their
   page) or the dashboard fails to render: IS shows through, or, if its scripts were kept from running,
   the same URL loads once more with them (one-shot `sessionStorage` flag, so it cannot loop).
 - Personal data in `chrome.storage.local` is keyed by the student's IS id (`personalKey`) and read
-  only once the live page header confirms that id (`src/lib/student.ts`); another student's id, or
+  only once the live page header confirms that id (`src/lib/uid.ts`; `useStudentUid` in `src/lib/student.ts`); another student's id, or
   the IS login form on any page, deletes everything but the public menza menus and the map's campus/room lists (`src/lib/personal.ts`).
 - `src/content/restyle.css` + `restyle.ts`: global restyle injected on every IS page at `document_start`.
 - `src/app/`: dashboard shell (nav, tabs, shared CSS tokens in `app.css`).
@@ -33,6 +33,13 @@ used only as a behavioural reference — we write our own code, never copy their
   wait for IS; once a room's live IS detail has loaded, IS wins, and the UI names the snapshot's date wherever its
   answer could be stale. The campus list is public (`mapa:campus:` keys survive a student switch); the details of
   rooms and buildings a student opened are purged with the personal data.
+- IS search (`src/app/Search.tsx`): IS pages of the student's own IS menu (`src/lib/ispages.ts`, stored under
+  `personalKey(uid, 'ispages')` for a day, rebuilt in the background, an hour's pause after a failed rebuild),
+  then people (IS's name suggest, `src/lib/people.ts`, held only while the sheet is open). Opens on `#hledat`
+  (`src/app/search-nav.ts`: Back closes it) from the header button or Ctrl/Cmd+K (not inside text fields). On the
+  dashboard it is part of `app.js`; on classic IS pages `search.js` (`src/content/search.ts`, small, no Preact) adds
+  the header button and imports the sheet (`search-sheet.js`, web-accessible, built from `src/app/search-sheet.tsx`)
+  on first open. Pages a list may open pass `assertOpenableIsPage` in `is.ts` (no form scripts, no exports).
 - `src/lib/registration.ts`: the only code that sends a request changing state in IS (see Rules).
 - `src/lib/is.ts`: same-origin fetch of IS pages (the browser sends the session cookie itself) with
   session-expiry detection.

@@ -1,6 +1,6 @@
 // The IS page search: the index built from the student's own IS menu, and the matcher over it.
 import { afterAll, describe, expect, it } from 'vitest';
-import { dedupe, fold, matchPages, pageUrl, type IsPage } from '../../src/lib/ispages';
+import { dedupe, fold, matchPages, pagesKey, PAGES_MAX_AGE_MS, pageUrl, refreshDue, RETRY_AFTER_MS, type IsPage } from '../../src/lib/ispages';
 import { openBundle } from './browser';
 import home from './fixtures/menu-home.html?raw';
 import portal from './fixtures/menu-portal.html?raw';
@@ -22,6 +22,39 @@ describe('pageUrl', () => {
     expect(pageUrl('/auth/personalizace/menu_indiv.pl?sekce=24', BASE)).toBeNull();
     expect(pageUrl('/auth/index.pl?_menuexpand=27', BASE)).toBeNull();
     expect(pageUrl(null, BASE)).toBeNull();
+  });
+
+  it('keeps out people, form pages, menu layout links and links it cannot check', () => {
+    expect(pageUrl('/auth/lide/clovek.pl?id=5', BASE)).toBeNull();
+    expect(pageUrl('/auth/student/registrace.pl?studium=1', BASE)).toBeNull();
+    expect(pageUrl('/auth/student/terminy_prihlaseni.pl?termin=1', BASE)).toBeNull();
+    expect(pageUrl('/auth/student/list.pl?export_do_xls=1', BASE)).toBeNull();
+    expect(pageUrl('/auth/?_menuexpandall=1', BASE)).toBeNull();
+    expect(pageUrl('/auth/student/x.pl?%E0%A4%A=1', BASE)).toBeNull();
+  });
+});
+
+describe('background refresh', () => {
+  const day = PAGES_MAX_AGE_MS;
+  const now = 10 * day;
+  const fresh = { pages: [], fetchedAt: now - day / 2 };
+  const old = { pages: [], fetchedAt: now - day };
+
+  it('rebuilds a missing or day-old index, not a fresh one', () => {
+    expect(refreshDue(undefined, undefined, now)).toBe(true);
+    expect(refreshDue(old, undefined, now)).toBe(true);
+    expect(refreshDue(fresh, undefined, now)).toBe(false);
+  });
+
+  it('waits an hour after a failed rebuild before asking IS again', () => {
+    expect(refreshDue(old, now - RETRY_AFTER_MS + 1, now)).toBe(false);
+    expect(refreshDue(undefined, now - 1000, now)).toBe(false);
+    expect(refreshDue(old, now - RETRY_AFTER_MS, now)).toBe(true);
+  });
+
+  it('keys the index by the student', () => {
+    expect(pagesKey('42')).toBe('isplus:42:ispages');
+    expect(() => pagesKey('')).toThrow();
   });
 });
 
@@ -77,15 +110,21 @@ describe.skipIf(typeof b === 'string')('menu parsers in Chromium', () => {
   });
 
   it('refuses a home page without the menu', async () => {
-    expect(await parse('parseHomeMenu', '<p>jiná stránka</p>')).toMatchObject({ error: expect.stringMatching(/menu/) });
+    expect(await parse('parseHomeMenu', '<p>jiná stránka</p>')).toMatchObject({ error: expect.stringMatching(/menu/), name: 'IsPageError' });
   });
 
-  it("indexes a hub's content links one level down, titled by text or icon label, not the page header", async () => {
+  it("indexes a hub's menu table and icon tiles, titled by text or icon label; not per-row icons, people, form pages or broken links", async () => {
+    const at = ['Moje studium', 'Portál studenta'];
     expect(await parse('portalLinks', portal)).toEqual([
-      { title: 'E-index', path: ['Moje studium', 'Portál studenta'], url: 'https://is.mendelu.cz/auth/student/pruchod_studiem.pl?studium=111;obdobi=222' },
-      { title: 'Moji spolužáci', path: ['Moje studium', 'Portál studenta'], url: 'https://is.mendelu.cz/auth/student/spoluzaci.pl?studium=111;obdobi=222' },
-      { title: 'Přihlašování na zkoušky', path: ['Moje studium', 'Portál studenta'], url: 'https://is.mendelu.cz/auth/student/terminy_seznam.pl?studium=111;obdobi=222' },
-      { title: 'Osobní rozvrh', path: ['Moje studium', 'Portál studenta'], url: 'https://is.mendelu.cz/auth/katalog/rozvrhy_view.pl?zobraz=1;rozvrh_student=333' },
+      { title: 'E-index', path: at, url: 'https://is.mendelu.cz/auth/student/pruchod_studiem.pl?studium=111;obdobi=222' },
+      { title: 'Moji spolužáci', path: at, url: 'https://is.mendelu.cz/auth/student/spoluzaci.pl?studium=111;obdobi=222' },
+      { title: 'Osobní rozvrh', path: at, url: 'https://is.mendelu.cz/auth/katalog/rozvrhy_view.pl?zobraz=1;rozvrh_student=333' },
+      { title: 'Omluvenky', path: at, url: 'https://is.mendelu.cz/auth/student/moje_omluvenky.pl?studium=111;obdobi=222' },
     ]);
+  });
+
+  it('refuses a hub page without application links and a menu without pages, as a layout change', async () => {
+    expect(await parse('portalLinks', '<main><a href="/auth/student/x.pl">X</a></main>')).toMatchObject({ name: 'IsPageError' });
+    expect(await parse('parseHomeMenu', '<div id="menitko"><div class="jine"></div></div>')).toMatchObject({ name: 'IsPageError' });
   });
 });
