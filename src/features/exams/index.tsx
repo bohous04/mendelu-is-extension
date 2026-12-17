@@ -6,7 +6,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Freshness, SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
-import { personalKey, StorageError, useCached, type Cached } from '../../lib/cache';
+import { StorageError, useQuery, type Cached } from '../../lib/cache';
 import { IsPageError, SessionExpiredError } from '../../lib/is';
 import { oneClickAction } from '../../lib/registration';
 import { useStudentUid } from '../../lib/student';
@@ -14,14 +14,13 @@ import { termInfoUrl, TERMS_PAGE, useTerms, type Term, type TermList } from '../
 import { isImminent, useWallClock } from '../../lib/time';
 import css from './exams.css';
 import { ConfirmDialog, type ConfirmRequest } from './Confirm';
-import { appUrl, extrasBasis, fetchExtras, type Extras } from './data';
+import { appUrl, extrasBasis, extrasQuery } from './data';
 import { addMinutes, buildIcs } from './ics';
 import { attemptIcon, chipRows, closesSoon, examGroups, heldLine, holdsTerm, isFull, isOpenNow, kindLabel, kindText, needsTerm, termState, termTitle, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
 import type { TermDetail } from './parse';
 import { reasonItems } from './reasons';
 import { dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel } from './time';
 
-const EXTRAS_MAX_AGE = 60 * 60_000;
 
 /** Prague wall time as a Date, comparable with toDate(IS time). */
 function useNow(everyMs: number): Date {
@@ -265,7 +264,7 @@ const termWhen = (t: Term) => {
 function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermList>; now: Date }) {
   const { list, now } = props;
   const basis = extrasBasis(list);
-  const extras = useCached<Extras>(personalKey(props.uid, 'exams:extras:v1'), (signal) => fetchExtras(list, signal), EXTRAS_MAX_AGE);
+  const extras = useQuery(extrasQuery(props.uid, list));
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [selected, setSelected] = useState<string>();
   const [confirm, setConfirm] = useState<ConfirmRequest & { groupKey: string }>();

@@ -1,6 +1,6 @@
 // Room catalogue fetchers. The catalogue is public (the same for every student), so it is cached under
 // plain "mapa:" keys, not personalKey, and kept long: buildings and rooms change a few times a year.
-import { useCached } from '../../lib/cache';
+import { useCached, useQuery, type Query } from '../../lib/cache';
 import { fetchIsDocument } from '../../lib/is';
 import { parseBuilding, parseCampus, parseRoom, parseRoomList, type Campus, type RoomRow } from './parse';
 
@@ -58,7 +58,8 @@ export async function fetchRoomIndex(signal: AbortSignal): Promise<IndexedRoom[]
 }
 
 /** The campus's buildings (one page), so the map and a room deep link need not wait for the room index. */
-export const useCampus = () => useCached(`mapa:campus:v2:${CAMPUS_ID}`, fetchCampus, MAX_AGE.campus);
+export const campusQuery: Query<Campus> = { key: `mapa:campus:v2:${CAMPUS_ID}`, fetch: fetchCampus, fresh: MAX_AGE.campus };
+export const useCampus = () => useQuery(campusQuery);
 
 export const useBuildingInfo = (buildingId: string) =>
   useCached(

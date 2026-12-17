@@ -1,5 +1,5 @@
 // Fetchers (IS → parsed data) and pure derivations used by the subjects views.
-import { personalKey } from '../../lib/cache';
+import { personalKey, type Query } from '../../lib/cache';
 import { fetchIsDocument, SessionExpiredError } from '../../lib/is';
 import type { Term, TermList } from '../../lib/terms';
 import { EVENT_KIND, type AttendanceStatus, type NotebookSubject } from '../../lib/notebook';
@@ -29,6 +29,26 @@ const MIN = 60_000;
 export const coreKey = (uid: string) => personalKey(uid, 'subjects:core:v2');
 
 export const MAX_AGE = { core: 20 * MIN, submissions: 20 * MIN, syllabi: 3 * 24 * 60 * MIN, assessment: 20 * MIN };
+
+export const coreQuery = (uid: string): Query<Core> => ({ key: coreKey(uid), fetch: fetchCore, fresh: MAX_AGE.core });
+
+export const submissionsQuery = (uid: string): Query<Submission[]> => ({
+  key: personalKey(uid, 'subjects:submissions:v1'),
+  fetch: fetchSubmissions,
+  fresh: MAX_AGE.submissions,
+});
+
+// Keys carry the subject ids, so a new period (other subjects) never shows stale per-subject data.
+export const syllabiQuery = (uid: string, subjects: Subject[], first?: string) => {
+  const ids = subjects.map((s) => s.id);
+  return { key: personalKey(uid, `subjects:syllabi:v2:${ids.join(',')}`), fetch: fetchSyllabi(ids, first), fresh: MAX_AGE.syllabi } satisfies Query<unknown>;
+};
+
+export const assessmentsQuery = (uid: string, subjects: Subject[]) => ({
+  key: personalKey(uid, `subjects:assessment:v1:${subjects.map((s) => s.id).join(',')}`),
+  fetch: fetchAssessments(subjects),
+  fresh: MAX_AGE.assessment,
+}) satisfies Query<unknown>;
 
 /** E-index is the enrolment record; the teacher's notebook adds timetable events, attendance and links. */
 export function joinSubjects(rows: EindexRow[], notebook: NotebookSubject[]): Subject[] {

@@ -106,18 +106,69 @@ async function fetchIs(pathAndQuery: string, signal?: AbortSignal, opts: IsFetch
   return res;
 }
 
+// IS speaks HTTP/1.1: the browser opens at most 6 connections to it, and the visible tab's requests must
+// not queue behind data fetched ahead for other tabs. A request whose signal is marked as background
+// waits while any foreground request is running, and at most BACKGROUND_LIMIT of them run at once.
+const BACKGROUND_LIMIT = 2;
+const background = new WeakSet<AbortSignal>();
+const running = { foreground: 0, background: 0 };
+const waiting = new Set<() => void>();
+const wake = () => waiting.forEach((w) => w());
+
+/** Requests made with `signal` from now on are background requests (see BACKGROUND_LIMIT). */
+export function markBackground(signal: AbortSignal) {
+  background.add(signal);
+}
+
+/** The visible tab now waits for this load: its requests stop yielding to others. */
+export function promoteToForeground(signal: AbortSignal) {
+  background.delete(signal);
+  wake();
+}
+
+/** Counts of running IS requests, for tests. */
+export const runningIsRequests = () => ({ ...running });
+
+const isBackground = (signal?: AbortSignal) => !!signal && background.has(signal);
+
+async function inSlot<T>(signal: AbortSignal | undefined, fn: () => Promise<T>): Promise<T> {
+  while (isBackground(signal) && (running.foreground > 0 || running.background >= BACKGROUND_LIMIT)) {
+    signal!.throwIfAborted();
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        waiting.delete(done);
+        signal!.removeEventListener('abort', done);
+        resolve();
+      };
+      waiting.add(done);
+      signal!.addEventListener('abort', done);
+    });
+  }
+  // A promoted load counts as foreground from its next request on; one already running finishes as background.
+  const kind = isBackground(signal) ? 'background' : 'foreground';
+  running[kind]++;
+  try {
+    return await fn();
+  } finally {
+    running[kind]--;
+    wake();
+  }
+}
+
 export async function fetchIsText(pathAndQuery: string, signal?: AbortSignal, opts?: IsFetchOptions): Promise<string> {
-  return (await fetchIs(pathAndQuery, signal, opts)).text();
+  return inSlot(signal, async () => (await fetchIs(pathAndQuery, signal, opts)).text());
 }
 
 /** A file IS serves for download (dok_server/slozka.pl?download=), e.g. a PDF to preview. */
 export async function fetchIsBlob(pathAndQuery: string, signal?: AbortSignal): Promise<Blob> {
-  const res = await fetchIs(pathAndQuery, signal);
-  // IS answers a missing or forbidden file with an HTML page. An uploaded HTML file is text/html too, but IS
-  // sends every real file with `Content-Disposition: attachment`, and its own pages never.
-  const page = res.headers.get('content-type')?.startsWith('text/html') && !/^\s*attachment/i.test(res.headers.get('content-disposition') ?? '');
-  if (page) throw new IsPageError('IS místo souboru vrátil stránku');
-  return res.blob();
+  return inSlot(signal, async () => {
+    const res = await fetchIs(pathAndQuery, signal);
+    // IS answers a missing or forbidden file with an HTML page. An uploaded HTML file is text/html too, but IS
+    // sends every real file with `Content-Disposition: attachment`, and its own pages never.
+    const page = res.headers.get('content-type')?.startsWith('text/html') && !/^\s*attachment/i.test(res.headers.get('content-disposition') ?? '');
+    if (page) throw new IsPageError('IS místo souboru vrátil stránku');
+    return res.blob();
+  });
 }
 
 export async function fetchIsDocument(pathAndQuery: string, signal?: AbortSignal, opts?: IsFetchOptions): Promise<Document> {

@@ -8,7 +8,7 @@ import { SessionExpiredError } from '../../lib/is';
 import { useStudentUid } from '../../lib/student';
 import { useTerms } from '../../lib/terms';
 import { useWallClock } from '../../lib/time';
-import { examEvents, fetchLessons, fetchTeachingWeeks, lessonsKey } from './data';
+import { examEvents, fetchLessons, fetchTeachingWeeks, lessonsKey, LESSONS_FRESH_MS } from './data';
 import { eventKey, type CalEvent, type Lesson } from './model';
 import { addDays, lessonYear, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel, weekRangeShort, type DateKey } from './time';
 import { WeekGrid } from './WeekGrid';
@@ -72,7 +72,7 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
       }
       return fetchLessons(uid, year.from, year.to, signal);
     },
-    6 * HOUR,
+    LESSONS_FRESH_MS,
   );
   const terms = useTerms(uid);
   const exams = useMemo(() => (terms.data ? examEvents(terms.data) : undefined), [terms.data]);

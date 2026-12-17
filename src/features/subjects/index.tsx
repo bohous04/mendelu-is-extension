@@ -3,13 +3,13 @@
 import { useMemo } from 'preact/hooks';
 import type { ViewProps } from '../registry';
 import { Freshness, SourcesFreshness } from '../../app/Freshness';
-import { personalKey, useCached, type Cached } from '../../lib/cache';
+import { useQuery, type Cached } from '../../lib/cache';
 import { useNotebook, type NotebookSubject } from '../../lib/notebook';
 import { useStudentUid } from '../../lib/student';
 import { useTerms, type TermList } from '../../lib/terms';
 import { useWallClock } from '../../lib/time';
 import css from './subjects.css';
-import { coreKey, fetchAssessments, fetchCore, fetchSubmissions, fetchSyllabi, joinSubjects, MAX_AGE, type Assessment, type Core, type PerSubject, type Semester } from './data';
+import { assessmentsQuery, coreQuery, joinSubjects, submissionsQuery, syllabiQuery, type Assessment, type Core, type PerSubject, type Semester } from './data';
 import type { Submission, Syllabus } from './parse';
 import { ErrorNote } from './ui';
 import { ListHeader, ListSkeleton, SubjectList } from './List';
@@ -50,10 +50,10 @@ export function SubjectsView(props: ViewProps) {
 }
 
 function Subjects({ uid, param, navigate }: ViewProps & { uid: string }) {
-  const core = useCached(coreKey(uid), fetchCore, MAX_AGE.core);
+  const core = useQuery(coreQuery(uid));
   const notebook = useNotebook(uid);
   const terms = useTerms(uid);
-  const submissions = useCached(personalKey(uid, 'subjects:submissions:v1'), fetchSubmissions, MAX_AGE.submissions);
+  const submissions = useQuery(submissionsQuery(uid));
   if (core.data && notebook.data)
     return <Loaded uid={uid} coreState={core} notebookState={notebook} terms={terms} submissions={submissions} param={param} navigate={navigate} />;
   const error = core.data ? notebook.error : core.error;
@@ -80,10 +80,8 @@ function Loaded(props: LoadedProps) {
   const { rows, ...rest } = props.coreState.data!;
   const notebook = props.notebookState.data!;
   const core = useMemo<Semester>(() => ({ ...rest, subjects: joinSubjects(rows, notebook) }), [props.coreState.data, notebook]);
-  const ids = core.subjects.map((s) => s.id);
-  // Keys carry the subject ids, so a new period (other subjects) never shows stale per-subject data.
-  const syllabi = useCached(personalKey(props.uid, `subjects:syllabi:v2:${ids.join(',')}`), fetchSyllabi(ids, props.param), MAX_AGE.syllabi);
-  const assessments = useCached(personalKey(props.uid, `subjects:assessment:v1:${ids.join(',')}`), fetchAssessments(core.subjects), MAX_AGE.assessment);
+  const syllabi = useQuery(syllabiQuery(props.uid, core.subjects, props.param));
+  const assessments = useQuery(assessmentsQuery(props.uid, core.subjects));
   const now = useNow();
   const sources: Cached<unknown>[] = [props.coreState, props.notebookState, props.terms, props.submissions, assessments];
   const data: Data = {

@@ -6,6 +6,7 @@ import { Notices } from './NoticeCard';
 import { Search } from './Search';
 import { ClassicIcon, NAV_ICONS } from './icons';
 import { NoticeBoard } from './NoticeBoard';
+import { startPrefetch } from './prefetch';
 import { hashOf, parseHash, pushesHistory, type NavigateOptions, type Route } from './route';
 import { ThemeSwitch } from './ThemeSwitch';
 
@@ -22,6 +23,8 @@ function initialRoute(): Route<FeatureId> {
 /** notices: the IS home's critical and warning notices; undefined until the IS page has been parsed. */
 export function App({ notices }: { notices?: Notice[] }) {
   const [route, setRoute] = useState<Route<FeatureId>>(initialRoute);
+  // Once per open, from the tab it opened on.
+  useEffect(() => startPrefetch(route.tab, FEATURE_IDS), []);
   useEffect(() => {
     localStorage.setItem(TAB_KEY, route.tab);
     const hash = hashOf(route);

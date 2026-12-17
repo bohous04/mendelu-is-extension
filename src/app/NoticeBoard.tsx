@@ -1,16 +1,15 @@
 // "Oznámení a vývěska" under the timetable: the IS notices the student dismissed from the floating card (so
 // they can be read again; the visible ones are only in the card) and the newest unread posts of the IS notice board.
 import { useState } from 'preact/hooks';
-import { personalKey, useCached } from '../lib/cache';
-import { fetchIsDocument, SessionExpiredError } from '../lib/is';
+import { useQuery } from '../lib/cache';
+import { SessionExpiredError } from '../lib/is';
 import { useStudentUid } from '../lib/student';
 import css from './board.css';
-import { NEW_POSTS_PAGE, parseNewPosts, type Board as BoardData, type Post } from './board';
+import { boardQuery, NEW_POSTS_PAGE, type Post } from './board';
 import type { Notice } from './home';
 import { LEVEL_LABEL, NoticeText, useHiddenNotices } from './notice-ui';
 import { hiddenNotices } from './notices';
 
-const MAX_AGE = 30 * 60_000;
 const FIRST = 4;
 
 const IMPORTANCE: Record<string, string> = { zasadni: 'Zásadní', dulezita: 'Důležité' };
@@ -49,7 +48,7 @@ export function NoticeBoard({ notices }: { notices: Notice[] | undefined }) {
 }
 
 function Posts({ uid }: { uid: string }) {
-  const board = useCached<BoardData>(personalKey(uid, 'board:new-posts:v1'), (signal) => fetchIsDocument(NEW_POSTS_PAGE, signal).then(parseNewPosts), MAX_AGE);
+  const board = useQuery(boardQuery(uid));
   const [all, setAll] = useState(false);
   const data = board.data;
   const shown = data ? (all ? data.posts : data.posts.slice(0, FIRST)) : [];
