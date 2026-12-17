@@ -3,6 +3,7 @@
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 const argv = process.argv.slice(2);
 const outIdx = argv.indexOf('--outdir');
@@ -26,10 +27,23 @@ const common = {
   define: { ISPLUS_MOBILE: String(mobile) },
 };
 
+// The indoor plans (src/features/map/indoor/plan.ts): the extension fetches them as files of its own, one per
+// building; the app's single isplus.js carries them gzipped as base64 text (~150 KB for ~520 KB of JSON).
+const INDOOR = 'src/features/map/indoor/data';
+const indoorGzip = {
+  name: 'indoor-gzip',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]indoor[\\/]data[\\/][A-Z]+\.json$/ }, (a) => ({
+      contents: `export default ${JSON.stringify(zlib.gzipSync(fs.readFileSync(a.path), { level: 9 }).toString('base64'))}`,
+      loader: 'js',
+    }));
+  },
+};
+
 const builds = mobile
   ? // One classic script with everything, Leaflet included: an app WebView has no extension files to import.
     // Safari 16.4 is the oldest WebView the iOS app supports (iOS 16.4+); Android's WebView is evergreen Chromium.
-    [{ entryPoints: { isplus: 'src/mobile/entry.ts' }, format: 'iife', target: ['chrome120', 'safari16.4'] }]
+    [{ entryPoints: { isplus: 'src/mobile/entry.ts' }, format: 'iife', target: ['chrome120', 'safari16.4'], plugins: [indoorGzip] }]
   : [
       // Content scripts must be classic scripts, hence IIFE.
       { entryPoints: { app: 'src/content/app.tsx' }, format: 'iife' },
@@ -43,7 +57,11 @@ const builds = mobile
       { entryPoints: { map: 'src/features/map/leaflet-map.ts' }, format: 'esm' },
     ];
 
-if (!mobile) fs.cpSync('src/static', outdir, { recursive: true });
+if (!mobile) {
+  fs.cpSync('src/static', outdir, { recursive: true });
+  fs.mkdirSync(path.join(outdir, 'indoor'));
+  for (const f of fs.readdirSync(INDOOR).filter((f) => /^[A-Z]+\.json$/.test(f))) fs.copyFileSync(path.join(INDOOR, f), path.join(outdir, 'indoor', f));
+}
 const ctxs = await Promise.all(builds.map((b) => esbuild.context({ ...common, ...b, outdir })));
 // The restyle stylesheet is injected declaratively (manifest css) to apply before first paint.
 if (!mobile) await esbuild.build({ ...common, loader: {}, entryPoints: { restyle: 'src/content/restyle.css' }, outdir, bundle: true });

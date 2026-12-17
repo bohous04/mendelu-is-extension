@@ -67,7 +67,8 @@
     {
       "resources": [
         "map.js",
-        "search-sheet.js"
+        "search-sheet.js",
+        "indoor/*.json"
       ],
       "matches": [
         "https://is.mendelu.cz/*"

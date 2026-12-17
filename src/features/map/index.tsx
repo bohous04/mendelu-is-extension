@@ -1,12 +1,14 @@
 // Campus map (#mapa, #mapa:<roomId>, #mapa:b-<building code>): OSM map with the Černá Pole buildings, a room search over the IS
 // room catalogue (bundled, see catalog.ts) and cards for a building and a room. IS has no room positions inside a
-// building, so a room is shown by highlighting its building and naming its floor.
+// building; for the buildings My MENDELU maps (indoor/), the map draws the room's floor and highlights the room.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ViewProps } from '../registry';
 import { SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
 import { BUILDINGS, FOOTPRINTS, footprintOf, labelOf, metaOf, titleOf } from './buildings';
-import { labelPoint } from './geometry';
+import { inside, labelPoint } from './geometry';
+import { hasIndoor, loadPlan } from './indoor/plan';
+import type { IndoorFeature, IndoorPlan } from './indoor/types';
 import { CAMPUS_ID, CATALOG_HREF, buildingHref, roomHref, useBuildingInfo, useCampus, useRoomInfo } from './data';
 import type { CatalogRoom } from './catalog';
 import type { CampusMap } from './leaflet-map';
@@ -180,10 +182,15 @@ export function MapView({ param, navigate }: ViewProps) {
         </aside>
         <MapBox
           selected={selectedCode}
+          room={roomId ? catalog.rooms?.find((r) => r.id === roomId) : undefined}
           fromMap={fromMap}
           onPick={(code) => {
             fromMap.current = code !== selectedCode;
             openBuilding(code);
+          }}
+          onRoom={(building, code) => {
+            const r = catalog.rooms?.find((x) => x.building === building && x.code === code);
+            if (r) openRoomId(r.id);
           }}
           summary={summaryOf(roomId ? (roomBuilding?.roomId === roomId ? roomBuilding.info : undefined) : null, selectedCode, buildings)}
           onSummary={() => panel.current?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' })}
@@ -301,14 +308,22 @@ function useFitToWindow() {
   return ref;
 }
 
+/** The floor the switcher starts on: the ground floor, or the one nearest it. */
+const groundFloor = (plan: IndoorPlan) =>
+  plan.floors.reduce((best, f) => (Math.abs(f.level - plan.ground) < Math.abs(best.level - plan.ground) ? f : best)).id;
+
 function MapBox(props: {
   selected: string | undefined;
+  /** The room in the hash, as the catalogue has it: its building and code find it in the indoor plan. */
+  room: CatalogRoom | undefined;
   fromMap: { current: boolean };
   onPick: (code: string) => void;
+  /** A room of the shown floor that IS knows was clicked: its building and IS code. */
+  onRoom: (building: string, code: string) => void;
   summary: string | undefined;
   onSummary: () => void;
 }) {
-  const { selected, fromMap, onPick } = props;
+  const { selected, fromMap, onPick, room } = props;
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<CampusMap | undefined>(undefined);
   const [error, setError] = useState<string>();
@@ -316,20 +331,71 @@ function MapBox(props: {
   pick.current = onPick;
   const current = useRef(selected);
   current.current = selected;
+  // Zoomed in on a building that has a plan, without having picked it: its floor shows too.
+  const [viewBuilding, setViewBuilding] = useState<string>();
+  const [ready, setReady] = useState(false);
+
+  // Whose floor to draw: the selected building's (a room's building is selected with it), else the one in view.
+  const indoorCode = hasIndoor(selected) ? selected : viewBuilding;
+  const [plan, setPlan] = useState<IndoorPlan>();
+  const [planError, setPlanError] = useState<string>();
+  useEffect(() => {
+    setPlanError(undefined);
+    if (!indoorCode) return;
+    let alive = true;
+    loadPlan(indoorCode).then(
+      (p) => alive && setPlan(p),
+      (e: unknown) => {
+        console.error(`IS Mendelu+: plán budovy ${indoorCode} se nepodařilo načíst`, e);
+        if (alive) setPlanError('Plán budovy se nepodařilo načíst.');
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [indoorCode]);
+  const shown = plan && plan.building === indoorCode ? plan : undefined;
+
+  const roomFeature = shown && room && room.building === shown.building ? shown.features.find((f) => f.code === room.code) : undefined;
+  // A floor picked in the switcher, and a room without an IS code clicked on the map; both reset with the room.
+  const [floorPick, setFloorPick] = useState<{ building: string; floor: number }>();
+  const [localPick, setLocalPick] = useState<IndoorFeature>();
+  useEffect(() => {
+    setFloorPick(undefined);
+    setLocalPick(undefined);
+  }, [room?.id, indoorCode]);
+  const floor = shown && (floorPick?.building === shown.building ? floorPick.floor : (roomFeature?.floor ?? groundFloor(shown)));
+  const selectedFeature = localPick && localPick.floor === floor ? localPick.id : roomFeature?.id;
+  // Fly to a room once, when it is opened (not when its floor is switched back to).
+  const fitted = useRef<string | undefined>(undefined);
+  // A room of the shown floor clicked: IS's rooms open their card, others are only highlighted.
+  const indoorPick = useRef((_: IndoorFeature) => {});
+  indoorPick.current = (f) => {
+    if (f.code && shown) props.onRoom(shown.building, f.code);
+    else setLocalPick(f);
+  };
 
   useEffect(() => {
     let alive = true;
     loadChunk().then(
       (m) => {
         if (!alive || !host.current) return;
-        // Leaflet owns this div; Preact renders only the summary next to it.
+        // Leaflet owns this div; Preact renders only the summary and the floor switcher next to it.
         const style = document.createElement('style');
         style.textContent = m.leafletCss;
         const el = document.createElement('div');
         el.className = 'mp-leaflet';
         host.current.append(style, el);
-        map.current = m.createCampusMap(el, FOOTPRINTS, (code) => pick.current(code));
+        map.current = m.createCampusMap(el, FOOTPRINTS, {
+          onPick: (code) => pick.current(code),
+          onIndoorPick: (f) => indoorPick.current(f),
+          onView: (centre, zoom) => {
+            const f = zoom >= 18 ? FOOTPRINTS.find((x) => hasIndoor(x.code) && inside(centre, x.ring)) : undefined;
+            setViewBuilding(f?.code);
+          },
+        });
         map.current.select(current.current, true);
+        setReady(true);
       },
       (e: unknown) => {
         console.error('IS Mendelu+: mapu se nepodařilo načíst', e);
@@ -342,16 +408,41 @@ function MapBox(props: {
       map.current = undefined;
     };
   }, []);
-
   useEffect(() => {
     // A building clicked on the map is already in view; anything picked in the panel is flown to.
     map.current?.select(selected, !fromMap.current);
     fromMap.current = false;
   }, [selected]);
 
+  useEffect(() => {
+    if (!ready) return;
+    const key = roomFeature && `${shown!.building}:${roomFeature.id}`;
+    const fit = !!key && fitted.current !== key;
+    if (fit) fitted.current = key;
+    if (!roomFeature) fitted.current = undefined;
+    map.current?.showIndoor(shown && floor !== undefined ? { plan: shown, floor, selected: selectedFeature, fit } : undefined);
+  }, [ready, shown, floor, selectedFeature, roomFeature]);
+
   return (
     <div class={`mp-map${props.summary ? ' mp-map--sum' : ''}`} ref={host}>
       {error && <p class="mp-map-error">{error}</p>}
+      {shown && floor !== undefined && (
+        <div class="mp-floors" role="group" aria-label={`Podlaží budovy ${labelOf(shown.building)}`}>
+          {[...shown.floors].reverse().map((f) => (
+            <button
+              key={f.id}
+              class="mp-floor"
+              aria-pressed={f.id === floor}
+              aria-label={f.label}
+              title={f.label}
+              onClick={() => setFloorPick({ building: shown.building, floor: f.id })}
+            >
+              {f.short}
+            </button>
+          ))}
+        </div>
+      )}
+      {planError && !shown && <p class="mp-floors-error">{planError}</p>}
       {props.summary && (
         <button class="mp-sum" onClick={props.onSummary} title="Podrobnosti pod mapou">
           <span class="mp-sum-text">{props.summary}</span>

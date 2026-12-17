@@ -3,7 +3,8 @@
 
 export type LonLat = [number, number];
 
-function inside([x, y]: LonLat, ring: LonLat[]): boolean {
+/** Whether a point lies inside a ring (even-odd rule). */
+export function inside([x, y]: LonLat, ring: LonLat[]): boolean {
   let c = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, yi] = ring[i];
@@ -18,6 +19,15 @@ function inside([x, y]: LonLat, ring: LonLat[]): boolean {
  * falls outside it, the middle of the widest stretch of the footprint on the centroid's latitude.
  */
 export function labelPoint(ring: LonLat[]): LonLat {
+  // Relative to the first vertex: on absolute degrees the cross products of a room a few metres wide cancel out
+  // in floating point and put its centroid far away.
+  const [x0, y0] = ring[0];
+  const local = ring.map(([x, y]): LonLat => [x - x0, y - y0]);
+  const [x, y] = localLabelPoint(local);
+  return [x + x0, y + y0];
+}
+
+function localLabelPoint(ring: LonLat[]): LonLat {
   let a = 0;
   let cx = 0;
   let cy = 0;
