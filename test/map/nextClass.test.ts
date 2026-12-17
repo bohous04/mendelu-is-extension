@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextClass } from '../../src/features/map/nextClass';
+import { nextClass, previousClass } from '../../src/features/map/nextClass';
 import type { CalEvent, ExamEvent, Lesson } from '../../src/features/schedule/model';
 
 const lesson = (date: string, start: number, roomId: string | undefined, name = 'Algoritmizace'): Lesson => ({
@@ -68,5 +68,22 @@ describe('nextClass', () => {
 
   it('returns nothing for no events', () => {
     expect(pick([])).toBeUndefined();
+  });
+});
+
+describe('previousClass (a start for the navigation)', () => {
+  const now = { today: '2026-12-16' as const, min: 12 * 60 };
+  it('is the room of the latest event today that has begun, ended at most 3 hours ago', () => {
+    const events = [lesson('2026-12-16', 7 * 60 + 30, '7'), lesson('2026-12-16', 9 * 60 + 15, '9'), lesson('2026-12-16', 13 * 60, '13')];
+    expect(previousClass(events, now)?.roomId).toBe('9');
+  });
+  it('counts a running lesson, and an exam by its start', () => {
+    expect(previousClass([lesson('2026-12-16', 11 * 60, '11')], now)?.roomId).toBe('11');
+    expect(previousClass([exam('2026-12-16', 10 * 60, '5')], now)?.roomId).toBe('5');
+  });
+  it('is undefined for yesterday, for long ago and for events without a room', () => {
+    expect(previousClass([lesson('2026-12-15', 11 * 60, '1')], now)).toBeUndefined();
+    expect(previousClass([lesson('2026-12-16', 7 * 60, '1')], { today: '2026-12-16', min: 17 * 60 })).toBeUndefined();
+    expect(previousClass([lesson('2026-12-16', 11 * 60, undefined)], now)).toBeUndefined();
   });
 });

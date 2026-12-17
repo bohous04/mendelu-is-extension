@@ -7,7 +7,8 @@ import { useNotebook } from '../../lib/notebook';
 import { eventKey, type CalEvent } from './model';
 import { isPast, kindLabel, personHref, syllabusHref, termInfoHref, timeLabel } from './labels';
 import { dayMonth, durationLabel, fromKey, hm, weekday, weekdayShort } from './time';
-import { CloseIcon, ExternalIcon } from './icons';
+import { CloseIcon, ExternalIcon, NavIcon } from './icons';
+import { navParam } from '../map/nav/param';
 import type { Now } from '.';
 import { useSheetDrag } from '../../app/sheet-drag';
 
@@ -134,6 +135,18 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
         </dl>
 
         <div class="dt-actions">
+          {e.roomId && (
+            <a
+              class="btn"
+              href={`#mapa:${navParam(e.roomId)}`}
+              onClick={(ev) => {
+                ev.preventDefault();
+                navigate('mapa', navParam(e.roomId!));
+              }}
+            >
+              <NavIcon /> Dovést do {e.room}
+            </a>
+          )}
           {subjectId && (
             <button class="btn btn-primary" onClick={() => navigate('predmety', subjectId)}>
               Detail předmětu

@@ -110,7 +110,7 @@ const footprint = (code: string) =>
   buildings.features.find((f) => f.properties.code === code)?.geometry.coordinates[0].map((p) => toXY(p as [number, number]));
 const real = (code: string) =>
   buildIndoor(
-    decodePlan(JSON.parse(fs.readFileSync(`src/features/map/indoor/data/${code}.json`, 'utf8'))),
+    decodePlan(JSON.parse(fs.readFileSync(new URL(`../../src/features/map/indoor/data/${code}.json`, import.meta.url), 'utf8'))),
     footprint(code),
     outdoor()
       .entrances.filter((e) => e.building === code)

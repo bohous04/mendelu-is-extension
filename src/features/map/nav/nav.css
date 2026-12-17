@@ -1,0 +1,59 @@
+/* Navigation panel and the route on the map. Tokens from the shell, so light and dark follow it. */
+.nv { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.nv-head { display: flex; align-items: center; gap: 8px; }
+.nv-title { flex: 1; font-size: 17px; font-weight: 650; }
+.nv-title:focus { outline: none; }
+.nv-close { font-size: 22px; line-height: 1; }
+.nv-muted { color: var(--muted); font-size: 13px; }
+.nv-error { color: var(--danger); }
+.nv-note { color: var(--muted); font-size: 12.5px; }
+.nv-label { font-weight: 600; font-size: 13.5px; }
+.nv-input {
+  box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border-strong);
+  border-radius: 10px; background: var(--surface); color: var(--text); font: inherit;
+}
+.nv-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.nv-options { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.nv-option, .nv-step {
+  display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 10px;
+  border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.nv-option { align-items: center; }
+.nv-option:hover, .nv-step:hover { background: var(--surface-2); }
+.nv-option:focus-visible, .nv-step:focus-visible, .nv-chip:focus-visible, .nv-link:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.nv-buildings { display: flex; flex-wrap: wrap; gap: 6px; }
+.nv-chip {
+  min-width: 44px; min-height: 40px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 10px;
+  background: var(--surface); color: var(--text); font: inherit; font-weight: 600; cursor: pointer;
+}
+.nv-chip:hover { border-color: var(--accent); }
+.nv-from { font-size: 14px; }
+.nv-link { padding: 4px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.nv-check { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; }
+.nv-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.nv-sum { font-size: 15px; }
+.nv-steps { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
+.nv-step { font-size: 14.5px; line-height: 1.4; }
+.nv-step--on { background: var(--accent-bg); }
+.nv-ic {
+  flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--surface-2); color: var(--accent); font-size: 14px; font-weight: 700; line-height: 1;
+}
+.nv-step--on .nv-ic { background: var(--accent); color: var(--on-accent); }
+.nv-ic--arrive { color: var(--danger); }
+
+/* The route (Leaflet, in the route pane). */
+.nv-line { fill: none; stroke: var(--accent); stroke-width: 5px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
+.nv-line--out { stroke-width: 4px; }
+.nv-line--approx { stroke-dasharray: 2 9; }
+.nv-line--on { stroke-width: 7px; opacity: 1; }
+.nv-mark span {
+  position: absolute; transform: translate(-50%, -50%); padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; box-shadow: var(--shadow);
+}
+.nv-mark--start::before, .nv-mark--end::before {
+  content: ""; position: absolute; width: 14px; height: 14px; transform: translate(-50%, -50%); border-radius: 50%;
+  border: 3px solid var(--surface); box-shadow: var(--shadow);
+}
+.nv-mark--start::before { background: var(--accent); }
+.nv-mark--end::before { width: 18px; height: 18px; background: var(--danger); }
