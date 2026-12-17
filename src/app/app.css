@@ -119,6 +119,22 @@
 /* The row draws the focus ring (:focus-within); a second one on the select itself would double it. */
 .theme-switch select:focus { outline: none; }
 .main-foot { display: none; }
+/* "V IS" (IsLinks.tsx): the classic IS pages behind the view, at its end on every tab that has some. */
+.is-links { margin-top: 28px; }
+/* .is-links raises it over the views' own heading resets (.ex h2). */
+.is-links .is-links-title { margin: 0 0 8px; font-size: 13px; font-weight: 650; color: var(--muted); }
+.is-links-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.is-link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-size: 13.5px; font-weight: 550; text-decoration: none; }
+.root a.is-link { color: var(--text); }
+.is-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.is-link-arrow { color: var(--muted); font-size: 12px; }
+/* Phone: a plain list of 44 px rows, the arrow at the row's end, so each link is one thumb target. */
+@media (max-width: 520px) {
+  .is-links-list { display: block; border-top: 1px solid var(--border); }
+  .is-links-list > li { border-bottom: 1px solid var(--border); }
+  .is-link { display: flex; justify-content: space-between; min-height: 44px; font-size: 14.5px; }
+  .is-link-arrow { font-size: 14px; }
+}
 .main { padding: 24px 32px 40px; min-width: 0; max-width: 1384px; }
 .placeholder { color: var(--muted); }
 
@@ -379,6 +395,15 @@
 /* The checkbox and the type chip together are the selection's hit area. */
 .fl-pick { display: flex; align-items: center; gap: 12px; align-self: stretch; padding: 8px 0; }
 label.fl-pick { cursor: pointer; }
+.fl-row[data-tap] { cursor: pointer; }
+.fl-more {
+  all: unset; box-sizing: border-box; display: flex; align-items: center; min-height: var(--fl-hit); margin-top: 2px; padding: 0 8px;
+  border-radius: 8px; color: var(--accent); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.fl-more:hover { background: var(--surface-2); }
+.fl-more:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.fl .fl-pickbtn { color: var(--muted); }
+.fl .fl-pickbtn:hover:not(:disabled) { color: var(--text); }
 .fl-type {
   --c: var(--ft-other);
   display: grid; place-items: center; width: 54px; height: 22px; border-radius: 6px;
@@ -468,7 +493,9 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
   .fl-row[data-att] .fl-main { padding-left: 22px; }
   .fl-dl { height: 40px; }
   .fl-bar { padding: 0 4px 8px 6px; }
-  .fl-bar-acts { flex: 1 1 100%; }
+  .fl-bar-acts { flex: 1 1 auto; }
+  .fl-pickbtn { height: 40px; }
+  .fl-more { min-height: 44px; padding: 0 6px; }
   .fl-bar-acts .fl-dl { flex: 1 1 auto; }
   .fl-bar-acts .fl-dl-clear { flex: none; }
   .fl-strip { flex: 1 1 auto; height: 40px; }

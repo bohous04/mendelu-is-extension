@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalogText, equipmentItems, fold, searchBuildings, searchRooms } from '../../src/features/map/rooms';
+import { catalogText, equipmentItems, fold, queryNamesBuilding, searchBuildings, searchRooms } from '../../src/features/map/rooms';
 import { BUILDINGS } from '../../src/features/map/buildings';
 
 const rooms = ['Q01', 'Q02', 'Q10', 'Q102', 'A02', 'Studovna PEF', 'Velká zasedačka PEF', 'Q2'].map((code) => ({ code }));
@@ -127,5 +127,21 @@ describe('equipmentItems', () => {
         { label: 'Počet tabulí na fixy', value: 'neuvedeno' },
       ]),
     ).toEqual(['Počet hologramů: 3', 'Ozvučení: mobilní', 'Počet tabulí na fixy: neuvedeno']);
+  });
+});
+
+describe('queryNamesBuilding', () => {
+  const label = (code: string) => (code === 'QA' ? 'Q' : code);
+  const rooms = (...b: (string | undefined)[]) => b.map((building, i) => ({ code: `X${i}`, building }));
+
+  it('is the building every hit is in, when the query starts with its label', () => {
+    expect(queryNamesBuilding('q 01', rooms('QA', 'QA'), label)).toBe(true);
+    expect(queryNamesBuilding('Q', rooms('QA'), label)).toBe(true);
+  });
+  it('is false for hits in several buildings, without a building, or a query not naming it', () => {
+    expect(queryNamesBuilding('Q01', rooms('QA', 'B'), label)).toBe(false);
+    expect(queryNamesBuilding('Q01', rooms('QA', undefined), label)).toBe(false);
+    expect(queryNamesBuilding('laboratoř', rooms('QA'), label)).toBe(false);
+    expect(queryNamesBuilding('Q01', [], label)).toBe(false);
   });
 });

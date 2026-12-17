@@ -9,6 +9,16 @@ export const fold = (s: string) =>
     .toLowerCase()
     .replace(/\s+/g, '');
 
+/**
+ * Whether the query itself names the one building all `rooms` are in ("Q01" for rooms of Q): then a building
+ * chip on every row repeats what the student just typed.
+ */
+export function queryNamesBuilding(query: string, rooms: { building?: string }[], labelOf: (code: string) => string): boolean {
+  const code = rooms[0]?.building;
+  if (!code || rooms.some((r) => r.building !== code)) return false;
+  return fold(query).startsWith(fold(labelOf(code)));
+}
+
 // Shorter queries would match half the descriptions ("a", "ce").
 const MIN_TEXT_QUERY = 3;
 

@@ -2,7 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import { FolderFiles } from '../../app/Files';
 import type { Data } from './index';
 import { termInfoUrl, type Term } from '../../lib/terms';
-import { attendance, daysUntil, fmtNum, fmtTermDate, isoDeadline, prettyEvent, subjectStatus, subjectTerms, syllabusHref, type Subject } from './data';
+import { attendance, daysUntil, fmtDeadline, fmtNum, fmtTermDate, isoDeadline, prettyEvent, subjectStatus, subjectTerms, syllabusHref, type Subject } from './data';
 import { COMPLETION, resultState, type Sheet, type Syllabus, type TestResult } from './parse';
 import { assessmentOf, creditsOf } from './List';
 import {
@@ -440,12 +440,12 @@ function SubmissionsCard({ data, subject }: { data: Data; subject: Subject }) {
         {subs
           .sort((a, b) => isoDeadline(a.deadline).localeCompare(isoDeadline(b.deadline)))
           .map((x) => (
-            <li>
+            <li class="sj-sub">
               <span>
                 {x.name}
-                <div class="sj-small sj-muted">do {x.deadline}</div>
+                <div class="sj-small sj-muted">do {fmtDeadline(x.deadline)}</div>
               </span>
-              <span class="sj-small" style={`text-align:right;${x.state === 'submitted' ? 'color:var(--sj-ok)' : x.state === 'open' ? 'color:var(--sj-warn)' : 'color:var(--muted)'}`}>
+              <span class="sj-small sj-sub-st" style={`${x.state === 'submitted' ? 'color:var(--sj-ok)' : x.state === 'open' ? 'color:var(--sj-warn)' : 'color:var(--muted)'}`}>
                 {label[x.state]}
                 {x.points ? ` · ${x.points} b.` : ''}
               </span>

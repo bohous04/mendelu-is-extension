@@ -29,6 +29,11 @@ function addButton(right: Element) {
   shadow.innerHTML = `<style>${BUTTON_CSS}</style><a href="${SEARCH_HASH}" aria-label="Hledat v IS" title="Hledat v IS (Ctrl+K)">${ICON}</a>`;
   watchScheme((scheme) => host.setAttribute('data-theme', scheme));
   right.prepend(host);
+  // IS's own search button in the breadcrumb row sat right under ours: two magnifiers. Hidden only here, where
+  // ours replaces it (restyle.css never hides IS content); pages without our button keep IS's.
+  const crumbSearch = document.querySelector<HTMLElement>('.searchinbreadcrumbs');
+  // IS's stylesheet gives it a display that outranks the hidden attribute.
+  crumbSearch?.style.setProperty('display', 'none', 'important');
 }
 
 function init() {

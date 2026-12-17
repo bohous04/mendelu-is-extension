@@ -3,6 +3,7 @@
 import { isClassicHome } from '../lib/classic';
 import { purgePersonalData } from '../lib/personal';
 import { watchScheme } from '../lib/theme';
+import { wrapWideTables } from './wide-tables';
 
 // On the bare IS home the IS+ dashboard (app.tsx) replaces the page and paints its own background
 // before it mounts. Flag that case so restyle.css does not paint its page background underneath
@@ -272,6 +273,12 @@ if (typeof location !== 'undefined') {
       for (const row of document.querySelectorAll<HTMLTableRowElement>('tr:not([data-isp-win])')) labelWindowRow(row, now);
       markSubjectCodeCells(document.querySelectorAll<HTMLTableCellElement>('td.odsazena:not([nowrap])'));
       if (location.pathname === SYLLABUS_PATH) addSyllabusTitle(document);
+      // Same breakpoint as the phone layout in restyle.css; after the syllabus title, which reads main > table.
+      if (matchMedia('(width < 768px)').matches) {
+        wrapWideTables(document);
+        // Images and the icon sprite can still widen a table after this.
+        addEventListener('load', () => wrapWideTables(document), { once: true });
+      }
       if (isLoginPage(document)) {
         // Signed out: nothing the dashboard stored about the last student stays in this browser.
         purgePersonalData().catch((e) => console.error('IS Mendelu+: uložená osobní data se nepodařilo smazat.', e));

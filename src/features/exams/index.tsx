@@ -53,6 +53,11 @@ const Icon = {
       <path d="m4 4 8 8M12 4l-8 8" />
     </svg>
   ),
+  swap: (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3 5.5h9.5M10 3l2.5 2.5L10 8M13 10.5H3.5M6 8l-2.5 2.5L6 13" />
+    </svg>
+  ),
 };
 
 /** A round badge with the retake's number; each retake is one step darker. */
@@ -116,6 +121,7 @@ function Legend() {
         {(['registered', 'open', 'held', 'full', 'closed'] as TermState[]).map((k) => (
           <span key={k} class={`ex-chip is-${k} ex-legend-chip`}>
             {k === 'registered' && Icon.check}
+            {k === 'held' && Icon.swap}
             {STATE[k]}
           </span>
         ))}
@@ -194,10 +200,6 @@ function ExamsHeader(props: { freshness: ComponentChildren; onCalendar?: () => v
               <span class="btn-label">Do kalendáře</span>
             </button>
           )}
-          {/* On a phone only "IS" stays visible next to the external-link icon. */}
-          <ExternalLink class="btn" href={TERMS_PAGE} label="Zkoušky v IS">
-            <span class="btn-label">Zkoušky v </span>IS
-          </ExternalLink>
         </>
       }
       freshness={props.freshness}
@@ -326,7 +328,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
   return (
     <div ref={root}>
       <ExamsHeader
-        freshness={<SourcesFreshness sources={[props.listState, extras]} onRefresh={refresh} />}
+        freshness={<SourcesFreshness sources={[props.listState, extras]} primary={[props.listState]} onRefresh={refresh} />}
         onCalendar={list.registered.length > 0 ? downloadIcs : undefined}
       />
 
@@ -520,6 +522,7 @@ function Chip({ e, state, now }: { e: SubjectEntry; state: TermState; now: Date 
   return (
     <span class={`ex-chip is-${state}${d < now ? ' is-past' : ''}`}>
       {state === 'registered' && Icon.check}
+      {state === 'held' && Icon.swap}
       {d.getDate()}. {d.getMonth() + 1}. {hm(d)}
       <span class="ex-sr">, {STATE[state]};</span>
     </span>
