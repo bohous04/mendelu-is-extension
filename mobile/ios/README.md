@@ -20,7 +20,7 @@ on its own, and the Debug test mode blocks them.
 
 | File | What it does |
 |---|---|
-| `ISPlus/WebViewController.swift` | the web view: injection, navigation policy (IS stays, other sites go to Safari), downloads, dialogs, pull to refresh, error screens |
+| `ISPlus/WebViewController.swift` | the web view: injection, navigation policy (IS and the eID login through `/system/nia.pl` stay, other sites go to Safari), downloads, dialogs, pull to refresh, error screens |
 | `ISPlus/Bridge.swift` | the `isplus` message handler: storage, `fetchText`, files, toast |
 | `ISPlus/Storage.swift` | `chrome.storage.local`: one JSON file in Application Support, written atomically |
 | `ISPlus/Files.swift` | files from the page or from a download: share sheet (`save`) or QuickLook (`open`) |

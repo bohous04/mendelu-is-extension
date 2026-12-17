@@ -22,6 +22,10 @@ final class WebViewController: UIViewController {
     private var lastRequest: URLRequest?
     private var failedRequest: URLRequest?
     private var downloads: [ObjectIdentifier: URL] = [:]
+    /// Inside the eID login: IS's "eID (NIA)" button goes to /system/nia.pl, which sends the user through
+    /// nia.identita.gov.cz and the identity provider they pick, which posts back to IS. Those pages must stay
+    /// in the web view (the session cookie has to land here), until the flow is back on an IS page.
+    private var inEidLogin = false
     #if DEBUG
     private var testMode: TestMode?
     #endif
@@ -200,9 +204,12 @@ extension WebViewController: WKNavigationDelegate {
             confirmResubmit { decisionHandler($0 ? .allow : .cancel) }
             return
         }
+        if mainFrame, Self.isIS(url) {
+            inEidLogin = url.path == "/system/nia.pl"
+        }
         switch scheme {
         case "http", "https":
-            if Self.isIS(url) || !mainFrame {
+            if Self.isIS(url) || !mainFrame || (inEidLogin && scheme == "https") {
                 if mainFrame { lastRequest = action.request }
                 decisionHandler(.allow)
             } else if webView.url == nil {
@@ -210,7 +217,7 @@ extension WebViewController: WKNavigationDelegate {
                 decisionHandler(.cancel)
                 showFailure(.load(BridgeFailure("IS přesměrovalo na \(url.host ?? url.absoluteString).")))
             } else {
-                // IS logs in on its own origin (/system/login.pl), so every other site belongs in Safari.
+                // Outside the eID login, every other site belongs in Safari.
                 UIApplication.shared.open(url)
                 decisionHandler(.cancel)
             }
