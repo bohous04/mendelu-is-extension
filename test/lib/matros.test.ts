@@ -1,14 +1,67 @@
-// The Matroš link goes only to sections the site has (PEF), never to a guessed page.
+// The Matroš link: a subject's own page only when its IS code and name both match one Matroš entry,
+// else PEF's materials section for PEF subjects, and nothing for other faculties.
 import { describe, expect, it } from 'vitest';
-import { matrosUrl } from '../../src/lib/matros';
+import { matchMatros, matrosLink, type MatrosEntry } from '../../src/lib/matros';
+import table from '../../src/lib/matros-subjects.json';
 
-describe('matrosUrl', () => {
-  it('links PEF subjects to the PEF materials section', () => {
-    expect(matrosUrl('2')).toBe('https://mendelu.matros.cz/pef/?t=freema');
+const T: MatrosEntry[] = [
+  [4, 'ALG', 'Algoritmizace'],
+  [707, 'ALGS', 'Algoritmizace - skriptování'],
+  [529, 'EBC-UICT', 'Úvod do ICT'],
+  [594, '(EBA-AJ2', 'Angličtina 2'],
+  [605, 'AJ2', 'Angličtina 2'],
+  [621, 'AJ3', 'Anglictina 3'],
+  [125, 'MAR', 'Marketing I'],
+  [44, 'EKM', 'Ekonometrie'],
+  [213, 'PNF', 'Podnikové finance'],
+  [509, 'ZOB 1', 'Řízení dodavatelsko-odběratelských vztahů'],
+];
+
+describe('matchMatros', () => {
+  it('matches the abbreviation to the part of the IS code after the prefix, confirmed by the name', () => {
+    expect(matchMatros('EBC-ALG', 'Algoritmizace', T)).toBe(4);
   });
 
-  it('has no link for other faculties or an unknown one', () => {
-    expect(matrosUrl('14')).toBeUndefined();
-    expect(matrosUrl(undefined)).toBeUndefined();
+  it('accepts an abbreviation that is the whole IS code, or one written with a space', () => {
+    expect(matchMatros('EBC-UICT', 'Úvod do ICT', T)).toBe(529);
+    expect(matchMatros('EBC-ZOB1', 'Řízení dodavatelsko-odběratelských vztahů', T)).toBe(509);
+  });
+
+  it('compares names without case, accents or roman numerals', () => {
+    expect(matchMatros('EBA-AJ3', 'Angličtina 3', T)).toBe(621);
+    expect(matchMatros('EBC-MAR', 'Marketing 1', T)).toBe(125);
+  });
+
+  it('has no link when the abbreviation fits but the name says it is another subject', () => {
+    expect(matchMatros('ENC-MAR', 'Marketing 2', T)).toBeUndefined();
+    expect(matchMatros('EBC-EKM', 'Ekonometrie 1', T)).toBeUndefined();
+  });
+
+  it('has no link for a name alone, without the abbreviation', () => {
+    expect(matchMatros('EBC-PF', 'Podnikové finance', T)).toBeUndefined();
+  });
+
+  it('prefers the entry whose abbreviation is exactly the code when several share the name', () => {
+    expect(matchMatros('EBA-AJ2', 'Angličtina 2', T)).toBe(605);
+  });
+
+  it('never matches another subject that only starts the same', () => {
+    expect(matchMatros('EBC-ALGS', 'Algoritmizace', T)).toBeUndefined();
+  });
+});
+
+describe('matrosLink', () => {
+  it('links a matched PEF subject to its own page, from the shipped table', () => {
+    expect(table.length).toBeGreaterThan(300);
+    expect(matrosLink('2', 'EBC-ALG', 'Algoritmizace')).toMatchObject({ href: 'https://mendelu.matros.cz/pef/?t=freema&tp=4', exact: true });
+  });
+
+  it('links an unmatched PEF subject to the PEF materials section', () => {
+    expect(matrosLink('2', 'EXC-KUIS', 'Kroužek umělé inteligence v souvislostech')).toMatchObject({ href: 'https://mendelu.matros.cz/pef/?t=freema', exact: false });
+  });
+
+  it('has no link for other faculties, even when the code would match', () => {
+    expect(matrosLink('14', 'EBC-ALG', 'Algoritmizace')).toBeUndefined();
+    expect(matrosLink(undefined, 'EBC-ALG', 'Algoritmizace')).toBeUndefined();
   });
 });

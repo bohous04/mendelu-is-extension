@@ -6,7 +6,7 @@ import { attendance, daysUntil, fmtDeadline, fmtNum, fmtTermDate, isoDeadline, p
 import { COMPLETION, resultState, type Sheet, type Syllabus, type TestResult } from './parse';
 import { assessmentOf, creditsOf } from './List';
 import { PassRateCard } from './PassRate';
-import { useMatrosUrl } from '../../lib/matros';
+import { useMatrosLink } from '../../lib/matros';
 import { ClassmatesCard } from './Classmates';
 import {
   AttendanceDots,
@@ -21,9 +21,6 @@ import {
   initials,
   plural,
 } from './ui';
-
-/** Matroš has no page per subject that we can link (src/lib/matros.ts), so the link says where it really goes. */
-const MATROS_TITLE = 'Studentské materiály PEF na mendelu.matros.cz (předmět si najdeš tam, po přihlášení)';
 
 const OBLIGATION_CHIP: Record<Subject['obligation'], string> = {
   povinny: 'Povinný',
@@ -84,7 +81,7 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
               <IconChart /> Celkové hodnocení
             </a>
           )}
-          <MatrosLink uid={data.uid} id={subject.id} />
+          <MatrosLink uid={data.uid} subject={subject} />
         </div>
       </header>
       <div class="sj-grid">
@@ -109,11 +106,12 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
   );
 }
 
-function MatrosLink({ uid, id }: { uid: string; id: string }) {
-  const href = useMatrosUrl(uid, id);
-  return href ? (
-    <a class="sj-link" href={href} target="_blank" rel="noopener noreferrer" title={MATROS_TITLE}>
-      <IconExternal /> Materiály (Matroš)
+/** The subject's page on Matroš, or PEF's materials section when Matroš has no match (src/lib/matros.ts); the title says which. */
+function MatrosLink({ uid, subject }: { uid: string; subject: Subject }) {
+  const link = useMatrosLink(uid, subject.id, subject.code, subject.name);
+  return link ? (
+    <a class="sj-link" href={link.href} target="_blank" rel="noopener noreferrer" title={link.title}>
+      <IconExternal /> {link.exact ? 'Materiály (Matroš)' : 'Materiály PEF (Matroš)'}
     </a>
   ) : null;
 }
