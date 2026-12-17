@@ -121,7 +121,7 @@
 .sj-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .sj-link {
   display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px;
-  text-decoration: none; font-size: 13.5px; background: var(--surface);
+  text-decoration: none; font: inherit; font-size: 13.5px; color: inherit; background: var(--surface); cursor: pointer;
 }
 .sj-link:hover { border-color: var(--muted); }
 .sj-link svg { width: 15px; height: 15px; color: var(--muted); }
@@ -242,3 +242,15 @@
   .sj-name { max-width: none; }
   .sj-status { max-width: 100%; }
 }
+
+/* Syllabus text: full width below the detail grid, set for reading. */
+.sj-syl { margin-top: 16px; }
+.sj-syl h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 4px; }
+.sj-syl h2 + h3 { margin-top: 0; }
+.sj-syl h4 { font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+.sj-syl .sj-pre { max-width: 72ch; }
+.sj-outline { padding-left: 22px; font-size: 13.5px; line-height: 1.55; max-width: 72ch; }
+.sj-outline > li { margin-top: 8px; }
+.sj-outline ul { padding-left: 18px; margin-top: 2px; list-style: disc; }
+.sj-lit { padding-left: 18px; font-size: 13.5px; line-height: 1.5; list-style: disc; max-width: 72ch; }
+.sj-lit li + li { margin-top: 4px; }

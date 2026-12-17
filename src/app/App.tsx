@@ -3,6 +3,7 @@ import { FEATURES, type FeatureId } from '../features/registry';
 import type { Notice } from './home';
 import { hideNotice, visibleNotices } from './notices';
 import { ClassicIcon, NAV_ICONS } from './icons';
+import { NoticeBoard } from './NoticeBoard';
 import { hashOf, parseHash, pushesHistory, type NavigateOptions, type Route } from './route';
 
 const TAB_KEY = 'isplus:tab';
@@ -72,6 +73,7 @@ export function App({ notices }: { notices?: Notice[] }) {
       <main class="main">
         {notices && notices.length > 0 && <Notices notices={notices} />}
         <View param={route.param} navigate={navigate} />
+        {active.id === 'rozvrh' && <NoticeBoard notices={notices} />}
       </main>
     </div>
   );

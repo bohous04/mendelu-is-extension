@@ -7,6 +7,7 @@ describe('assertSafeIsUrl', () => {
   it('allows read-only pages', () => {
     expect(() => assertSafeIsUrl(u('/auth/student/terminy_seznam.pl?studium=1;obdobi=2;lang=cz'))).not.toThrow();
     expect(() => assertSafeIsUrl(u('/auth/katalog/rozvrhy_view.pl?rozvrh_student=1;format=json'))).not.toThrow();
+    expect(() => assertSafeIsUrl(u('/auth/vyveska/nove_prispevky.pl?zalozka=2;lang=cz'))).not.toThrow();
   });
 
   it.each([

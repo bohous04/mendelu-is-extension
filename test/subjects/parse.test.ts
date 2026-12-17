@@ -107,6 +107,58 @@ describe('parseSyllabus', () => {
     expect(s.distribution?.headers).toEqual(['Druh', 'Prezenční studium', 'Kombinované studium']);
     expect(s.distribution?.rows[0]).toEqual(['Absolvování průběžného testu (testů)', '30 %', '30 %']);
   });
+
+  it('reads the text of the syllabus: goal, outline, workload and literature', async () => {
+    const s = await parseFixture('parseSyllabus', syllabus);
+    expect(s.prerequisites).toBe('ne Státní zkouška pro testy');
+    expect(s.goal).toBe('Naučit se navrhovat algoritmy pro testy.\nUmět je zapsat v jazyce.');
+    expect(s.content).toEqual({
+      kind: 'outline',
+      topics: [
+        { title: 'Úvod do testování', note: '(dotace 4/0)', items: ['Co je test', 'Složitost a čas'] },
+        { title: 'Datové struktury', note: '', items: [] },
+      ],
+    });
+    expect(s.activities).toEqual({
+      headers: ['Druh', 'Prezenční studium', 'Kombinované studium'],
+      rows: [
+        ['přednáška', '28 h', '0 h'],
+        ['Celkem', '168 h', '168 h'],
+      ],
+    });
+    expect(s.literature).toEqual([
+      { group: 'Základní', items: ['TESTOVACÍ, Autor. 2030. Algoritmy (skriptum). Brno, 100 s.', 'DRUHÝ, Autor. 2029. Jazyk C. Praha, 200 s.'] },
+      { group: 'Doporučená', items: ['Testy za 21 dní. 2031. Brno, 300 s.'] },
+    ]);
+  });
+
+  it('keeps a content section without an outline as its text, and leaves out missing sections', async () => {
+    const page = `<table><tbody>
+<tr><td><b>Kód předmětu: </b></td><td>TST-X</td></tr>
+<tr><td colspan="2"><b><span>Obsah předmětu: </span></b></td></tr>
+<tr><td colspan="2"><i>V&nbsp;této jazykové variantě není obsah předmětu vložen.</i></td></tr>
+</tbody></table>`;
+    const s = await parseFixture('parseSyllabus', page);
+    expect(s.content).toEqual({ kind: 'text', text: 'V této jazykové variantě není obsah předmětu vložen.' });
+    expect(s.goal).toBe('');
+    expect(s.prerequisites).toBe('');
+    expect(s.activities).toBeNull();
+    expect(s.literature).toEqual([]);
+    expect(s.unreadable).toEqual([]);
+  });
+
+  it('names a text section it cannot read and still reads the rest of the syllabus', async () => {
+    const page = `<table><tbody>
+<tr><td><b>Kód předmětu: </b></td><td>TST-X</td></tr>
+<tr><td><b>Způsob ukončení a počet kreditů: </b></td><td>zkouška (6 kreditů)</td></tr>
+<tr><td colspan="2"><b><span>Obsah předmětu: </span></b></td></tr>
+<tr><td colspan="2"><table><tbody><tr><td>a</td><td>neznámé rozložení</td></tr></tbody></table></td></tr>
+</tbody></table>`;
+    const s = await parseFixture('parseSyllabus', page);
+    expect(s.credits).toBe(6);
+    expect(s.content).toBeNull();
+    expect(s.unreadable).toEqual(['Obsah předmětu']);
+  });
 });
 
 describe('parseAssessment', () => {
