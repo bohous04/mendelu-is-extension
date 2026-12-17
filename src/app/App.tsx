@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { FEATURES, type FeatureId } from '../features/registry';
+import { CLASSIC_HOME_URL } from '../lib/classic';
 import type { Notice } from './home';
 import { Notices } from './NoticeCard';
 import { Search } from './Search';
@@ -68,7 +69,7 @@ export function App({ notices }: { notices?: Notice[] }) {
           );
         })}
         <ThemeSwitch />
-        <a class="nav-item nav-classic" href="/auth/?klasicky=1" title="Původní úvodní stránka IS">
+        <a class="nav-item nav-classic" href={CLASSIC_HOME_URL} title="Původní úvodní stránka IS">
           <ClassicIcon />
           <span>Klasický IS</span>
         </a>

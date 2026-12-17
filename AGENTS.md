@@ -9,8 +9,11 @@ used only as a behavioural reference — we write our own code, never copy their
 
 - `src/content/app.tsx`: content script on the IS home (`/auth/`), replaces it with our dashboard in a
   shadow root, with the home's critical and warning notices in one floating, dismissible card. `/auth/?klasicky=1` shows
-  the original IS home for that URL only. It steps aside (IS shows through) whenever `/auth/` is not
-  the normal home of a signed-in student (login form, any other page) or the dashboard fails to render.
+  the original IS home for that URL only. On a 200 answer it keeps IS's own home scripts from running
+  (`src/lib/home-scripts.ts`; not in the iOS app), so the header is there without waiting for them. It
+  steps aside whenever `/auth/` is not the normal home of a signed-in student (login form, any other
+  page) or the dashboard fails to render: IS shows through, or, if its scripts were kept from running,
+  the same URL loads once more with them (one-shot `sessionStorage` flag, so it cannot loop).
 - Personal data in `chrome.storage.local` is keyed by the student's IS id (`personalKey`) and read
   only once the live page header confirms that id (`src/lib/student.ts`); another student's id, or
   the IS login form on any page, deletes everything but the public menza menus and the map's campus/room lists (`src/lib/personal.ts`).

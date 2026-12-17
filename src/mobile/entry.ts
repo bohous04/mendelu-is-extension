@@ -3,7 +3,7 @@
 // content scripts for this URL, in manifest order, as the browser would for the extension.
 import manifest from '../static/manifest.json';
 import restyleCss from '../content/restyle.css';
-import { findTransport, makeCall } from './bridge';
+import { findTransport, makeCall, transportPlatform } from './bridge';
 import { scriptsFor } from './match';
 import { installShim } from './shim';
 import { coverViewport } from './viewport';
@@ -18,7 +18,7 @@ const JS: Record<string, () => Promise<unknown>> = {
 async function run() {
   const transport = findTransport();
   if (!transport) throw new Error('IS Mendelu+: chybí nativní most aplikace');
-  installShim(makeCall(transport));
+  installShim(makeCall(transport), window, transportPlatform());
   coverViewport();
   for (const cs of scriptsFor(new URL(location.href), manifest.content_scripts)) {
     for (const file of cs.css ?? []) {

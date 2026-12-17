@@ -479,3 +479,6 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
   .fl-pv-name { font-size: 13px; padding: 0 4px; }
   .fl-pv-head .btn { height: 44px; padding: 0 10px; }
 }
+
+/* Shown for the moment a silenced IS home reloads with its own scripts (content/app.tsx). */
+.reloading { margin: 0; padding: 32px 16px; text-align: center; color: var(--muted); font-size: 15px; }

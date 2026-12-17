@@ -2,7 +2,7 @@
 // runtime.sendMessage for the menza fetch), implemented over the native bridge, plus file saving:
 // a WebView has no download manager for blob: links or for links with a `download` attribute.
 import { assertIsUrlWithoutMutation } from '../lib/is';
-import type { Call } from './bridge';
+import type { Call, Platform } from './bridge';
 
 type Changes = Record<string, { oldValue?: unknown; newValue?: unknown }>;
 type Listener = (changes: Changes, area: string) => void;
@@ -70,7 +70,7 @@ export async function saveLink(call: Call, a: HTMLAnchorElement): Promise<boolea
   return true;
 }
 
-export function installShim(call: Call, w: Window & typeof globalThis = window): void {
+export function installShim(call: Call, w: Window & typeof globalThis = window, platform?: Platform): void {
   const listeners = new Set<Listener>();
   const fire = (changes: Changes) => listeners.forEach((l) => l(changes, 'local'));
 
@@ -137,5 +137,5 @@ export function installShim(call: Call, w: Window & typeof globalThis = window):
     else click.call(this);
   };
 
-  (w as any).__isplusMobile = { openFile: (blob: Blob, name: string) => sendFile(call, blob, name, 'open') };
+  (w as any).__isplusMobile = { platform, openFile: (blob: Blob, name: string) => sendFile(call, blob, name, 'open') };
 }

@@ -39,6 +39,12 @@ on the web side goes through `src/mobile/` or `src/lib/platform.ts`.
   `isplusAndroid` (Android, `WebViewCompat.addWebMessageListener`, allowed origin rule
   `https://is.mendelu.cz` only).
 
+- iOS: `isplus.js` does not keep IS's own scripts on the home page from running (Android and the
+  extension do, `src/lib/home-scripts.ts`): that relies on the parser's and the mutation observer's
+  timing, which is tested in Chromium only. The gate is the iOS bridge (`transportPlatform` in
+  `src/mobile/bridge.ts`); lift it only after testing on WebKit. It would otherwise switch on silently
+  once WebKit reports `PerformanceNavigationTiming.responseStatus`.
+
 ## Bridge
 
 A request is `{ op, args }` (Android: `{ id, op, args }` as a JSON string; reply with the same `id`

@@ -1,15 +1,17 @@
 // Runtime part of the global IS restyle. The stylesheet itself is injected by the manifest so it
 // applies before first paint; this script only covers what CSS cannot know from the page.
+import { isClassicHome } from '../lib/classic';
 import { purgePersonalData } from '../lib/personal';
 import { watchScheme } from '../lib/theme';
 
 // On the bare IS home the IS+ dashboard (app.tsx) replaces the page and paints its own background
 // before it mounts. Flag that case so restyle.css does not paint its page background underneath
-// (app.tsx removes the flag again when it steps aside). Keep this in step with the takeover
-// condition in app.tsx (classic-mode param and home paths).
+// (app.tsx removes the flag again when it steps aside and IS shows through; when it reloads the page
+// instead, the next load sets it afresh). Keep this in step with the takeover condition in app.tsx
+// (classic-mode param and home paths).
 export function dashboardTakesOver(pathname: string, search: string): boolean {
   const isHome = pathname === '/auth/' || (pathname === '/auth/index.pl' && !search);
-  return isHome && !new URLSearchParams(search).has('klasicky');
+  return isHome && !isClassicHome(search);
 }
 
 // The IS login form, served after logout and, at the requested URL, whenever the session has expired.

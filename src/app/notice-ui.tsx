@@ -1,6 +1,7 @@
 // What the floating notice card and the board's "Skrytá upozornění" share: the level labels, how a notice
 // renders, and the remembered dismissals, so hiding a notice in the card moves it to the board at once.
 import { useEffect, useState } from 'preact/hooks';
+import { CLASSIC_HOME_URL } from '../lib/classic';
 import type { Notice } from './home';
 
 export const LEVEL_LABEL: Record<Notice['level'], string> = { crit: 'Důležité', warning: 'Upozornění' };
@@ -13,7 +14,7 @@ export function NoticeText({ n }: { n: Notice }) {
       {n.opensInIs && (
         <>
           {' '}
-          <a href="/auth/?klasicky=1">Otevřít v IS</a>
+          <a href={CLASSIC_HOME_URL}>Otevřít v IS</a>
         </>
       )}
     </>
