@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { ViewProps } from '../registry';
 import { SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
+import { cameFrom } from '../../app/route';
 import type { Cached } from '../../lib/cache';
 import { useWallClock, wallDate } from '../../lib/time';
 import css from './menza.css';
@@ -40,7 +41,17 @@ export function MenzaView({ param, navigate }: ViewProps) {
   const sklub = useSklubMenu();
   const avoided = useAvoided();
   const outlet = outletById(param);
-  const open = (id?: string) => navigate('menza', id);
+  // An outlet's week is a step into the overview: its own history entry, so the system Back returns.
+  // From one outlet to another the entry is replaced, so Back still returns to the overview.
+  const open = (id?: string) => navigate('menza', id, id && !outlet ? { push: true } : undefined);
+  const back = () => (cameFrom('#menza') ? history.back() : open());
+  const backLink = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!outlet) return;
+    // The card that opened it may sit far down the overview.
+    scrollTo({ top: 0 });
+    backLink.current?.focus({ preventScroll: true });
+  }, [outlet?.id]);
 
   return (
     <section class="mz">
@@ -59,7 +70,7 @@ export function MenzaView({ param, navigate }: ViewProps) {
       {outlet ? (
         <>
           {/* An outlet's week opens from its card in the overview; this is the way back. */}
-          <button class="mz-link mz-back" onClick={() => open()}>
+          <button ref={backLink} class="mz-link mz-back" onClick={back}>
             <Chevron /> Všechny výdejny
           </button>
           <OutletWeek outlet={outlet} today={today} now={now} skm={skm} sklub={sklub} avoided={avoided} onOpen={open} />

@@ -14,9 +14,35 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
         window.backgroundColor = .appBackground
+        // The page's Vzhled setting from the last run, before anything is drawn: no flash of the other scheme.
+        window.overrideUserInterfaceStyle = AppTheme.saved
         window.rootViewController = WebViewController()
         window.makeKeyAndVisible()
         self.window = window
+    }
+}
+
+/// The dashboard's Vzhled setting (bridge op `theme.set`), applied to the native chrome: status bar,
+/// backgrounds, rubber-band overscroll, native pickers. Kept in UserDefaults for the next cold start.
+enum AppTheme {
+    private static let key = "isplus.theme"
+
+    /// "light", "dark", or nil to follow the system.
+    static func style(for scheme: String?) -> UIUserInterfaceStyle? {
+        switch scheme {
+        case nil: return .unspecified
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+
+    static var saved: UIUserInterfaceStyle {
+        style(for: UserDefaults.standard.string(forKey: key)) ?? .unspecified
+    }
+
+    static func save(_ scheme: String?) {
+        if let scheme { UserDefaults.standard.set(scheme, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
     }
 }
 

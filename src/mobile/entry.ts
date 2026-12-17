@@ -6,6 +6,7 @@ import restyleCss from '../content/restyle.css';
 import { findTransport, makeCall, transportPlatform } from './bridge';
 import { scriptsFor } from './match';
 import { installShim } from './shim';
+import { followTheme } from './theme';
 import { coverViewport } from './viewport';
 
 const CSS: Record<string, string> = { 'restyle.css': restyleCss };
@@ -18,7 +19,9 @@ const JS: Record<string, () => Promise<unknown>> = {
 async function run() {
   const transport = findTransport();
   if (!transport) throw new Error('IS Mendelu+: chybí nativní most aplikace');
-  installShim(makeCall(transport), window, transportPlatform());
+  const call = makeCall(transport);
+  installShim(call, window, transportPlatform());
+  followTheme(call);
   coverViewport();
   for (const cs of scriptsFor(new URL(location.href), manifest.content_scripts)) {
     for (const file of cs.css ?? []) {

@@ -1278,6 +1278,19 @@
   :root[data-isp-theme="dark"] .uis_msg.nevim {
     --_bg_perc: 10%;
   }
+  /* IS's light-grey panels (the login form and its links box): its own fixed #f4f4f4 and black text.
+     #loginform: IS colours the form by its id, which outranks the class. */
+  :root[data-isp-theme="dark"] .highlightbox,
+  :root[data-isp-theme="dark"] #loginform,
+  :root[data-isp-theme="dark"] .loginform_infobox {
+    background-color: var(--isp-surface-2);
+    border-color: var(--isp-border);
+    color: var(--isp-text);
+  }
+  /* IS multiplies the eID (NIA) logo into the light panel; on a dark one that blacks it out. */
+  :root[data-isp-theme="dark"] #loginform img {
+    mix-blend-mode: normal;
+  }
   :root[data-isp-theme="dark"] .tree .node-icon {
     filter: invert(1);
     opacity: 0.5;

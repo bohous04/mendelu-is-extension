@@ -93,13 +93,15 @@ export function weekRangeLabel(monday: DateKey, lastDay: DateKey): string {
 }
 
 /** "14.–18. 12. 2026", across months "28. 9.–2. 10. 2026": the phone header's form of weekRangeLabel. */
-export function weekRangeShort(monday: DateKey, lastDay: DateKey): string {
+export function weekRangeShort(monday: DateKey, lastDay: DateKey, thisYear?: number): string {
   const a = fromKey(monday);
   const b = fromKey(lastDay);
   const dm = (d: Date) => `${d.getDate()}. ${d.getMonth() + 1}.`;
-  if (a.getFullYear() !== b.getFullYear()) return `${dm(a)} ${a.getFullYear()}–${dm(b)} ${b.getFullYear()}`;
-  if (a.getMonth() !== b.getMonth()) return `${dm(a)}–${dm(b)} ${b.getFullYear()}`;
-  return `${a.getDate()}.–${dm(b)} ${b.getFullYear()}`;
+  // The current year goes without saying, and leaving it out keeps the week buttons on the title's line.
+  const year = (d: Date) => (d.getFullYear() === thisYear ? '' : ` ${d.getFullYear()}`);
+  if (a.getFullYear() !== b.getFullYear()) return `${dm(a)}${year(a)}–${dm(b)}${year(b)}`;
+  if (a.getMonth() !== b.getMonth()) return `${dm(a)}–${dm(b)}${year(b)}`;
+  return `${a.getDate()}.–${dm(b)}${year(b)}`;
 }
 
 /** "za 25 min", "za 2 h 10 min" */

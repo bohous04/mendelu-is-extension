@@ -5,7 +5,7 @@ import { readThemePref, resolveScheme, setThemePref, THEME_KEY, watchScheme, typ
 /** A window with a settable system scheme, an in-memory localStorage and real event dispatch. */
 function fakeWindow(systemDark = false, stored: Record<string, string> = {}) {
   const mqListeners = new Set<() => void>();
-  const listeners = new Map<string, Set<() => void>>();
+  const listeners = new Map<string, Set<(e: unknown) => void>>();
   const mq = { matches: systemDark, addEventListener: (_: 'change', f: () => void) => mqListeners.add(f), removeEventListener: (_: 'change', f: () => void) => mqListeners.delete(f) };
   const store = { ...stored };
   const w = {
@@ -15,9 +15,9 @@ function fakeWindow(systemDark = false, stored: Record<string, string> = {}) {
       setItem: (k: string, v: string) => void (store[k] = v),
       removeItem: (k: string) => void delete store[k],
     },
-    addEventListener: (t: string, f: () => void) => (listeners.get(t) ?? listeners.set(t, new Set()).get(t)!).add(f),
-    removeEventListener: (t: string, f: () => void) => listeners.get(t)?.delete(f),
-    dispatchEvent: (e: { type: string }) => (listeners.get(e.type)?.forEach((f) => f()), true),
+    addEventListener: (t: string, f: (e: unknown) => void) => (listeners.get(t) ?? listeners.set(t, new Set()).get(t)!).add(f),
+    removeEventListener: (t: string, f: (e: unknown) => void) => listeners.get(t)?.delete(f),
+    dispatchEvent: (e: { type: string }) => (listeners.get(e.type)?.forEach((f) => f(e)), true),
   };
   return {
     w: w as unknown as ThemeWindow,
@@ -26,9 +26,13 @@ function fakeWindow(systemDark = false, stored: Record<string, string> = {}) {
       mq.matches = dark;
       mqListeners.forEach((f) => f());
     },
-    /** Another tab changed the setting. */
-    storageEvent() {
-      listeners.get('storage')?.forEach((f) => f());
+    /** Another tab wrote `key` (null: cleared the whole store). */
+    storageEvent(key: string | null = THEME_KEY) {
+      listeners.get('storage')?.forEach((f) => f({ type: 'storage', key }));
+    },
+    /** The page came back: from the back-forward cache when persisted. */
+    pageshow(persisted: boolean) {
+      listeners.get('pageshow')?.forEach((f) => f({ type: 'pageshow', persisted }));
     },
   };
 }
@@ -76,6 +80,22 @@ describe('theme preference', () => {
     stop();
     f.setSystem(true);
     expect(seen.at(-1)).toBe('light');
+  });
+
+  it('ignores other keys written by other tabs, and catches up after the back-forward cache', () => {
+    const f = fakeWindow(false);
+    const seen: string[] = [];
+    watchScheme((s) => seen.push(s), f.w);
+    f.store[THEME_KEY] = 'dark';
+    f.storageEvent('isplus:tab');
+    expect(seen).toEqual(['light']);
+    f.pageshow(false);
+    expect(seen).toEqual(['light']);
+    f.pageshow(true);
+    expect(seen).toEqual(['light', 'dark']);
+    delete f.store[THEME_KEY];
+    f.storageEvent(null);
+    expect(seen).toEqual(['light', 'dark', 'light']);
   });
 
   it('stores "follow the system" as no entry at all', () => {

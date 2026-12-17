@@ -19,6 +19,12 @@ export const THEME_PREFS: { value: ThemePref; label: string }[] = [
 
 export type ThemeWindow = Pick<Window, 'matchMedia' | 'localStorage' | 'addEventListener' | 'removeEventListener' | 'dispatchEvent'>;
 
+/** Another page's write to this setting; key null is a clear() of the whole store. */
+const isThemeWrite = (e: Event) => {
+  const key = (e as StorageEvent).key;
+  return key === THEME_KEY || key === null;
+};
+
 export function resolveScheme(pref: ThemePref, systemDark: boolean): Scheme {
   return pref === 'system' ? (systemDark ? 'dark' : 'light') : pref;
 }
@@ -45,13 +51,18 @@ export function setThemePref(pref: ThemePref, w: ThemeWindow = window): void {
 export function watchScheme(apply: (scheme: Scheme) => void, w: ThemeWindow = window): () => void {
   const mq = w.matchMedia('(prefers-color-scheme: dark)');
   const update = () => apply(resolveScheme(readThemePref(w), mq.matches));
+  const onStorage = (e: Event) => isThemeWrite(e) && update();
+  // A page restored from the back-forward cache missed the storage events while it was cached.
+  const onShow = (e: Event) => (e as PageTransitionEvent).persisted && update();
   update();
   mq.addEventListener('change', update);
-  w.addEventListener('storage', update);
+  w.addEventListener('storage', onStorage);
   w.addEventListener(CHANGE_EVENT, update);
+  w.addEventListener('pageshow', onShow);
   return () => {
     mq.removeEventListener('change', update);
-    w.removeEventListener('storage', update);
+    w.removeEventListener('storage', onStorage);
     w.removeEventListener(CHANGE_EVENT, update);
+    w.removeEventListener('pageshow', onShow);
   };
 }

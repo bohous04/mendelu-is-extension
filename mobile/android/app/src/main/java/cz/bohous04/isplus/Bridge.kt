@@ -65,6 +65,14 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
             "file.end" -> serial.execute { answer { files.end(args.getString("id")); null } }
             "file.abort" -> serial.execute { answer { files.abort(args.getString("id")); null } }
             "toast" -> answer { activity.toast(args.getString("text")); null }
+            "theme.set" -> answer {
+                val scheme = if (args.isNull("scheme")) null else args.getString("scheme")
+                if (!args.has("scheme") || (scheme != null && AppTheme.nightBits(scheme) == null)) {
+                    throw Refused("theme.set: scheme musí být \"light\", \"dark\" nebo null")
+                }
+                activity.applyScheme(scheme)
+                null
+            }
             else -> reply(Result.failure(Refused("Aplikace nezná požadavek $op")))
         }
     }

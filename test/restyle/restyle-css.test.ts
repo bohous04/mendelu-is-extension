@@ -38,6 +38,8 @@ describe('restyle.css', () => {
     expect(code).toMatch(/:root\[data-isp-theme="dark"\]/);
     expect(code).not.toMatch(/prefers-color-scheme/);
     expect(code).toMatch(/color-scheme: dark/);
+    // The login page's light-grey panels are IS's own fixed colour, so dark needs its own rule for them.
+    expect(code).toMatch(/:root\[data-isp-theme="dark"\] \.highlightbox/);
   });
 
   it('does not touch the layout of the timetable cells', () => {

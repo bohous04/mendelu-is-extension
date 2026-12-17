@@ -72,7 +72,9 @@ final class WebViewController: UIViewController {
             testMode = mode
         }
         #endif
-        let bridge = Bridge(storage: storage, files: files) { [weak self] text in self?.banner.show(text, in: self?.view) }
+        let bridge = Bridge(storage: storage, files: files, setTheme: { [weak self] style in
+            self?.view.window?.overrideUserInterfaceStyle = style
+        }) { [weak self] text in self?.banner.show(text, in: self?.view) }
         self.bridge = bridge
         config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: Bridge.name)
         config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))

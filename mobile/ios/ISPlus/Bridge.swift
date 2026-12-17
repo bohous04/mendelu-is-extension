@@ -12,6 +12,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     private let storage: Storage
     private let files: Files
     private let toast: (String) -> Void
+    private let setTheme: (UIUserInterfaceStyle) -> Void
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieAcceptPolicy = .never
@@ -20,9 +21,10 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         return URLSession(configuration: config)
     }()
 
-    init(storage: Storage, files: Files, toast: @escaping (String) -> Void) {
+    init(storage: Storage, files: Files, setTheme: @escaping (UIUserInterfaceStyle) -> Void, toast: @escaping (String) -> Void) {
         self.storage = storage
         self.files = files
+        self.setTheme = setTheme
         self.toast = toast
     }
 
@@ -93,6 +95,16 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "file.abort":
             guard let id = args["id"] as? String else { throw BridgeFailure("file.abort: chybí id.") }
             files.abort(id: id)
+            return nil
+        case "theme.set":
+            // null follows the system; anything else must be one of the two schemes.
+            let raw = args["scheme"]
+            let scheme = raw as? String
+            guard raw is NSNull || scheme != nil, let style = AppTheme.style(for: scheme) else {
+                throw BridgeFailure("theme.set: scheme musí být \"light\", \"dark\" nebo null.")
+            }
+            AppTheme.save(scheme)
+            setTheme(style)
             return nil
         case "toast":
             guard let text = args["text"] as? String else { throw BridgeFailure("toast: chybí text.") }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashOf, parseHash, pushesHistory } from '../../src/app/route';
+import { cameFrom, FROM_STATE, hashOf, parseHash, pushesHistory } from '../../src/app/route';
 
 const IDS = ['rozvrh', 'predmety'] as const;
 
@@ -42,5 +42,14 @@ describe('pushesHistory', () => {
   it('writes the hash the way parseHash reads it', () => {
     expect(hashOf(r('predmety', 'a:b'))).toBe('#predmety:a%3Ab');
     expect(parseHash(hashOf(r('predmety', 'b-D_old')), IDS)).toEqual(r('predmety', 'b-D_old'));
+  });
+});
+
+describe('where an entry was opened from', () => {
+  it('reads the hash navigate stored in history.state, and nothing else', () => {
+    expect(cameFrom('#menza', { [FROM_STATE]: '#menza' })).toBe(true);
+    expect(cameFrom('#menza', { [FROM_STATE]: '#menza:jak' })).toBe(false);
+    expect(cameFrom('#menza', null)).toBe(false);
+    expect(cameFrom('#menza', 'x')).toBe(false);
   });
 });

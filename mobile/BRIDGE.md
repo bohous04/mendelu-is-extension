@@ -63,6 +63,7 @@ request without a reply.
 | `file.end` | `id` | – | `save`: offer to keep it (iOS share sheet / Files, Android Downloads via MediaStore); `open`: show it in the system viewer (iOS QuickLook, Android `ACTION_VIEW` through a FileProvider). Reply once the UI is up. |
 | `file.abort` | `id` | – | drop the partial file |
 | `toast` | `text` | – | a short native message (Android Toast/Snackbar, iOS a non-blocking banner) |
+| `theme.set` | `scheme: "light" \| "dark" \| null` | – | the dashboard's Vzhled setting, sent on every page load and on each change (`src/mobile/theme.ts`); `null` follows the system. The native chrome (status bar, window and refresh backgrounds, error screens, native pickers) follows it and the app keeps it for the next cold start, so the launch already has the chosen scheme. iOS: `window.overrideUserInterfaceStyle` (UserDefaults). Android: a uiMode configuration override (SharedPreferences) plus, on Android 12+, `UiModeManager.setApplicationNightMode` so the launch splash follows too; a change recreates the activity, which reloads the current address. Anything else is `{ok:false}`. |
 
 Storage holds the student's personal data (timetable, grades, exam terms): app-private storage only,
 never logged.

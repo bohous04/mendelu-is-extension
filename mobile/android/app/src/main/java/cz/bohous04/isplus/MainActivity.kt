@@ -6,10 +6,12 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import android.view.Gravity
@@ -89,6 +91,22 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        // The Vzhled setting from the last run, before any resource is read: no flash of the other scheme.
+        AppTheme.nightBits(AppTheme.saved(newBase))?.let { night -> applyOverrideConfiguration(Configuration().apply { uiMode = night }) }
+    }
+
+    /**
+     * The page's Vzhled setting changed: the native chrome (window, refresh disc, error screen, bars) and
+     * the WebView's own prefers-color-scheme follow it from a recreated activity, which reloads the
+     * current address. Android 12+ recreates it itself.
+     */
+    fun applyScheme(scheme: String?) {
+        if (!AppTheme.save(this, scheme)) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) AppTheme.tellSystem(this, scheme) else recreate()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

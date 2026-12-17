@@ -1,6 +1,7 @@
 // How fresh the data on a view is, and the one way to reload it. Every view shows it in the same
 // place (the page header's end), with the same wording and the same button.
-import { useEffect, useState } from 'preact/hooks';
+import { createContext, type ComponentChildren } from 'preact';
+import { useContext, useEffect, useState } from 'preact/hooks';
 import type { Cached } from '../lib/cache';
 import { SessionExpiredError } from '../lib/is';
 
@@ -48,6 +49,12 @@ const RefreshIcon = () => (
   </svg>
 );
 
+/**
+ * What the page header puts right after the refresh button (its search button): the two stay one group,
+ * so on a narrow phone they wrap together instead of one button ending up alone on a line.
+ */
+export const FreshnessTail = createContext<ComponentChildren>(null);
+
 /** onRefresh undefined (nothing to reload yet) disables the button. */
 export function Freshness(props: FreshnessState & { onRefresh?: () => void }) {
   const [nowMs, setNowMs] = useState(Date.now);
@@ -56,23 +63,27 @@ export function Freshness(props: FreshnessState & { onRefresh?: () => void }) {
     const t = setInterval(() => setNowMs(Date.now()), 30_000);
     return () => clearInterval(t);
   }, [props.fetchedAt]);
+  const tail = useContext(FreshnessTail);
   const failed = !!props.error && !props.loading;
   return (
     <div class={`fresh${failed ? ' fresh-error' : ''}`}>
       <span class="fresh-text" role="status" title={failed ? props.error!.message : undefined}>
         {freshnessText(props, nowMs)}
       </span>
-      <button
-        class="btn"
-        onClick={props.onRefresh}
-        disabled={props.loading || !props.onRefresh}
-        title="Načíst data znovu"
-        aria-label="Obnovit"
-        data-loading={props.loading || undefined}
-      >
-        <RefreshIcon />
-        <span class="btn-label">Obnovit</span>
-      </button>
+      <div class="fresh-tools">
+        <button
+          class="btn fresh-btn"
+          onClick={props.onRefresh}
+          disabled={props.loading || !props.onRefresh}
+          title="Načíst data znovu"
+          aria-label="Obnovit"
+          data-loading={props.loading || undefined}
+        >
+          <RefreshIcon />
+          <span class="btn-label">Obnovit</span>
+        </button>
+        {tail}
+      </div>
     </div>
   );
 }

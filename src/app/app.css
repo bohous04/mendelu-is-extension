@@ -107,7 +107,7 @@
 .nav-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .nav-classic { font-size: 13px; }
 
-/* Vzhled (ThemeSwitch.tsx): a row at the foot of the side nav; on a phone an icon button in the page header. */
+/* Vzhled (ThemeSwitch.tsx): a row at the foot of the side nav; on a phone a row at the end of the view (.main-foot). */
 .theme-switch {
   position: relative; display: flex; align-items: center; gap: 12px; margin-top: auto;
   padding: 9px 12px; border-radius: 9px; color: var(--muted); font-weight: 500; font-size: 13px; cursor: pointer;
@@ -116,7 +116,9 @@
 .theme-switch:hover { color: var(--text); background: var(--surface-2); }
 .theme-switch:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
 .theme-switch select { all: unset; margin-left: auto; color: var(--text); font-size: 13px; cursor: pointer; }
-.page-head .theme-switch { display: none; }
+/* The row draws the focus ring (:focus-within); a second one on the select itself would double it. */
+.theme-switch select:focus { outline: none; }
+.main-foot { display: none; }
 .main { padding: 24px 32px 40px; min-width: 0; max-width: 1384px; }
 .placeholder { color: var(--muted); }
 
@@ -132,12 +134,14 @@
 
 /* Freshness: how old the data is, and the one refresh button. */
 .fresh { display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* The refresh button and the header's search after it (FreshnessTail): one group that wraps as one. */
+.fresh-tools { display: flex; align-items: center; gap: 8px; flex: none; }
 .fresh-text { color: var(--muted); font-size: 13px; }
 .fresh-error .fresh-text { color: var(--danger); }
-.root .fresh svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; opacity: 1; }
-.fresh .btn[data-loading] svg { animation: fresh-spin 0.9s linear infinite; }
+.root .fresh-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; opacity: 1; }
+.fresh-btn[data-loading] svg { animation: fresh-spin 0.9s linear infinite; }
 @keyframes fresh-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .fresh .btn[data-loading] svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fresh-btn[data-loading] svg { animation: none; } }
 
 /* Critical and warning notices from the IS home: one floating card, clear of the content and the tab bar. */
 .toast {
@@ -176,16 +180,9 @@
   }
   .brand { display: none; }
   .nav-item { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; font-size: 11px; text-align: center; }
-  .nav-classic { margin-top: 0; }
   .nav .theme-switch { display: none; }
-  .page-head .page-actions > .theme-switch {
-    display: grid; place-items: center; order: 3; width: 34px; height: 34px; margin: 0; padding: 0;
-    border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface); color: var(--text);
-  }
-  .page-head .theme-switch svg { width: 17px; height: 17px; }
-  .page-head .theme-switch-label { display: none; }
-  /* The select covers the icon, invisible, so a tap opens the phone's own picker. */
-  .page-head .theme-switch select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+  .main-foot { display: block; margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .main-foot .theme-switch { margin: 0; min-height: 40px; box-sizing: border-box; }
   .main { padding: 16px 16px 96px; }
   .toast { left: 12px; right: 12px; width: auto; bottom: calc(78px + env(safe-area-inset-bottom)); }
   .shell:has(.toast) .main { padding-bottom: calc(78px + env(safe-area-inset-bottom) + var(--toast-h, 0px) + 16px); }
@@ -200,7 +197,7 @@
   .page-head h1 { order: 1; flex: 1 0 auto; max-width: 100%; font-size: 20px; }
   /* .page-head raises these above .btn's `all: unset`, which comes later and would reset order. */
   .page-head .page-actions > * { order: 2; }
-  .page-actions > .fresh > .btn { order: 3; }
+  .page-head .fresh-tools { order: 3; gap: 6px; }
   .page-head::after { content: ''; order: 4; flex-basis: 100%; }
   .page-head .page-sub { order: 5; margin: 0; min-height: 0; font-size: 13px; }
   .page-head .page-sub:empty { display: none; }
@@ -208,7 +205,9 @@
   .page-actions > .fresh > .fresh-text { order: 6; margin-left: auto; font-size: 12px; }
   .page-middle { order: 7; flex-basis: 100%; display: block; margin-top: 8px; }
   .page-head .btn { padding: 0 10px; }
-  .page-head .fresh .btn { width: 34px; padding: 0; }
+  /* Icon buttons keep no padding, or the icon gets squeezed into what is left of 34 px. */
+  .page-head .btn-icon { padding: 0; }
+  .page-head .fresh-btn { width: 34px; padding: 0; }
   /* Labels stay the accessible name (aria-label on each button), only their text goes. */
   .page-head .btn-label {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;

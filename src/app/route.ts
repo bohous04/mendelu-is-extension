@@ -29,3 +29,10 @@ export function pushesHistory<Id extends string>(from: Route<Id>, to: Route<Id>,
   if (hashOf(from) === hashOf(to)) return false;
   return opts?.push ?? (to.tab !== from.tab && to.param !== undefined);
 }
+
+/** history.state key of an entry made by navigate: the hash of the view it was opened from. */
+export const FROM_STATE = 'isplusFrom';
+
+/** Whether the current history entry was opened from `hash`, so Back returns there. */
+export const cameFrom = (hash: string, state: unknown = history.state) =>
+  typeof state === 'object' && state !== null && (state as Record<string, unknown>)[FROM_STATE] === hash;
