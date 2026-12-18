@@ -4,39 +4,42 @@
    the Vzhled setting (src/lib/theme.ts), which follows the system unless the student picked one. */
 .root {
   color-scheme: light;
-  --bg: #f3f4ef;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #eceee7;
-  --border: #dfe2d8;
-  --border-strong: #c9cebf;
-  --text: #181b15;
-  --muted: #5b6354;
-  --faint: #8b9283;
-  --accent: #3d7a0c;
-  --accent-bg: #e4f0d3;
+  --surface-2: #f4f4f4;
+  --border: #dadada;
+  --border-strong: #a6a6a6;
+  --text: #000000;
+  --muted: #3d3d3d;
+  --faint: #5c5c5c;
+  --accent: #3b6f0a;
+  --accent-bg: #e8f3da;
   --accent-fill: #79be15;
+  --on-accent-fill: #0f1a06;
   --on-accent: #ffffff;
-  --focus: #3d7a0c;
-  --danger: #b3321c;
-  --warn-bg: #fdf0d5;
-  --warn-fg: #6b4a05;
+  --focus: #3b6f0a;
+  --danger: #b3261e;
+  --warn-bg: #fff2d4;
+  --warn-fg: #664400;
   --warn-edge: #d99a12;
-  --crit-bg: #fbe3dc;
+  --crit-bg: #fde3de;
   --crit-fg: #6e1d0e;
-  --now: #d9411e;
-  --today-bg: #f7faf0;
-  --shadow: 0 1px 2px rgb(20 30 10 / 0.05), 0 4px 14px rgb(20 30 10 / 0.06);
-  --shadow-lg: 0 12px 40px rgb(15 22 8 / 0.18);
+  --now: #d93a2b;
+  --today-bg: #f3f8ec;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 14px rgb(0 0 0 / 0.06);
+  --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.18);
   --radius: 12px;
+  /* The side nav, and the tab bar on a phone. */
+  --chrome: #ffffff;
 
   /* Event kinds: lecture, seminar (cvičení), consultation, exam term. */
-  --lec-bg: #e3f0d0; --lec-fg: #213f08; --lec-edge: #5c9b19;
-  --sem-bg: #dce9f6; --sem-fg: #15385a; --sem-edge: #377cbe;
-  --con-bg: #ebe5f5; --con-fg: #3a2862; --con-edge: #7859b7;
-  --exam-bg: #fde3d2; --exam-fg: #6a2207; --exam-edge: #d8521c;
+  --lec-bg: #e6f2d6; --lec-fg: #1d3a04; --lec-edge: #6aa80f;
+  --sem-bg: #e2ecf4; --sem-fg: #163955; --sem-edge: #4a86b8;
+  --con-bg: #ede8f6; --con-fg: #38275f; --con-edge: #7d63b8;
+  --exam-bg: #fde6d8; --exam-fg: #682206; --exam-edge: #e0691f;
 
   /* File type chips: coloured text on a tint of the same colour. */
-  --ft-pdf: #b4291a; --ft-slides: #9a4a00; --ft-doc: #1f56b3; --ft-sheet: #176b38; --ft-other: #5b6354; --ft-tint: 14%;
+  --ft-pdf: #b4291a; --ft-slides: #9a4a00; --ft-doc: #1f56b3; --ft-sheet: #176b38; --ft-other: #4f4f4f; --ft-tint: 14%;
 
   font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -46,36 +49,38 @@
 }
 .root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0e110d;
-  --surface: #161a14;
-  --surface-2: #1e231b;
-  --border: #262c22;
-  --border-strong: #363e30;
-  --text: #e6e9e1;
-  --muted: #a0a897;
-  --faint: #6d7566;
-  --accent: #9bd649;
+  --bg: #000000;
+  --surface: #0e0e0e;
+  --surface-2: #1a1a1a;
+  --border: #262626;
+  --border-strong: #404040;
+  --text: #ffffff;
+  --muted: #b5b5b5;
+  --faint: #939393;
+  --accent: #96d33f;
   --accent-bg: #223219;
   --accent-fill: #79be15;
+  --on-accent-fill: #0f1a06;
   --on-accent: #0f1a06;
-  --focus: #9bd649;
-  --danger: #ff8a70;
-  --warn-bg: #352a10;
+  --chrome: #000000;
+  --focus: #96d33f;
+  --danger: #ff8a7a;
+  --warn-bg: #33290f;
   --warn-fg: #f5d58e;
   --warn-edge: #e0a62a;
-  --crit-bg: #3d1a14;
-  --crit-fg: #ffcfc2;
-  --now: #ff6b3d;
-  --today-bg: #161e11;
+  --crit-bg: #3d1c17;
+  --crit-fg: #ffd0c6;
+  --now: #ff6b4d;
+  --today-bg: #121a0c;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.5);
 
   --lec-bg: #22361a; --lec-fg: #dcefc5; --lec-edge: #79be15;
-  --sem-bg: #172a3e; --sem-fg: #d0e4f8; --sem-edge: #4f9ce2;
+  --sem-bg: #1a2937; --sem-fg: #d3e5f5; --sem-edge: #5a9bd4;
   --con-bg: #2a2142; --con-fg: #e4daf8; --con-edge: #9d80e2;
-  --exam-bg: #3e2115; --exam-fg: #ffdac6; --exam-edge: #f2763c;
+  --exam-bg: #3b2318; --exam-fg: #ffd9c4; --exam-edge: #f2763c;
 
-  --ft-pdf: #ff8f7f; --ft-slides: #f2a85e; --ft-doc: #86b4ff; --ft-sheet: #74d69a; --ft-other: #a0a897; --ft-tint: 20%;
+  --ft-pdf: #ff8f7f; --ft-slides: #f2a85e; --ft-doc: #86b4ff; --ft-sheet: #74d69a; --ft-other: #b5b5b5; --ft-tint: 20%;
 }
 
 .root *, .root *::before, .root *::after { box-sizing: border-box; }
@@ -87,13 +92,10 @@
 .nav {
   position: sticky; top: 0; height: 100vh;
   display: flex; flex-direction: column; gap: 2px;
-  padding: 18px 12px 16px; border-right: 1px solid var(--border); background: var(--surface);
+  padding: 18px 12px 16px; border-right: 1px solid var(--border); background: var(--chrome);
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 2px 10px 22px; }
-.brand-mark {
-  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
-  background: var(--accent-fill); color: #0f1a06; font-weight: 800; font-size: 12px; letter-spacing: 0.02em;
-}
+.brand-mark { flex: none; width: 30px; height: 30px; }
 .brand-name { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
 .brand-plus { color: var(--accent); margin-left: 1px; }
 .nav-item {
@@ -225,7 +227,7 @@
     position: fixed; inset: auto 0 0 0; height: auto; z-index: 40;
     flex-direction: row; gap: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
     border-right: 0; border-top: 1px solid var(--border);
-    background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(10px);
+    background: color-mix(in srgb, var(--chrome) 94%, transparent); backdrop-filter: blur(10px);
   }
   .brand { display: none; }
   .nav-item { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; font-size: 11px; text-align: center; }

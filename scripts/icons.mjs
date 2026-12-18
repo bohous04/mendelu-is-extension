@@ -1,50 +1,56 @@
-// Renders the extension icons (src/static/icon<size>.png) from the same mark as the dashboard brand
-// (green rounded square with "IS"). Run after changing the design: node scripts/icons.mjs
+// Renders every product icon from one mark, Mřížka: a week's 3 x 3 grid whose middle row and column form a
+// plus, in MENDELU green on a near-black tile. The dashboard draws the same mark (BrandMark in
+// src/app/icons.tsx). Run after changing the design: node scripts/icons.mjs
 import { chromium } from 'playwright';
 
-const SIZES = [16, 32, 48, 128];
-const FILL = '#79be15'; // --accent-fill in src/app/app.css
-const INK = '#0f1a06';
+const TILE = '#1c1c1c'; // also @color/icon_bg, the Android adaptive icon's background layer
+const ON = '#79be15'; // --accent-fill in src/app/app.css
+const OFF = '#3a3d3f';
 
-// Small sizes get a tighter corner and a relatively larger, heavier "IS" so it stays legible,
-// and drop the "+" which would only blur at 16-32 px.
-function mark(size) {
-  const small = size <= 32;
-  const radius = Math.round(size * (small ? 0.22 : 0.26));
-  const font = size * (small ? 0.74 : 0.5);
-  const plus = small
-    ? ''
-    : `<span style="position:absolute;right:${size * 0.12}px;top:${size * 0.06}px;font-size:${size * 0.3}px;font-weight:800;line-height:1">+</span>`;
-  return `<div style="position:relative;width:${size}px;height:${size}px;border-radius:${radius}px;background:${FILL};color:${INK};
-    display:grid;place-items:center;font:800 ${font}px/1 system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:${small ? -0.02 : 0}em">
-    <span style="transform:translate(${small ? 0 : -size * 0.04}px,${small ? size * 0.02 : size * 0.03}px)">IS</span>${plus}</div>`;
+/** The mark in a 1024 box: 3 x 3 cells of 128 with gaps of 28, scaled by k around the centre. */
+function cells(k, { mono = false } = {}) {
+  const cell = 128 * k;
+  const gap = 28 * k;
+  const o = 512 - (3 * cell + 2 * gap) / 2;
+  let out = '';
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      const on = r === 1 || c === 1;
+      // The monochrome (themed) icon is one colour, so it keeps only the plus.
+      if (mono && !on) continue;
+      out += `<rect x="${o + c * (cell + gap)}" y="${o + r * (cell + gap)}" width="${cell}" height="${cell}" rx="${30 * k}" fill="${mono ? '#000' : on ? ON : OFF}"/>`;
+    }
+  }
+  return out;
 }
 
-// The mobile apps get the same mark full-bleed, with no corner and no transparency: iOS rounds the
-// corners itself and rejects an alpha channel; Android masks its adaptive icon to the launcher's shape
-// and keeps the mark inside the 66% safe zone of the 108 dp foreground.
-function appIcon(size, scale) {
-  return `<div style="width:${size}px;height:${size}px;background:${FILL};display:grid;place-items:center">
-    <div style="transform:scale(${scale})">${mark(size).replace(/border-radius:[^;]+;/, '').replace(`background:${FILL};`, '')}</div></div>`;
-}
-const APP_ICONS = [
-  { path: 'mobile/icons/ios-1024.png', size: 1024, scale: 1 },
-  { path: 'mobile/icons/android-foreground-432.png', size: 432, scale: 0.62 },
+const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="100%" height="100%">${body}</svg>`;
+// Extension icons: a rounded tile, the grid larger at small sizes so the plus still reads at 16 px.
+const rounded = (k) => svg(`<rect width="1024" height="1024" rx="224" fill="${TILE}"/>${cells(k)}`);
+// iOS and Play: full bleed with no transparency; iOS rounds the corners itself and rejects an alpha channel.
+const square = (k) => svg(`<rect width="1024" height="1024" fill="${TILE}"/>${cells(k)}`);
+
+const ANDROID_RES = 'mobile/android/app/src/main/res/drawable-xxxhdpi';
+const ICONS = [
+  ...[16, 32, 48].map((size) => ({ path: `src/static/icon${size}.png`, size, body: rounded(1.7), alpha: true })),
+  { path: 'src/static/icon128.png', size: 128, body: rounded(1.6), alpha: true },
+  { path: 'mobile/icons/ios-1024.png', size: 1024, body: square(1.3) },
+  { path: 'mobile/ios/ISPlus/Assets.xcassets/AppIcon.appiconset/ios-1024.png', size: 1024, body: square(1.3) },
+  { path: 'mobile/icons/play-512.png', size: 512, body: square(1.3) },
+  // Android adaptive icon (108 dp at xxxhdpi = 432 px): the grid stays inside the 66 dp safe circle (k = 1),
+  // the tile colour is the background layer.
+  { path: 'mobile/icons/android-foreground-432.png', size: 432, body: svg(cells(1)), alpha: true },
+  { path: `${ANDROID_RES}/ic_launcher_foreground.png`, size: 432, body: svg(cells(1)), alpha: true },
+  { path: `${ANDROID_RES}/ic_launcher_monochrome.png`, size: 432, body: svg(cells(1, { mono: true })), alpha: true },
 ];
 
 const browser = await chromium.launch({ channel: 'chromium', headless: true });
 try {
   const page = await browser.newPage({ deviceScaleFactor: 1 });
-  for (const size of SIZES) {
+  for (const { path, size, body, alpha } of ICONS) {
     await page.setViewportSize({ width: size, height: size });
-    await page.setContent(`<html><body style="margin:0;background:transparent">${mark(size)}</body></html>`);
-    await page.screenshot({ path: `src/static/icon${size}.png`, omitBackground: true });
-    console.log(`src/static/icon${size}.png`);
-  }
-  for (const { path, size, scale } of APP_ICONS) {
-    await page.setViewportSize({ width: size, height: size });
-    await page.setContent(`<html><body style="margin:0">${appIcon(size, scale)}</body></html>`);
-    await page.screenshot({ path });
+    await page.setContent(`<html><body style="margin:0;background:${alpha ? 'transparent' : TILE}"><div style="width:${size}px;height:${size}px">${body}</div></body></html>`);
+    await page.screenshot({ path, omitBackground: Boolean(alpha) });
     console.log(path);
   }
 } finally {

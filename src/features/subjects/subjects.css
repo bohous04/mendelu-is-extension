@@ -2,9 +2,9 @@
    --accent), so the view follows whatever theme the shell sets; status hues are mixed into those
    tokens and therefore stay readable on light and dark surfaces alike. */
 .sj {
-  --sj-ok-h: #3a9d57;
-  --sj-warn-h: #c98a12;
-  --sj-bad-h: #d9483f;
+  --sj-ok-h: #4e9a1c;
+  --sj-warn-h: #a86d00;
+  --sj-bad-h: #d4483a;
   --sj-info-h: #3f7fd9;
   --sj-ok: color-mix(in oklab, var(--sj-ok-h) 75%, var(--text));
   --sj-warn: color-mix(in oklab, var(--sj-warn-h) 75%, var(--text));
@@ -17,16 +17,21 @@
   --sj-soft: color-mix(in oklab, var(--border) 55%, var(--surface));
   /* Grade hues for the pass-rate histogram (A best … E just passed); mixed into the surface like the status
      hues, so they stay readable on the light and the dark theme. The letters under the bars carry the meaning. */
-  --sj-g-a: #2f9e55;
-  --sj-g-b: #7cae2e;
-  --sj-g-c: #d0a514;
-  --sj-g-d: #e07b1f;
-  --sj-g-e: #d9563a;
+  --sj-g-a: #2a7a30;
+  --sj-g-b: #4f8f12;
+  --sj-g-c: #9c7400;
+  --sj-g-d: #c2620f;
+  --sj-g-e: #c4442c;
   --sj-faint: color-mix(in oklab, var(--muted) 70%, var(--surface));
   --sj-radius: 10px;
   --sj-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   container-type: inline-size;
+}
+/* The hues above are dark enough for light surfaces (bars 3:1, status text 4.5:1); dark surfaces take brighter ones. */
+.root[data-theme="dark"] .sj {
+  --sj-ok-h: #5cb82a; --sj-warn-h: #d99a1c; --sj-bad-h: #f07a6e; --sj-info-h: #5a9bd4;
+  --sj-g-a: #5cc46a; --sj-g-b: #9bd649; --sj-g-c: #e3b52c; --sj-g-d: #ec8a3a; --sj-g-e: #f0705a;
 }
 .sj *, .sj *::before, .sj *::after { box-sizing: border-box; }
 .sj a { color: inherit; }

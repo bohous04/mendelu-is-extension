@@ -27,7 +27,7 @@ if (!classic && isHome) {
   // Hide IS markup before first paint so the old home page never flashes.
   const hide = document.createElement('style');
   hide.textContent =
-    'html{background:#f3f4ef}body{display:none!important}html[data-isp-theme=dark]{background:#0e110d}';
+    'html{background:#fff}body{display:none!important}html[data-isp-theme=dark]{background:#000}';
   document.documentElement.append(hide);
 
   const host = document.createElement('div');

@@ -15,16 +15,16 @@
   /* ---------- tokens ---------- */
   :root {
     --isp-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --isp-bg: #f3f4f1;
+    --isp-bg: #ffffff;
     --isp-surface: #ffffff;
-    --isp-surface-2: #f6f7f4;
-    --isp-surface-3: #eceee9;
-    --isp-zebra: #f8f9f6;
-    --isp-border: #e3e6df;
-    --isp-border-strong: #cdd2c7;
-    --isp-text: #1b2019;
-    --isp-text-2: #374034;
-    --isp-muted: #5f685c;
+    --isp-surface-2: #f7f7f7;
+    --isp-surface-3: #eeeeee;
+    --isp-zebra: #fafafa;
+    --isp-border: #e0e0e0;
+    --isp-border-strong: #bdbdbd;
+    --isp-text: #000000;
+    --isp-text-2: #2b2b2b;
+    --isp-muted: #4f4f4f;
     --isp-accent: oklch(from var(--accent-color, #8dbe47) 0.45 min(c, 0.14) h);
     --isp-accent-fill: oklch(from var(--accent-color, #8dbe47) 0.5 min(c, 0.15) h);
     --isp-on-accent: #ffffff;
@@ -32,13 +32,13 @@
     --isp-accent-line: oklch(from var(--accent-color, #8dbe47) 0.82 min(c, 0.09) h);
     --isp-hover: oklch(from var(--accent-color, #8dbe47) 0.97 min(c, 0.025) h);
     --isp-icon: #23306b;
-    --isp-icon-default: #2a3128;
+    --isp-icon-default: #1f1f1f;
     --isp-soon: #a14f00;
     --isp-soon-bg: #fdecd5;
     --isp-danger: #b3261e;
     --isp-warn: #8a4b00;
-    --isp-shadow: 0 1px 2px rgb(20 28 18 / 0.05), 0 1px 1px rgb(20 28 18 / 0.03);
-    --isp-shadow-lg: 0 12px 32px -8px rgb(20 28 18 / 0.22), 0 2px 6px rgb(20 28 18 / 0.08);
+    --isp-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 1px 1px rgb(0 0 0 / 0.03);
+    --isp-shadow-lg: 0 12px 32px -8px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.08);
     --isp-radius: 12px;
     --isp-radius-sm: 8px;
 
@@ -51,17 +51,17 @@
     --isp-tt-ex-line: #9fc6e8;
     --isp-tt-ex-edge: #1d6fb8;
     --isp-tt-link: oklch(from var(--accent-color, #8dbe47) 0.38 min(c, 0.14) h);
-    --isp-tt-plain: #4a5148;
+    --isp-tt-plain: #474747;
     --isp-tt-other-bg: #f1eefa;
     --isp-tt-other-line: #a99bd6;
     --isp-tt-warn-bg: #fdf1d6;
     --isp-tt-warn-line: #d9b45a;
     --isp-tt-bad-bg: #fbe3df;
     --isp-tt-bad-line: #d9877a;
-    --isp-tt-grey-bg: #eceee9;
-    --isp-tt-grey-line: #b8bdb3;
+    --isp-tt-grey-bg: #eeeeee;
+    --isp-tt-grey-line: #bdbdbd;
 
-    --isp-select-arrow: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%235f685c' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 6l5 5 5-5'/%3e%3c/svg%3e");
+    --isp-select-arrow: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%234f4f4f' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 6l5 5 5-5'/%3e%3c/svg%3e");
 
     color-scheme: light;
   }
@@ -69,16 +69,16 @@
   /* Dark: restyle.ts sets data-isp-theme on <html> from the Vzhled setting (src/lib/theme.ts), which
      follows the system unless the student picked light or dark. */
   :root[data-isp-theme="dark"] {
-    --isp-bg: #0f120f;
-    --isp-surface: #171a17;
-    --isp-surface-2: #1d211c;
-    --isp-surface-3: #262b25;
-    --isp-zebra: #1a1d19;
-    --isp-border: #2a2f29;
-    --isp-border-strong: #3a4138;
-    --isp-text: #e3e7df;
-    --isp-text-2: #c9cfc4;
-    --isp-muted: #99a294;
+    --isp-bg: #000000;
+    --isp-surface: #0e0e0e;
+    --isp-surface-2: #141414;
+    --isp-surface-3: #1f1f1f;
+    --isp-zebra: #0a0a0a;
+    --isp-border: #262626;
+    --isp-border-strong: #404040;
+    --isp-text: #ffffff;
+    --isp-text-2: #d6d6d6;
+    --isp-muted: #a8a8a8;
     --isp-accent: oklch(from var(--accent-color, #8dbe47) 0.82 min(c, 0.13) h);
     --isp-accent-fill: oklch(from var(--accent-color, #8dbe47) 0.74 min(c, 0.14) h);
     --isp-on-accent: #0e130b;
@@ -86,7 +86,7 @@
     --isp-accent-line: oklch(from var(--accent-color, #8dbe47) 0.45 min(c, 0.08) h);
     --isp-hover: oklch(from var(--accent-color, #8dbe47) 0.235 min(c, 0.025) h);
     --isp-icon: #7690ec;
-    --isp-icon-default: #d2d8cd;
+    --isp-icon-default: #d6d6d6;
     --isp-soon: #f2b66b;
     --isp-soon-bg: #3a2a14;
     --isp-danger: #ff9488;
@@ -101,17 +101,17 @@
     --isp-tt-ex-line: #2f587c;
     --isp-tt-ex-edge: #5aa8ec;
     --isp-tt-link: oklch(from var(--accent-color, #8dbe47) 0.86 min(c, 0.15) h);
-    --isp-tt-plain: #b4bcb0;
+    --isp-tt-plain: #b5b5b5;
     --isp-tt-other-bg: #262140;
     --isp-tt-other-line: #5d5296;
     --isp-tt-warn-bg: #352b12;
     --isp-tt-warn-line: #8a6d24;
     --isp-tt-bad-bg: #3a1d19;
     --isp-tt-bad-line: #8f4a3f;
-    --isp-tt-grey-bg: #262b25;
-    --isp-tt-grey-line: #474f45;
+    --isp-tt-grey-bg: #1f1f1f;
+    --isp-tt-grey-line: #4a4a4a;
 
-    --isp-select-arrow: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2399a294' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 6l5 5 5-5'/%3e%3c/svg%3e");
+    --isp-select-arrow: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23a8a8a8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3 6l5 5 5-5'/%3e%3c/svg%3e");
 
     color-scheme: dark;
   }

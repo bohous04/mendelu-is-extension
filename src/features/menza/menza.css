@@ -2,14 +2,17 @@
    deriving tints with color-mix so the same rules work in light and dark themes. */
 .mz {
   --mz-warn: #e0a33a;
-  --mz-danger: #e5675a;
+  --mz-danger: #c43d2f;
+  --mz-on-danger: #ffffff;
   --mz-accent-text: color-mix(in srgb, var(--accent) 72%, var(--text));
-  --mz-warn-text: color-mix(in srgb, var(--mz-warn) 78%, var(--text));
+  --mz-warn-text: color-mix(in srgb, var(--mz-warn) 55%, var(--text));
   --mz-soft: color-mix(in srgb, var(--border) 45%, var(--surface));
   --mz-radius: 12px;
   font-variant-numeric: tabular-nums;
   container: mz / inline-size;
 }
+/* Dark: a brighter red for text on dark surfaces, so badges filled with it take dark text. */
+.root[data-theme="dark"] .mz { --mz-danger: #ff8a7a; --mz-on-danger: #0e0e0e; }
 /* Zero-specificity reset, so the component rules below can set margins. */
 :where(.mz) :where(h1, h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
 :where(.mz) :where(ul) { list-style: none; }
@@ -113,7 +116,7 @@
   border-radius: 5px; background: var(--mz-soft); color: color-mix(in srgb, var(--text) 78%, var(--muted));
   font-size: 11.5px; font-weight: 600; line-height: 1;
 }
-.mz-alg span[data-avoid] { background: var(--mz-danger); color: #fff; }
+.mz-alg span[data-avoid] { background: var(--mz-danger); color: var(--mz-on-danger); }
 .mz-avoid-note { color: var(--mz-danger); font-size: 12px; }
 .mz-dish[data-avoid] .mz-dish-name, .mz-dish[data-avoid] .mz-price { opacity: .5; }
 .mz-price { font-weight: 600; white-space: nowrap; text-align: right; line-height: 1.4; }
@@ -175,7 +178,7 @@
   font-size: 11.5px; font-weight: 700; color: var(--muted);
 }
 .mz-legend-item[aria-pressed=true] { border-color: var(--mz-danger); background: color-mix(in srgb, var(--mz-danger) 12%, transparent); }
-.mz-legend-item[aria-pressed=true] .mz-legend-num { background: var(--mz-danger); color: #fff; }
+.mz-legend-item[aria-pressed=true] .mz-legend-num { background: var(--mz-danger); color: var(--mz-on-danger); }
 
 /* Outlet detail header */
 .mz-outlet-info {
