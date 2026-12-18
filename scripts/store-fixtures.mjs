@@ -1,0 +1,567 @@
+// Synthetic IS, menza and room-catalogue pages for scripts/store-shots.mjs (Google Play screenshots).
+// Every person, grade and term here is invented; the pages mirror the IS structure our parsers read
+// (see the test fixtures under test/*/fixtures). Nothing in this file comes from a real IS session.
+import buildings from '../src/features/map/buildings.json' with { type: 'json' };
+import catalogue from '../src/features/map/rooms.json' with { type: 'json' };
+
+/** The moment the screenshots show: Tuesday of the 12th teaching week, during the morning lecture. */
+export const NOW = new Date('2026-12-08T10:15:00+01:00');
+const UID = '480123';
+const STUDY = '154321';
+const PERIOD = '1021';
+const PERIOD_NAME = 'ZS 2026/2027 - PEF';
+
+const page = (title, body) =>
+  `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head><body><div id="stranka"><main>${body}</main></div></body></html>`;
+const icon = (sysid, label = sysid) => `<span class="uf-icon xs" role="img" data-sysid="${sysid}" aria-label="${label}" title="${label}"><svg aria-hidden="true"><use xlink:href="/icons.svg#g1" /></svg></span>`;
+const syllabus = (s) => `<a target="_blank" href="/auth/katalog/syllabus.pl?predmet=${s.id};lang=cz">${s.name}</a>`;
+const person = (t) => `<a target="_blank" href="/auth/lide/clovek.pl?id=${t.id};lang=cz">${t.short}</a>`;
+const table = (headers, rows) =>
+  `<table id="tmtab_1"><thead><tr class="zahlavi">${headers.map((h) => `<th class="zahlavi">${h}</th>`).join('')}</tr></thead><tbody>${rows
+    .map((r) => `<tr class=" uis-hl-table lbn">${r.map((c) => `<td class="odsazena" align="left">${c}</td>`).join('')}</tr>`)
+    .join('')}</tbody></table>`;
+
+// ---------------------------------------------------------------- people and subjects (invented)
+
+const T = {
+  benes: { id: '710101', full: 'Ing. Tomáš Beneš, Ph.D.', short: 'T. Beneš' },
+  horakova: { id: '710102', full: 'doc. Ing. Lenka Horáková, Ph.D.', short: 'L. Horáková' },
+  kralova: { id: '710103', full: 'RNDr. Eva Králová, Ph.D.', short: 'E. Králová' },
+  pokorny: { id: '710104', full: 'Ing. Martin Pokorný', short: 'M. Pokorný' },
+  krizova: { id: '710105', full: 'Mgr. Jana Křížová', short: 'J. Křížová' },
+  simek: { id: '710106', full: 'Ing. Ondřej Šimek', short: 'O. Šimek' },
+  maly: { id: '710107', full: 'Mgr. Petr Malý', short: 'P. Malý' },
+};
+
+const S = {
+  alg: { id: '610001', code: 'EBC-ALG', name: 'Algoritmizace', end: 'zk', credits: 6, req: 'predmet-povinny' },
+  dbs: { id: '610002', code: 'EBC-DBS', name: 'Databázové systémy', end: 'zk', credits: 6, req: 'predmet-povinny' },
+  mt1: { id: '610003', code: 'EBC-MT1', name: 'Matematika I', end: 'zk', credits: 6, req: 'predmet-povinny' },
+  mie: { id: '610004', code: 'EBC-MIE', name: 'Mikroekonomie I', end: 'zk', credits: 5, req: 'predmet-povinny' },
+  upr: { id: '610005', code: 'EBC-PR1', name: 'Programování I', end: 'záp', credits: 4, req: 'predmet-povinny' },
+  aj1: { id: '610006', code: 'EBC-AJ1', name: 'Angličtina I', end: 'záp', credits: 2, req: 'predmet-povinne-volitelny' },
+  spo: { id: '610007', code: 'CSA-SA1', name: 'Sportovní aktivity I', end: 'zap', credits: 1, req: 'predmet-volitelny' },
+};
+
+// [subject, weekday 1-5, start, end, room, room id, seminar, teacher, campus]; rooms and their ids are the public
+// room catalogue's (src/features/map/rooms.json), so the map, its floor plans and routes resolve them.
+const WEEKLY = [
+  [S.alg, 1, '09:00', '10:50', 'Q01', '430', false, T.benes],
+  [S.mie, 1, '13:00', '14:50', 'Q01', '430', false, T.pokorny],
+  [S.dbs, 2, '09:00', '10:50', 'Q02', '431', false, T.horakova],
+  [S.upr, 2, '11:00', '12:50', 'Q11', '446', true, T.simek],
+  [S.aj1, 2, '15:00', '16:50', 'B34', '253', true, T.krizova],
+  [S.mt1, 3, '09:00', '10:50', 'A01', '3', false, T.kralova],
+  [S.alg, 3, '13:00', '14:50', 'Q15', '450', true, T.benes],
+  [S.mt1, 4, '07:00', '08:50', 'B35', '190', true, T.kralova],
+  [S.dbs, 4, '11:00', '12:50', 'Q18', '440', true, T.simek],
+  [S.mie, 4, '13:00', '14:50', 'Q24', '455', true, T.pokorny],
+  [S.spo, 5, '10:00', '11:50', 'Mimo areál', '599', true, T.maly, 'Brno - Pisárky'],
+];
+const SEMESTER_START = new Date(Date.UTC(2026, 8, 21)); // Monday of teaching week 1
+const WEEKS = 13;
+
+const ymd = (d) => d.toISOString().slice(0, 10).replaceAll('-', '');
+const dmy = (d) => `${d.getUTCDate()}. ${d.getUTCMonth() + 1}. ${d.getUTCFullYear()}`;
+const dmy0 = (d) => `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.${d.getUTCFullYear()}`;
+const addDays = (d, n) => new Date(d.getTime() + n * 86400_000);
+
+function lessons() {
+  const out = [];
+  for (let w = 0; w < WEEKS; w++) {
+    WEEKLY.forEach(([s, day, start, end, room, roomId, seminar, t, campus], i) => {
+      const date = addDays(SEMESTER_START, w * 7 + day - 1);
+      out.push({ s, date, start, end, room, roomId, seminar, t, campus, id: String(2000000 + w * 100 + i), week: w });
+    });
+  }
+  return out;
+}
+
+function timetableJson(url) {
+  const p = (name) => new RegExp(`${name}=(\\d+)\\.(\\d+)\\.(\\d+)`).exec(url);
+  const [from, to] = ['konani_od', 'konani_do'].map((n) => {
+    const m = p(n);
+    return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) : NaN;
+  });
+  const blockLessons = lessons()
+    .filter((l) => l.date.getTime() >= from && l.date.getTime() <= to)
+    .map((l) => ({
+      id: l.id,
+      date: ymd(l.date),
+      startTime: l.start,
+      endTime: l.end,
+      courseId: l.s.id,
+      courseCode: l.s.code,
+      courseName: l.s.name,
+      room: l.room,
+      roomStructured: { name: l.room, id: l.roomId },
+      teachers: [{ fullName: l.t.full, shortName: l.t.short, id: l.t.id }],
+      campus: l.campus ?? 'Brno - Černá Pole',
+      isDefaultCampus: l.campus ? 'false' : 'true',
+      facultyCode: 'PEF',
+      isSeminar: String(l.seminar),
+      isConsultation: 'false',
+      studyId: STUDY,
+      periodId: PERIOD,
+    }));
+  return JSON.stringify({ modificationDate: '20260915', blockLessons, periodicLessons: [], daysOff: [] });
+}
+
+function teachingWeeks() {
+  const rows = Array.from({ length: WEEKS }, (_, w) => {
+    const from = addDays(SEMESTER_START, w * 7);
+    return [`${w + 1}. týden`, dmy0(from), dmy0(addDays(from, 6)), w % 2 ? 'sudý' : 'lichý'];
+  });
+  return page('Harmonogram výuky', `Období: ${PERIOD_NAME}, 21. 9. 2026 - 20. 12. 2026${table(['Číslo týdne', 'Od', 'Do', 'Kalendářní týden'], rows)}`);
+}
+
+// ---------------------------------------------------------------- exams (student/terminy_seznam.pl)
+
+// [id, subject, 'D.M.YYYY H:MM (dd)', room, room id, kind, teacher, taken/capacity, attempts, reg from/to/unreg]
+const TERMS = {
+  registered: [
+    ['93001', S.mie, '10.12.2026 13:00 (čt)', 'Q24', '455', 'průběžný test<br/>(písemná)', T.pokorny, '38/40', ['termin-radny'], ['--', '09.12.2026 12:00', '09.12.2026 12:00']],
+    ['93002', S.mt1, '12.1.2027 9:00 (út)', 'A01', '3', 'zkouška<br/>(písemná)', T.kralova, '96/120', ['termin-radny'], ['01.12.2026 08:00', '10.01.2027 23:59', '10.01.2027 23:59']],
+    ['93011', S.dbs, '14.1.2027 8:00 (čt)', 'Q02', '431', 'zkouška<br/>(písemná)', T.horakova, '31/60', ['termin-radny'], ['01.12.2026 08:00', '12.01.2027 23:59', '12.01.2027 23:59']],
+    ['93003', S.mie, '19.1.2027 13:00 (út)', 'Q01', '430', 'zkouška<br/>(písemná)', T.pokorny, '71/150', ['termin-radny', 'termin-opravny-1'], ['01.12.2026 08:00', '17.01.2027 23:59', '17.01.2027 23:59']],
+  ],
+  available: [
+    ['93012', S.dbs, '21.1.2027 8:00 (čt)', 'Q02', '431', 'zkouška<br/>(písemná)', T.horakova, '18/60', ['termin-radny', 'termin-opravny-1'], ['01.12.2026 08:00', '19.01.2027 23:59', '19.01.2027 23:59']],
+    ['93013', S.mt1, '26.1.2027 9:00 (út)', 'A01', '3', 'zkouška<br/>(písemná)', T.kralova, '12/120', ['termin-radny', 'termin-opravny-1', 'termin-opravny-2'], ['01.12.2026 08:00', '24.01.2027 23:59', '24.01.2027 23:59']],
+    ['93014', S.aj1, '16.12.2026 15:00 (st)', 'B34', '253', 'zápočet<br/>(ústní)', T.krizova, '9/16', ['termin-radny'], ['01.12.2026 08:00', '15.12.2026 12:00', '15.12.2026 12:00']],
+  ],
+  blocked: [],
+};
+
+function termTable(section, rows) {
+  const headers = ['Poř.', 'Kód', 'Předmět', 'Období', 'Datum termínu', 'Kde', 'Druh (forma)', 'Vypsal', 'Přihlášeno', 'Typ termínu', 'Přihlašování od<br/>Přihlašování do<br/>Odhlašování do', 'Info', section === 'registered' ? 'Odhlásit' : 'Přihlásit'];
+  const ids = `studium=${STUDY};obdobi=${PERIOD};lang=cz`;
+  return table(
+    headers,
+    rows.map(([id, s, date, room, roomId, kind, t, cap, attempts, reg], i) => [
+      `${i + 1}.`,
+      s.code,
+      syllabus(s),
+      PERIOD_NAME,
+      date,
+      `<a href="/auth/mistnosti/index.pl?zobrazit_mistnost=${roomId};lang=cz">${room}</a>`,
+      kind,
+      person(t),
+      cap,
+      attempts.map((a) => icon(a, a)).join(' '),
+      reg.join('<br/>'),
+      `<a href="terminy_info.pl?termin=${id};${ids}">${icon('prohlizeni-info', 'Podrobnosti')}</a>`,
+      `<a href="terminy_prihlaseni.pl?termin=${id};${ids}">${icon('base-op', 'Aplikace')}</a>`,
+    ]),
+  );
+}
+
+function termList() {
+  const heading = { registered: 'Kde jsem přihlášen?', available: 'Kam se mohu přihlásit?', blocked: 'Kam se přihlásit nemohu?' };
+  const body = Object.entries(TERMS)
+    .map(([section, rows]) => `<b>${heading[section]}</b><p></p>${rows.length ? termTable(section, rows) : ''}`)
+    .join('<p></p>');
+  return page('Přihlašování na zkoušky', `<div id="titulek">Portál studenta</div>${body}`);
+}
+
+// ---------------------------------------------------------------- subjects (e-index, study, notebook)
+
+// [subject, attempt, result, date, examiner]
+const RESULTS = new Map([
+  [S.upr.id, ['1', 'započteno', '03.12.2026', T.simek]],
+  [S.spo.id, ['1', 'započteno', '04.12.2026', T.maly]],
+  [S.alg.id, ['1', 'velmi dobře (B)', '07.12.2026', T.benes]],
+]);
+
+function eindex() {
+  const rows = Object.values(S).map((s) => {
+    const [attempt, result, date, t] = RESULTS.get(s.id) ?? ['', '', '', null];
+    return [s.code, syllabus(s), icon(s.req, TYPE[s.req]), 'cz', s.end, attempt, result, date, t ? person(t) : '', result && !result.startsWith('nez') ? String(s.credits) : '', icon('vyuka-normalni', 'Normální')];
+  });
+  const stats = [
+    ['Počet zapsaných kreditů za dané studijní období', '30'],
+    ['Počet získaných kreditů za dané studijní období', '11'],
+    ['Průměr z&nbsp;odstudovaných předmětů za dané studijní období', '1,50'],
+  ];
+  return page(
+    'E-index',
+    `<div id="titulek"><h1>Portál studenta</h1><div>Studium – <b>PEF B-EI prez [sem 1, roč 1]</b>, období – <b>${PERIOD_NAME}</b></div></div><b>${PERIOD_NAME}:</b><p></p>` +
+      table(['Kód', 'Předmět', 'Povinnost', 'Jaz.', 'Uk.', 'Pokus', 'Výsledek', 'Zadáno', 'Zadal', 'Kredity', 'Způsob'], rows) +
+      `<p></p><table id="tmtab_2"><thead><tr class="zahlavi"><th class="zahlavi" colspan="2">Přehled se statistickými údaji o&nbsp;studiu v&nbsp;tomto období</th></tr></thead><tbody>${stats
+        .map(([l, v]) => `<tr><td class="odsazena">${l}</td><td class="odsazena">${v}</td></tr>`)
+        .join('')}</tbody></table>`,
+  );
+}
+
+const studyInfo = () =>
+  page(
+    'Studium',
+    `<table>${[
+      ['Program:', 'B-EI Ekonomická informatika'],
+      ['Nutný počet kreditů k odstudování:', '180'],
+      ['Počet zapsaných kreditů za celé studium:', '30'],
+      ['Počet získaných kreditů za celé studium:', '11'],
+    ]
+      .map(([l, v]) => `<tr><td>${l}</td><td>${v}</td></tr>`)
+      .join('')}</table>`,
+  );
+
+// Attendance in past seminars: mostly present, the odd excused or missed one.
+const ATTEND = ['doch-pritomen', 'doch-pritomen', 'doch-pritomen', 'doch-omluven', 'doch-pritomen', 'doch-pritomen', 'doch-pritomen', 'doch-neomluven', 'doch-pritomen', 'doch-pritomen', 'doch-pritomen'];
+const KIND = { true: 'Cv', false: 'Př' };
+const DAY = ['', 'Po', 'Út', 'St', 'Čt', 'Pá'];
+
+function notebook() {
+  const all = lessons();
+  const rows = Object.values(S).flatMap((s) => {
+    const events = WEEKLY.filter(([x]) => x === s);
+    return events.map(([, day, start, end, room, , seminar], e) => {
+      const hm = (x) => x.replace(':', '.');
+      const label = `${s.code} ${KIND[seminar]} ${DAY[day]} ${hm(start)}-${hm(end)} ${room} Každý týden`;
+      const occ = all
+        .filter((l) => l.s === s && l.start === start && l.date.getUTCDay() === day)
+        .map((l, i) => {
+          const past = l.date.getTime() < NOW.getTime() - 86400_000;
+          const mark = past && seminar ? icon(ATTEND[(i + e) % ATTEND.length]) : '';
+          return `<td class="odsazena" title="${dmy(l.date)}, ${hm(start)}-${hm(end)}, ${room}" id="${s.id}${e}_${i + 1}">${mark}</td>`;
+        })
+        .join('');
+      const first = e === 0 ? `<td class="odsazena" rowspan="${events.length}">${`<a href="/auth/katalog/syllabus.pl?predmet=${s.id};lang=cz">${s.code} ${s.name}</a>`}</td>` : '';
+      const ops =
+        e === 0
+          ? `<td class="odsazena" rowspan="${events.length}" title="Průběžné hodnocení">${s === S.dbs || s === S.alg ? `<a href="/auth/student/list.pl?studium=${STUDY};obdobi=${PERIOD};predmet=${s.id};prubezne=1;lang=cz">${icon('hodnoceni-prubezne')}</a>` : '-'}</td>` +
+            `<td class="odsazena" rowspan="${events.length}" title="Složka ${s.code} ${s.name}"><a target="_blank" href="../dok_server/slozka.pl?ds=1;id=${s.id.replace('61', '78')};lang=cz">${icon('post-slozky')}</a></td>`
+          : '';
+      return `<tr class=" uis-hl-table">${first}<td class="odsazena">${label}</td>${occ}${ops}</tr>`;
+    });
+  });
+  const weeks = Array.from({ length: WEEKS }, (_, i) => `<td class="odsazena">${i + 1}.</td>`).join('');
+  return page(
+    'List záznamníku učitele',
+    `<table id="tmtab_1"><tbody><tr class=" zahlavi"><td rowspan="2">Předmět</td><td colspan="${WEEKS + 1}">Rozvrhová akce</td><td rowspan="2" colspan="2">Operace</td></tr><tr class=" zahlavi"><td>Kdy</td>${weeks}</tr>${rows.join('')}</tbody></table>`,
+  );
+}
+
+const submissions = () =>
+  page(
+    'Odevzdávárny',
+    `<b>Odevzdávárny, do kterých mohu vkládat</b>` +
+      table(
+        ['Poř.', 'Název předmětu', 'Název', 'Vypsáno pro', 'Dokdy', 'Vkládat soubory'],
+        [
+          ['1.', syllabus(S.alg), 'Semestrální projekt – řazení', 'cvičení St 13:00', '18. 12. 2026 23:59', ''],
+          ['2.', syllabus(S.dbs), 'Návrh databáze (ER diagram)', 'cvičení Út 11:00', '13. 12. 2026 23:59', ''],
+        ],
+      ),
+  );
+
+// Continuous assessment sheets (list.pl?prubezne=1), see test/subjects/fixtures/assessment.html.
+function assessment(id) {
+  const s = Object.values(S).find((x) => x.id === id);
+  if (!s) return undefined;
+  const seminar = WEEKLY.find(([x, , , , , , sem]) => x === s && sem);
+  const t = seminar[7];
+  const points = [['1', '8'], ['2', '9,5'], ['3', '7'], ['4', '10']];
+  return page(
+    'List záznamníku učitele',
+    `<span style="font-size: 1.125rem; font-weight: bold;">Předmět - ${s.code} ${s.name}</span><p></p>` +
+      `<big><b>Archy ze cvičení - ${s.code} Cv ${DAY[seminar[1]]} ${seminar[2].replace(':', '.')}-${seminar[3].replace(':', '.')} ${seminar[4]}</b></big><p></p>` +
+      `<b>Průběžné úkoly</b><table><thead><tr class="zahlavi"><th class="zahlavi">Slučka</th>${points.map(([n]) => `<th class="zahlavi">${n}</th>`).join('')}<th class="zahlavi">Součet</th></tr></thead><tbody><tr class=" lbn"><td class="odsazena"></td>${points
+        .map(([, v]) => `<td class="odsazena"><span style="color: blue;" class="small">${v}</span></td>`)
+        .join('')}<td class="odsazena"><b>34,5</b></td></tr></tbody></table><p></p>` +
+      `<b>Průběžný test</b><br/>V tomto archu nemáte dosud zadány žádné hodnoty.<p></p>` +
+      `Poslední změnu provedl(a): <a target="_blank" href="/auth/lide/clovek.pl?id=${t.id};lang=cz">${t.short}</a> dne 1. 12. 2026.<p></p>`,
+  );
+}
+
+// A subject's document folder (dok_server/slozka.pl), see test/lib/fixtures/slozka-prilohy.html.
+const DOCS = [
+  ['Přednáška 1 – Úvod do databází', '22.09.2026', 'pdf'],
+  ['Přednáška 2 – Relační model', '29.09.2026', 'pdf'],
+  ['Cvičení – SQL dotazy', '06.10.2026', 'sql'],
+  ['Přednáška 5 – Normalizace', '20.10.2026', 'pdf'],
+  ['Zadání semestrálního projektu', '03.11.2026', 'docx'],
+  ['Přednáška 11 – Transakce', '01.12.2026', 'pdf'],
+];
+function folder(id) {
+  const s = Object.values(S).find((x) => x.id.replace('61', '78') === id);
+  if (!s) return undefined;
+  const t = GUARANTOR[s.id];
+  const rows = DOCS.map(
+    ([name, date, ext], i) =>
+      `<tr class=" uis-hl-table lbn"><td class="odsazena"></td><td class="odsazena">${name}</td><td class="odsazena"></td><td class="odsazena">${person(t)}</td><td class="odsazena">${date}</td><td class="odsazena">${date}</td><td class="odsazena"><a href="dokumenty_cteni.pl?id=${id};dok=${i + 1};lang=cz">i</a></td><td class="odsazena"><a href="/auth/dok_server/slozka.pl?download=${880000 + i};id=${id};z=1;lang=cz"><span class="uf-icon sm" role="img" data-sysid="mime-${ext}" aria-label="soubor${i + 1}.${ext}" title="soubor${i + 1}.${ext}" data-mime="${ext}"></span></a></td></tr>`,
+  ).join('');
+  return page(
+    'Dokumentový server',
+    `<b>${s.code} ${s.name}</b><div class="small"><span class="small">Následující tabulka zobrazuje dokumenty (1 - ${DOCS.length} z&nbsp;${DOCS.length}).</span></div><br/>` +
+      `<table id="tmtab_1"><thead><tr class="zahlavi">${['', 'Název', 'Komentář', 'Vložil', 'Datum dokumentu', 'Modifikace', 'Zobrazit', 'Přílohy'].map((h) => `<th class="zahlavi">${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`,
+  );
+}
+
+// Syllabus (katalog/syllabus.pl), see test/subjects/fixtures/syllabus.html.
+const TYPE = { 'predmet-povinny': 'povinný', 'predmet-povinne-volitelny': 'povinně volitelný', 'predmet-volitelny': 'volitelný' };
+const END = { zk: 'zkouška', 'záp': 'zápočet', zap: 'zápočet' };
+const GUARANTOR = { [S.alg.id]: T.benes, [S.dbs.id]: T.horakova, [S.mt1.id]: T.kralova, [S.mie.id]: T.pokorny, [S.upr.id]: T.simek, [S.aj1.id]: T.krizova, [S.spo.id]: T.maly };
+
+function syllabusPage(id) {
+  const s = Object.values(S).find((x) => x.id === id);
+  if (!s) return undefined;
+  const g = GUARANTOR[id];
+  const others = [...new Set(WEEKLY.filter(([x]) => x === s).map(([, , , , , , , t]) => t))];
+  const teachers = others.map((t) => `<a href="/auth/lide/clovek.pl?id=${t.id};lang=cz">${t.full}</a> (${t === g ? 'přednášející, cvičící' : 'cvičící'})`).join('<br/>');
+  const pair = (l, v) => `<tr><td class="odsazena"><b><span class="nowrap">${l}: </span></b></td><td class="odsazena">${v}</td></tr>`;
+  const section = (l, v) => `<tr><td class="odsazena" colspan="2"><b>${l}:</b></td></tr><tr><td class="odsazena" colspan="2">${v}</td></tr>`;
+  return page(
+    'Sylabus předmětu',
+    `<table><tbody>${[
+      pair('Kód předmětu', s.code),
+      pair('Název předmětu česky', s.name),
+      pair('Způsob ukončení a&nbsp;počet kreditů', `<b>${END[s.end]} (${s.credits} ${s.credits === 1 ? 'kredit' : s.credits < 5 ? 'kredity' : 'kreditů'})</b>`),
+      pair('Forma výuky a&nbsp;dotace hodin', 'prezenční, 2/2 (počet hodin přednášek týdně / počet hodin cvičení týdně)'),
+      pair('Typ předmětu', TYPE[s.req]),
+      pair('Jazyk výuky', 'čeština'),
+      pair('Garant předmětu', `<a href="/auth/lide/clovek.pl?id=${g.id};lang=cz">${g.full}</a>`),
+      pair('Vyučující', teachers),
+    ].join('')}${section('Požadavky na ukončení', 'Aktivní účast na cvičeních, průběžný test a písemná zkouška.')}</tbody></table>`,
+  );
+}
+
+// Term detail (student/terminy_info.pl), see test/exams/fixtures/terminy_info.html.
+function termInfo(id) {
+  const term = Object.values(TERMS).flat().find(([x]) => x === id);
+  if (!term) return undefined;
+  const [, s, date, room, , kind, t] = term;
+  const pair = (l, v) => `<tr><td class="odsazena"><b>${l}</b></td><td class="odsazena">${v}</td></tr>`;
+  return page(
+    'Přihlašování na zkoušky',
+    `<b>Informace o termínu</b><table><tbody>${[
+      pair('Termín pro předmět:', syllabus(s)),
+      pair('Termín vypsal:', `<a href="/auth/lide/clovek.pl?id=${t.id};lang=cz">${t.full}</a>`),
+      pair('Druh termínu:', kind.replace(/<br\/>.*/, '')),
+      pair('Délka trvání akce:', kind.startsWith('zkouška') ? '1 hodina 30 minut' : '45 minut'),
+      pair('Termín vypisován na:', date),
+      pair('Místo konání:', room),
+      pair('Poznámka:', '--nezadána--'),
+    ].join('')}</tbody></table>`,
+  );
+}
+
+// ---------------------------------------------------------------- home, campus
+
+const home = () =>
+  page(
+    'Úvodní stránka',
+    `<nav><div class="user-info"><a href="/auth/lide/clovek.pl?id=${UID};lang=cz">Student</a></div></nav><div id="menitko"><a href="/auth/student/moje_studium.pl">Moje studium</a></div>`,
+  ).replace('<div id="stranka"><main>', '').replace('</main></div>', '');
+
+// Buildings and rooms answer from the public room catalogue snapshot the map ships (rooms.json), so what IS
+// "says" agrees with the snapshot; buildings without catalogued rooms get an invented id.
+let buildingId = 900;
+const CAMPUS_IDS = Object.fromEntries(
+  buildings.buildings.map((b) => [b.code, catalogue.rooms.find((r) => r.building === b.code)?.buildingId ?? String(++buildingId)]),
+);
+
+// A building's room list (mistnosti/index.pl?areal=1;budova=…), see test/map/fixtures/building-rooms.html.
+function roomList(id) {
+  const code = Object.keys(CAMPUS_IDS).find((c) => CAMPUS_IDS[c] === id);
+  if (!code) return undefined;
+  const rooms = catalogue.rooms.filter((r) => r.building === code);
+  return page(
+    'Místnosti',
+    `<table><tbody><tr><td>Areál: </td><td>Brno - Černá Pole</td></tr><tr><td>Budova: </td><td>Budova ${code}</td></tr></tbody></table>` +
+      table(
+        ['Označení', 'Číslo', 'Budova', 'Pracoviště', 'Kapacita', 'Podrobnosti'],
+        rooms.map((r) => [r.code, r.number ?? '', code, '', String(r.capacity ?? ''), `<a href="index.pl?areal=1;budova=${id};mistnostpodrobne=1;klic=${r.id};lang=cz">${icon('vstup', 'Vstup')}</a>`]),
+      ),
+  );
+}
+
+// Room detail (mistnosti/index.pl?…mistnostpodrobne=1;klic=…), see test/map/fixtures/room.html.
+function roomDetail(roomId) {
+  const r = catalogue.rooms.find((x) => x.id === roomId);
+  if (!r) return undefined;
+  return page(
+    'Místnosti',
+    table(
+      ['Název', 'Hodnota'],
+      [
+        ['Označení:', r.code],
+        ['Druh místnosti:', r.kind ?? ''],
+        ['Kapacita:', String(r.capacity ?? '')],
+        ['Areál:', '<a href="index.pl?areal=1;arealpodrobne=1;klic=1;lang=cz">Brno - Černá Pole</a>'],
+        ['Budova:', `<a href="index.pl?areal=1;budovapodrobne=1;klic=${CAMPUS_IDS[r.building]};lang=cz">Budova ${r.building}</a>`],
+        ['Podlaží:', r.floor],
+        ['Popis:', r.description ?? '<i>nezadán</i>'],
+      ],
+    ),
+  );
+}
+
+// Building detail (…budovapodrobne=1;klic=…), see test/map/fixtures/building.html; the description is
+// the public one already baked into buildings.json.
+function buildingDetail(id) {
+  const b = buildings.buildings.find((x) => CAMPUS_IDS[x.code] === id);
+  if (!b) return undefined;
+  return page('Místnosti', table(['Název', 'Hodnota'], [['Označení:', b.code], ['Název:', `Budova ${b.code}`], ['Popis:', b.about ?? '<i>nezadán</i>']]));
+}
+
+const campus = () =>
+  page(
+    'Místnosti',
+    `<table><tbody><tr><td>Areál: </td><td>Brno - Černá Pole</td></tr></tbody></table>` +
+      table(
+        ['Označení budovy', 'Název', 'Počet učeben', 'Výběr budovy'],
+        buildings.buildings.map((b) => [b.code, `Budova ${b.code}`, '', `<a href="index.pl?areal=1;budova=${CAMPUS_IDS[b.code]};lang=cz">${icon('vstup', 'Vstup')}</a>`]),
+      ),
+  );
+
+// ---------------------------------------------------------------- bell (vývěska), classmates
+
+// New notice-board posts (vyveska/nove_prispevky.pl), see test/app/fixtures/vyveska-nove.html.
+const POSTS = [
+  ['95003', 'dulezita', 'Změna rozvrhu v týdnu od 14. 12.', ['Provozně ekonomická fakulta', 'Studijní oddělení'], T.krizova, '08.12.2026'],
+  ['95002', 'normalni', 'Vánoční turnaj ve futsalu – přihlášky', ['Studentské spolky', 'Sport'], T.maly, '07.12.2026'],
+  ['95001', 'normalni', 'Nabídka letní stáže v IT firmě', ['Inzerce', 'Nabízím'], T.simek, '04.12.2026'],
+];
+const newPosts = () =>
+  page(
+    'Vývěska',
+    `<div class="tabs"><a href="index.pl?zalozka=1;lang=cz">Strom příspěvků</a> <a href="nove_prispevky.pl?zalozka=2;lang=cz">Nové příspěvky (${POSTS.length})</a></div>` +
+      table(
+        ['Ozn.', 'Důležitost', 'Příspěvky', 'Vložil', 'Vloženo', 'Zobrazit'],
+        POSTS.map(([id, level, title, path, t, date]) => [
+          '',
+          icon(`informace-${level}`),
+          `${title}<br/><span>${path.map((p, i) => `<a href="slozka.pl?id=${40 + i};lang=cz">${p}</a>`).join(' / ')}</span>`,
+          person(t),
+          date,
+          `<a href="slozka.pl?zobrazeni=1;id=41;zalozka=1;klic=${id};nove=1;lang=cz">${icon('vstup', 'Prohlížení informací')}</a>`,
+        ]),
+      ),
+  );
+
+// "Moji spolužáci" (student/spoluzaci.pl), see test/lib/fixtures/spoluzaci-prehled.html.
+function classmates() {
+  const link = (s, extra = '') => `<a href="/auth/student/spoluzaci.pl?predmet=${s.id};;studium=${STUDY};obdobi=${PERIOD};${extra}lang=cz">${icon('vstup', 'Prohlížení informací')}</a>`;
+  const rows = Object.values(S).map((s, i) => {
+    const sem = WEEKLY.find(([x, , , , , , seminar]) => x === s && seminar);
+    const label = sem ? `${s.code} Cv ${DAY[sem[1]]} ${sem[2].replace(':', '.')}-${sem[3].replace(':', '.')} ${sem[4]} (${sem[7].short})` : '';
+    return [s.code, syllabus(s), label, link(s), '', sem ? link(s, `skupina=${88000 + i};`) : ''];
+  });
+  return page('Moji spolužáci', table(['Kód', 'Předmět', 'Cvičení', 'všichni', 'od vyučujícího', 'ze cvičení'], rows));
+}
+
+/** The synthetic answer for an IS url, or undefined when there is none (the caller fails the request). */
+export function isPage(url) {
+  const u = new URL(url);
+  const q = u.search;
+  switch (u.pathname) {
+    case '/auth/':
+      return home();
+    case '/auth/katalog/rozvrhy_view.pl':
+      return timetableJson(q);
+    case '/auth/ca/prehled_tydnu.pl':
+      return teachingWeeks();
+    case '/auth/student/terminy_seznam.pl':
+      return termList();
+    case '/auth/student/pruchod_studiem.pl':
+      return eindex();
+    case '/auth/student/studium.pl':
+      return studyInfo();
+    case '/auth/student/list.pl':
+      return q.includes('prubezne=1') ? assessment(/predmet=(\d+)/.exec(q)?.[1]) : notebook();
+    case '/auth/student/odevzdavarny.pl':
+      return submissions();
+    case '/auth/dok_server/slozka.pl':
+      return /^\?id=\d+;typ=mod;on=0;lang=cz$/.test(q) ? folder(/id=(\d+)/.exec(q)[1]) : undefined;
+    case '/auth/katalog/syllabus.pl':
+      return syllabusPage(/predmet=(\d+)/.exec(q)?.[1]);
+    case '/auth/vyveska/nove_prispevky.pl':
+      return newPosts();
+    case '/auth/student/spoluzaci.pl':
+      return q === '?lang=cz' ? classmates() : undefined;
+    case '/auth/student/terminy_info.pl':
+      return termInfo(/termin=(\d+)/.exec(q)?.[1]);
+    case '/auth/mistnosti/index.pl': {
+      if (q === '?areal=1;lang=cz') return campus();
+      const b = /^\?areal=1;budova=(\d+);lang=cz$/.exec(q);
+      if (b) return roomList(b[1]);
+      const bd = /budovapodrobne=1;klic=(\d+)/.exec(q);
+      if (bd) return buildingDetail(bd[1]);
+      const r = /mistnostpodrobne=1;klic=(\d+)/.exec(q) ?? /zobrazit_mistnost=(\d+)/.exec(q);
+      return r ? roomDetail(r[1]) : undefined;
+    }
+  }
+  return undefined;
+}
+
+// ---------------------------------------------------------------- menza (skm.mendelu.cz, sklubpixie.cz)
+
+const MEALS_X = {
+  Polévka: [['Hovězí vývar s nudlemi', '1, 3, 9', '18,00']],
+  'Hlavní jídlo': [
+    ['Kuřecí plátek na paprice, dušená rýže', '1, 7', '82,00'],
+    ['Vepřová pečeně, bramborové knedlíky, zelí', '1, 3, 7', '86,00'],
+    ['Zeleninové rizoto se sýrem', '7, 9', '69,00'],
+    ['Smažený sýr, vařené brambory, tatarská omáčka', '1, 3, 7', '89,00'],
+  ],
+  'Minutky': [['Hovězí burger s hranolky', '1, 3, 7, 11', '129,00']],
+};
+const MEALS_JAK = {
+  Polévka: [['Čočková polévka', '1, 9', '16,00']],
+  'Hlavní jídlo': [
+    ['Pečené kuřecí stehno, bramborová kaše', '7', '76,00'],
+    ['Penne s pestem a parmazánem', '1, 7, 8', '72,00'],
+    ['Hovězí guláš, houskový knedlík', '1, 3, 7', '86,00'],
+  ],
+};
+
+function skmDay(date, meals) {
+  const names = ['Neděle', 'Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota'];
+  const rows = Object.entries(meals)
+    .map(
+      ([cat, meals]) =>
+        `<tr><td class='j-kategorie'>${cat}</td><td></td></tr>` +
+        meals
+          .map(([name, allergens, price]) => {
+            const a = allergens.split(', ').map((n) => `<span title='Alergen č.${n}'>${n}</span>`).join(', ');
+            return `<tr class='jidlo'><td class='j-nazev'><span class='j-slozeni'>${name}</span> (${a})</td><td class='j-cena'>${price}</td></tr>`;
+          })
+          .join(''),
+    )
+    .join('');
+  return `<h3>${names[date.getUTCDay()]} ${dmy(date)}</h3><table class='jidelnicek '><tr><th></th><th><span title='Student' class='j-jedlik'>St.</span></th></tr>${rows}</table>`;
+}
+
+function skm() {
+  const monday = addDays(SEMESTER_START, 11 * 7);
+  const outlet = (id, meals) => `<div id="${id}">${[0, 1, 2, 3, 4].map((i) => skmDay(addDays(monday, i), meals)).join('')}</div>`;
+  return `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Jídelní lístek</title></head><body><div id="main"><h1>Jídelní lístek</h1><div id="tabs"><ul><li><a href="#vydejna-x">Výdejna X</a></li><li><a href="#menza-jak">Menza JAK</a></li></ul>${outlet('vydejna-x', MEALS_X)}${outlet('menza-jak', MEALS_JAK)}</div></div></body></html>`;
+}
+
+function sklub() {
+  const lines = [
+    'Menu 7.12.-11.12.2026',
+    'Pondělí: Česnečka (7)',
+    'A) 150g Kuřecí stehno, bramborová kaše (7)',
+    'B) 300g Těstoviny s rajčatovou omáčkou (1,3)',
+    'Úterý: Gulášová polévka (1)',
+    'A) 140g Kuřecí nudličky na kari, rýže (7)',
+    'B) 250g Bramborové noky se špenátem (1,3,7)',
+    'Středa: Hrachová polévka (1)',
+    'A) 150g Pečená krkovice, knedlík, zelí (1,3)',
+    'Čtvrtek: Zeleninová polévka (9)',
+    'A) 120g Smažený řízek, bramborový salát (1,3,7)',
+    'Pátek: Kulajda (1,3,7)',
+    'A) 300g Špagety carbonara (1,3,7)',
+  ];
+  const state = { a: { C: { A: ['DENNÍ MENU'] } }, b: { C: { A: ['135 ,-'], B: [7] } }, d: { C: { A: lines, B: [3] } } };
+  return `<!DOCTYPE html><html><head><title>S-klub</title></head><body><script>window.__state=${JSON.stringify(state)};</script></body></html>`;
+}
+
+/** The synthetic answer for a menza url the app fetches through the bridge (fetchText). */
+export function menzaPage(url) {
+  if (url === 'https://skm.mendelu.cz/stravovani/28603-jidelni-listek') return skm();
+  if (url === 'https://sklubpixie.cz/page-4') return sklub();
+  return undefined;
+}
