@@ -40,7 +40,7 @@ targets:
     info:
       path: ISPlus/Info.plist
       properties:
-        CFBundleDisplayName: IS Mendelu+
+        CFBundleDisplayName: IS+
         # The app speaks Czech; system parts (share sheet, QuickLook, error texts) follow the phone in Czech.
         CFBundleDevelopmentRegion: cs
         CFBundleLocalizations: [cs]

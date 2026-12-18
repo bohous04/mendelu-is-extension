@@ -49,7 +49,7 @@ function useCatalog(): Catalog {
     loadChunk().then(
       (m) => alive && setState({ rooms: m.CATALOG, date: m.CATALOG_DATE }),
       (e: unknown) => {
-        console.error('IS Mendelu+: seznam místností se nepodařilo načíst', e);
+        console.error('IS+: seznam místností se nepodařilo načíst', e);
         if (alive) setState({ error: e instanceof Error ? e : new Error(String(e)) });
       },
     );
@@ -135,7 +135,7 @@ export function MapView({ param, navigate }: ViewProps) {
   const selectedPlan = usePlan(roomId ? selectedCode : undefined);
   useEffect(() => {
     if (liveCode && catalogCode && liveCode !== catalogCode)
-      console.warn(`IS Mendelu+: místnost ${roomId} je v IS v budově ${liveCode}, v seznamu místností z ${catalog.date} v budově ${catalogCode}`);
+      console.warn(`IS+: místnost ${roomId} je v IS v budově ${liveCode}, v seznamu místností z ${catalog.date} v budově ${catalogCode}`);
   }, [roomId, liveCode, catalogCode, catalog.date]);
   // Every place on the map gets its own history entry, so Back steps through what the student opened.
   const go = (p?: string) => navigate('mapa', p, { push: true });
@@ -286,7 +286,7 @@ function useTodayEvents(now: WallTime): CalEvent[] | null | undefined {
       (e) => alive && setEvents(e ?? null),
       (e: unknown) => {
         // The shortcut is optional; the Rozvrh tab reports storage problems where they matter.
-        console.warn('IS Mendelu+: rozvrh z úložiště nejde přečíst', e);
+        console.warn('IS+: rozvrh z úložiště nejde přečíst', e);
         if (alive) setEvents(null);
       },
     );
@@ -513,7 +513,7 @@ function MapBox(props: {
     loadPlan(indoorCode).then(
       (p) => alive && setPlan(p),
       (e: unknown) => {
-        console.error(`IS Mendelu+: plán budovy ${indoorCode} se nepodařilo načíst`, e);
+        console.error(`IS+: plán budovy ${indoorCode} se nepodařilo načíst`, e);
         if (alive) setPlanError('Plán budovy se nepodařilo načíst.');
       },
     );
@@ -590,7 +590,7 @@ function MapBox(props: {
         setReady(true);
       },
       (e: unknown) => {
-        console.error('IS Mendelu+: mapu se nepodařilo načíst', e);
+        console.error('IS+: mapu se nepodařilo načíst', e);
         if (alive) setError('Mapu se nepodařilo načíst. Obnov stránku.');
       },
     );
@@ -1110,7 +1110,7 @@ function usePlan(code: string | undefined): IndoorPlan | undefined {
     // Without the plan the card shows IS's floor; the map says the plan failed to load.
     loadPlan(code!).then(
       (p) => alive && setPlan(p),
-      (e: unknown) => console.error(`IS Mendelu+: patro místnosti z plánu budovy ${code} nelze určit`, e),
+      (e: unknown) => console.error(`IS+: patro místnosti z plánu budovy ${code} nelze určit`, e),
     );
     return () => {
       alive = false;

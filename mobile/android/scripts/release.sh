@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds the signed release APK of IS Mendelu+ for Android.
+# Builds the signed release APK of IS+ for Android.
 #
 # The keystore lives outside the repo (~/.config/isplus-android/release.jks); its password only in the
 # macOS Keychain (service isplus-android-keystore). The password goes to apksigner through an

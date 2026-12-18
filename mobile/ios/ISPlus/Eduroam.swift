@@ -19,7 +19,8 @@ enum Eduroam {
         let serverName: String
     }
 
-    /// One label for every item this app adds, so an older certificate can be found and removed.
+    /// One label for every item this app adds, so an older certificate can be found and removed. It keeps the
+    /// product's former name: changing it would leave the items earlier versions added unfound.
     private static let label = "IS Mendelu+ eduroam"
 
     static var available: Bool {

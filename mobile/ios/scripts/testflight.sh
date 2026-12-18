@@ -1,5 +1,5 @@
 #!/bin/bash
-# Archives a Release build of IS Mendelu+ and uploads it to App Store Connect, where it appears in TestFlight.
+# Archives a Release build of IS+ and uploads it to App Store Connect, where it appears in TestFlight.
 # Release builds have no test mode. Needs, once: the app record for cz.bohous04.isplus in App Store Connect
 # (see mobile/ios/README.md) and either Xcode signed in to team M7DTH7N466 (Settings > Accounts) or an
 # App Store Connect API key in ASC_KEY_PATH, ASC_KEY_ID and ASC_ISSUER_ID.

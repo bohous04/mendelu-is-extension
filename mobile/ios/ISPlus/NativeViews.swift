@@ -64,12 +64,12 @@ final class FailureView: UIView {
         case .missingScript:
             symbol = "exclamationmark.triangle"
             heading = "Aplikace je poškozená"
-            text = "Chybí v ní část, bez které IS Mendelu+ nefunguje. Smaž ji a nainstaluj znovu."
+            text = "Chybí v ní část, bez které IS+ nefunguje. Smaž ji a nainstaluj znovu."
             action = nil
         case .offline:
             symbol = "wifi.slash"
             heading = "Jsi offline"
-            text = "IS Mendelu+ potřebuje internet. Jakmile se telefon připojí, IS se načte sám."
+            text = "IS+ potřebuje internet. Jakmile se telefon připojí, IS se načte sám."
             action = "Zkusit znovu"
         case .load(let error):
             symbol = "exclamationmark.icloud"

@@ -1,4 +1,4 @@
-# IS Mendelu+ mobile apps: the native contract
+# IS+ mobile apps: the native contract
 
 The iOS app (`mobile/ios`) and the Android app (`mobile/android`) are thin native shells around one
 WebView that shows https://is.mendelu.cz. All of the product lives in the web code of the extension:

@@ -19,7 +19,7 @@ const JS: Record<string, () => Promise<unknown>> = {
 
 async function run() {
   const native = findTransport();
-  if (!native) throw new Error('IS Mendelu+: chybí nativní most aplikace');
+  if (!native) throw new Error('IS+: chybí nativní most aplikace');
   // The demo document (mobile/BRIDGE.md, "Demo mode") only when the native side says it is showing one: the address
   // alone could be a real IS page.
   const inDemo = isDemoAddress(location) && (await makeCall(native)<boolean>('demo.active')) === true;
@@ -47,7 +47,7 @@ async function run() {
   if (!demo) {
     const offer = () =>
       document.querySelector('form[action="/system/login.pl"]') &&
-      import('./demo/offer').then((m) => m.offerDemo(document, call)).catch((e) => console.error('IS Mendelu+: ukázku nejde nabídnout', e));
+      import('./demo/offer').then((m) => m.offerDemo(document, call)).catch((e) => console.error('IS+: ukázku nejde nabídnout', e));
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', offer, { once: true });
     else offer();
   }

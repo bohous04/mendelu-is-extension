@@ -2,6 +2,7 @@
 // MENDELU account). A tap hands the demo home page to the native side (demo.start), which shows it in a document of
 // its own without any request to IS (mobile/BRIDGE.md, "Demo mode").
 import { watchScheme } from '../../lib/theme';
+import { UNOFFICIAL } from '../../lib/unofficial';
 import type { Call } from '../bridge';
 
 const CSS = `:host{all:initial;display:block;margin:20px auto 8px;max-width:420px;padding:0 16px;box-sizing:border-box;
@@ -10,6 +11,7 @@ button{all:unset;box-sizing:border-box;display:block;width:100%;text-align:cente
 border:1.5px solid #3b6f0a;color:#3b6f0a;background:transparent;font-weight:600}
 button:focus-visible{outline:2px solid #3b6f0a;outline-offset:2px}button[disabled]{opacity:.6;cursor:default}
 p{margin:8px 0 0;text-align:center;font-size:13px;opacity:.75}
+p.u{margin-top:14px;font-size:12px}
 :host([data-theme=dark]) button{border-color:#96d33f;color:#96d33f}`;
 
 /** Adds the button after the login form; nothing when the page has none. */
@@ -22,7 +24,7 @@ export function offerDemo(doc: Document, call: Call): void {
     host.dataset.theme = scheme;
   });
   const shadow = host.attachShadow({ mode: 'open' });
-  shadow.innerHTML = `<style>${CSS}</style><button type="button">Vyzkoušet ukázku (bez přihlášení)</button><p>Celá aplikace s vymyšlenými daty. Do IS se nic neposílá.</p>`;
+  shadow.innerHTML = `<style>${CSS}</style><button type="button">Vyzkoušet ukázku (bez přihlášení)</button><p>Celá aplikace s vymyšlenými daty. Do IS se nic neposílá.</p><p class="u">${UNOFFICIAL}</p>`;
   const button = shadow.querySelector('button')!;
   button.addEventListener('click', async () => {
     button.disabled = true;

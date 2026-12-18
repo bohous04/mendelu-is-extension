@@ -10,7 +10,7 @@ const ON = '#79be15'; // --accent-fill in src/app/app.css
 const OFF = '#3a3d3f';
 
 // The launch screens' name; a trailing "+" is drawn in ON.
-const WORDMARK = 'IS Mendelu+';
+const WORDMARK = 'IS+';
 // The launch screens sit on the app's own background (@color/bg, iOS's Background colour: white or black), so the
 // first page follows without a change of colour. Text is @color/text; on white the off cells take a lighter tone.
 const SPLASH = {

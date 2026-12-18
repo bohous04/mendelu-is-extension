@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "IS Mendelu+",
+  "name": "IS+",
   "short_name": "IS+",
   "version": "0.3.1",
-  "description": "Rychlejší a přehlednější IS Mendelu: rozvrh, zkoušky, předměty, menza a moderní vzhled celého IS.",
+  "description": "Rychlejší a přehlednější IS: rozvrh, zkoušky, předměty, menza, nový vzhled. Neoficiální, nespojeno s Mendelovou univerzitou v Brně.",
   "minimum_chrome_version": "120",
   "icons": {
     "16": "icon16.png",

@@ -10,5 +10,5 @@ export const BACKGROUND_REFRESH_MS = 4000;
 export function refreshPagesInBackground(): void {
   currentUid()
     .then((uid) => refreshIfDue(uid))
-    .catch((e) => console.warn('IS Mendelu+: seznam stránek IS se nepodařilo obnovit', e));
+    .catch((e) => console.warn('IS+: seznam stránek IS se nepodařilo obnovit', e));
 }

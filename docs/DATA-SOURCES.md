@@ -14,7 +14,7 @@ Third-party data the extension and the apps ship or show, and the terms each one
 ## Indoor plans (My MENDELU)
 
 Permission from the My MENDELU team, by e-mail to the project owner, 2026-12-18: the map data may be used in
-IS Mendelu+ for rooms including corridors, doors, stairs, elevators and windows, adapted, not as a 1:1 copy.
+IS+ for rooms including corridors, doors, stairs, elevators and windows, adapted, not as a 1:1 copy.
 
 What that means for the code:
 

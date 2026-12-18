@@ -60,7 +60,7 @@ if (!classic && isHome) {
       } catch (e) {
         // Only if sessionStorage broke between document start and now: show the page without its scripts
         // rather than keep it hidden; the student can still reload it.
-        console.error('IS Mendelu+: nepodařilo se znovu načíst IS se skripty, zobrazuji stránku bez nich.', e);
+        console.error('IS+: nepodařilo se znovu načíst IS se skripty, zobrazuji stránku bez nich.', e);
       }
       if (reloading) {
         // Until the reload commits, say so instead of leaving the screen blank. This may be the render
@@ -68,7 +68,7 @@ if (!classic && isHome) {
         try {
           render(<p class="reloading">Načítám IS…</p>, container);
         } catch (e) {
-          console.error('IS Mendelu+: hlášku o načítání IS se nepodařilo zobrazit.', e);
+          console.error('IS+: hlášku o načítání IS se nepodařilo zobrazit.', e);
         }
         return;
       }
@@ -79,7 +79,7 @@ if (!classic && isHome) {
     delete document.documentElement.dataset.ispDashboard;
   };
   const onError = (error: unknown) => {
-    console.error('IS Mendelu+: přehled se nepodařilo vykreslit, zobrazuji původní IS.', error);
+    console.error('IS+: přehled se nepodařilo vykreslit, zobrazuji původní IS.', error);
     stepAside();
   };
   const show = (notices?: Notice[]) => {
@@ -105,7 +105,7 @@ if (!classic && isHome) {
       }
       return;
     }
-    document.title = 'IS Mendelu+';
+    document.title = 'IS+';
     show(parseHomeNotices(document, location.href));
   };
   // Registered before the first render, so even a render that throws cannot keep IS hidden.

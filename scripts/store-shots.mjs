@@ -193,10 +193,10 @@ function feature(icon, light, dark) {
   </style></head><body>
     <div class="text">
       <img class="icon" src="data:image/png;base64,${icon}">
-      <h1>IS Mendelu<span>+</span></h1>
+      <h1>IS<span>+</span></h1>
       <p>Rozvrh, zkoušky, známky, menza<br>a mapa kampusu v kapse</p>
     </div>
-    <small>Neoficiální aplikace pro studenty</small>
+    <small>Neoficiální aplikace · není spojena s Mendelovou univerzitou v Brně</small>
     <img class="screen a" src="data:image/png;base64,${light}">
     <img class="screen b" src="data:image/png;base64,${dark}">
   </body></html>`;

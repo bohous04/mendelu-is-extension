@@ -1,4 +1,4 @@
-# IS Mendelu+ (mendelu-is-extension)
+# IS+ (mendelu-is-extension)
 
 Own MV3 browser extension (Vivaldi/Chrome) for https://is.mendelu.cz, replacing the discontinued reIS
 extension. Scope: schedule/calendar, exams, subjects and grades, S-klub canteen menu, modern look of
@@ -94,6 +94,16 @@ used only as a behavioural reference — we write our own code, never copy their
   data dated around today, with no request to IS and no access to the real storage (`src/mobile/demo/`, BRIDGE.md
   "Demo mode"); the extension bundle carries none of it.
 - `.research/`: reverse-engineering and IS mapping notes (`raw/` is gitignored — it holds personal data).
+
+## Misleading names
+
+- The product is **IS+** (formerly "IS Mendelu+"). The university's trademark (MENDELU, Mendelu) is never part of the
+  product's name: not in the manifest, app labels, wordmarks, titles or store texts. Saying what it is for ("pro studenty
+  Mendelovy univerzity v Brně") is fine, and the data attribution "© MENDELU (My MENDELU)" stays as the licence asks.
+- The repo (`mendelu-is-extension`), the bundle/package id `cz.bohous04.isplus`, the `isplus:` storage keys and the iOS
+  keychain label "IS Mendelu+ eduroam" keep their old names for history and compatibility; they are not the product name.
+- It is unofficial and says so wherever it shows (`src/lib/unofficial.ts`): foot of the side nav, end of Profil, the
+  apps' sign-in page next to the demo offer, the extension's description, README, PRIVACY.md, the Play feature graphic.
 
 ## Commands
 

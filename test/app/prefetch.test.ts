@@ -242,7 +242,7 @@ describe('startPrefetch', () => {
     await flush();
     await new Promise((r) => setTimeout(r, 0));
     expect(read).toEqual([skmQuery.key, sklubQuery.key]);
-    expect(warn).toHaveBeenCalledWith('IS Mendelu+: předběžné načtení neproběhlo', expect.any(Error));
+    expect(warn).toHaveBeenCalledWith('IS+: předběžné načtení neproběhlo', expect.any(Error));
     warn.mockRestore();
   });
 

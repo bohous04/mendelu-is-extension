@@ -118,7 +118,7 @@ export function installShim(call: Call, w: Window & typeof globalThis = window, 
 
   const save = (a: HTMLAnchorElement) => {
     saveLink(call, a).catch((e: Error) => {
-      console.error('IS Mendelu+: soubor se nepodařilo uložit', e);
+      console.error('IS+: soubor se nepodařilo uložit', e);
       call('toast', { text: `Soubor se nepodařilo uložit: ${e.message}` }).catch(() => {});
     });
   };

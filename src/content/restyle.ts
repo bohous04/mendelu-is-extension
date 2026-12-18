@@ -283,7 +283,7 @@ if (typeof location !== 'undefined') {
       phone.addEventListener('change', wrap);
       if (isLoginPage(document)) {
         // Signed out: nothing the dashboard stored about the last student stays in this browser.
-        purgePersonalData().catch((e) => console.error('IS Mendelu+: uložená osobní data se nepodařilo smazat.', e));
+        purgePersonalData().catch((e) => console.error('IS+: uložená osobní data se nepodařilo smazat.', e));
       }
       const home = document.querySelector('.zasadky-container');
       if (home) {

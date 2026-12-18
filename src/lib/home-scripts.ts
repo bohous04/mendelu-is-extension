@@ -45,7 +45,7 @@ export function silenceHomeScripts(doc: Document, opts: SilenceOptions = {}, w: 
   try {
     if (takeUnsilencedFlag(w)) return false;
   } catch (e) {
-    console.warn('IS Mendelu+: sessionStorage není dostupné, skripty IS na úvodní stránce nechávám běžet.', e);
+    console.warn('IS+: sessionStorage není dostupné, skripty IS na úvodní stránce nechávám běžet.', e);
     return false;
   }
   const observer = new MutationObserver((records) => {

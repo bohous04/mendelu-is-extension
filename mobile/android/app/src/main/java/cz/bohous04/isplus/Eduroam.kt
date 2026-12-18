@@ -119,7 +119,7 @@ class Eduroam(private val activity: MainActivity) {
             WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE -> "already"
             // The user turned this app's network suggestions off earlier.
             WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_APP_DISALLOWED ->
-                throw Refused("Telefon návrhy sítí od IS Mendelu+ nepovoluje. Povol je v nastavení Wi-Fi a klepni znovu.")
+                throw Refused("Telefon návrhy sítí od IS+ nepovoluje. Povol je v nastavení Wi-Fi a klepni znovu.")
             else -> "failed"
         }
     }

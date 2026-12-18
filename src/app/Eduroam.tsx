@@ -65,7 +65,7 @@ function useNativeWifi(device: Device | undefined, here: Device | undefined): Na
       (ok) => live && setAnswer({ for: native, ok }),
       // The manual steps still work; the failed question is reported, not hidden.
       (e) => {
-        console.error('IS Mendelu+: aplikace neodpověděla, jestli umí nastavit eduroam.', e);
+        console.error('IS+: aplikace neodpověděla, jestli umí nastavit eduroam.', e);
         if (live) setAnswer({ for: native, ok: false });
       },
     );
@@ -150,7 +150,7 @@ function Setup({ login, password }: { login: string; password: string }) {
           </button>
         ))}
       </div>
-      {device && device !== here && <p class="pf-note">Tohle udělej na tom zařízení: otevři tam IS Mendelu+ nebo is.mendelu.cz.</p>}
+      {device && device !== here && <p class="pf-note">Tohle udělej na tom zařízení: otevři tam IS+ nebo is.mendelu.cz.</p>}
       {device && wifi && <NativeSetup wifi={wifi} login={login} password={password} />}
       {device && wifi === null && <Steps device={device} login={login} password={password} />}
       {device && wifi === null && (
@@ -202,7 +202,7 @@ function NativeSetup({ wifi, login, password }: { wifi: NativeWifi; login: strin
       )}
       <p class="pf-note">
         {isIosApp()
-          ? 'Certifikát jde z IS rovnou do systému. eduroam zůstane nastavený, dokud budeš mít IS Mendelu+ v telefonu.'
+          ? 'Certifikát jde z IS rovnou do systému. eduroam zůstane nastavený, dokud budeš mít IS+ v telefonu.'
           : 'Certifikát jde z IS rovnou do systému, telefon se tě jen zeptá na potvrzení.'}
       </p>
     </div>

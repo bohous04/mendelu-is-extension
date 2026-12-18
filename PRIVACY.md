@@ -1,7 +1,8 @@
-# Zásady ochrany osobních údajů: IS Mendelu+
+# Zásady ochrany osobních údajů: IS+
 
-Platí pro aplikaci IS Mendelu+ pro Android a iOS a pro stejnojmenné rozšíření prohlížeče.
-IS Mendelu+ je neoficiální studentský projekt, nevydává ho Mendelova univerzita v Brně.
+Platí pro aplikaci IS+ pro Android a iOS a pro stejnojmenné rozšíření prohlížeče.
+Neoficiální aplikace. Není nijak spojena s Mendelovou univerzitou v Brně, univerzita ji nevytvořila ani nepodporuje.
+IS+ je studentský projekt.
 
 ## Co aplikace dělá s vašimi údaji
 
