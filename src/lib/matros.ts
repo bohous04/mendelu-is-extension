@@ -5,8 +5,9 @@
 // - Materials are ?t=freema, one subject per ?tp=<id>, Matroš's own numbering. Its subject list is behind the
 //   login, so matros-subjects.json ([tp, abbreviation, name]) was taken once from a copy a student saved while
 //   logged in (the materials links only, nothing about the account). It goes stale as Matroš adds subjects.
-// - A subject links to its own page only when the abbreviation is the IS code (or its part after the prefix,
-//   EBC-ALG → ALG) and the names agree too (see matchMatros); otherwise a PEF subject links to the PEF materials
+// - A subject links to its own page when the abbreviation is the IS code (or its part after the prefix,
+//   EBC-ALG → ALG) and the names agree too, or, for an abbreviation Matroš does not use, when exactly one entry
+//   has the same name (see matchMatros); otherwise a PEF subject links to the PEF materials
 //   section, and subjects of other faculties (by the "Fakulta:" row of the syllabus, PEF = workplace id 2) to nothing.
 import { useQuery } from './cache';
 import { subjectFactsQuery } from './passrate';
@@ -18,6 +19,8 @@ const PEF = '2';
 const SECTION = 'https://mendelu.matros.cz/pef/?t=freema';
 
 const codeKey = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+/** An abbreviation written as an IS code: the faculty and type prefix, a dash ("EBC-UST", "(EBA-AJ2"). */
+const isCodeAbbr = (abbr: string) => /^\W*[A-Z]{3}-/i.test(abbr);
 const ROMAN: Record<string, string> = { i: '1', ii: '2', iii: '3', iv: '4' };
 /** Names compared without case, accents, punctuation, and with I–IV as digits ("Marketing I" = "Marketing 1"). */
 const nameKey = (s: string) =>
@@ -30,15 +33,23 @@ const nameKey = (s: string) =>
     .trim();
 
 /**
- * The Matroš id of IS subject `code` named `name`, or undefined. The abbreviation must be the IS code or its part
- * after the prefix, and the name must agree: an abbreviation shared by another subject ("EKM" for Ekonometrie 1
- * and 2) or a name alone is no match. When several entries pass (an old and a new one), the one whose
- * abbreviation is written exactly as the code wins; if that does not decide, there is no link.
+ * The Matroš id of IS subject `code` named `name`, or undefined. Either the abbreviation is the IS code or its part
+ * after the prefix and the name agrees too: an abbreviation shared by another subject ("EKM" for Ekonometrie 1
+ * and 2) is no match, and when several entries pass (an old and a new one), the one whose abbreviation is written
+ * exactly as the code wins. Or, when no entry carries that abbreviation at all, exactly one entry has the same
+ * name, since Matroš often uses its own abbreviations. Entries abbreviated with an IS code ("EBC-UST") belong to
+ * that code and are left out of the name match, so a generic name ("Užitá statistika") of another code does not
+ * claim them. Anything else is no link: a name several entries share (the same subject uploaded twice) included.
  */
 export function matchMatros(code: string, name: string, table: MatrosEntry[]): number | undefined {
   const suffix = code.includes('-') ? code.slice(code.indexOf('-') + 1) : code;
   const keys = [codeKey(code), codeKey(suffix)];
-  const named = table.filter(([, abbr, n]) => keys.includes(codeKey(abbr)) && nameKey(n) === nameKey(name));
+  const abbreviated = table.filter(([, abbr]) => keys.includes(codeKey(abbr)));
+  if (abbreviated.length === 0) {
+    const sameName = table.filter(([, abbr, n]) => !isCodeAbbr(abbr) && nameKey(n) === nameKey(name));
+    return sameName.length === 1 ? sameName[0][0] : undefined;
+  }
+  const named = abbreviated.filter(([, , n]) => nameKey(n) === nameKey(name));
   if (named.length === 1) return named[0][0];
   const exact = named.filter(([, abbr]) => [code, suffix].some((c) => abbr.trim().toUpperCase() === c.toUpperCase()));
   return exact.length === 1 ? exact[0][0] : undefined;
