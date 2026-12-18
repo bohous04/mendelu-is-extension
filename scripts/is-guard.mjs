@@ -1,8 +1,9 @@
 // The read-only guard of every script that drives a browser with the real IS session (shot.mjs,
 // campus-rooms.mjs). Some plain GET links in IS change state (exam registration, watchdogs, e-mail
 // settings, logout), so besides every non-GET request to IS, every URL carrying a mutating parameter or
-// script is aborted. One list for all scripts, so a pattern added here protects each of them.
-export const MUTATING = /(prihlasit_ihned|odhlasit_ihned|aktivace|email_on|logout|_odeslat|terminy_prihlaseni\.pl|odevzdavarny_odevzdani\.pl|registrace\.pl|oblibeny_predmet_conf\.pl|zadani_zadosti\.pl|oznacit_|oznacene)/i;
+// script is aborted. One list for all scripts, so a pattern added here protects each of them. `email` covers
+// email_on and IS's e-mail form links (email=1), as src/lib/is.ts FORBIDDEN_PARAMS does.
+export const MUTATING = /(prihlasit_ihned|odhlasit_ihned|aktivace|email|logout|_odeslat|terminy_prihlaseni\.pl|odevzdavarny_odevzdani\.pl|registrace\.pl|oblibeny_predmet_conf\.pl|zadani_zadosti\.pl|oznacit_|oznacene)/i;
 
 /**
  * Routes `ctx`'s requests to IS through the guard and returns the list it fills with what it blocked.

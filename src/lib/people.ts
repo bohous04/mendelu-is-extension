@@ -82,7 +82,8 @@ export function parseClassmateLinks(doc: Document): Record<string, ClassmateLink
     const links = [...row.querySelectorAll<HTMLAnchorElement>('a[href*="spoluzaci.pl?predmet="]')].map((a) => a.getAttribute('href')!);
     if (!links.length) continue;
     const id = param(links[0], 'predmet');
-    const all = links.find((h) => !/[;&]skupina=/.test(h));
+    // The e-mail form (email=1) is not a list: is.ts would refuse to open it anyway.
+    const all = links.find((h) => !/[;&]skupina=/.test(h) && !/[;&?]email=/.test(h));
     if (!id || !all) throw new IsPageError('IS změnil stránku Moji spolužáci');
     const entry = (out[id] ??= { all, groups: [] });
     const own = links.find((h) => /[;&]skupina=/.test(h) && !/[;&](vyucujici|email)=/.test(h));

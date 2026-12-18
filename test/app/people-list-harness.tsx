@@ -68,3 +68,27 @@ export async function closeStops() {
   await new Promise((r) => setTimeout(r, 800));
   return { shownCount, calls };
 }
+
+/** "Načíst všech" fails on page 1 once; "Zkusit znovu" then carries on to the end, not one page. */
+export async function retryResumes() {
+  const host = document.createElement('div');
+  document.body.replaceChildren(host);
+  const { calls, load } = fakeList();
+  let failed = false;
+  const flaky = (page: number, signal: AbortSignal) => {
+    if (page === 1 && !failed) {
+      failed = true;
+      calls.push(page);
+      return Promise.reject(new Error('síť'));
+    }
+    return load(page, signal);
+  };
+  render(<PeopleList title="Celý předmět" load={flaky} />, host);
+  click(host, 'Celý předmět');
+  await until('first page', () => names(host) === 40);
+  click(host, 'Načíst všech');
+  await until('error', () => host.querySelector('.pl-error'));
+  click(host, 'Zkusit znovu');
+  await until('all', () => names(host) === 84);
+  return { calls };
+}
