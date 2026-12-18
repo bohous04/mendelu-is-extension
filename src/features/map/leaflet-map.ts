@@ -13,11 +13,18 @@ export { leafletCss };
 /** One floor of a building's indoor plan, `selected` (a feature id) highlighted and labelled. */
 export type IndoorView = { plan: IndoorPlan; floor: number; selected?: number; fit?: boolean };
 
+/** How far the view's own panels cover the map's edges (px): a sheet over its bottom, the search and a card over its left. */
+export type Obscured = { top: number; bottom: number; left: number };
+/** Padding for fitBounds and panInside that keeps what they bring into view clear of the panels. */
+export type Padding = { paddingTopLeft: L.PointTuple; paddingBottomRight: L.PointTuple };
+
 export type CampusMap = {
   /** Highlights a building (undefined: none) and, with `fly`, moves the map to it. */
   select: (code: string | undefined, fly: boolean) => void;
   /** Draws one floor of a building inside its outline (undefined: none); `fit` brings the selected room, or the building, into view. */
   showIndoor: (view: IndoorView | undefined) => void;
+  /** `base` px of air around what is brought into view, plus the panels' cover (CampusMapEvents.obscured). */
+  padding: (base: number) => Padding;
   /**
    * The Leaflet map, for layers of other features: the routing (nav/chunk.ts) draws into its ROUTE_PANE, above the
    * rooms and under the labels.
@@ -31,8 +38,10 @@ export type CampusMapEvents = {
   onPick: (code: string) => void;
   /** A room or corridor of the shown floor was clicked. */
   onIndoorPick?: (feature: IndoorFeature) => void;
-  /** The view settled after a pan or zoom: the map's centre and zoom. */
-  onView?: (centre: LonLat, zoom: number) => void;
+  /** What of the map the view's panels cover now; nothing when absent. */
+  obscured?: () => Obscured;
+  /** The view settled after a pan or zoom: the map's centre, zoom and south-west and north-east corners. */
+  onView?: (centre: LonLat, zoom: number, bounds: [LonLat, LonLat]) => void;
 };
 
 const INDOOR_PANE = 'isp-indoor';
@@ -72,8 +81,11 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
   const { onPick } = events;
   // Whole zoom levels only: OSM tiles scaled to a fractional zoom show hairline seams between them. Past 19 (OSM's
   // last level) the tiles are scaled up, so the rooms of a floor can be read.
-  const map = L.map(el, { minZoom: 14, maxZoom: 21, attributionControl: false });
+  // The zoom buttons bottom right: the search floats over the top of the map, the cards over its left side.
+  const map = L.map(el, { minZoom: 14, maxZoom: 21, attributionControl: false, zoomControl: false });
   L.control.attribution({ prefix: false }).addAttribution(ATTRIBUTION).addTo(map);
+  // Added after the credits, so it sits above them (Leaflet stacks a bottom corner's controls upwards).
+  L.control.zoom({ position: 'bottomright', zoomInTitle: 'Přiblížit', zoomOutTitle: 'Oddálit' }).addTo(map);
   L.tileLayer(TILES, { maxZoom: 21, maxNativeZoom: 19 }).addTo(map);
   // Above the building outlines (overlayPane, 400), under the markers (600).
   map.createPane(INDOOR_PANE).style.zIndex = '410';
@@ -94,7 +106,11 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
   });
   map.on('moveend', () => {
     const c = map.getCenter();
-    events.onView?.([c.lng, c.lat], map.getZoom());
+    const b = map.getBounds();
+    events.onView?.([c.lng, c.lat], map.getZoom(), [
+      [b.getWest(), b.getSouth()],
+      [b.getEast(), b.getNorth()],
+    ]);
   });
 
   const shapes = new Map<string, { polygon: L.Polygon; label: L.Marker }>();
@@ -122,6 +138,12 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
 
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   let selected: string | undefined;
+  const padding = (base: number): Padding => {
+    const o = events.obscured?.() ?? { top: 0, bottom: 0, left: 0 };
+    // A tall sheet on a short map: at least 120 px of the map's height stay for the fit.
+    const bottom = Math.max(0, Math.min(o.bottom, map.getSize().y - o.top - 2 * base - 120));
+    return { paddingTopLeft: [base + o.left, base + o.top], paddingBottomRight: [base, base + bottom] };
+  };
 
   let indoor: L.LayerGroup | undefined;
   let indoorBuilding: string | undefined;
@@ -194,7 +216,7 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
         if (indoor !== group || !target) return;
         // The panel beside the map may have changed the map's box since the ResizeObserver last told Leaflet.
         map.invalidateSize({ pan: false });
-        map.fitBounds(target, { maxZoom: chosen ? 20 : 19, padding: [48, 48], animate: !still(), duration: 0.6 });
+        map.fitBounds(target, { maxZoom: chosen ? 20 : 19, ...padding(48), animate: !still(), duration: 0.6 });
       };
       // Leaflet 1.9 drops a zoom asked for during a zoom animation (select() flying to the building, say): fit after it.
       if (zooming) map.once('zoomend', fit);
@@ -205,6 +227,7 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
   zoomClass();
   return {
     showIndoor,
+    padding,
     leaflet: map,
     select(code, fly) {
       if (selected) {
@@ -218,13 +241,20 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
       s.polygon.getElement()?.classList.add('mp-b--on');
       s.label.getElement()?.classList.add('mp-label--on');
       s.polygon.bringToFront();
+      const bounds = s.polygon.getBounds();
       if (fly) {
-        const bounds = s.polygon.getBounds();
-        const opts = { maxZoom: 17, padding: [48, 48] as L.PointTuple };
         // Not flyToBounds: when its first animation frame comes after its whole duration (a page still busy
         // loading), Leaflet 1.9 jumps to the end without a 'zoom' event, so the chips and the tiles keep the
         // old view while the outlines move. An animated pan or zoom always ends with all layers in place.
-        map.fitBounds(bounds, { ...opts, animate: !still(), duration: 0.6 });
+        map.fitBounds(bounds, { maxZoom: 17, ...padding(48), animate: !still(), duration: 0.6 });
+      } else {
+        // Clicked on the map, so in view, but maybe where the card that opens with it now covers: then into the middle
+        // of what the card leaves free.
+        const { paddingTopLeft, paddingBottomRight } = padding(16);
+        const free = L.bounds(L.point(paddingTopLeft), map.getSize().subtract(paddingBottomRight));
+        const corners = [bounds.getNorthWest(), bounds.getSouthEast()].map((c) => map.latLngToContainerPoint(c));
+        if (!corners.every((c) => free.contains(c)))
+          map.panBy(map.latLngToContainerPoint(bounds.getCenter()).subtract(free.getCenter()), { animate: !still() });
       }
     },
     destroy() {

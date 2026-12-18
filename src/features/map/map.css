@@ -3,19 +3,22 @@
 .root[data-theme="dark"] .mp { --mp-b: #9bd649; --mp-b-on: #cdf28f; --mp-next-ink: var(--accent); }
 .mp h2, .mp h3, .mp h4, .mp p, .mp dl, .mp ul { margin: 0; }
 
-.mp-body {
-  display: grid; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
-  grid-template-areas: "search map" "panel map"; gap: 12px 16px;
-  height: calc(100vh - var(--mp-top, 150px) - 24px); min-height: 460px;
+.mp-body { position: relative; height: calc(100vh - var(--mp-top, 150px) - 24px); min-height: 460px; }
+/* The page is the map; the search and the card float over it, in a column on its left on a desktop. */
+.mp-body > .mp-map { position: absolute; inset: 0; }
+.mp-over {
+  position: absolute; z-index: 2; top: 10px; bottom: 10px; left: 10px; width: 340px; max-width: calc(100% - 20px);
+  display: flex; flex-direction: column; gap: 10px; pointer-events: none;
 }
-.mp-top { grid-area: search; display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
-/* While searching, the results take the whole column on a desktop: the card below is hidden anyway. */
-.mp-body--searching { grid-template-areas: "search map" "search map"; }
-.mp-body--searching .mp-panel { display: none; }
-.mp-body--pending { visibility: hidden; }
-.mp-panel { grid-area: panel; }
-.mp-map { grid-area: map; }
-.mp-panel { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding: 2px; margin: -2px; }
+.mp-over > * { pointer-events: auto; }
+.mp-top { flex: 0 1 auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.mp-body--pending .mp-top { visibility: hidden; }
+.mp-panel {
+  flex: 0 1 auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-lg);
+}
+/* The panel is the card's surface. */
+.mp-panel > .mp-card, .mp-panel > .nv { border: 0; background: none; }
 
 /* Next class (from the cached schedule) */
 .root a.mp-next {
@@ -40,7 +43,7 @@
 .mp-search { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .mp-input {
   all: unset; box-sizing: border-box; width: 100%; height: 40px; padding: 0 12px; border-radius: 10px;
-  border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 14px;
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 14px; box-shadow: var(--shadow);
 }
 .mp-input::placeholder { color: var(--faint); }
 /* The browser's own clear button ignores the theme; .mp-clear replaces it. */
@@ -86,7 +89,6 @@
 .mp-list { list-style: none; padding: 0; display: grid; gap: 1px; }
 .mp-row .mp-chip, .mp-chip-slot { flex: none; min-width: 30px; }
 .mp-chip-room { background: none; color: var(--muted); font-weight: 600; }
-.mp-foot { font-size: 12.5px; }
 
 /* Cards */
 .mp-card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
@@ -204,27 +206,28 @@
   padding: 1px 6px; border-radius: 6px; background: var(--surface); border: 1px solid var(--mp-b-on);
   font: 700 12.5px/1.35 system-ui, sans-serif; color: var(--text); text-shadow: none; box-shadow: var(--shadow);
 }
-/* Floor switcher, top right; the zoom buttons are top left. */
+/* Floor switcher, top right; the zoom buttons are bottom right, above the credits (--mp-floors-end keeps it clear of both). */
+.mp-map { --mp-floors-top: 10px; --mp-floors-end: 96px; }
 .mp-floors {
-  position: absolute; top: 10px; right: 10px; z-index: 1000; display: flex; flex-direction: column; gap: 2px; padding: 3px;
-  max-height: calc(100% - 20px); overflow-y: auto; box-sizing: border-box;
+  position: absolute; top: var(--mp-floors-top); right: 10px; z-index: 1000; display: flex; flex-direction: column; gap: 2px; padding: 3px;
+  max-height: calc(100% - var(--mp-floors-top) - var(--mp-floors-end)); overflow-y: auto; box-sizing: border-box;
   border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow);
 }
-.mp-map--sum .mp-floors { max-height: calc(100% - 20px - var(--mp-sum-h) - 8px); }
-.mp-floor {
+.mp-map--sum .mp-floors { max-height: calc(100% - var(--mp-floors-top) - var(--mp-floors-end) - var(--mp-sum-h) - 8px); }
+.mp-floors .mp-floor {
   all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 34px; height: 32px; border-radius: 7px;
   cursor: pointer; color: var(--muted); font: 650 13px/1 system-ui, sans-serif;
 }
-.mp-floor:hover { background: var(--surface-2); color: var(--text); }
-.mp-floor[aria-pressed="true"] { background: var(--accent-bg); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); }
-.mp-floor:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-@media (pointer: coarse) { .mp-floor { width: 40px; height: 40px; } }
+.mp-floors .mp-floor:hover { background: var(--surface-2); color: var(--text); }
+.mp-floors .mp-floor[aria-pressed="true"] { background: var(--accent-bg); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.mp-floors .mp-floor:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (pointer: coarse) { .mp-floors .mp-floor { width: 40px; height: 40px; } }
 /* More floors than fit: the list fades at the end it scrolls to (index.tsx sets data-more). */
 .mp-floors[data-more~="down"] { mask-image: linear-gradient(#000 calc(100% - 20px), transparent); }
 .mp-floors[data-more~="up"] { mask-image: linear-gradient(transparent, #000 20px); }
 .mp-floors[data-more~="up"][data-more~="down"] { mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 20px), transparent); }
-.mp-floors-error { position: absolute; top: 10px; right: 10px; z-index: 1000; margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--surface); color: var(--danger); font-size: 12.5px; box-shadow: var(--shadow); }
-/* One-line summary of the selection over the bottom of the map; only on a phone, where the card is below. */
+.mp-floors-error { position: absolute; top: var(--mp-floors-top); right: 10px; z-index: 1000; margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--surface); color: var(--danger); font-size: 12.5px; box-shadow: var(--shadow); }
+/* One-line summary of the selection over the bottom of the map: what a phone's card folds into when swiped down. */
 .mp-sum {
   all: unset; box-sizing: border-box; position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 1000; display: none;
   min-height: var(--mp-sum-h);
@@ -257,18 +260,24 @@
 .root[data-theme="dark"] .mp-map .leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--surface); color: var(--faint); }
 
 @media (max-width: 760px) {
-  /* Search first: with the phone's keyboard open the results sit right under the input. */
-  .mp-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "search" "map" "panel"; height: auto; min-height: 0; }
-  .mp-map { height: 38vh; min-height: 240px; }
-  /* Cards grow as IS details arrive; anchoring the scroll to them would push the map out of view. */
-  .mp-panel { overflow: visible; scroll-margin-top: 12px; overflow-anchor: none; }
+  /* Only the title line: the map takes the rest of the screen above the tab bar (--mp-end, index.tsx useFitToWindow). */
+  .mp .page-head .page-sub, .mp .page-actions > .fresh > .fresh-text { display: none; }
+  .mp-body { height: calc(100vh - var(--mp-top, 64px) - var(--mp-end, 78px) - 12px); min-height: 360px; }
+  .mp-over { display: contents; }
+  /* The search over the top of the map, with the keyboard open its results right under it. */
+  .mp-top { position: absolute; z-index: 2; top: 8px; left: 8px; right: 8px; }
+  /* The card as a sheet over the bottom of the map; a swipe down folds it into the summary line (index.tsx Sheet). */
+  .mp-panel {
+    position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; max-height: 55%; padding-top: 14px;
+    border-radius: 16px 16px var(--radius) var(--radius); overflow-anchor: none;
+  }
+  .mp-panel > .mp-card, .mp-panel > .nv { padding-top: 10px; }
   .mp-sum { display: flex; }
   /* Clear of the summary: its 8 px offset, its height and 8 px of air. */
   .mp-map--sum .leaflet-bottom { bottom: calc(8px + var(--mp-sum-h) + 8px); }
-  /* The credits (OSM's and My MENDELU's, which the licence and the permission require) wrap to two lines on a phone:
-     the floor switcher ends above them. */
-  .mp-floors { max-height: calc(100% - 20px - 44px); }
-  .mp-map--sum .mp-floors { max-height: calc(100% - 20px - var(--mp-sum-h) - 8px - 44px); }
+  /* Under the search (index.tsx sets --mp-over to its bottom edge); above the zoom buttons and the credits (OSM's and
+     My MENDELU's, which the licence and the permission require), which wrap to two lines on a phone. */
+  .mp-map { --mp-floors-top: calc(var(--mp-over, 52px) + 8px); --mp-floors-end: 120px; }
 }
 /* Finger-sized hit area around the small building chips. */
 @media (max-width: 760px), (pointer: coarse) {

@@ -97,8 +97,8 @@ export function drawRoute(
 
 let fitToken = 0;
 
-/** Fits the map to a leg (indoor or outdoor), or with `leg` undefined to the whole route. */
-export function fitRoute(map: L.Map, route: Route, leg: number | undefined) {
+/** Fits the map to a leg (indoor or outdoor), or with `leg` undefined to the whole route; `padding` keeps it clear of panels over the map. */
+export function fitRoute(map: L.Map, route: Route, leg: number | undefined, padding: L.FitBoundsOptions = { padding: [40, 40] }) {
   const legs = leg === undefined ? route.legs : [route.legs[leg]];
   const pts = legs.flatMap((l) => (l && l.kind !== 'floor' ? l.points : []));
   if (!pts.length) return;
@@ -107,7 +107,7 @@ export function fitRoute(map: L.Map, route: Route, leg: number | undefined) {
     if (token !== fitToken) return;
     map.invalidateSize({ pan: false });
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    map.fitBounds(L.latLngBounds(pts.map(latLng)), { maxZoom: 20, padding: [40, 40], animate: !still, duration: 0.5 });
+    map.fitBounds(L.latLngBounds(pts.map(latLng)), { maxZoom: 20, ...padding, animate: !still, duration: 0.5 });
   };
   // Leaflet 1.9 drops a zoom asked for during a zoom animation (the map flying to the target's building), and starts
   // an animation a frame after it is asked for: look two frames later, and fit after the animation if one runs.
