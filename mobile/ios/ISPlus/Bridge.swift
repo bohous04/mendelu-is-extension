@@ -13,6 +13,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     private let files: Files
     private let toast: (String) -> Void
     private let setTheme: (UIUserInterfaceStyle) -> Void
+    /// The demo mode's native side (mobile/BRIDGE.md, "Demo mode"), set by the web view controller.
+    var demo: (start: (String) -> Void, stop: () -> Void, isActive: () -> Bool)?
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieAcceptPolicy = .never
@@ -61,7 +63,19 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     }
 
     private func handle(_ op: String, _ args: [String: Any]) async throws -> Any? {
+        // The demo document answers these itself (src/mobile/demo/session.ts); any page that asks while the demo runs
+        // gets no access to the student's stored data or the network.
+        if demo?.isActive() == true, op.hasPrefix("storage.") || op == "fetchText" || op == "theme.set" {
+            throw BridgeFailure("V ukázce nedostupné: \(op)")
+        }
         switch op {
+        case "demo.start", "demo.stop", "demo.active":
+            guard let demo else { throw BridgeFailure("Ukázka tu není k dispozici.") }
+            if op == "demo.active" { return demo.isActive() }
+            if op == "demo.stop" { demo.stop(); return nil }
+            guard let html = args["html"] as? String else { throw BridgeFailure("demo.start: chybí html.") }
+            demo.start(html)
+            return nil
         case "storage.get":
             // null asks for everything; a missing or malformed keys must not hand out the whole store.
             if args["keys"] is NSNull { return storage.get(nil) }

@@ -1,0 +1,99 @@
+import XCTest
+
+/// Walks the demo mode (mobile/BRIDGE.md, "Demo mode") the way a store reviewer would: no IS account, no cookie.
+/// Only the sign-in page comes from IS, so the network is needed. Run on a fresh install with
+///   TEST_RUNNER_ISPLUS_SHOTS=<dir> xcodebuild test … -only-testing:ISPlusUITests/DemoTests
+/// With a shots folder it also writes `demo-window.txt` (the taps that start and end the demo, Unix seconds), so a traffic
+/// capture taken alongside can be checked for requests to IS while the demo ran.
+final class DemoTests: XCTestCase {
+    private var app: XCUIApplication!
+    private var shots: URL?
+
+    func testDemo() throws {
+        continueAfterFailure = false
+        shots = ProcessInfo.processInfo.environment["ISPLUS_SHOTS"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        app = XCUIApplication()
+        app.launch()
+
+        let offer = element("label BEGINSWITH %@", "Vyzkoušet ukázku")
+        XCTAssertTrue(offer.waitForExistence(timeout: 60), "the sign-in page does not offer the demo")
+        // The element exists in the accessibility tree before the page has painted.
+        sleep(2)
+        shot("00-login")
+        let start = Date()
+        offer.tap()
+        XCTAssertTrue(element("label == %@", "Ukončit").waitForExistence(timeout: 30), "no demo banner")
+        XCTAssertTrue(tab("Rozvrh").waitForExistence(timeout: 30), "the demo dashboard did not render")
+        sleep(2)
+        shot("01-rozvrh")
+
+        open("Zkoušky", until: "Termíny podle předmětu")
+        shot("02-zkousky")
+        open("Předměty", until: "Kredity")
+        shot("03-predmety")
+        element("label == %@", "Algoritmizace").tap()
+        XCTAssertTrue(element("label CONTAINS %@", "Hodnoticí archy").waitForExistence(timeout: 20), "no subject detail")
+        shot("04-predmet")
+        open("Menza", until: "Výdejna X")
+        shot("05-menza")
+        open("Mapa", until: "OpenStreetMap")
+        sleep(3)
+        shot("06-mapa")
+
+        element("label == %@", "Profil").tap()
+        XCTAssertTrue(element("label CONTAINS %@", "V ukázce se potvrzení nevytváří.").waitForExistence(timeout: 10), "study confirmation not switched off")
+        shot("07-profil")
+        element("label BEGINSWITH %@", "Nastavit eduroam").tap()
+        XCTAssertTrue(element("label CONTAINS %@", "V ukázce se eduroam nenastavuje").waitForExistence(timeout: 10), "eduroam not switched off")
+        shot("08-eduroam")
+
+        // The open panel makes the rest of the page inert, the banner included: back to the profile, then close.
+        element("label == %@", "Zpět").tap()
+        element("label == %@", "Zavřít").tap()
+        let end = element("label == %@", "Ukončit")
+        XCTAssertTrue(end.waitForExistence(timeout: 10))
+        let stop = Date()
+        end.tap()
+        XCTAssertTrue(offer.waitForExistence(timeout: 60), "Ukončit did not return to the sign-in page")
+        XCTAssertFalse(end.exists, "the demo banner outlived the demo")
+        shot("09-po-ukonceni")
+        if let shots {
+            let window = "\(Int(start.timeIntervalSince1970)) \(Int(stop.timeIntervalSince1970.rounded(.up)))\n"
+            try window.write(to: shots.appendingPathComponent("demo-window.txt"), atomically: true, encoding: .utf8)
+        }
+    }
+
+    // MARK: helpers
+
+    private var web: XCUIElement { app.webViews.firstMatch }
+
+    private func tab(_ label: String) -> XCUIElement {
+        web.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ AND (elementType == %d OR elementType == %d)",
+            label, XCUIElement.ElementType.link.rawValue, XCUIElement.ElementType.button.rawValue
+        )).firstMatch
+    }
+
+    private func element(_ predicate: String, _ args: CVarArg...) -> XCUIElement {
+        web.descendants(matching: .any).matching(NSPredicate(format: predicate, argumentArray: args)).firstMatch
+    }
+
+    private func open(_ tabLabel: String, until text: String) {
+        let item = tab(tabLabel)
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "no tab \(tabLabel)")
+        item.tap()
+        XCTAssertTrue(element("label CONTAINS %@", text).waitForExistence(timeout: 20), "\(tabLabel): \(text) did not show")
+    }
+
+    private func shot(_ name: String) {
+        let png = XCUIScreen.main.screenshot().pngRepresentation
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if let shots {
+            try? FileManager.default.createDirectory(at: shots, withIntermediateDirectories: true)
+            try? png.write(to: shots.appendingPathComponent("\(name).png"))
+        }
+    }
+}

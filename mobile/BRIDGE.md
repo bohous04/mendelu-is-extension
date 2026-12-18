@@ -67,8 +67,38 @@ request without a reply.
 | `eduroam.available` | – | `{ available }` | whether the next op can save the network: iOS (not the simulator), Android 10+. Without it the panel shows the manual steps. |
 | `eduroam.install` | `ssid, p12, password, ca, identity, serverName, domain` | `{ result }` | the system saves the eduroam network (EAP-TLS) from IS's certificate: `p12` the student's PKCS#12 and `ca` IS's root CA (DER), both base64, `password` the PKCS#12's. `result`: `saved`, `already` (Android: the same network is saved), `cancelled` (the user declined the system dialog), `failed` (the system did not save it), `connected` (iOS: on eduroam right now, so iOS keeps the network it has). Any other failure is `{ok:false}` with a Czech message. iOS: `NEHotspotConfiguration` with `NEHotspotEAPSettings` (identity and CA in the keychain group `<team>.com.apple.networkextensionsharing`, server checked by `serverName`, an older certificate of the app removed once the new one is saved). Android 11+: `Settings.ACTION_WIFI_ADD_NETWORKS` with one `WifiNetworkSuggestion` (server checked by `domain`; the network belongs to the user afterwards); Android 10: `addNetworkSuggestions`, which the user allows from a notification once in range. The arguments are never logged and never written anywhere but the keychain / the Wi-Fi stack. |
 
+| `demo.start` | `html: string` | – | start the demo mode (below) with this demo document |
+| `demo.active` | – | `boolean` | whether the demo mode is on; `isplus.js` asks only on the demo address |
+| `demo.stop` | – | – | end the demo mode and load `https://is.mendelu.cz/auth/` (the sign-in page) |
+
 Storage holds the student's personal data (timetable, grades, exam terms): app-private storage only,
 never logged.
+
+## Demo mode
+
+Store reviewers have no MENDELU account, so the sign-in page offers "Vyzkoušet ukázku (bez přihlášení)"
+(`src/mobile/demo/offer.ts`, apps only): the whole dashboard with invented data (`src/mobile/demo/fixtures.ts`, the
+same data the Play screenshots use, dated around today), and no request to IS.
+
+- `demo.start` keeps the HTML in memory and loads the demo address `https://is.mendelu.cz/auth/?isplus-demo=1`
+  without asking IS: Android answers it from `shouldInterceptRequest`, iOS loads it with `loadSimulatedRequest`.
+  Pull to refresh loads it from memory again; so does iOS after a crashed web process, while Android recreates the
+  activity then and the demo ends on the sign-in page.
+- While it runs the native side lets no request reach IS: other IS navigations (frames too) are cancelled with a
+  toast, Android also refuses every other IS request in `shouldInterceptRequest` (debug builds log each request under
+  the tag `IsplusDemo`, the record that IS got none), iOS blocks every other IS load with a `WKContentRuleList` and
+  turns off the back swipe. `storage.*`, `fetchText` and `theme.set` are refused to any page. Android Back from the
+  demo's first view and the banner's "Ukončit" (`demo.stop`) end it on the sign-in page, and the demo's entries
+  leave the history (Android clears it; iOS turns a later visit to the demo address into the sign-in page). Android
+  does not recreate the activity for a scheme change while it runs (that waits until the end) and saves no state, so
+  a restart is the sign-in page. iOS WebKit may still open a TLS connection to IS when a link is tapped (a
+  speculative preconnect): no HTTP request follows, but the connection itself is not preventable from the app.
+- `isplus.js` runs the demo only on the demo address and only when `demo.active` says so (`src/mobile/entry.ts`), so
+  a real IS page never shows invented data. In the demo document (`src/mobile/demo/session.ts`) fetch to IS is
+  answered from the fixtures (mutating links, XHR and beacons to IS fail), `storage.*`, `fetchText` and `theme.set` never
+  reach the native side (storage lives in the page's memory), localStorage and sessionStorage are in memory too, and
+  links into IS stay put. Exam registration, "Potvrzení o studiu" and the eduroam setup are switched off there with a
+  short note (`isDemo()` in `src/lib/platform.ts`). `test/mobile/demo.test.ts` walks the whole demo and checks it.
 
 ## Safety
 

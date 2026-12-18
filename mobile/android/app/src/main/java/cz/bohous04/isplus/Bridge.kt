@@ -51,7 +51,16 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
         val op = request.optString("op")
         val args = request.optJSONObject("args") ?: JSONObject()
         val answer = { block: () -> Any? -> reply(runCatching(block)) }
+        // The demo document answers these itself (src/mobile/demo/session.ts); any page that asks while the demo runs
+        // gets no access to the student's stored data, the network or the scheme (a recreate would end the demo).
+        if (activity.demoActive && (op.startsWith("storage.") || op == "fetchText" || op == "theme.set")) {
+            reply(Result.failure(Refused("V ukázce nedostupné: $op")))
+            return
+        }
         when (op) {
+            "demo.start" -> answer { activity.startDemo(args.getString("html")); null }
+            "demo.active" -> answer { activity.demoActive }
+            "demo.stop" -> answer { activity.stopDemo(); null }
             "storage.get" -> serial.execute { answer { store.get(args.optJSONArray("keys")) } }
             "storage.set" -> serial.execute { answer { store.set(args.getJSONObject("items")); null } }
             "storage.remove" -> serial.execute { answer { store.remove(args.getJSONArray("keys")); null } }

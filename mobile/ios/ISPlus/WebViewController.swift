@@ -8,6 +8,8 @@ import WebKit
 final class WebViewController: UIViewController {
     nonisolated static let isHost = "is.mendelu.cz"
     static let home = URL(string: "https://is.mendelu.cz/auth/")!
+    /// The demo document (mobile/BRIDGE.md, "Demo mode"): loaded from memory while the demo runs, never asked of IS.
+    static let demo = URL(string: "https://is.mendelu.cz/auth/?isplus-demo=1")!
 
     private var webView: WKWebView?
     private let progress = UIProgressView(progressViewStyle: .bar)
@@ -26,6 +28,12 @@ final class WebViewController: UIViewController {
     /// nia.identita.gov.cz and the identity provider they pick, which posts back to IS. Those pages must stay
     /// in the web view (the session cookie has to land here), until the flow is back on an IS page.
     private var inEidLogin = false
+    /// The demo document's HTML while the demo runs, else nil. Only this controller loads that address, from memory.
+    private var demoHTML: String?
+    /// Set right before this controller loads the demo document, so the policy check lets that one load through.
+    private var loadingDemo = false
+    /// The demo's WebKit content blocker while it runs (demoRules).
+    private var demoBlocker: WKContentRuleList?
     #if DEBUG
     private var testMode: TestMode?
     #endif
@@ -75,6 +83,7 @@ final class WebViewController: UIViewController {
         let bridge = Bridge(storage: storage, files: files, setTheme: { [weak self] style in
             self?.view.window?.overrideUserInterfaceStyle = style
         }) { [weak self] text in self?.banner.show(text, in: self?.view) }
+        bridge.demo = (start: { [weak self] in self?.startDemo($0) }, stop: { [weak self] in self?.stopDemo() }, isActive: { [weak self] in self?.demoHTML != nil })
         self.bridge = bridge
         config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: Bridge.name)
         config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
@@ -171,9 +180,49 @@ final class WebViewController: UIViewController {
         }
     }
 
+    /// Every IS load but a document (the policy check handles those), blocked by WebKit itself while the demo runs:
+    /// the second fence behind the demo document's own (src/mobile/demo/session.ts).
+    private static let demoRules = #"[{"trigger":{"url-filter":"^https?://is\\.mendelu\\.cz/","resource-type":["image","style-sheet","script","font","raw","svg-document","media","popup"]},"action":{"type":"block"}}]"#
+
+    /// Shows the demo document once WebKit blocks IS; from now on nothing of IS is loaded until stopDemo.
+    private func startDemo(_ html: String) {
+        demoHTML = html
+        // Back would lead to the sign-in page on IS; the demo ends with its own Ukončit.
+        webView?.allowsBackForwardNavigationGestures = false
+        Task { [weak self] in
+            do {
+                let rules = try await WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "isplus-demo", encodedContentRuleList: Self.demoRules)
+                guard let self, self.demoHTML != nil, let rules else { return }
+                self.demoBlocker = rules
+                self.webView?.configuration.userContentController.add(rules)
+                self.loadDemo()
+            } catch {
+                // Without the second fence there is no demo.
+                self?.stopDemo()
+                self?.banner.show("Ukázku se nepodařilo spustit.", in: self?.view)
+            }
+        }
+    }
+
+    private func stopDemo() {
+        demoHTML = nil
+        if let blocker = demoBlocker { webView?.configuration.userContentController.remove(blocker) }
+        demoBlocker = nil
+        webView?.allowsBackForwardNavigationGestures = true
+        webView?.load(URLRequest(url: Self.home))
+    }
+
+    /// The demo document as if IS had answered with it: no request leaves the phone (a plain reload would ask IS).
+    private func loadDemo() {
+        guard let web = webView, let html = demoHTML else { return }
+        loadingDemo = true
+        web.loadSimulatedRequest(URLRequest(url: Self.demo), responseHTML: html)
+    }
+
     /// reload() does nothing before the first page committed (e.g. the web process died while loading).
     private func reloadOrHome() {
         guard let web = webView else { return }
+        if demoHTML != nil { return loadDemo() }
         if web.url == nil { web.load(URLRequest(url: Self.home)) } else { web.reload() }
     }
 
@@ -201,6 +250,32 @@ extension WebViewController: WKNavigationDelegate {
             return
         }
         let mainFrame = action.targetFrame?.isMainFrame ?? true
+        let page = url.absoluteString.split(separator: "#", maxSplits: 1).first.map(String.init)
+        if demoHTML == nil, page == Self.demo.absoluteString {
+            // Back onto the demo after it ended would ask IS for its address: the sign-in page instead.
+            decisionHandler(.cancel)
+            webView.load(URLRequest(url: Self.home))
+            return
+        }
+        if demoHTML != nil, Self.isIS(url) {
+            // In the demo only this controller's own load of the demo document reaches IS's address; anything else
+            // (a link, a frame, a reload by the page) stays put, and a reload is answered from memory again.
+            guard mainFrame else {
+                decisionHandler(.cancel)
+                return
+            }
+            let own = loadingDemo && url == Self.demo
+            loadingDemo = false
+            // The dashboard's own #routes move within the demo document and load nothing.
+            let route = url.fragment != nil && page == Self.demo.absoluteString && action.navigationType != .reload
+            if own || route {
+                decisionHandler(.allow)
+                return
+            }
+            decisionHandler(.cancel)
+            if page == Self.demo.absoluteString { loadDemo() } else { banner.show("V ukázce se stránky IS neotevírají.", in: view) }
+            return
+        }
         if action.navigationType == .formResubmitted {
             // Reload or back/forward onto a form result would send the form again; Safari asks first, so do we.
             confirmResubmit { decisionHandler($0 ? .allow : .cancel) }
@@ -331,6 +406,10 @@ extension WebViewController: WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         // target="_blank" and window.open: IS stays in this web view (swipe back returns), the rest goes to Safari.
         if let url = action.request.url {
+            if demoHTML != nil, Self.isIS(url) {
+                banner.show("V ukázce se stránky IS neotevírají.", in: view)
+                return nil
+            }
             if Self.isIS(url) { webView.load(action.request) } else { UIApplication.shared.open(url) }
         }
         return nil

@@ -15,7 +15,7 @@ import { Boundary } from '../app/Boundary';
 import { isNormalHome, parseHomeNotices, type Notice } from '../app/home';
 import { isClassicHome } from '../lib/classic';
 import { silenceHomeScripts, unsilencedReload } from '../lib/home-scripts';
-import { isIosApp } from '../lib/platform';
+import { isDemo, isIosApp } from '../lib/platform';
 import { watchScheme } from '../lib/theme';
 
 const classic = isClassicHome(location.search);
@@ -46,7 +46,8 @@ if (!classic && isHome) {
     container.dataset.theme = scheme;
   });
 
-  const silenced = silenceHomeScripts(document, { ios: isIosApp() });
+  // The demo document has no IS scripts, and its sessionStorage lives in memory, so unsilencedReload would loop there.
+  const silenced = !isDemo() && silenceHomeScripts(document, { ios: isIosApp() });
   let active = true;
   const stepAside = () => {
     active = false;
