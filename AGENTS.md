@@ -118,6 +118,7 @@ used only as a behavioural reference — we write our own code, never copy their
   them included (`WORDMARK`): `node scripts/icons.mjs`, on a Mac (the iOS name is set in SF).
 - Google Play screenshots and feature graphic, offline from synthetic data (`src/mobile/demo/fixtures.ts`, shared with the apps' demo mode; no network, no cookie):
   `node scripts/build.mjs --mobile && node scripts/store-shots.mjs --out <dir> [--only <shot name>|feature]`; the Play icon is `mobile/icons/play-512.png` (`node scripts/icons.mjs`).
+  `--ios` renders the App Store set instead: 1320×2868 (6.9" iPhone slot) through the iOS bridge, no feature graphic.
 - Android (`mobile/android`, needs node, JDK 17+, Android SDK via `ANDROID_HOME` or `local.properties`):
   `./gradlew assembleDebug` (rebuilds isplus.js into the app's assets), `scripts/release.sh` for the signed
   release APK (keystore `~/.config/isplus-android/release.jks`, password in the Keychain only). Test mode on an

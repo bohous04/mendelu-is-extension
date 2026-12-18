@@ -1,9 +1,9 @@
-// Google Play screenshots of the mobile app's dashboard, rendered offline from synthetic data.
-// Usage: node scripts/build.mjs --mobile && node scripts/store-shots.mjs --out <dir> [--only <shot name>|feature]
+// Google Play and App Store screenshots of the mobile app's dashboard, rendered offline from synthetic data.
+// Usage: node scripts/build.mjs --mobile && node scripts/store-shots.mjs --out <dir> [--ios] [--only <shot name>|feature]
 //
 // Runs the app's own bundle (mobile/www/isplus.js) in an isolated headless Chromium at a phone viewport,
-// with a stand-in for the Android bridge (storage in memory, menza pages from src/mobile/demo/fixtures.ts, the
-// synthetic data the apps' demo mode shows too).
+// with a stand-in for the Android bridge, or the iOS one with --ios (storage in memory, menza pages from
+// src/mobile/demo/fixtures.ts, the synthetic data the apps' demo mode shows too).
 // No request leaves the machine: every is.mendelu.cz request is answered from the fixtures, everything
 // else is aborted, and the host resolver maps every name to nothing as a second fence.
 import { chromium } from 'playwright';
@@ -23,16 +23,19 @@ if (!arg('--out')) {
 }
 const out = path.resolve(arg('--out'));
 const only = arg('--only');
+const ios = argv.includes('--ios');
 const bundle = fs.readFileSync('mobile/www/isplus.js', 'utf8');
 
-// Final 1080×1920: a caption band on top, the phone screen below it, inset and running off the bottom edge.
-// 412 CSS px is the common Android phone width.
-const BAND = 300;
-const INSET = 60;
-const SCREEN_W = 1080 - 2 * INSET;
-const W = 412;
+// Final 1080×1920 (Play) or 1320×2868 (App Store, 6.9" iPhone): a caption band on top, the phone screen below it,
+// inset and running off the bottom edge. 412 CSS px is the common Android phone width, 440 the iPhone Pro Max's.
+const [OUT_W, OUT_H, W] = ios ? [1320, 2868, 440] : [1080, 1920, 412];
+// The band, inset and type are drawn for 1080 px and grow with the canvas.
+const K = OUT_W / 1080;
+const BAND = Math.round(300 * K);
+const INSET = Math.round(60 * K);
+const SCREEN_W = OUT_W - 2 * INSET;
 const DPR = SCREEN_W / W;
-const H = Math.round((1920 - BAND) / DPR);
+const H = Math.round((OUT_H - BAND) / DPR);
 
 // The app's own tokens (src/app/app.css): a light shot sits on --accent-bg, a dark one on OLED black.
 const SCHEMES = {
@@ -73,7 +76,7 @@ try {
     return route.abort('blockedbyclient');
   });
 
-  // The Android bridge (mobile/BRIDGE.md), answered here instead of by the native shell.
+  // The native bridge (mobile/BRIDGE.md), answered here instead of by the native shell.
   const storage = new Map();
   await ctx.exposeFunction('__storeShotsBridge', (msg) => {
     const { id, op, args } = JSON.parse(msg);
@@ -88,15 +91,23 @@ try {
     } else if (op !== 'toast' && op !== 'theme.set') return reply({ ok: false, error: `unsupported op ${op}` });
     return reply({ ok: true });
   });
-  await ctx.addInitScript(() => {
-    window.isplusAndroid = {
-      onmessage: null,
-      postMessage(msg) {
-        window.__storeShotsBridge(msg).then((data) => this.onmessage({ data }));
-      },
-    };
-  });
-  // Android injects at document start with <html> already there; Playwright's init scripts run earlier.
+  await ctx.addInitScript(
+    ios
+      ? () => {
+          window.webkit = {
+            messageHandlers: { isplus: { postMessage: (msg) => window.__storeShotsBridge(JSON.stringify({ id: 0, ...msg })).then(JSON.parse) } },
+          };
+        }
+      : () => {
+          window.isplusAndroid = {
+            onmessage: null,
+            postMessage(msg) {
+              window.__storeShotsBridge(msg).then((data) => this.onmessage({ data }));
+            },
+          };
+        },
+  );
+  // The apps inject at document start with <html> already there; Playwright's init scripts run earlier.
   await ctx.addInitScript(`(() => {
     const run = () => { ${bundle}\n };
     if (document.documentElement) return run();
@@ -111,7 +122,7 @@ try {
   await page.clock.setFixedTime(NOW);
   const cdp = await ctx.newCDPSession(page);
 
-  const frame = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+  const frame = await browser.newPage({ viewport: { width: OUT_W, height: OUT_H }, deviceScaleFactor: 1 });
   fs.mkdirSync(out, { recursive: true });
   const screens = {};
   for (const shot of SHOTS.filter((s) => !only || s.name === only || only === 'feature')) {
@@ -147,7 +158,7 @@ try {
     console.log(file);
   }
 
-  if (!only || only === 'feature') {
+  if (!ios && (!only || only === 'feature')) {
     // Feature graphic: 1024×500, opaque (Play wants a 24-bit PNG), the Play icon and the real Rozvrh screen.
     await frame.setViewportSize({ width: 1024, height: 500 });
     await frame.setContent(feature(fs.readFileSync('mobile/icons/play-512.png').toString('base64'), screens['1-rozvrh'], screens['6-mapa']));
@@ -167,13 +178,13 @@ if (unanswered.length) {
 function framed(shot, png) {
   const c = SCHEMES[shot.scheme ?? 'light'];
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-    body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; display: flex; flex-direction: column; background: ${c.bg}; color: ${c.text};
+    body { margin: 0; width: ${OUT_W}px; height: ${OUT_H}px; overflow: hidden; display: flex; flex-direction: column; background: ${c.bg}; color: ${c.text};
       font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
-    header { height: ${BAND}px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding: 0 ${INSET + 8}px; }
-    h1 { margin: 0; font-size: 70px; line-height: 1.06; font-weight: 760; letter-spacing: -0.025em; }
-    p { margin: 18px 0 0; font-size: 33px; line-height: 1.25; color: ${c.muted}; }
-    img { display: block; box-sizing: border-box; width: ${SCREEN_W}px; margin: 0 ${INSET}px; border: 3px solid ${c.edge}; border-bottom: 0;
-      border-radius: 48px 48px 0 0; }
+    header { height: ${BAND}px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding: 0 ${INSET + 8 * K}px; }
+    h1 { margin: 0; font-size: ${70 * K}px; line-height: 1.06; font-weight: 760; letter-spacing: -0.025em; }
+    p { margin: ${18 * K}px 0 0; font-size: ${33 * K}px; line-height: 1.25; color: ${c.muted}; }
+    img { display: block; box-sizing: border-box; width: ${SCREEN_W}px; margin: 0 ${INSET}px; border: ${3 * K}px solid ${c.edge}; border-bottom: 0;
+      border-radius: ${48 * K}px ${48 * K}px 0 0; }
   </style></head><body><header><h1>${shot.title}</h1><p>${shot.sub}</p></header><img src="data:image/png;base64,${png}"></body></html>`;
 }
 
