@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Notice } from './home';
 import { LEVEL_LABEL, NoticeText, useHiddenNotices } from './notice-ui';
 import { hideNotice, visibleNotices } from './notices';
-import { commits, prefersReducedMotion, settleCurve, trackSwipe } from './swipe';
+import { SHEET_MEDIA } from './sheet-drag';
+import { commits, prefersReducedMotion, settleCurve, takeOver, trackSwipe } from './swipe';
 
 /** IS notices one at a time, "Další ›" pages through them; a hidden notice stays hidden until IS changes it
  * (and is listed under the timetable as "Skrytá upozornění"). */
@@ -93,6 +94,7 @@ export function Notices({ notices }: { notices: Notice[] }) {
  * slides off when let go far enough or flicked, otherwise springs back. The next notice, if any, fades in. */
 function swipeAway(el: HTMLElement, hide: () => void): () => void {
   let width = 0;
+  let base = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const paint = (x: number, how?: string) => {
     el.style.transition = how ? `transform ${how}, opacity ${how}` : 'none';
@@ -103,16 +105,19 @@ function swipeAway(el: HTMLElement, hide: () => void): () => void {
     for (const p of ['transition', 'transform', 'opacity', 'will-change']) el.style.removeProperty(p);
   };
   const stop = trackSwipe(el, {
+    // Only where the card floats over the page; in the page's flow (wider screens) it would push the page sideways.
+    start: () => matchMedia(SHEET_MEDIA).matches,
     claim: (axis) => {
       if (axis !== 'x') return false;
       clearTimeout(timer);
       width = el.offsetWidth;
-      for (const a of el.getAnimations()) a.finish();
+      base = takeOver(el).x;
       el.style.willChange = 'transform, opacity';
       return true;
     },
-    move: (dx) => paint(dx),
-    end: (dx, _dy, { vx }, cancelled) => {
+    move: (dx) => paint(base + dx),
+    end: (moved, _dy, { vx }, cancelled) => {
+      const dx = base + moved;
       const dir = Math.sign(dx);
       const reduced = prefersReducedMotion();
       if (!cancelled && commits(Math.abs(dx), vx * dir, width, 120)) {

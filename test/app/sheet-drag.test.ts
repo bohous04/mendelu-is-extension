@@ -137,6 +137,10 @@ describe.skipIf(typeof browser === 'string')('swipe to close in Chromium', () =>
     const { page, cdp } = await open(true);
     const n = await call<{ text: string; x: number; y: number }>(page, 'mountNotices');
     expect(n.text).toBe('První');
+    // Positive control: a plain tap on the card opens its notice.
+    await drag(cdp, [200, n.y], [200, n.y], 0, 0);
+    expect((await call<any>(page, 'noticeState')).opened).toEqual(['https://is.mendelu.cz/a']);
+    await page.evaluate(() => ((globalThis as any).noticeState().opened.length = 0));
     // A short slow drag springs back.
     await drag(cdp, [200, n.y], [170, n.y], 6, 40);
     expect(await call<any>(page, 'noticeState')).toMatchObject({ text: 'První', transform: '', hidden: 0 });
@@ -165,6 +169,45 @@ describe.skipIf(typeof browser === 'string')('swipe to close in Chromium', () =>
     expect(s.wideScroll).toBeGreaterThan(0);
     // A short slow drag is not a week either.
     await drag(cdp, [300, m.plainY], [250, m.plainY], 6, 40);
+    expect((await call<any>(page, 'weekStatus')).steps).toEqual([1, -1]);
+  });
+
+  it('clips the page while the timetable is off to the side, and leaves nothing behind after quick swipes', async () => {
+    const { page, cdp } = await open(true);
+    const m = await call<{ plainY: number }>(page, 'mountTimetable');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: m.plainY }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 250, y: m.plainY }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y: m.plainY }] });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await call<any>(page, 'weekStatus')).toMatchObject({ swiping: true, clip: 'clip' });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: m.plainY }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    // A second swipe while the first week is still sliding in.
+    await new Promise((r) => setTimeout(r, 60));
+    await drag(cdp, [300, m.plainY], [100, m.plainY], 4, 16);
+    const s = await call<any>(page, 'weekStatus');
+    expect(s.steps).toEqual([1, 1]);
+    expect(s).toMatchObject({ text: 'Týden 2', swiping: false, clip: 'visible' });
+    expect(s.style).not.toMatch(/transform|opacity|transition/);
+  });
+
+  it('ends a swipe when its finger lifts while another finger rests elsewhere', async () => {
+    const { page, cdp } = await open(true);
+    const m = await call<{ plainY: number }>(page, 'mountTimetable');
+    const rest = { x: 20, y: 820, id: 2 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [rest] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [rest, { x: 300, y: m.plainY, id: 1 }] });
+    for (const x of [270, 220, 170, 120]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [rest, { x, y: m.plainY, id: 1 }] });
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    // CDP's touchEnd names the points that lift: the swiping one, the other stays down.
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: 120, y: m.plainY, id: 1 }] });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(await call<any>(page, 'weekStatus')).toMatchObject({ steps: [1], swiping: false });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [rest] });
+    // The next swipe starts afresh.
+    await drag(cdp, [100, m.plainY], [300, m.plainY], 6, 20);
     expect((await call<any>(page, 'weekStatus')).steps).toEqual([1, -1]);
   });
 

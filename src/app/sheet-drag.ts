@@ -3,7 +3,7 @@
 // mouse and the desktop side panel are left alone. The gesture itself is swipe.ts.
 import type { RefObject } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import { commits, prefersReducedMotion, settleCurve, trackSwipe, type Settle } from './swipe';
+import { commits, prefersReducedMotion, settleCurve, takeOver, trackSwipe, type Settle } from './swipe';
 
 /** Where the panels are bottom sheets (the schedule panel's phone rule). Touch events alone mean a finger. */
 export const SHEET_MEDIA = '(max-width: 760px)';
@@ -36,6 +36,7 @@ export function useSheetDrag(sheet: RefObject<HTMLElement | null>, onDismiss: ()
     const el = sheet.current;
     if (!el) return;
     let height = 0;
+    let base = 0; // where the sheet was when the drag took it (mid opening slide or spring-back)
     let scrolled = false;
     let onHandle = false;
     let closing = false;
@@ -73,13 +74,15 @@ export function useSheetDrag(sheet: RefObject<HTMLElement | null>, onDismiss: ()
         if (axis !== 'y' || dy <= 0 || (scrolled && !onHandle)) return false;
         clearTimeout(timer);
         height = el.offsetHeight;
-        // The opening slide would override the drag's transform: let it end where it was going.
-        for (const a of [...el.getAnimations(), ...(backdrop?.current?.getAnimations() ?? [])]) a.finish();
+        // An opening slide or a spring-back still running: the drag carries on from where it has got to.
+        base = Math.max(0, takeOver(el).y);
+        for (const a of backdrop?.current?.getAnimations() ?? []) a.finish();
         el.style.willChange = 'transform';
         return true;
       },
-      move: (_dx, dy) => paint(Math.max(0, dy)),
-      end: (_dx, dy, { vy }, cancelled) => {
+      move: (_dx, dy) => paint(Math.max(0, base + dy)),
+      end: (_dx, moved, { vy }, cancelled) => {
+        const dy = Math.max(0, base + moved);
         const reduced = prefersReducedMotion();
         if (!cancelled && closesOnRelease(dy, vy, height)) {
           closing = true;

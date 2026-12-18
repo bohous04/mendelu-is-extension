@@ -3,7 +3,7 @@
 // and never one an element under the finger can still scroll sideways itself.
 import type { RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { canScrollX, commits, prefersReducedMotion, settleCurve, trackSwipe } from '../../app/swipe';
+import { canScrollX, commits, prefersReducedMotion, settleCurve, takeOver, trackSwipe } from '../../app/swipe';
 
 /** How much the sideways move must dominate the vertical one (2: within about 27° of horizontal). */
 const RATIO = 2;
@@ -25,6 +25,7 @@ export function useWeekSwipe(box: RefObject<HTMLElement | null>, go: (step: 1 | 
     const el = box.current;
     if (!el) return;
     let width = 0;
+    let base = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const paint = (x: number, how?: string) => {
       el.style.transition = how ? `transform ${how}, opacity ${how}` : 'none';
@@ -41,13 +42,16 @@ export function useWeekSwipe(box: RefObject<HTMLElement | null>, go: (step: 1 | 
         if (axis !== 'x' || canScrollX(ev.target, el, dx)) return false;
         clearTimeout(timer);
         width = el.offsetWidth;
+        // A spring-back or the last week's slide-in still running: the drag carries on from where it has got to.
+        base = takeOver(el).x;
         el.style.willChange = 'transform, opacity';
         // Lets the page clip the timetable while it is off to the side (schedule.css), so it never scrolls sideways.
         el.dataset.swiping = '';
         return true;
       },
-      move: (dx) => paint(dx),
-      end: (dx, _dy, { vx }, cancelled) => {
+      move: (dx) => paint(base + dx),
+      end: (moved, _dy, { vx }, cancelled) => {
+        const dx = base + moved;
         const dir = Math.sign(dx);
         const reduced = prefersReducedMotion();
         if (!cancelled && commits(Math.abs(dx), vx * dir, width, CAP, FLICK_MIN)) {

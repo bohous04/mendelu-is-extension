@@ -171,10 +171,12 @@ function Timetable() {
     setWeek(week + step);
   }, String(week));
   return (
-    <div ref={box} id="tt" style="height:500px;background:#eee">
-      <p>Týden {week}</p>
-      <div id="wide" style="width:300px;overflow-x:auto">
-        <div style="width:900px;height:100px;background:#ccc">Široký rozvrh</div>
+    <div class="shell" id="shell">
+      <div ref={box} id="tt" class="sch-body" style="height:500px;background:#eee">
+        <p>Týden {week}</p>
+        <div id="wide" style="width:300px;overflow-x:auto">
+          <div style="width:900px;height:100px;background:#ccc">Široký rozvrh</div>
+        </div>
       </div>
     </div>
   );
@@ -195,5 +197,13 @@ export async function mountTimetable() {
 export function weekStatus() {
   const root = document.getElementById('isplus-root')!.shadowRoot!;
   const wide = root.getElementById('wide')!;
-  return { steps: weeks.steps, text: root.querySelector('#tt p')!.textContent, wideScroll: wide.scrollLeft };
+  const tt = root.getElementById('tt')!;
+  return {
+    steps: weeks.steps,
+    text: root.querySelector('#tt p')!.textContent,
+    wideScroll: wide.scrollLeft,
+    swiping: 'swiping' in tt.dataset,
+    style: tt.getAttribute('style'),
+    clip: getComputedStyle(root.getElementById('shell')!).overflowX,
+  };
 }

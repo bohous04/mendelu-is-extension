@@ -95,44 +95,78 @@ export type SwipeHandlers = {
   /** Once per frame while it is ours: the finger's offset from where the gesture was claimed, so nothing
    * jumps by the slop. */
   move: (dx: number, dy: number) => void;
-  /** Lifted, or cancelled by the browser or a second finger: the same offsets and the release speed. */
+  /** Lifted, or cancelled by the browser or a second finger on the element: the same offsets and the release speed. */
   end: (dx: number, dy: number, v: { vx: number; vy: number }, cancelled: boolean) => void;
 };
 
+/** Takes `el` over from whatever is still moving it (an opening slide, a spring-back, a slide-in) at the
+ * position it has reached, so a new drag starts there instead of jumping; returns that translation. */
+export function takeOver(el: HTMLElement): { x: number; y: number } {
+  const t = getComputedStyle(el).transform;
+  const m = new DOMMatrixReadOnly(t === 'none' ? undefined : t);
+  el.style.transition = 'none';
+  el.style.transform = m.isIdentity ? '' : `translate3d(${m.m41}px, ${m.m42}px, 0)`;
+  for (const a of el.getAnimations()) {
+    a.onfinish = a.oncancel = null;
+    a.cancel();
+  }
+  return { x: m.m41, y: m.m42 };
+}
+
 /** Tracks one-finger swipes on `el`; returns the cleanup. */
 export function trackSwipe(el: HTMLElement, h: SwipeHandlers): () => void {
+  let id: number | undefined; // the finger being followed
   let start: { x: number; y: number } | undefined;
   let origin: { x: number; y: number } | undefined; // where the gesture was claimed
   let last = { x: 0, y: 0 };
   let samples: Sample[] = [];
   let frame = 0;
+  let unswallow: ReturnType<typeof setTimeout> | undefined;
 
   const reset = () => {
     cancelAnimationFrame(frame);
     frame = 0;
-    start = origin = undefined;
+    id = start = origin = undefined;
     samples = [];
+  };
+
+  // WebKit still counts a move of a few px past the slop as a tap: the click after a swipe is not one.
+  const swallow = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const swallowNextClick = () => {
+    clearTimeout(unswallow);
+    el.addEventListener('click', swallow, { capture: true, once: true });
+    unswallow = setTimeout(() => el.removeEventListener('click', swallow, { capture: true }), 400);
   };
 
   const finish = (ev: TouchEvent, cancelled: boolean) => {
     const o = origin;
     const v = releaseVelocity(samples, ev.timeStamp);
     reset();
-    if (o) h.end(last.x - o.x, last.y - o.y, v, cancelled);
+    if (!o) return;
+    swallowNextClick();
+    h.end(last.x - o.x, last.y - o.y, v, cancelled);
   };
 
+  const ownTouch = (list: TouchList) => Array.from(list).find((t) => t.identifier === id);
+
   const onStart = (ev: TouchEvent) => {
-    // A second finger: whatever the first one was doing stops here.
-    if (ev.touches.length !== 1) return start && finish(ev, true);
+    // A second finger on the element (a pinch): whatever the first one was doing stops here.
+    if (start) return finish(ev, true);
     if (h.start && !h.start(ev)) return;
-    const t = ev.touches[0];
+    const t = ev.changedTouches[0];
+    id = t.identifier;
     start = last = { x: t.clientX, y: t.clientY };
     samples = [{ t: ev.timeStamp, ...last }];
   };
 
   const onMove = (ev: TouchEvent) => {
     if (!start) return;
-    const t = ev.touches[0];
+    // Only the finger that started it; others elsewhere on the screen do not move it.
+    const t = ownTouch(ev.touches);
+    if (!t) return finish(ev, true);
     last = { x: t.clientX, y: t.clientY };
     if (!origin) {
       const axis = lockAxis(last.x - start.x, last.y - start.y, h.ratio);
@@ -150,11 +184,11 @@ export function trackSwipe(el: HTMLElement, h: SwipeHandlers): () => void {
     });
   };
 
+  // Ends when that finger lifts, wherever it is and whether or not others are still down.
   const onEnd = (ev: TouchEvent) => {
-    if (!start) return;
-    if (ev.touches.length) return; // another finger is still down; its own touchstart already ended this
-    const t = ev.changedTouches[0];
-    if (t) last = { x: t.clientX, y: t.clientY };
+    const t = start && ownTouch(ev.changedTouches);
+    if (!t) return;
+    last = { x: t.clientX, y: t.clientY };
     finish(ev, ev.type === 'touchcancel');
   };
 
@@ -164,6 +198,8 @@ export function trackSwipe(el: HTMLElement, h: SwipeHandlers): () => void {
   el.addEventListener('touchcancel', onEnd);
   return () => {
     cancelAnimationFrame(frame);
+    clearTimeout(unswallow);
+    el.removeEventListener('click', swallow, { capture: true });
     el.removeEventListener('touchstart', onStart);
     el.removeEventListener('touchmove', onMove);
     el.removeEventListener('touchend', onEnd);
