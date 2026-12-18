@@ -1,0 +1,250 @@
+// The apps' demo mode end to end: the real mobile bundle (scripts/build.mjs --mobile) in headless Chromium with a
+// stand-in for the Android shell (mobile/BRIDGE.md, "Demo mode"). From the login page into the demo, through every
+// tab and panel, and out again: no request reaches IS, the native storage is never read or written, and nothing of
+// the demo is left in the page's own storage afterwards.
+import { execFileSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { chromium, type Browser, type Page } from 'playwright';
+import login from '../app/fixtures/login.html?raw';
+
+const ROOT = new URL('../..', import.meta.url).pathname;
+const HOME = 'https://is.mendelu.cz/auth/';
+const DEMO_URL = 'https://is.mendelu.cz/auth/?isplus-demo=1';
+// What a real student left in the app before signing out (the login page purges it; the demo must not touch it).
+const REAL_STORAGE = { 'isplus:uid': '111111', 'isplus:111111:rozvrh': { secret: 'real timetable' }, 'menza:skm': { day: 'real' } };
+
+// Every host resolves to nothing: a request that got past the routes below still could not leave the machine.
+const browser: Browser | string = await chromium
+  .launch({ channel: 'chromium', headless: true, args: ['--host-resolver-rules=MAP * ~NOTFOUND'] })
+  .catch((e: Error) => `Chromium unavailable: ${e.message.split('\n')[0]}`);
+let bundle: string;
+beforeAll(() => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'isplus-demo-'));
+  try {
+    execFileSync('node', ['scripts/build.mjs', '--mobile', '--outdir', out], { cwd: ROOT, stdio: 'ignore' });
+    bundle = fs.readFileSync(new URL(`file://${path.join(out, 'isplus.js')}`), 'utf8');
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+}, 120_000);
+afterAll(() => (typeof browser === 'string' ? undefined : browser.close()));
+
+/** The Android shell as BRIDGE.md describes it, recording what reaches it. */
+async function app(b: Browser) {
+  const ctx = await b.newContext({ viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true, locale: 'cs-CZ', timezoneId: 'Europe/Prague', serviceWorkers: 'block' });
+  const native = {
+    demo: false,
+    html: '',
+    store: structuredClone(REAL_STORAGE) as Record<string, unknown>,
+    /** Every bridge op, with whether the demo was on. */
+    ops: [] as { op: string; demo: boolean }[],
+    /** Every request the page sent, with whether the demo was on. */
+    requests: [] as { url: string; demo: boolean }[],
+    toasts: [] as string[],
+  };
+  let page: Page;
+  await ctx.route('**/*', (route) => {
+    const req = route.request();
+    const url = req.url();
+    // The native side serves the demo document from memory while the demo runs; it is not a request to IS.
+    if (native.demo && url === DEMO_URL && req.isNavigationRequest()) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: native.html });
+    native.requests.push({ url, demo: native.demo });
+    if (!native.demo && url === HOME) return route.fulfill({ status: 403, contentType: 'text/html; charset=utf-8', body: login });
+    return route.abort('blockedbyclient');
+  });
+  await ctx.exposeFunction('__nativeBridge', (msg: string) => {
+    const { id, op, args } = JSON.parse(msg);
+    native.ops.push({ op, demo: native.demo });
+    const reply = (r: object) => JSON.stringify({ id, ...r });
+    switch (op) {
+      case 'storage.get':
+        return reply({ ok: true, value: Object.fromEntries(Object.entries(native.store).filter(([k]) => !args.keys || args.keys.includes(k))) });
+      case 'storage.set':
+        Object.assign(native.store, args.items);
+        return reply({ ok: true });
+      case 'storage.remove':
+        for (const k of args.keys) delete native.store[k];
+        return reply({ ok: true });
+      case 'demo.start':
+        native.demo = true;
+        native.html = args.html;
+        setTimeout(() => page.goto(DEMO_URL).catch(() => {}));
+        return reply({ ok: true });
+      case 'demo.active':
+        return reply({ ok: true, value: native.demo });
+      case 'demo.stop':
+        native.demo = false;
+        native.html = '';
+        setTimeout(() => page.goto(HOME).catch(() => {}));
+        return reply({ ok: true });
+      case 'toast':
+        native.toasts.push(args.text);
+        return reply({ ok: true });
+      case 'theme.set':
+        return reply({ ok: true });
+      default:
+        return reply({ ok: false, error: `unsupported op ${op}` });
+    }
+  });
+  await ctx.addInitScript(() => {
+    (window as any).isplusAndroid = {
+      onmessage: null,
+      postMessage(msg: string) {
+        (window as any).__nativeBridge(msg).then((data: string) => this.onmessage({ data }));
+      },
+    };
+  });
+  // Android injects at document start with <html> already there; Playwright's init scripts run earlier.
+  await ctx.addInitScript(`(() => {
+    const run = () => { ${bundle}\n };
+    if (document.documentElement) return run();
+    const o = new MutationObserver(() => document.documentElement && (o.disconnect(), run()));
+    o.observe(document, { childList: true });
+  })();`);
+  page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // Map tiles are aborted here and the login page answers 403 as IS does: those loads failing is expected.
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().startsWith('Failed to load resource') && errors.push(`${m.type()}: ${m.text()}`));
+  return { page, native, errors, close: () => ctx.close() };
+}
+
+const shadowText = (page: Page) => page.locator('#isplus-root').evaluate((h) => h.shadowRoot!.textContent ?? '');
+
+const TABS: Record<string, string> = { '#rozvrh': 'Rozvrh', '#zkousky': 'Zkoušky', '#predmety': 'Předměty', '#menza': 'Menza', '#mapa': 'Mapa' };
+
+/** A tab by its button in the tab bar, anything else by its address. */
+async function visit(page: Page, hash: string, expect: string | RegExp) {
+  if (TABS[hash]) await page.locator('#isplus-root button.nav-item', { hasText: TABS[hash] }).click();
+  else await page.evaluate((h) => (location.hash = h), hash);
+  await page.waitForFunction(
+    ([s, flags]) => new RegExp(s, flags).test(document.getElementById('isplus-root')?.shadowRoot?.textContent ?? ''),
+    typeof expect === 'string' ? [expect.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), ''] : [expect.source, expect.flags],
+    { timeout: 10_000 },
+  ).catch(async (e) => {
+    const text = await page.locator('#isplus-root .shell').innerText().catch(() => '(no shell)');
+    throw new Error(`${hash}: "${expect}" not shown. Page ${page.url()} shows: ${text.slice(0, 600)}`, { cause: e });
+  });
+}
+
+describe.skipIf(typeof browser === 'string')('demo mode in the app (Chromium, Android bridge)', () => {
+  it('opens from the login page, shows every part from fixtures, sends nothing to IS and leaves no trace', async () => {
+    const { page, native, errors, close } = await app(browser as Browser);
+    try {
+      await page.goto(HOME);
+      // A real viewer's settings in the page's own storage, which the demo must neither read nor change.
+      await page.evaluate(() => localStorage.setItem('isplus:tab', 'menza'));
+      await page.locator('#isplus-demo-offer button').click();
+      await page.waitForURL(DEMO_URL);
+      await page.locator('#isplus-demo-banner').waitFor();
+
+      // Every tab and the panels, each showing invented data.
+      await visit(page, '#rozvrh', 'výukový týden');
+      await visit(page, '#zkousky', 'Mikroekonomie I');
+      await visit(page, '#predmety', 'Algoritmizace');
+      await visit(page, '#predmety:610001', 'Průběžné úkoly');
+      await visit(page, '#menza', 'Hovězí vývar s nudlemi');
+      await visit(page, '#mapa', 'OpenStreetMap');
+      await visit(page, '#mapa:446', 'Q11');
+      await visit(page, '#upozorneni', 'Vánoční turnaj');
+      await visit(page, '#profil', 'xukazko@mendelu.cz');
+      expect(await shadowText(page)).toContain('V ukázce se potvrzení nevytváří.');
+      await visit(page, '#eduroam', 'V ukázce se eduroam nenastavuje');
+      await visit(page, '#hledat', 'Z tvého menu IS');
+      await page.locator('#isplus-root input[type="search"], #isplus-root dialog input').first().fill('Dvoř');
+      await visit(page, '#hledat', 'Dvořák Adam');
+
+      // Registration: the confirm step shows, its button stays off.
+      await page.evaluate(() => (location.hash = '#zkousky'));
+      await visit(page, '#zkousky', 'Mikroekonomie I');
+      // Angličtina I has a free term open for registration; its row folds out to the term's buttons.
+      await page.locator('#isplus-root', { hasText: 'Angličtina I' }).locator('text=Angličtina I').first().click();
+      const register = page.locator('#isplus-root button', { hasText: /^Přihlásit/ }).first();
+      await register.click();
+      await page.locator('#isplus-root dialog.ex-dlg').waitFor();
+      expect(await page.locator('#isplus-root dialog.ex-dlg').innerText()).toContain('V ukázce se na termíny nepřihlašuje.');
+      expect(await page.locator('#isplus-root dialog.ex-dlg .btn-primary').isDisabled()).toBe(true);
+      await page.keyboard.press('Escape');
+      // Below the dialog: the fetch layer answers the term list, but a one-click link fails instead of "succeeding".
+      const get = (url: string) => page.evaluate((u) => fetch(u).then(() => 'answered', (e: Error) => e.message), url);
+      expect(await get('/auth/student/terminy_seznam.pl?termin=1;lang=cz')).toBe('answered');
+      expect(await get('/auth/student/terminy_seznam.pl?termin=1;prihlasit_ihned=1;lang=cz')).toBe('Tohle v ukázce není.');
+      // The refusal is logged, and up to here nothing else was.
+      expect(errors.splice(0)).toEqual([expect.stringContaining('GET /auth/student/terminy_seznam.pl')]);
+
+      // A link into IS stays put and says why.
+      const toasts = native.toasts.length;
+      await page.locator('#isplus-root a[href*="klasicky"]').first().click();
+      expect(page.url().startsWith(DEMO_URL)).toBe(true);
+      expect(native.toasts.slice(toasts)).toEqual(['V ukázce se stránky IS neotevírají.']);
+
+      const demoOps = native.ops.filter((o) => o.demo).map((o) => o.op);
+      expect(demoOps.filter((op) => op.startsWith('storage.') || op === 'fetchText' || op === 'theme.set')).toEqual([]);
+      expect(native.requests.filter((r) => r.demo && new URL(r.url).hostname === 'is.mendelu.cz')).toEqual([]);
+
+      // Ukončit: back on the sign-in page, the real data where they were, nothing of the demo left.
+      await page.locator('#isplus-demo-banner').evaluate((h) => (h.shadowRoot!.querySelector('button') as HTMLButtonElement).click());
+      await page.waitForURL(HOME);
+      await page.locator('#isplus-demo-offer').waitFor();
+      expect(native.demo).toBe(false);
+      expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({ 'isplus:tab': 'menza' });
+      expect(await page.evaluate(() => ({ ...sessionStorage }))).toEqual({});
+      // In the whole demo the page asked only for map tiles (the one other site the dashboard loads), never IS.
+      expect(native.requests.filter((r) => r.demo && !r.url.startsWith('https://tile.openstreetmap.org/'))).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await close();
+    }
+  }, 120_000);
+
+  it('never runs the demo on the demo address unless the native side says the demo is on', async () => {
+    const { page, native, close } = await app(browser as Browser);
+    try {
+      await page.route(DEMO_URL, (r) => r.fulfill({ status: 403, contentType: 'text/html', body: login }));
+      await page.goto(DEMO_URL);
+      await page.locator('#isplus-demo-offer').waitFor();
+      expect(await page.evaluate(() => (window as any).__isplusMobile.demo)).toBe(false);
+      expect(await page.locator('#isplus-demo-banner').count()).toBe(0);
+      expect(native.ops.some((o) => o.op === 'demo.active')).toBe(true);
+    } finally {
+      await close();
+    }
+  }, 60_000);
+
+  it('never runs the demo on a real IS page, even while the native side says the demo is on', async () => {
+    const { page, native, close } = await app(browser as Browser);
+    try {
+      native.demo = true;
+      await page.route(HOME, (r) => r.fulfill({ status: 403, contentType: 'text/html', body: login }));
+      await page.goto(HOME);
+      await page.locator('#isplus-demo-offer').waitFor();
+      expect(await page.evaluate(() => (window as any).__isplusMobile.demo)).toBe(false);
+      expect(await page.locator('#isplus-demo-banner').count()).toBe(0);
+      // Only the demo address is worth asking about.
+      expect(native.ops.some((o) => o.op === 'demo.active')).toBe(false);
+    } finally {
+      await close();
+    }
+  }, 60_000);
+});
+
+describe('demo code placement', () => {
+  it('ships in the apps bundle only, not in the extension', () => {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'isplus-ext-'));
+    try {
+      execFileSync('node', ['scripts/build.mjs', '--outdir', out], { cwd: ROOT, stdio: 'ignore' });
+      // The invented student's login and the demo address (ASCII: esbuild escapes other characters).
+      for (const file of ['app.js', 'search.js', 'search-sheet.js', 'map.js', 'restyle.js', 'background.js']) {
+        const js = fs.readFileSync(new URL(`file://${path.join(out, file)}`), 'utf8');
+        expect(js, file).not.toContain('xukazko');
+        expect(js, file).not.toContain('isplus-demo');
+      }
+      expect(bundle).toContain('xukazko');
+    } finally {
+      fs.rmSync(out, { recursive: true, force: true });
+    }
+  }, 60_000);
+});

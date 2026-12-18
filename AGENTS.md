@@ -89,6 +89,9 @@ used only as a behavioural reference — we write our own code, never copy their
 - `src/mobile/` + `mobile/`: the iOS and Android apps. They are native WebView shells that inject one bundle
   (`node scripts/build.mjs --mobile` → `mobile/www/isplus.js`) built from the same code; `src/mobile/shim.ts`
   stands in for the extension API over a native bridge. The contract each shell implements is `mobile/BRIDGE.md`.
+  Demo mode (apps only, for store reviewers): "Vyzkoušet ukázku" under the IS login form opens the dashboard on invented
+  data dated around today, with no request to IS and no access to the real storage (`src/mobile/demo/`, BRIDGE.md
+  "Demo mode"); the extension bundle carries none of it.
 - `.research/`: reverse-engineering and IS mapping notes (`raw/` is gitignored — it holds personal data).
 
 ## Commands
@@ -100,7 +103,7 @@ used only as a behavioural reference — we write our own code, never copy their
   {"measure":{"name":".sel"}},{"track":".sel","ms":3000}]'] [--ready <css>] [--width --height] [--full]
   [--scheme dark|light] [--touch]`. Runs an isolated headless Chromium; prints JSON with `ms_to_ready`, console errors and
   `measures` (element boxes; `track` logs every change of an element's top edge, for layout shift).
-- Google Play screenshots and feature graphic, offline from synthetic data (`scripts/store-fixtures.mjs`, no network, no cookie):
+- Google Play screenshots and feature graphic, offline from synthetic data (`src/mobile/demo/fixtures.ts`, shared with the apps' demo mode; no network, no cookie):
   `node scripts/build.mjs --mobile && node scripts/store-shots.mjs --out <dir> [--only <shot name>|feature]`; the Play icon is `mobile/icons/play-512.png` (`node scripts/icons.mjs`).
 - Android (`mobile/android`, needs node, JDK 17+, Android SDK via `ANDROID_HOME` or `local.properties`):
   `./gradlew assembleDebug` (rebuilds isplus.js into the app's assets), `scripts/release.sh` for the signed

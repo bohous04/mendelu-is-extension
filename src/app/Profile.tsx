@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CONFIRMATION_FILE, fetchConfirmation, type DocLang } from '../lib/documents';
 import { IsPageError, SessionExpiredError } from '../lib/is';
+import { isDemo } from '../lib/platform';
 import { fetchPerson, fetchStudyFacts, headerProfile, universityEmail, type Person, type StudyFacts } from '../lib/profile';
 import { useStudentUid } from '../lib/student';
 import { EDUROAM_HASH, Eduroam } from './Eduroam';
@@ -20,7 +21,7 @@ export function ProfilePanel() {
   if (wifi)
     return (
       <Panel key="eduroam" title="Wi-Fi eduroam" back onClose={closeWifi}>
-        <Eduroam />
+        {isDemo() ? <p class="pf-note">V ukázce se eduroam nenastavuje: profil se dělá z tvého certifikátu v IS.</p> : <Eduroam />}
       </Panel>
     );
   return open ? (
@@ -95,8 +96,10 @@ function Confirmation({ studium, studyError }: { studium: string | undefined; st
   const [docs, setDocs] = useState<Record<DocLang, DocState>>({ cz: { step: 'idle' }, en: { step: 'idle' } });
   const set = (lang: DocLang, s: DocState) => setDocs((d) => ({ ...d, [lang]: s }));
   const busy = Object.values(docs).some((d) => d.step === 'run');
+  // The apps' demo mode: each click would make a document in IS, so the buttons stay off.
+  const demo = isDemo();
   const get = async (lang: DocLang, sealed: boolean) => {
-    if (!studium || busy) return;
+    if (!studium || busy || demo) return;
     set(lang, { step: 'run' });
     try {
       const pdf = await fetchConfirmation(studium, lang, sealed);
@@ -119,12 +122,13 @@ function Confirmation({ studium, studyError }: { studium: string | undefined; st
         {LANGS.map(({ lang, label }) => {
           const d = docs[lang];
           return (
-            <button key={lang} type="button" class="btn" disabled={!studium || busy} onClick={() => get(lang, true)}>
+            <button key={lang} type="button" class="btn" disabled={!studium || busy || demo} onClick={() => get(lang, true)}>
               {d.step === 'run' ? 'Stahuji…' : label}
             </button>
           );
         })}
       </div>
+      {demo && <p class="pf-note">V ukázce se potvrzení nevytváří.</p>}
       {!studium && <p class="pf-note">{studyError ? `Číslo studia nejde načíst: ${studyError}` : 'Načítám číslo studia…'}</p>}
       {LANGS.map(({ lang, label }) => {
         const d = docs[lang];

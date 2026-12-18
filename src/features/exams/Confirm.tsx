@@ -3,6 +3,7 @@
 // open (Esc does nothing), so the result always lands where the student is looking.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { changeRegistration, TermListChangedError, type RegistrationAction, type RegistrationOutcome } from '../../lib/registration';
+import { isDemo } from '../../lib/platform';
 import type { Term } from '../../lib/terms';
 
 export type ConfirmRequest = {
@@ -53,6 +54,8 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
   const resultRef = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState<Phase>({ s: 'ask' });
   const busy = phase.s === 'busy';
+  // The apps' demo mode never sends anything to IS: the dialog shows what would happen, its button stays off.
+  const demo = isDemo();
   const unmounting = useRef(false);
 
   useEffect(() => {
@@ -73,7 +76,7 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
   }, [phase.s]);
 
   const confirm = async () => {
-    if (phase.s !== 'ask') return;
+    if (phase.s !== 'ask' || demo) return;
     setPhase({ s: 'busy' });
     try {
       setPhase({ s: 'result', outcome: await changeRegistration(props.uid, req.term, req.action) });
@@ -107,13 +110,13 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
           {req.action === 'register' && req.unregUntil && <p class="ex-dlg-when">Odhlásit se půjde do {req.unregUntil}.</p>}
           {req.action === 'unregister' && <p class="ex-dlg-warn">Tvoje místo se uvolní a může ho hned obsadit někdo jiný.</p>}
           <p class="ex-dlg-note" role="status">
-            {busy ? 'Čekám na IS a pak ověřím seznam termínů…' : t.note}
+            {busy ? 'Čekám na IS a pak ověřím seznam termínů…' : demo ? 'V ukázce se na termíny nepřihlašuje.' : t.note}
           </p>
           <div class="ex-dlg-acts">
             <button class="btn" onClick={props.onClose} disabled={busy}>
               Zrušit
             </button>
-            <button class={`btn btn-primary${req.action === 'unregister' ? ' ex-btn-danger' : ''}`} onClick={confirm} disabled={busy} aria-busy={busy}>
+            <button class={`btn btn-primary${req.action === 'unregister' ? ' ex-btn-danger' : ''}`} onClick={confirm} disabled={busy || demo} aria-busy={busy}>
               {busy ? t.busy : t.go}
             </button>
           </div>

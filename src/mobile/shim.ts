@@ -72,7 +72,7 @@ export async function saveLink(call: Call, a: HTMLAnchorElement): Promise<boolea
   return true;
 }
 
-export function installShim(call: Call, w: Window & typeof globalThis = window, platform?: Platform): void {
+export function installShim(call: Call, w: Window & typeof globalThis = window, platform?: Platform, demo = false): void {
   const listeners = new Set<Listener>();
   const fire = (changes: Changes) => listeners.forEach((l) => l(changes, 'local'));
 
@@ -143,5 +143,5 @@ export function installShim(call: Call, w: Window & typeof globalThis = window, 
     available: () => call<{ available: boolean }>('eduroam.available').then((v) => v.available === true),
     install: (args) => call('eduroam.install', args).then(nativeResult),
   };
-  (w as any).__isplusMobile = { platform, openFile: (blob: Blob, name: string) => sendFile(call, blob, name, 'open'), eduroam };
+  (w as any).__isplusMobile = { platform, demo, openFile: (blob: Blob, name: string) => sendFile(call, blob, name, 'open'), eduroam };
 }

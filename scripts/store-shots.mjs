@@ -2,13 +2,18 @@
 // Usage: node scripts/build.mjs --mobile && node scripts/store-shots.mjs --out <dir> [--only <shot name>|feature]
 //
 // Runs the app's own bundle (mobile/www/isplus.js) in an isolated headless Chromium at a phone viewport,
-// with a stand-in for the Android bridge (storage in memory, menza pages from scripts/store-fixtures.mjs).
+// with a stand-in for the Android bridge (storage in memory, menza pages from src/mobile/demo/fixtures.ts, the
+// synthetic data the apps' demo mode shows too).
 // No request leaves the machine: every is.mendelu.cz request is answered from the fixtures, everything
 // else is aborted, and the host resolver maps every name to nothing as a second fence.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isPage, menzaPage, NOW } from './store-fixtures.mjs';
+import buildings from '../src/features/map/buildings.json' with { type: 'json' };
+import rooms from '../src/features/map/rooms.json' with { type: 'json' };
+import { demoFixtures, SHOT_NOW as NOW } from '../src/mobile/demo/fixtures.ts';
+
+const { isPage, menzaPage } = demoFixtures(NOW, { buildings, rooms });
 
 const argv = process.argv.slice(2);
 const arg = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);

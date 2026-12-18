@@ -7,6 +7,9 @@ object IsUrls {
     const val ORIGIN = "https://is.mendelu.cz"
     const val HOME = "$ORIGIN/auth/"
 
+    /** The demo document (mobile/BRIDGE.md, "Demo mode"): served from memory while the demo runs, never asked of IS. */
+    const val DEMO = "$ORIGIN/auth/?isplus-demo=1"
+
     /** The login form's "eID (NIA)" button: IS redirects from here to nia.identita.gov.cz (SAML). */
     const val EID_LOGIN_PATH = "/system/nia.pl"
 

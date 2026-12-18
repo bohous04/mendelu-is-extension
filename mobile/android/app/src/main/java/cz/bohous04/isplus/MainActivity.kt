@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
 import android.os.Parcel
+import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.PixelCopy
@@ -51,6 +52,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import java.io.ByteArrayInputStream
 import java.net.URISyntaxException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
@@ -70,6 +72,17 @@ class MainActivity : ComponentActivity() {
     private var inEidLogin = false
 
     private var rendererGone = false
+
+    /**
+     * The demo mode (mobile/BRIDGE.md, "Demo mode"): the demo document's HTML while it runs, else null. Read by
+     * shouldInterceptRequest on WebView's own thread. Not kept across a recreate: the next start is the sign-in page.
+     */
+    @Volatile
+    private var demoHtml: String? = null
+    val demoActive get() = demoHtml != null
+
+    /** Set by [stopDemo]: once the sign-in page has loaded, the demo's entries leave the history. */
+    private var demoEnded = false
 
     /** The night bits this activity draws with: the Vzhled setting, or the system's when it follows the system. */
     private var drawnNight = 0
@@ -104,6 +117,8 @@ class MainActivity : ComponentActivity() {
             web.evaluateJavascript(CLOSE_DIALOG_JS) { closed ->
                 when {
                     closed == "true" -> matchBarsToPage()
+                    // Back from the demo's first view ends the demo: the entry before it is the sign-in page on IS.
+                    demoActive && !backStaysInDemo() -> stopDemo()
                     web.canGoBack() -> web.goBack()
                     else -> {
                         isEnabled = false
@@ -140,6 +155,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun recreateIfNightChanged() {
+        // A recreate reloads the page from IS, which would end the demo.
+        if (demoActive) return
         // The application's configuration is the system's: the activity's own carries the Vzhled override.
         val system = applicationContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         if ((AppTheme.nightBits(AppTheme.saved(this)) ?: system) != drawnNight) recreate()
@@ -306,6 +323,41 @@ class MainActivity : ComponentActivity() {
         inEidLogin = uri.path == IsUrls.EID_LOGIN_PATH
     }
 
+    /** Shows the demo document; from now on nothing of IS is loaded until [stopDemo]. */
+    fun startDemo(html: String) {
+        demoHtml = html
+        web.loadUrl(IsUrls.DEMO)
+    }
+
+    fun stopDemo() {
+        demoHtml = null
+        demoEnded = true
+        web.loadUrl(IsUrls.HOME)
+    }
+
+    private fun backStaysInDemo(): Boolean {
+        val list = web.copyBackForwardList()
+        return list.currentIndex > 0 && list.getItemAtIndex(list.currentIndex - 1).url.substringBefore('#') == IsUrls.DEMO
+    }
+
+    /**
+     * In the demo: the demo document from memory, every other IS request refused (the page itself sends none; this
+     * is the second fence), other sites as usual. Debug builds log each request, the record that IS got none.
+     */
+    private fun demoResponse(request: WebResourceRequest, html: String): WebResourceResponse? {
+        val url = request.url
+        if (request.isForMainFrame && url.toString() == IsUrls.DEMO) {
+            if (BuildConfig.DEBUG) Log.i(DEMO_TAG, "served the demo document")
+            return WebResourceResponse("text/html", "utf-8", html.byteInputStream())
+        }
+        if (!IsUrls.isIsHost(url)) {
+            if (BuildConfig.DEBUG) Log.i(DEMO_TAG, "other site ${url.host}")
+            return null
+        }
+        if (BuildConfig.DEBUG) Log.w(DEMO_TAG, "blocked IS ${url.path}")
+        return WebResourceResponse("text/plain", "utf-8", 403, "Blocked in demo mode", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+    }
+
     private fun reload() {
         loadError.isVisible = false
         if (web.url == null) web.loadUrl(IsUrls.HOME) else web.reload()
@@ -340,6 +392,10 @@ class MainActivity : ComponentActivity() {
                 val uri = request.url
                 // shouldInterceptRequest sees only the first URL of a redirect chain.
                 if (request.isRedirect && test?.intercept(request) != null) return true
+                if (demoActive && IsUrls.isIsHost(uri) && uri.toString().substringBefore('#') != IsUrls.DEMO) {
+                    toast("V ukázce se stránky IS neotevírají.")
+                    return true
+                }
                 if (IsUrls.isIsHost(uri)) {
                     noteIsPage(uri)
                     // Cleartext is off for the app: IS's own http → https redirect would never load.
@@ -358,7 +414,7 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                test?.intercept(request)
+                demoHtml?.let { demoResponse(request, it) } ?: test?.intercept(request)
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 loadError.isVisible = false
@@ -375,6 +431,13 @@ class MainActivity : ComponentActivity() {
                 refresh.isRefreshing = false
                 CookieManager.getInstance().flush()
                 matchBarsToPage()
+                if (demoEnded && !demoActive && url?.startsWith(IsUrls.HOME) == true) {
+                    // Back must not reach the demo again: without the demo its address would be asked of IS.
+                    demoEnded = false
+                    web.clearHistory()
+                    // A scheme change during the demo was put off (recreateIfNightChanged).
+                    recreateIfNightChanged()
+                }
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
@@ -404,8 +467,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        // After a renderer crash the next start goes home rather than back to the page that crashed it.
-        if (!::web.isInitialized || rendererGone) return
+        // After a renderer crash the next start goes home rather than back to the page that crashed it; after the demo
+        // it goes to the sign-in page (the demo document exists only in this activity's memory).
+        if (!::web.isInitialized || rendererGone || demoActive) return
         // A mutating IS link is never loaded again by a recreate: that would resend it.
         val url = web.url?.takeIf { IsUrls.isIs(Uri.parse(it)) && !IsUrls.MUTATING.containsMatchIn(it) } ?: return
         outState.putString(KEY_URL, url)
@@ -542,6 +606,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val DEMO_TAG = "IsplusDemo"
         private const val SPLASH_MAX_MS = 4000L
         private const val BAR_SAMPLE_DELAY_MS = 300L
         private const val KEY_URL = "url"
