@@ -11,9 +11,11 @@ import android.provider.Settings
 import android.util.Base64
 import androidx.activity.result.ActivityResult
 import androidx.annotation.RequiresApi
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.cert.CertificateException
@@ -42,13 +44,21 @@ class Eduroam(private val activity: MainActivity) {
             return done(Result.failure(e))
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            activity.runOnUiThread { activity.addNetworks(addNetworksIntent(suggestion)) { done(Result.success(addResult(it))) } }
+            activity.runOnUiThread { activity.addNetworks(addNetworksIntent(suggestion)) { done(it.map(::addResult)) } }
         } else {
             done(runCatching { suggest(suggestion) })
         }
     }
 
-    private fun suggestion(args: JSONObject): WifiNetworkSuggestion {
+    private fun suggestion(args: JSONObject): WifiNetworkSuggestion = try {
+        build(args)
+    } catch (_: JSONException) {
+        throw Refused("Aplikace dostala neúplný certifikát.")
+    } catch (_: GeneralSecurityException) {
+        throw Refused("Certifikát z IS nejde otevřít.")
+    }
+
+    private fun build(args: JSONObject): WifiNetworkSuggestion {
         val password = args.getString("password").toCharArray()
         val keys = KeyStore.getInstance("PKCS12")
         try {
@@ -102,6 +112,8 @@ class Eduroam(private val activity: MainActivity) {
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun suggest(suggestion: WifiNetworkSuggestion): String {
         val wifi = activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        // A suggestion is the same one by SSID and security alone, so a renewed certificate would be refused as a duplicate.
+        wifi.removeNetworkSuggestions(listOf(suggestion))
         return when (wifi.addNetworkSuggestions(listOf(suggestion))) {
             WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS -> "saved"
             WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE -> "already"

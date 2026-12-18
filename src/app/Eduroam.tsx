@@ -57,20 +57,25 @@ const localToday = (now = new Date()) => `${now.getFullYear()}-${String(now.getM
  */
 function useNativeWifi(device: Device | undefined, here: Device | undefined): NativeWifi | null | undefined {
   const native = device === here ? nativeWifi() : undefined;
-  const [wifi, setWifi] = useState<NativeWifi | null | undefined>(native ? undefined : null);
+  const [answer, setAnswer] = useState<{ for: NativeWifi; ok: boolean }>();
   useEffect(() => {
-    if (!native) return setWifi(null);
-    setWifi(undefined);
+    if (!native || answer?.for === native) return;
     let live = true;
     native.available().then(
-      (ok) => live && setWifi(ok ? native : null),
-      () => live && setWifi(null),
+      (ok) => live && setAnswer({ for: native, ok }),
+      // The manual steps still work; the failed question is reported, not hidden.
+      (e) => {
+        console.error('IS Mendelu+: aplikace neodpověděla, jestli umí nastavit eduroam.', e);
+        if (live) setAnswer({ for: native, ok: false });
+      },
     );
     return () => {
       live = false;
     };
   }, [native]);
-  return wifi;
+  if (!native) return null;
+  if (answer?.for !== native) return undefined;
+  return answer.ok ? native : null;
 }
 
 export function Eduroam() {

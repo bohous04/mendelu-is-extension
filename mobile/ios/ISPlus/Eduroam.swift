@@ -35,43 +35,50 @@ enum Eduroam {
               group.hasSuffix(".com.apple.networkextensionsharing"), !group.hasPrefix(".") else {
             throw BridgeFailure("Aplikace nemá přístup ke klíčence pro Wi-Fi.")
         }
-        let identity = try importIdentity(request.p12, password: request.password)
-        guard let ca = SecCertificateCreateWithData(nil, request.ca as CFData) else {
+        let imported = try importIdentity(request.p12, password: request.password)
+        guard let parsedCa = SecCertificateCreateWithData(nil, request.ca as CFData) else {
             throw BridgeFailure("Kořenový certifikát z IS nejde přečíst.")
         }
-        let added = try store(identity, group: group)
-        _ = try store(ca, group: group)
+        let identity = try store(imported, group: group)
+        do {
+            let ca = try store(parsedCa, group: group)
+            // The keychain hands back the item stored from a SecIdentity; a CF type cannot be checked with as?.
+            let outcome = try await apply(request, identity: identity.item as! SecIdentity, ca: ca.item)
+            if outcome == .saved {
+                removeIdentities(except: identity.ref, group: group)
+            } else if identity.added {
+                // The network still uses the certificate it had; the new one is not referenced by anything.
+                SecItemDelete([kSecValuePersistentRef as String: identity.ref] as CFDictionary)
+            }
+            return outcome
+        } catch {
+            if identity.added { SecItemDelete([kSecValuePersistentRef as String: identity.ref] as CFDictionary) }
+            throw error
+        }
+    }
 
+    /// The identity and CA passed here are the keychain's own references, as NEHotspotEAPSettings asks for.
+    private static func apply(_ request: Request, identity: SecIdentity, ca: AnyObject) async throws -> Outcome {
         let eap = NEHotspotEAPSettings()
         eap.supportedEAPTypes = [NSNumber(value: NEHotspotEAPSettings.EAPType.EAPTLS.rawValue)]
         eap.username = request.identity
         eap.trustedServerNames = [request.serverName]
         guard eap.setIdentity(identity), eap.setTrustedServerCertificates([ca]) else {
-            if added { delete(identity, group: group) }
             throw BridgeFailure("iOS certifikát z IS nepřijal.")
         }
         let config = NEHotspotConfiguration(ssid: request.ssid, eapSettings: eap)
         config.joinOnce = false
-
-        let outcome: Outcome
         do {
             try await NEHotspotConfigurationManager.shared.apply(config)
-            outcome = .saved
+            return .saved
         } catch let error as NSError where error.domain == NEHotspotConfigurationErrorDomain {
             switch NEHotspotConfigurationError(rawValue: error.code) {
-            case .userDenied: outcome = .cancelled
+            case .userDenied: return .cancelled
             // On eduroam right now: iOS keeps the network it has and will not swap the certificate under it.
-            case .alreadyAssociated: outcome = .connected
-            default: outcome = .failed
+            case .alreadyAssociated: return .connected
+            default: return .failed
             }
         }
-        if outcome == .saved {
-            removeOtherIdentities(than: identity, group: group)
-        } else if added {
-            // The network still uses the certificate it had; the new one is not referenced by anything.
-            delete(identity, group: group)
-        }
-        return outcome
     }
 
     private static func importIdentity(_ p12: Data, password: String) throws -> SecIdentity {
@@ -86,39 +93,48 @@ enum Eduroam {
         return raw as! SecIdentity
     }
 
-    /// Adds a keychain item to the shared group; false when an equal one was there already.
-    private static func store(_ item: AnyObject, group: String) throws -> Bool {
+    /// A keychain item in the shared group: its persistent reference, the keychain's own reference to it, and
+    /// whether this call added it (false: an equal item was there already).
+    private struct Stored {
+        let ref: Data
+        let item: AnyObject
+        let added: Bool
+    }
+
+    private static func store(_ value: AnyObject, group: String) throws -> Stored {
+        var result: CFTypeRef?
         let status = SecItemAdd([
-            kSecValueRef as String: item,
+            kSecValueRef as String: value,
             kSecAttrLabel as String: label,
             kSecAttrAccessGroup as String: group,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-        ] as CFDictionary, nil)
+            kSecReturnPersistentRef as String: true,
+        ] as CFDictionary, &result)
+        let added: Bool
         switch status {
-        case errSecSuccess: return true
-        case errSecDuplicateItem: return false
+        case errSecSuccess: added = true
+        case errSecDuplicateItem:
+            added = false
+            let found = SecItemCopyMatching([
+                kSecValueRef as String: value,
+                kSecAttrAccessGroup as String: group,
+                kSecReturnPersistentRef as String: true,
+            ] as CFDictionary, &result)
+            guard found == errSecSuccess else { throw BridgeFailure("Certifikát v klíčence nejde najít (\(found)).") }
         default: throw BridgeFailure("Certifikát se nepodařilo uložit do klíčenky (\(status)).")
         }
-    }
-
-    private static func persistentRef(_ identity: SecIdentity, group: String) -> Data? {
-        var ref: CFTypeRef?
-        let status = SecItemCopyMatching([
-            kSecValueRef as String: identity,
-            kSecAttrAccessGroup as String: group,
-            kSecReturnPersistentRef as String: true,
-        ] as CFDictionary, &ref)
-        return status == errSecSuccess ? ref as? Data : nil
-    }
-
-    private static func delete(_ identity: SecIdentity, group: String) {
-        guard let ref = persistentRef(identity, group: group) else { return }
-        SecItemDelete([kSecValuePersistentRef as String: ref] as CFDictionary)
+        guard let ref = result as? Data else { throw BridgeFailure("Klíčenka nevrátila odkaz na certifikát.") }
+        var item: CFTypeRef?
+        let read = SecItemCopyMatching([kSecValuePersistentRef as String: ref, kSecReturnRef as String: true] as CFDictionary, &item)
+        guard read == errSecSuccess, let item else {
+            if added { SecItemDelete([kSecValuePersistentRef as String: ref] as CFDictionary) }
+            throw BridgeFailure("Certifikát v klíčence nejde přečíst (\(read)).")
+        }
+        return Stored(ref: ref, item: item, added: added)
     }
 
     /// The certificates of earlier setups, which the saved network no longer uses.
-    private static func removeOtherIdentities(than current: SecIdentity, group: String) {
-        let keep = persistentRef(current, group: group)
+    private static func removeIdentities(except keep: Data, group: String) {
         var found: CFTypeRef?
         let status = SecItemCopyMatching([
             kSecClass as String: kSecClassIdentity,
@@ -127,7 +143,10 @@ enum Eduroam {
             kSecReturnPersistentRef as String: true,
             kSecMatchLimit as String: kSecMatchLimitAll,
         ] as CFDictionary, &found)
-        guard status == errSecSuccess, let refs = found as? [Data] else { return }
+        guard status == errSecSuccess, let refs = found as? [Data], refs.contains(keep) else {
+            // Without the saved network's own certificate among them, which one to keep is unknown: keep all.
+            return
+        }
         for ref in refs where ref != keep {
             SecItemDelete([kSecValuePersistentRef as String: ref] as CFDictionary)
         }

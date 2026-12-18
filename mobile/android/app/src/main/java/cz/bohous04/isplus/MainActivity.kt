@@ -80,22 +80,21 @@ class MainActivity : ComponentActivity() {
         permissionWaiters.clear()
     }
 
-    private var addNetworksDone: ((ActivityResult) -> Unit)? = null
+    private var addNetworksDone: ((Result<ActivityResult>) -> Unit)? = null
     private val addNetworksLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        addNetworksDone?.invoke(result)
+        addNetworksDone?.invoke(Result.success(result))
         addNetworksDone = null
     }
 
     /** Shows the system's dialog for saving Wi-Fi networks (Eduroam.kt); `done` gets its answer. Main thread. */
-    fun addNetworks(intent: Intent, done: (ActivityResult) -> Unit) {
-        // A second tap while the dialog is up: the first request keeps waiting for it, this one is answered as cancelled.
-        if (addNetworksDone != null) return done(ActivityResult(RESULT_CANCELED, null))
+    fun addNetworks(intent: Intent, done: (Result<ActivityResult>) -> Unit) {
+        if (addNetworksDone != null) return done(Result.failure(Eduroam.Refused("Nastavení Wi-Fi už je otevřené.")))
         addNetworksDone = done
         try {
             addNetworksLauncher.launch(intent)
-        } catch (_: ActivityNotFoundException) {
+        } catch (e: Exception) {
             addNetworksDone = null
-            done(ActivityResult(RESULT_CANCELED, null))
+            done(Result.failure(if (e is ActivityNotFoundException) Eduroam.Refused("Telefon nemá nastavení, které by síť uložilo. Nastav eduroam ručně.") else e))
         }
     }
 
