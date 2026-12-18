@@ -3,6 +3,8 @@
 import type { ComponentChildren } from 'preact';
 import { BellButton } from './Bell';
 import { FreshnessTail } from './Freshness';
+import { ProfileIcon } from './icons';
+import { PROFILE_HASH } from './Profile';
 import { SEARCH_HASH, SearchIcon } from './Search';
 
 /**
@@ -26,6 +28,9 @@ export function PageHeader(props: { title: ComponentChildren; sub?: ComponentChi
                 <SearchIcon />
               </a>
               <BellButton />
+              <a class="btn btn-icon" href={PROFILE_HASH} aria-label="Profil" title="Profil">
+                <ProfileIcon />
+              </a>
             </>
           }
         >

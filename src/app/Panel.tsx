@@ -3,6 +3,7 @@
 // it, like the search's #hledat. A native modal <dialog>: the page under it is inert, Escape closes it.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { SessionExpiredError } from '../lib/is';
 import { useSheetDrag } from './sheet-drag';
 
 /** history.state key: the panel hash whose entry this page pushed, so closing may step back over it. */
@@ -86,3 +87,51 @@ export function Panel({ title, onClose, children }: { title: string; onClose: ()
     </dialog>
   );
 }
+
+/** A panel's one-line reason for a failed IS read. */
+export function errorText(e: unknown): string {
+  if (e instanceof SessionExpiredError) return 'Přihlášení do IS vypršelo.';
+  // fetch's own failure (no network, blocked): its message is the browser's, in English.
+  if (e instanceof TypeError) return 'Spojení s IS selhalo.';
+  return (e as Error).message;
+}
+
+/** How long a row says "Zkopírováno". */
+const COPIED_MS = 1500;
+
+/** One value to copy with a tap: the label above, the value, and "Zkopírováno" for a moment after the tap. */
+export function CopyRow({ label, value, note }: { label: string; value: string | undefined; note?: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  useEffect(() => {
+    if (state === 'idle') return;
+    const t = setTimeout(() => setState('idle'), COPIED_MS);
+    return () => clearTimeout(t);
+  }, [state]);
+  const copy = () => {
+    if (!value) return;
+    navigator.clipboard.writeText(value).then(
+      () => setState('copied'),
+      () => setState('failed'),
+    );
+  };
+  return (
+    <li>
+      <button type="button" class="cp" onClick={copy} disabled={!value} aria-label={value ? `${label}: ${value}. Zkopírovat` : `${label}: ${note ?? ''}`}>
+        <span class="cp-label">{label}</span>
+        <span class="cp-value">{value ?? <span class="cp-note">{note}</span>}</span>
+        {value && (
+          <span class="cp-act" role="status">
+            {state === 'copied' ? 'Zkopírováno' : state === 'failed' ? 'Nejde zkopírovat' : <CopyIcon />}
+          </span>
+        )}
+      </button>
+    </li>
+  );
+}
+
+const CopyIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+  </svg>
+);

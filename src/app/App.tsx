@@ -5,6 +5,7 @@ import type { Notice } from './home';
 import { IsLinks } from './IsLinks';
 import { Notices } from './NoticeCard';
 import { AlertsPanel } from './Bell';
+import { ProfilePanel } from './Profile';
 import { Search } from './Search';
 import { ClassicIcon, NAV_ICONS } from './icons';
 import { startPrefetch } from './prefetch';
@@ -117,6 +118,7 @@ export function App({ notices }: { notices?: Notice[] }) {
       </main>
       <Search />
       <AlertsPanel notices={notices} />
+      <ProfilePanel />
     </div>
   );
 }

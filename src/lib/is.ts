@@ -53,6 +53,8 @@ const ALLOWED_SCRIPTS = new Set([
   '/auth/mistnosti/index.pl',
   // The suggest list of IS's people search (handler=lide): names, study or workplace, nothing else.
   '/auth/system/uissuggest.pl',
+  // A person's public page: the profile reads the student's own (login, programme). Display only.
+  '/auth/lide/clovek.pl',
 ]);
 
 // email: spoluzaci.pl's form for mailing a whole group (and IS's email_on).

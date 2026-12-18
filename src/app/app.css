@@ -659,6 +659,40 @@ h2 + .pl, h3 + .pl { border-top: 0; }
   .sp-body { padding: 4px 18px 24px; }
 }
 
+/* A value copied with a tap (CopyRow): label over value, "Zkopírováno" at the end. */
+.pf-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.cp {
+  all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px;
+  min-height: 52px; padding: 7px 10px; margin: 0 -10px; width: calc(100% + 20px); border-radius: 9px; cursor: pointer;
+}
+.cp:disabled { cursor: default; }
+@media (hover: hover) { .cp:hover:not(:disabled) { background: var(--surface-2); } }
+.cp:active:not(:disabled) { background: var(--surface-2); }
+.cp:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.cp-label { grid-column: 1; color: var(--muted); font-size: 12.5px; }
+.cp-value { grid-column: 1; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cp-note { color: var(--faint); font-weight: 400; }
+.cp-act { grid-column: 2; grid-row: 1 / span 2; display: flex; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.cp-act:not(:has(svg)) { color: var(--accent); }
+
+.pf-hint { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
+.pf-note { margin: 8px 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.pf-err { margin: 8px 0; color: var(--danger); font-size: 13.5px; line-height: 1.45; }
+.sp .pf-section { margin: 22px 0 6px; font-size: 15px; font-weight: 650; }
+.pf-docs { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-link { all: unset; color: var(--accent); font-weight: 600; cursor: pointer; }
+.root a.pf-link { color: var(--accent); }
+.pf-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.pf-link:focus-visible { outline: 2px solid var(--focus); border-radius: 4px; }
+.root a.pf-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 7px 10px; margin: 0 -10px;
+  border-radius: 9px; color: var(--text); text-decoration: none; font-size: 18px;
+}
+@media (hover: hover) { .root a.pf-row:hover { background: var(--surface-2); } }
+.pf-row > span:first-child { display: grid; font-size: 14px; }
+.pf-row-name { font-weight: 600; }
+.pf-row-info { color: var(--muted); font-size: 12.5px; }
+
 /* The header's bell (Bell.tsx): the count of new notice-board posts on its corner. */
 .bell { position: relative; }
 .bell-badge {
