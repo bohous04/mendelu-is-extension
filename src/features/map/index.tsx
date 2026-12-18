@@ -361,7 +361,8 @@ function summaryOf(room: RoomInfo | undefined | null, code: string | undefined, 
 }
 
 /**
- * Sets --mp-top on the map area to its distance from the page top and --mp-end to what a phone's tab bar covers,
+ * Sets --mp-top on the map area to its distance from the page top, --mp-end to what a phone's tab bar covers and
+ * --mp-toast to how far the notice card overlaps the map's bottom,
  * so the map ends at the window's bottom (scrolling the page over a map would zoom the map instead). Content above the map can
  * change height after the first render, which changes the main column's size.
  */
@@ -372,12 +373,15 @@ function useFitToWindow() {
     if (!el) return;
     const fit = () => {
       el.style.setProperty('--mp-top', `${Math.round(el.getBoundingClientRect().top + scrollY)}px`);
-      // A phone's tab bar, and the notice card over it while there is one, are fixed over the bottom of the window: the
-      // map ends above them.
+      // A phone's tab bar is fixed over the bottom of the window: the map ends above it, so nothing of the page shows
+      // under the map. The notice card floats over the map's bottom: --mp-toast lifts the map's controls and the sheet
+      // clear of it (map.css).
       const root = el.getRootNode() as ParentNode;
-      const tops = [root.querySelector('.nav'), root.querySelector('.toast')].map((x) => x?.getBoundingClientRect().top ?? innerHeight);
-      const end = Math.min(...tops);
-      el.style.setProperty('--mp-end', `${end > innerHeight / 2 ? Math.round(innerHeight - end) : 0}px`);
+      const bar = root.querySelector('.nav')?.getBoundingClientRect().top ?? innerHeight;
+      el.style.setProperty('--mp-end', `${bar > innerHeight / 2 ? Math.round(innerHeight - bar) : 0}px`);
+      const toast = root.querySelector('.toast')?.getBoundingClientRect();
+      const bottom = el.getBoundingClientRect().bottom;
+      el.style.setProperty('--mp-toast', `${toast && toast.top > innerHeight / 2 ? Math.max(0, Math.round(bottom - toast.top + 8)) : 0}px`);
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -555,7 +559,8 @@ function MapBox(props: {
     if (!matchMedia(SHEET_MEDIA).matches) return { top: 0, bottom: 0, left: panel ? panel.right - m.left : 0 };
     const field = rect('.mp-field');
     const below = panel ?? rect('.mp-sum');
-    return { top: field ? field.bottom - m.top : 0, bottom: below ? m.bottom - below.top : 0, left: 0 };
+    const toast = parseFloat(getComputedStyle(over).getPropertyValue('--mp-toast')) || 0;
+    return { top: field ? field.bottom - m.top : 0, bottom: below ? m.bottom - below.top : toast, left: 0 };
   };
 
   const chunkRef = useRef<Chunk | undefined>(undefined);
