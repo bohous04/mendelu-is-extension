@@ -140,7 +140,8 @@
 /* ---------- detail */
 .sj-back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-size: 13.5px; margin-bottom: 14px; }
 .sj-back:hover { color: var(--text); }
-.sj-dhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 20px; }
+/* Title, chips, then the links as one left-aligned row: beside a long title they wrapped right-aligned and ragged. */
+.sj-dhead { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-bottom: 20px; }
 .sj-dhead h1 { font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; margin-top: 4px; }
 .sj-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .sj-chip { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
@@ -225,7 +226,6 @@
   .sj-dhead h1 { font-size: 22px; }
 }
 @media (max-width: 640px) {
-  .sj-dhead { flex-direction: column; align-items: flex-start; }
   .sj-term { grid-template-columns: 1fr; gap: 4px; }
 }
 @media (max-width: 520px) {

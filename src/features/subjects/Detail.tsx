@@ -66,7 +66,7 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
             {syllabus?.language && <span class="sj-chip">{syllabus.language}</span>}
           </div>
         </div>
-        <div class="sj-links" style="justify-content:flex-end;max-width:620px">
+        <div class="sj-links">
           {/* The syllabus is on this page now (below the cards); the button takes you there. */}
           <button type="button" class="sj-link" onClick={() => goToSyllabus(sylRef.current)}>
             <IconBook /> Sylabus
