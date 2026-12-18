@@ -52,8 +52,9 @@ targets:
         ISPlusEduroamKeychainGroup: $(AppIdentifierPrefix)com.apple.networkextensionsharing
         # The share sheet offers "Save Image" for pictures from IS; without this key iOS kills the app there.
         NSPhotoLibraryAddUsageDescription: Obrázky z IS se uloží do tvých Fotek.
-        UILaunchScreen:
-          UIColorName: Background
+        # The mark and the name on the app's Background (ISPlus/LaunchScreen.storyboard): the UILaunchScreen keys
+        # can centre an image but not place the name at the bottom.
+        UILaunchStoryboardName: LaunchScreen
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
