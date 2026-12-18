@@ -103,6 +103,8 @@
 .mp-facts dd.mp-prose { font-weight: 400; color: var(--muted); line-height: 1.45; }
 .mp-addr { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
 .mp-note { margin-left: 6px; color: var(--muted); font-weight: 400; font-size: 13px; }
+/* "IS uvádí: 5. podlaží" under the plan's floor, not after it on one line, where it read as a contradiction. */
+.mp-facts dd .mp-note--below { display: block; margin-left: 0; }
 .mp-muted { color: var(--muted); font-size: 13.5px; }
 .mp-unknown { color: var(--warn-fg); font-size: 13.5px; }
 .mp-row-meta .mp-unknown { font-size: inherit; }
@@ -175,6 +177,12 @@
 .mp-map .ir--emergency { stroke-dasharray: 3 2; }
 .mp-map .ir--door { fill: none; stroke: var(--ir-corridor); stroke-width: 3; stroke-linecap: butt; }
 .mp-map .ir--window { fill: none; stroke: var(--ir-window); stroke-width: 2; }
+/* Window ticks are noise at the floor's overview zoom. */
+.mp-map .mp-leaflet:not(.isp-z19) .ir--window { display: none; }
+/* Under a drawn floor the building is an opaque base: OSM's name for it and its paths must not show through the rooms. */
+.mp-map .mp-b.mp-b--indoor, .mp-map .mp-b.mp-b--indoor:hover { fill: color-mix(in srgb, var(--ir-room), var(--ir-line) 30%); fill-opacity: 1; }
+/* Past OSM's last zoom the tiles are only scaled up and blur: fainter, so the plan leads. */
+.mp-map .mp-leaflet.isp-z20 .leaflet-tile-pane { opacity: 0.6; }
 .mp-map .ir--on, .mp-map .ir--on:hover { fill: var(--accent); fill-opacity: 0.55; stroke: var(--mp-b-on); stroke-width: 2.5; }
 .mp-map .ir-label span {
   position: absolute; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none;
@@ -182,7 +190,16 @@
 }
 .mp-map .ir-label--code, .mp-map .ir-label--name { display: none; }
 .mp-map .isp-z19 .ir-label--code, .mp-map .isp-z20 .ir-label--name { display: block; }
-.mp-map .ir-label--name span { font-weight: 500; color: color-mix(in srgb, var(--ir-ink), transparent 25%); }
+.mp-map .ir-label--name span {
+  max-width: 96px; overflow: hidden; text-overflow: ellipsis;
+  font-weight: 500; color: color-mix(in srgb, var(--ir-ink), transparent 25%);
+}
+/* Small rooms' labels only from zoom 20, where they fit (leaflet-map.ts SMALL_ROOM). */
+.mp-map .isp-z19:not(.isp-z20) .ir-label--small { display: none; }
+/* Stair and lift glyphs, from zoom 19. */
+.mp-map .ir-label--core { display: none; }
+.mp-map .isp-z19 .ir-label--core { display: block; }
+.mp-map .ir-label--core span { display: grid; color: var(--ir-ink); text-shadow: none; }
 .mp-map .ir-label--on span {
   padding: 1px 6px; border-radius: 6px; background: var(--surface); border: 1px solid var(--mp-b-on);
   font: 700 12.5px/1.35 system-ui, sans-serif; color: var(--text); text-shadow: none; box-shadow: var(--shadow);
@@ -201,7 +218,11 @@
 .mp-floor:hover { background: var(--surface-2); color: var(--text); }
 .mp-floor[aria-pressed="true"] { background: var(--accent-bg); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .mp-floor:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-@media (pointer: coarse) { .mp-floor { width: 40px; height: 38px; } }
+@media (pointer: coarse) { .mp-floor { width: 40px; height: 40px; } }
+/* More floors than fit: the list fades at the end it scrolls to (index.tsx sets data-more). */
+.mp-floors[data-more~="down"] { mask-image: linear-gradient(#000 calc(100% - 20px), transparent); }
+.mp-floors[data-more~="up"] { mask-image: linear-gradient(transparent, #000 20px); }
+.mp-floors[data-more~="up"][data-more~="down"] { mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 20px), transparent); }
 .mp-floors-error { position: absolute; top: 10px; right: 10px; z-index: 1000; margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--surface); color: var(--danger); font-size: 12.5px; box-shadow: var(--shadow); }
 /* One-line summary of the selection over the bottom of the map; only on a phone, where the card is below. */
 .mp-sum {
@@ -213,6 +234,19 @@
 .mp-sum:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .mp-sum-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .mp-sum-more { flex: none; color: var(--muted); font-size: 15px; }
+/* The navigation's step on the phone's map, with ‹ › to page through the steps without scrolling to the list. */
+.mp-sum--steps { padding: 0 4px; gap: 4px; cursor: default; }
+.mp-sum-step {
+  all: unset; box-sizing: border-box; flex: 1; min-width: 0; padding: 6px 4px; cursor: pointer; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mp-sum-step:focus-visible, .mp-step-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 8px; }
+.mp-step-btn {
+  all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px;
+  cursor: pointer; font-size: 22px; line-height: 1; color: var(--text);
+}
+.mp-step-btn:hover:not(:disabled) { background: var(--surface-2); }
+.mp-step-btn:disabled { color: var(--faint); cursor: default; }
 /* OSM has no dark tiles; inverting keeps streets and their names readable on a dark page. */
 .root[data-theme="dark"] .mp-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.6); }
 /* Leaflet's own stylesheet comes later in the shadow root, so these need one more class to win. */
@@ -231,6 +265,10 @@
   .mp-sum { display: flex; }
   /* Clear of the summary: its 8 px offset, its height and 8 px of air. */
   .mp-map--sum .leaflet-bottom { bottom: calc(8px + var(--mp-sum-h) + 8px); }
+  /* The credits (OSM's and My MENDELU's, which the licence and the permission require) wrap to two lines on a phone:
+     the floor switcher ends above them. */
+  .mp-floors { max-height: calc(100% - 20px - 44px); }
+  .mp-map--sum .mp-floors { max-height: calc(100% - 20px - var(--mp-sum-h) - 8px - 44px); }
 }
 /* Finger-sized hit area around the small building chips. */
 @media (max-width: 760px), (pointer: coarse) {

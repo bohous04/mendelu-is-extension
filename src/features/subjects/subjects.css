@@ -133,6 +133,7 @@
 }
 .sj-link:hover { border-color: var(--muted); }
 .sj-link svg { width: 15px; height: 15px; color: var(--muted); }
+@media (pointer: coarse) { .sj-link { min-height: 40px; box-sizing: border-box; } }
 
 /* ---------- notices */
 .sj-note { border: 1px solid var(--border); border-radius: var(--sj-radius); padding: 14px 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }

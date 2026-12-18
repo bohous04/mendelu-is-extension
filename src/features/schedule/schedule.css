@@ -161,6 +161,8 @@
 .dt-link { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .dt-link:hover { text-decoration-color: currentColor; }
 .dt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* One primary on the sheet (Detail předmětu): the files' "Stáhnout vše" is a plain button here. */
+.dt .fl-dl.btn-primary { background: var(--surface); border-color: var(--border-strong); color: var(--text); filter: none; }
 .dt-sec h3 { margin: 4px 0 8px; font-size: 14px; font-weight: 680; }
 .dt-muted { margin: 0; color: var(--muted); }
 .dt-list { list-style: none; margin: 0; padding: 0; }
@@ -207,6 +209,10 @@
     border-left: 0; border-top: 1px solid var(--border); border-radius: 18px 18px 0 0; animation-name: dt-up;
   }
   .dt-facts { grid-template-columns: 104px minmax(0, 1fr); }
+  /* The primary across the sheet, the rest two to a row; a long room name wraps inside its button. */
+  .dt-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .dt-actions .btn-primary { grid-column: 1 / -1; }
+  .dt-actions .btn { min-width: 0; height: auto; min-height: 40px; padding-block: 6px; white-space: normal; text-align: center; }
   .dt-line { display: block; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
   .dt-facts--lesson { display: none; }
   .dt-row { grid-template-columns: 74px 86px minmax(0, 1fr); gap: 8px; }

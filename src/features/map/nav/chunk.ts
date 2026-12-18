@@ -49,7 +49,15 @@ const latLng = ([lon, lat]: LonLat): L.LatLngTuple => [lat, lon];
  * My MENDELU floor id) solid, other floors' parts not at all; `active` (a leg index) is drawn stronger. Returns
  * the layer, to be removed before the next draw.
  */
-export function drawRoute(map: L.Map, pane: string, route: Route, shown: { building: string; floor: number } | undefined, active: number | undefined): L.Layer {
+export function drawRoute(
+  map: L.Map,
+  pane: string,
+  route: Route,
+  shown: { building: string; floor: number } | undefined,
+  active: number | undefined,
+  /** What the destination is called ("Q16"), for its marker. */
+  endName?: string,
+): L.Layer {
   const group = L.layerGroup();
   const legs = route.legs;
   legs.forEach((leg, i) => {
@@ -65,7 +73,13 @@ export function drawRoute(map: L.Map, pane: string, route: Route, shown: { build
   const first = legs[0];
   const last = legs[legs.length - 1];
   if (first && first.kind !== 'floor' && onShown(first)) mark(first.points[0], 'nv-mark--start');
-  if (last && last.kind !== 'floor' && onShown(last)) mark(last.points[last.points.length - 1], 'nv-mark--end');
+  // The destination is always marked, with its room and floor, so the route's overview shows where it ends; quieter when
+  // its floor is not the one on show.
+  if (last && last.kind !== 'floor') {
+    const where = [endName, last.kind === 'indoor' ? last.floor.label : undefined].filter(Boolean).join(' · ');
+    const html = where ? `<span>${where.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</span>` : '';
+    mark(last.points[last.points.length - 1], `nv-mark--end${onShown(last) ? '' : ' nv-mark--off'}`, html);
+  }
   legs.forEach((leg, i) => {
     if (leg.kind !== 'floor') return;
     const before = legs[i - 1];

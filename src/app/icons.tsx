@@ -70,3 +70,10 @@ export const THEME_ICONS = {
     </Svg>
   ),
 };
+
+/** "Dovést": the navigation's arrow, the same in Rozvrh, Zkoušky and on the map. */
+export const NavIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 11l18-8-8 18-2-8z" />
+  </svg>
+);

@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ViewProps } from '../registry';
 import { SourcesFreshness } from '../../app/Freshness';
+import { NavIcon } from '../../app/icons';
 import { PageHeader } from '../../app/PageHeader';
 import { BUILDINGS, FOOTPRINTS, footprintOf, labelOf, metaOf, titleOf } from './buildings';
 import { inside, labelPoint } from './geometry';
@@ -19,6 +20,7 @@ import { NavPanel } from './nav/NavPanel';
 import { navParam, parseNavParam, type NavStart } from './nav/param';
 import { useRoute } from './nav/useRoute';
 import type { Planned } from './nav/chunk';
+import { metresText, minutesText } from './nav/steps';
 import navCss from './nav/nav.css';
 import { useStudentUid } from '../../lib/student';
 import { useWallClock, type WallTime } from '../../lib/time';
@@ -239,8 +241,22 @@ export function MapView({ param, navigate }: ViewProps) {
             const r = catalog.rooms?.find((x) => x.building === building && x.code === code);
             if (r) openRoomId(r.id);
           }}
-          summary={summaryOf(roomId ? (roomBuilding?.roomId === roomId ? roomBuilding.info : undefined) : null, selectedCode, buildings, selectedPlan)}
+          summary={
+            nav
+              ? navSummary(planned, step)
+              : summaryOf(roomId ? (roomBuilding?.roomId === roomId ? roomBuilding.info : undefined) : null, selectedCode, buildings, selectedPlan)
+          }
           onSummary={() => panel.current?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' })}
+          // On a phone the steps are below the map: ‹ › step through them on the map itself.
+          stepper={
+            nav && planned && planned.steps.length > 1
+              ? {
+                  at: step ?? 0,
+                  count: planned.steps.length,
+                  go: (i) => setStep(Math.max(0, Math.min(planned.steps.length - 1, i))),
+                }
+              : undefined
+          }
         />
       </div>
     </section>
@@ -317,6 +333,14 @@ export function NextClassLink(props: { event: CalEvent; running: boolean; today:
   );
 }
 
+/** The navigation's line over the phone's map: the step on show, or the route's length before one is picked. */
+function navSummary(planned: Planned | undefined, step: number | undefined) {
+  if (!planned) return undefined;
+  const { steps } = planned;
+  if (step === undefined) return `${metresText(planned.route.metres)} · ${minutesText(planned.route.seconds)} chůze`;
+  return `${step + 1}/${steps.length} · ${steps[step].text}`;
+}
+
 /**
  * One line about the selection, shown over the bottom of the map on a phone, where the card is below
  * the map: "Q02 · Budova Q · přízemí · 170 míst", "Q · Provozně ekonomická fakulta · 42 místností".
@@ -377,6 +401,8 @@ function MapBox(props: {
   onRoom: (building: string, code: string) => void;
   summary: string | undefined;
   onSummary: () => void;
+  /** The navigation's steps, paged from the summary bar on a phone. */
+  stepper?: { at: number; count: number; go: (i: number) => void };
   /** The navigation's route, and the step tapped in its list (its floor shows, its leg is drawn stronger). */
   route?: Planned;
   step?: number;
@@ -494,17 +520,37 @@ function MapBox(props: {
     map.current?.showIndoor(shown && floor !== undefined ? { plan: shown, floor, selected: selectedFeature, fit } : undefined);
   }, [ready, shown, floor, selectedFeature, roomFeature, route]);
 
+  // The switcher scrolls when a building has more floors than fit: the pressed one in view, and a fade where more are.
+  const floorsRef = useRef<HTMLDivElement>(null);
+  const markFloorsOverflow = () => {
+    const el = floorsRef.current;
+    if (!el) return;
+    const more = [el.scrollTop > 1 && 'up', el.scrollTop + el.clientHeight < el.scrollHeight - 1 && 'down'].filter(Boolean).join(' ');
+    if (more) el.dataset.more = more;
+    else delete el.dataset.more;
+  };
+  useLayoutEffect(() => {
+    const el = floorsRef.current;
+    const on = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (el && on) {
+      // Not scrollIntoView: it would scroll the page as well.
+      if (on.offsetTop < el.scrollTop) el.scrollTop = on.offsetTop - 3;
+      else if (on.offsetTop + on.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = on.offsetTop + on.offsetHeight - el.clientHeight + 3;
+    }
+    markFloorsOverflow();
+  }, [shown, floor]);
+
   // The route: drawn for the floor on show, redrawn when that or the tapped step changes.
   const activeLeg = route && step !== undefined ? route.steps[step].leg : undefined;
   useEffect(() => {
     const m = chunkRef.current;
     const leaflet = map.current?.leaflet;
     if (!ready || !route || !m || !leaflet) return;
-    const layer = m.drawRoute(leaflet, ROUTE_PANE, route.route, shown && floor !== undefined ? { building: shown.building, floor } : undefined, activeLeg);
+    const layer = m.drawRoute(leaflet, ROUTE_PANE, route.route, shown && floor !== undefined ? { building: shown.building, floor } : undefined, activeLeg, room?.code);
     return () => {
       layer.remove();
     };
-  }, [ready, route, shown, floor, activeLeg]);
+  }, [ready, route, shown, floor, activeLeg, room?.code]);
   // A new route comes into view whole; a tapped step brings its leg into view.
   useEffect(() => {
     const leaflet = map.current?.leaflet;
@@ -515,7 +561,7 @@ function MapBox(props: {
     <div class={`mp-map${props.summary ? ' mp-map--sum' : ''}`} ref={host}>
       {error && <p class="mp-map-error">{error}</p>}
       {shown && floor !== undefined && (
-        <div class="mp-floors" role="group" aria-label={`Podlaží budovy ${labelOf(shown.building)}`}>
+        <div class="mp-floors" ref={floorsRef} onScroll={markFloorsOverflow} role="group" aria-label={`Podlaží budovy ${labelOf(shown.building)}`}>
           {[...shown.floors].reverse().map((f) => (
             <button
               key={f.id}
@@ -531,13 +577,32 @@ function MapBox(props: {
         </div>
       )}
       {planError && !shown && <p class="mp-floors-error">{planError}</p>}
-      {props.summary && (
-        <button class="mp-sum" onClick={props.onSummary} title="Podrobnosti pod mapou">
-          <span class="mp-sum-text">{props.summary}</span>
-          <span class="mp-sum-more" aria-hidden="true">
-            ↓
-          </span>
-        </button>
+      {props.summary && props.stepper ? (
+        <div class="mp-sum mp-sum--steps">
+          <button class="mp-step-btn" onClick={() => props.stepper!.go(props.stepper!.at - 1)} disabled={step === undefined || step === 0} aria-label="Předchozí krok">
+            ‹
+          </button>
+          <button class="mp-sum-text mp-sum-step" onClick={props.onSummary} title="Všechny kroky pod mapou" aria-live="polite">
+            {props.summary}
+          </button>
+          <button
+            class="mp-step-btn"
+            onClick={() => props.stepper!.go(step === undefined ? 0 : props.stepper!.at + 1)}
+            disabled={step !== undefined && props.stepper.at >= props.stepper.count - 1}
+            aria-label="Další krok"
+          >
+            ›
+          </button>
+        </div>
+      ) : (
+        props.summary && (
+          <button class="mp-sum" onClick={props.onSummary} title="Podrobnosti pod mapou">
+            <span class="mp-sum-text">{props.summary}</span>
+            <span class="mp-sum-more" aria-hidden="true">
+              ↓
+            </span>
+          </button>
+        )
       )}
     </div>
   );
@@ -904,7 +969,7 @@ function RoomCard(props: {
             <dt>Podlaží</dt>
             <dd>
               {floor?.floor ?? <span class="mp-note">IS neuvádí</span>}
-              {floor?.is && <span class="mp-note">IS uvádí: {floor.is}</span>}
+              {floor?.is && <span class="mp-note mp-note--below">IS uvádí: {floor.is}</span>}
             </dd>
             {r.kind && (
               <>
@@ -938,7 +1003,7 @@ function RoomCard(props: {
           {unknown && <p class="mp-unknown">Poloha budovy na mapě neznámá.</p>}
           {code && !unknown && (
             <button class="btn btn-primary mp-nav" onClick={props.onNavigate}>
-              Dovést sem
+              <NavIcon /> Dovést sem
             </button>
           )}
         </>
