@@ -33,7 +33,16 @@ export type PassSummary = {
 };
 
 /** none: IS has no statistics for the subject (why says what); failed: IS's pages did not read as expected (why has the error). */
-export type PassRate = { kind: 'ok'; period: string; href: string; rates: PassSummary[] } | { kind: 'none'; why: string } | { kind: 'failed'; why: string };
+/** A finished period the student can pick in the Úspěšnost card. */
+export type PeriodChoice = { id: string; label: string };
+/**
+ * periodId/choices: the period shown and the finished periods of the same semester type, newest first, so the
+ * card can offer an earlier year; 'none' carries them too when the chosen period has no statistics.
+ */
+export type PassRate =
+  | { kind: 'ok'; period: string; periodId: string; choices: PeriodChoice[]; href: string; rates: PassSummary[] }
+  | { kind: 'none'; why: string; periodId?: string; choices?: PeriodChoice[] }
+  | { kind: 'failed'; why: string };
 
 export const facultyUrl = (faculty: string) => `${BASE}?fakulta=${faculty};lang=cz`;
 // pismeno=all: the list of every subject, not of one initial letter (on 2026-12-18 IS listed all of them by default too).
@@ -138,7 +147,15 @@ export function summarize(block: PassBlock): PassSummary | null {
 
 /** The newest period of `type` that ended before `today` ('YYYY-MM-DD'): the running one has no full results yet. */
 export function lastFinished(periods: Period[], type: Semester, today: string): Period | undefined {
-  return periods.filter((p) => p.type === type && p.end < today).sort((a, b) => b.end.localeCompare(a.end))[0];
+  return finishedOf(periods, type, today)[0];
+}
+
+/** How many earlier years the card offers: older runs say little about the subject as it is taught now. */
+export const CHOICES = 8;
+
+/** The finished periods of `type`, newest first. */
+export function finishedOf(periods: Period[], type: Semester, today: string): Period[] {
+  return periods.filter((p) => p.type === type && p.end < today).sort((a, b) => b.end.localeCompare(a.end));
 }
 
 type Load = (path: string) => Promise<Document>;
@@ -171,27 +188,40 @@ export const subjectFactsQuery = (uid: string, id: string): Query<Facts> => ({
  * page; the shared faculty and period pages are read without the caller's abort signal, since other subjects
  * wait for them.
  */
-export async function passRate(facts: () => Promise<Facts>, code: string, today: string, load: Load, loadShared: Load = load): Promise<PassRate> {
+export async function passRate(
+  facts: () => Promise<Facts>,
+  code: string,
+  today: string,
+  load: Load,
+  loadShared: Load = load,
+  periodId?: string,
+): Promise<PassRate> {
   const { faculty, semester } = await facts();
   const periods = await once(facultyUrl(faculty), () => loadShared(facultyUrl(faculty)).then(parsePeriods));
-  const period = lastFinished(periods, semester, today);
-  if (!period) return { kind: 'none', why: `IS zatím nemá statistiku z žádného ukončeného ${semester === 'ZS' ? 'zimního' : 'letního'} semestru.` };
+  const finished = finishedOf(periods, semester, today).slice(0, CHOICES);
+  const choices = finished.map(({ id, label }) => ({ id, label }));
+  const period = periodId ? finished.find((p) => p.id === periodId) : finished[0];
+  if (!period)
+    return periodId
+      ? { kind: 'none', why: 'Toto období IS mezi ukončenými už nenabízí.', choices }
+      : { kind: 'none', why: `IS zatím nemá statistiku z žádného ukončeného ${semester === 'ZS' ? 'zimního' : 'letního'} semestru.` };
+  const at = { periodId: period.id, choices };
   const subjects = await once(periodUrl(faculty, period.id), () =>
     loadShared(periodUrl(faculty, period.id)).then(parsePeriodSubjects),
   );
   const then = subjects[code];
-  if (!then) return { kind: 'none', why: `IS nemá statistiku pod kódem ${code} (${period.label}).` };
+  if (!then) return { kind: 'none', why: `IS nemá statistiku pod kódem ${code} (${period.label}).`, ...at };
   const href = statsUrl(faculty, period.id, then);
   const rates = parseStats(await load(href)).map(summarize).filter((s): s is PassSummary => s !== null);
-  if (!rates.length) return { kind: 'none', why: `Z ${period.label} IS k předmětu nemá žádné výsledky.` };
-  return { kind: 'ok', period: period.label, href: IS + href, rates };
+  if (!rates.length) return { kind: 'none', why: `Z ${period.label} IS k předmětu nemá žádné výsledky.`, ...at };
+  return { kind: 'ok', period: period.label, href: IS + href, rates, ...at };
 }
 
 /**
  * passRate against live IS. The syllabus is read through subjectFactsQuery, so the Matroš link and every
  * pass rate of the subject share one read. The shared pages go as background requests when this load does.
  */
-export async function fetchPassRate(uid: string, id: string, code: string, today: string, signal: AbortSignal): Promise<PassRate> {
+export async function fetchPassRate(uid: string, id: string, code: string, today: string, signal: AbortSignal, periodId?: string): Promise<PassRate> {
   const background = isBackground(signal);
   const facts = async () => {
     const f = await loadQuery(subjectFactsQuery(uid, id), signal, background);
@@ -201,7 +231,7 @@ export async function fetchPassRate(uid: string, id: string, code: string, today
   const shared = new AbortController();
   if (background) markBackground(shared.signal);
   try {
-    return await passRate(facts, code, today, (path) => fetchIsDocument(path, signal), (path) => fetchIsDocument(path, shared.signal));
+    return await passRate(facts, code, today, (path) => fetchIsDocument(path, signal), (path) => fetchIsDocument(path, shared.signal), periodId);
   } catch (e) {
     // A page that no longer reads as expected is stored as such (FAILED_FRESH), so a broken IS page is not
     // read again for every subject on every open of Zkoušky; the card shows the error. Network and login
@@ -214,10 +244,14 @@ export async function fetchPassRate(uid: string, id: string, code: string, today
 const OK_FRESH = 7 * 24 * 60 * 60_000;
 const FAILED_FRESH = 60 * 60_000;
 
-/** Last year's results do not change; a week keeps the lookup rare and picks up a newly finished period soon enough. */
-export const passRateQuery = (uid: string, id: string, code: string): Query<PassRate> => ({
-  key: personalKey(uid, `passrate:v2:${id}`),
-  fetch: (signal) => fetchPassRate(uid, id, code, pragueNow().date, signal),
+/**
+ * Last year's results do not change; a week keeps the lookup rare and picks up a newly finished period soon
+ * enough. Without `periodId` it is the newest finished period (the Zkoušky badges); with one, the year the
+ * student picked in the card, cached apart.
+ */
+export const passRateQuery = (uid: string, id: string, code: string, periodId?: string): Query<PassRate> => ({
+  key: personalKey(uid, periodId ? `passrate:v3:${id}:${periodId}` : `passrate:v3:${id}`),
+  fetch: (signal) => fetchPassRate(uid, id, code, pragueNow().date, signal, periodId),
   fresh: (fetchedAt, now, data: PassRate) => now - fetchedAt < (data?.kind === 'failed' ? FAILED_FRESH : OK_FRESH),
 });
 

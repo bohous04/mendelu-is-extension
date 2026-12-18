@@ -159,7 +159,7 @@ function Credits({ data }: { data: Data }) {
                     <i class="sj-key" data-k="granted" />
                     <b>{granted ?? '–'} kr. máš jisté:</b>{' '}
                     {sum.grantedSubjects.length === 1 ? `zápočet z předmětu ${sum.grantedSubjects[0]} je uznaný` : 'zápočty jsou uznané'}, jen ještě
-                    {sum.grantedSubjects.length === 1 ? ' není' : ' nejsou'} v e-indexu
+                    {sum.grantedSubjects.length === 1 ? ' není' : ' nejsou'} v e‑indexu
                   </div>
                 )}
                 <div>

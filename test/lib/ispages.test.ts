@@ -103,6 +103,12 @@ describe('suggestedPages', () => {
 });
 
 describe('matchPages', () => {
+  it('finds Moji spolužáci by "spolužáci", with or without diacritics', () => {
+    const pages: IsPage[] = [{ title: 'Moji spolužáci', path: ['Moje studium', 'Portál studenta'], url: 'https://is.mendelu.cz/auth/student/spoluzaci.pl' }];
+    expect(matchPages('spolužáci', pages).map((p) => p.title)).toEqual(['Moji spolužáci']);
+    expect(matchPages('spoluzaci', pages).map((p) => p.title)).toEqual(['Moji spolužáci']);
+  });
+
   it('ignores case and diacritics', () => {
     expect(titles('TESTY A ZKOUSENI')).toEqual(['Testy a zkoušení']);
     expect(titles('portal')).toEqual(['Portál studenta', 'Osobní rozvrh', 'Přihlašování na zkoušky']);

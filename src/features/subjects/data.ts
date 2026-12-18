@@ -2,7 +2,6 @@
 import { personalKey, type Query } from '../../lib/cache';
 import { fetchIsDocument, SessionExpiredError } from '../../lib/is';
 import type { Term, TermList } from '../../lib/terms';
-import { parseClassmateLinks, type ClassmateLinks } from '../../lib/people';
 import { EVENT_KIND, type AttendanceStatus, type NotebookSubject } from '../../lib/notebook';
 import {
   parseAssessment,
@@ -34,12 +33,6 @@ const MAX_AGE = { core: 20 * MIN, submissions: 20 * MIN, syllabi: 3 * 24 * 60 * 
 export const coreQuery = (uid: string): Query<Core> => ({ key: coreKey(uid), fetch: fetchCore, fresh: MAX_AGE.core });
 
 /** Where the student's classmate lists are (links only, no names): they change with the timetable, rarely. */
-export const classmatesQuery = (uid: string): Query<Record<string, ClassmateLinks>> => ({
-  key: personalKey(uid, 'subjects:classmates:v1'),
-  fetch: (signal) => fetchIsDocument('/auth/student/spoluzaci.pl?lang=cz', signal).then(parseClassmateLinks),
-  fresh: 24 * 60 * MIN,
-});
-
 export const submissionsQuery = (uid: string): Query<Submission[]> => ({
   key: personalKey(uid, 'subjects:submissions:v1'),
   fetch: fetchSubmissions,

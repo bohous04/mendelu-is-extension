@@ -88,12 +88,13 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
         <div class="sj-col">
           <ResultCard data={data} subject={subject} />
           <TermsCard data={data} subject={subject} />
+          {/* Right under the terms, on a phone too: the student looks for who else is going. */}
+          <ClassmatesCard data={data} subject={subject} />
           <PassRateCard uid={data.uid} subject={subject} />
           <FilesCard uid={data.uid} subject={subject} />
         </div>
         <div class="sj-col">
           <AttendanceCard data={data} subject={subject} />
-          <ClassmatesCard data={data} subject={subject} />
           <SubmissionsCard data={data} subject={subject} />
           <TeachersCard syllabus={syllabus} loading={data.syllabi.loading} error={!!syl && 'error' in syl} />
           <RequirementsCard syllabus={syllabus} />
@@ -135,11 +136,11 @@ function BackLink({ back }: { back: () => void }) {
 }
 
 const PENDING_TEXT: Record<Subject['completion'], string> = {
-  zk: 'Předmět končí zkouškou. Známku uvidíš tady hned, jak ji vyučující zapíše do e-indexu.',
-  zap: 'Předmět končí zápočtem. Jakmile ho vyučující zapíše do e-indexu, uvidíš ho tady.',
-  kz: 'Předmět končí klasifikovaným zápočtem. Známku uvidíš tady po zápisu do e-indexu.',
+  zk: 'Předmět končí zkouškou. Známku uvidíš tady hned, jak ji vyučující zapíše do e‑indexu.',
+  zap: 'Předmět končí zápočtem. Jakmile ho vyučující zapíše do e‑indexu, uvidíš ho tady.',
+  kz: 'Předmět končí klasifikovaným zápočtem. Známku uvidíš tady po zápisu do e‑indexu.',
   zak: 'Předmět končí zakončením kurzu: stačí ho absolvovat, známka se nedává.',
-  other: 'Výsledek uvidíš tady po zápisu do e-indexu.',
+  other: 'Výsledek uvidíš tady po zápisu do e‑indexu.',
 };
 
 function ResultCard({ data, subject }: { data: Data; subject: Subject }) {
@@ -157,7 +158,7 @@ function ResultCard({ data, subject }: { data: Data; subject: Subject }) {
           {granted ? (
             <>
               <h3>Zápočet máš</h3>
-              <p>Vyučující ho zapsal do hodnoticího archu. V e-indexu zatím není, předmět se započítá po zápisu.</p>
+              <p>Vyučující ho zapsal do hodnoticího archu. V e‑indexu zatím není, předmět se započítá po zápisu.</p>
             </>
           ) : state === 'pending' ? (
             <>

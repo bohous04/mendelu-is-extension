@@ -44,6 +44,9 @@ export type ExamEvent = {
   occupancy?: string;
   /** Prague wall time 'YYYY-MM-DDTHH:mm'. */
   deregisterBy?: string;
+  /** IS's page of the people registered for the term (src/lib/terms.ts termPeopleUrl), and how many others are on it. */
+  peopleHref?: string;
+  others?: number;
 };
 
 export type CalEvent = Lesson | ExamEvent;

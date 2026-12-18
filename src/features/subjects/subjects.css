@@ -15,6 +15,13 @@
   --sj-bad-bg: color-mix(in oklab, var(--sj-bad-h) 15%, var(--surface));
   --sj-info-bg: color-mix(in oklab, var(--sj-info-h) 15%, var(--surface));
   --sj-soft: color-mix(in oklab, var(--border) 55%, var(--surface));
+  /* Grade hues for the pass-rate histogram (A best … E just passed); mixed into the surface like the status
+     hues, so they stay readable on the light and the dark theme. The letters under the bars carry the meaning. */
+  --sj-g-a: #2f9e55;
+  --sj-g-b: #7cae2e;
+  --sj-g-c: #d0a514;
+  --sj-g-d: #e07b1f;
+  --sj-g-e: #d9563a;
   --sj-faint: color-mix(in oklab, var(--muted) 70%, var(--surface));
   --sj-radius: 10px;
   --sj-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
@@ -155,6 +162,7 @@
 }
 .sj-grade[data-tone=ok] { background: var(--sj-ok-bg); color: var(--sj-ok); }
 .sj-grade[data-tone=bad] { background: var(--sj-bad-bg); color: var(--sj-bad); }
+.sj-grade[data-tone=warn] { background: var(--sj-warn-bg); color: var(--sj-warn); }
 .sj-grade svg { width: 28px; height: 28px; }
 .sj-hero h3 { font-size: 17px; font-weight: 650; }
 .sj-hero p { color: var(--muted); margin-top: 2px; }
@@ -176,9 +184,33 @@
 .sj-rate-row > b { font-variant-numeric: tabular-nums; text-align: right; }
 .sj-rate-bar { height: 6px; border-radius: 3px; background: var(--sj-soft); overflow: hidden; min-width: 40px; }
 .sj-rate-bar > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
-.sj-rate-grades { margin-top: 16px; display: flex; gap: 6px; align-items: flex-end; }
-.sj-rate-grade { flex: 1; display: grid; justify-items: center; gap: 2px; font-size: 12.5px; }
+.sj-rate-bar > i[data-tone=ok] { background: var(--sj-ok-h); }
+.sj-rate-bar > i[data-tone=warn] { background: var(--sj-warn-h); }
+.sj-rate-bar > i[data-tone=bad] { background: var(--sj-bad-h); }
+.sj-rate-big { font-size: 21px; }
+.sj-pass-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sj-period {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; min-height: 32px; cursor: pointer;
+}
+.sj-period:hover { color: var(--text); border-color: var(--muted); }
+@media (pointer: coarse) { .sj-period { min-height: 40px; } }
+.sj-skel-tile { animation: sj-pulse 1.4s ease-in-out infinite; }
+.sj-rate-skel { display: grid; gap: 14px; margin-top: 18px; }
+/* About the loaded card's height (rate tile, three attempts, the histogram), so switching the year does not jump. */
+.sj-rate[aria-busy] { min-height: 300px; }
+.sj-rate-skel .sj-skel { height: 10px; }
+.sj-rate-hist { margin: 16px 0 0; }
+.sj-rate-grades { margin-top: 8px; display: flex; align-items: flex-end; }
+.sj-rate-grade { flex: 1; display: grid; justify-items: center; gap: 2px; padding: 0 3px; font-size: 12.5px; }
+/* The baseline: one line under all the bars (the items have no gap, so it runs through). */
+.sj-rate-grade > b { justify-self: stretch; text-align: center; border-top: 1px solid var(--border); padding-top: 4px; }
 .sj-rate-grade > i { width: 100%; max-width: 44px; background: color-mix(in oklab, var(--accent) 45%, var(--surface)); border-radius: 4px 4px 1px 1px; }
+.sj-rate-grade > i[data-grade=A] { background: color-mix(in oklab, var(--sj-g-a) 85%, var(--surface)); }
+.sj-rate-grade > i[data-grade=B] { background: color-mix(in oklab, var(--sj-g-b) 85%, var(--surface)); }
+.sj-rate-grade > i[data-grade=C] { background: color-mix(in oklab, var(--sj-g-c) 85%, var(--surface)); }
+.sj-rate-grade > i[data-grade=D] { background: color-mix(in oklab, var(--sj-g-d) 85%, var(--surface)); }
+.sj-rate-grade > i[data-grade=E] { background: color-mix(in oklab, var(--sj-g-e) 85%, var(--surface)); }
 .sj-subh { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 4px; }
 .sj-sheet { padding: 10px 0; border-top: 1px solid var(--border); }
 .sj-sheet:first-of-type { border-top: none; padding-top: 0; }

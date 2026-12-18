@@ -1,7 +1,7 @@
 // IS fetchers for the schedule. All go through src/lib/is.ts (same-origin, read-only allow-list).
 import { personalKey, readCached, type Query } from '../../lib/cache';
 import { fetchIsDocument, fetchIsText, SessionExpiredError } from '../../lib/is';
-import { termsKey, type TermList } from '../../lib/terms';
+import { othersOn, termPeopleUrl, termsKey, type TermList } from '../../lib/terms';
 import type { CalEvent, ExamEvent, Lesson, TeachingWeek } from './model';
 import { NO_LESSONS_TEXT, parseTeachingWeeks, parseTimetableJson, UnrecognisedPageError } from './parse';
 import { lessonYear, mondayOf, toIsDate, type DateKey } from './time';
@@ -87,5 +87,7 @@ export function examEvents(list: TermList): ExamEvent[] {
     teacher: t.teacher ? { name: t.teacher, id: t.teacherId } : undefined,
     occupancy: t.capacity !== undefined ? `${t.taken}/${t.capacity}` : undefined,
     deregisterBy: t.unregTo,
+    peopleHref: termPeopleUrl(list, t.id),
+    others: othersOn(t),
   }));
 }

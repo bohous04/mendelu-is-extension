@@ -114,6 +114,13 @@ try {
       if (!done) errors.push(`step click "${s.click}": not found`);
       await page.waitForTimeout(s.after ?? 1500);
     }
+    // {"select":"<selector>","index":1} picks that option of the first matching <select>.
+    if (s.select) {
+      const loc = await first(s.select);
+      if (loc) await loc.selectOption({ index: s.index ?? 0 }, { timeout: 5000 }).catch((e) => errors.push(`step select "${s.select}": ${e.message.slice(0, 120)}`));
+      else errors.push(`step select "${s.select}": not found`);
+      await page.waitForTimeout(s.after ?? 300);
+    }
     // {"hover":"<selector>"} moves the mouse over the first match.
     if (s.hover) {
       const loc = await first(s.hover);

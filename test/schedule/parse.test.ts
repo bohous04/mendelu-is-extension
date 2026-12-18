@@ -84,6 +84,8 @@ describe('examEvents', () => {
         teacher: { name: 'J. Novák', id: '700001' },
         occupancy: '75/75',
         deregisterBy: '2026-12-15T12:00',
+        peopleHref: '/auth/student/terminy_info.pl?termin=800001;lang=cz;spoluzaci=1',
+        others: 74,
       },
     ]);
   });
