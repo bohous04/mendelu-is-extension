@@ -104,6 +104,8 @@ used only as a behavioural reference — we write our own code, never copy their
   {"measure":{"name":".sel"}},{"track":".sel","ms":3000}]'] [--ready <css>] [--width --height] [--full]
   [--scheme dark|light] [--touch]`. Runs an isolated headless Chromium; prints JSON with `ms_to_ready`, console errors and
   `measures` (element boxes; `track` logs every change of an element's top edge, for layout shift).
+- Icons and the apps' launch screens (Android splash drawables, iOS `LaunchScreen.storyboard`'s images), the name on
+  them included (`WORDMARK`): `node scripts/icons.mjs`, on a Mac (the iOS name is set in SF).
 - Google Play screenshots and feature graphic, offline from synthetic data (`src/mobile/demo/fixtures.ts`, shared with the apps' demo mode; no network, no cookie):
   `node scripts/build.mjs --mobile && node scripts/store-shots.mjs --out <dir> [--only <shot name>|feature]`; the Play icon is `mobile/icons/play-512.png` (`node scripts/icons.mjs`).
 - Android (`mobile/android`, needs node, JDK 17+, Android SDK via `ANDROID_HOME` or `local.properties`):
