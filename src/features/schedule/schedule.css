@@ -214,6 +214,8 @@
   /* The whole week on a phone (Rozvrh na telefonu: Celý týden): every day fits the width, so a sideways
      swipe is always the week's and never a scroll; names wrap, kind and time give way to the name and room. */
   .wk { --gutter: 30px; }
+  /* Equal days: a day with overlapping lessons gets no wider here, its lessons share its column. */
+  .wk-head, .wk-body { grid-template-columns: var(--gutter) repeat(var(--days), minmax(0, 1fr)); }
   .wk-dayhead { flex-direction: column; align-items: center; gap: 0; padding: 6px 2px 5px; }
   .wk-dow { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .wk-dow-short { display: block; }
@@ -227,6 +229,8 @@
   .ev-kind, .ev .ev-teacher, .ev-time { display: none; }
   .ev-name, .ev[data-narrow] .ev-name { font-size: 11px; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
   .ev[data-narrow] { padding: 4px 2px 4px 4px; }
+  /* Lessons sharing a day are too narrow for the room too; their name is all they show (the tap shows the rest). */
+  .ev[data-narrow] .ev-meta { display: none; }
   .ev-meta { font-size: 10.5px; }
   .sk-col:nth-child(n + 2) { display: none; }
   .dt {

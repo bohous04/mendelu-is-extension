@@ -17,7 +17,7 @@ export function WeekGrid({ days, events, now, onOpen }: Props) {
   const columns = `var(--gutter) ${placedByDay.map((p) => `minmax(0, ${dayWeight(laneCount(p))}fr)`).join(' ')}`;
   return (
     // lang: subject names are Czech, so a narrow column (the whole week on a phone) hyphenates them properly.
-    <div class="wk" lang="cs" style={{ '--cols': columns, '--hours': to - from }}>
+    <div class="wk" lang="cs" style={{ '--cols': columns, '--days': days.length, '--hours': to - from }}>
       <div class="wk-head">
         <div class="wk-corner" />
         {days.map((d) => {
