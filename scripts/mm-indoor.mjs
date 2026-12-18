@@ -1,5 +1,6 @@
 // Generates the indoor plans (src/features/map/indoor/data/<IS building code>.json and index.json) from MENDELU's
-// My MENDELU map: per floor the rooms, corridors, doors, windows, stairs, elevators and ramps, in the format of
+// My MENDELU map: per floor the rooms, corridors, doors, windows, stairs and elevators (ramps when allowed, see
+// OTHER_KINDS), in the format of
 // src/features/map/indoor/types.ts.
 //
 // What may be taken is limited by the permission recorded in docs/DATA-SOURCES.md: no walls and no building
@@ -42,7 +43,9 @@ const ROOM_TYPES = new Map(Object.entries(CATEGORY).flatMap(([c, types]) => type
 const OTHER_KINDS = {
   floor: 'corridor', lobby: 'corridor', hall: 'corridor',
   door: 'door', window_frame: 'window',
-  stairs: 'stairs', emergency_stairs: 'stairs', elevator: 'elevator', ramp: 'ramp',
+  stairs: 'stairs', emergency_stairs: 'stairs', elevator: 'elevator',
+  // Ramps are not in My MENDELU's permission yet (docs/DATA-SOURCES.md). Once it covers them, adding
+  // `ramp: 'ramp',` here is all it takes: the plan format, the map and the routing already handle them.
 };
 // Never taken, whatever else changes: the permission excludes them.
 const FORBIDDEN = new Set(['wall', 'outline', 'base']);

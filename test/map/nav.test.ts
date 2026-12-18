@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { decodePlan } from '../../src/features/map/indoor/plan';
 import type { IndoorFeature, IndoorPlan, LonLat } from '../../src/features/map/indoor/types';
-import { buildIndoor, indoorEdges, type BuildingGraph } from '../../src/features/map/nav/indoor';
+import { buildIndoor, indoorEdges, locate, type BuildingGraph } from '../../src/features/map/nav/indoor';
 import { toLonLat, toXY, type XY } from '../../src/features/map/nav/geo';
 import { outdoor } from '../../src/features/map/nav/outdoor';
 import { findRoute, RouteError, type Endpoint } from '../../src/features/map/nav/route';
@@ -169,6 +169,56 @@ describe('routes on the real plans', () => {
     expect(r.legs.at(-1)).toMatchObject({ building: 'A' });
     expect(r.metres).toBeGreaterThan(100);
     expect(r.metres).toBeLessThan(500);
+  });
+
+  it('leaves and enters buildings only on their entrance floors', () => {
+    const exitFloors = Object.fromEntries(
+      [...graphs].map(([code, g]) => [code, [...new Set(g.exits.map((e) => g.floors[locate(g, e.cell).fi].floor.label))].sort()]),
+    );
+    expect(exitFloors).toEqual({
+      Q: ['přízemí'],
+      A: ['přízemí'],
+      B: ['přízemí'],
+      C: ['přízemí'],
+      E: ['1. suterén'],
+      M: ['1. suterén'],
+      X: ['přízemí'],
+    });
+  });
+
+  it('C53 to E25 goes down to přízemí of C, out, and into E at its entrance floor', () => {
+    const r = route(room('C', 'C53'), room('E', 'E25'));
+    const text = stepsOf(r, { code: 'C53', building: 'C' }, { code: 'E25', building: 'E' }, (c) => `budova ${c}`).map((s) => s.text);
+    const out = r.legs.findIndex((l) => l.kind === 'outdoor');
+    expect(r.legs.filter((l) => l.kind === 'outdoor')).toHaveLength(1);
+    expect(r.legs[out - 1]).toMatchObject({ kind: 'indoor', building: 'C', floor: { label: 'přízemí' } });
+    expect(r.legs[out + 1]).toMatchObject({ kind: 'indoor', building: 'E', floor: { label: '1. suterén' } });
+    expect(text.join(' ')).not.toMatch(/Vejdi do budovy C/);
+  });
+
+  it('a start at the entrance of a building starts on its entrance floor', () => {
+    for (const [code, target] of [['C', 'C53'], ['B', 'B51']] as const) {
+      expect(graphs.get(code)!.entries.has(target)).toBe(true);
+      const r = route({ kind: 'entrance', building: code }, room(code, target));
+      const first = r.legs[0];
+      expect(first.kind === 'indoor' && first.floor.label, `${code} entrance`).toBe('přízemí');
+    }
+  });
+
+  it('a room no path reaches inside its building ends at the building, with the note', () => {
+    const r = route(room('Q', 'Q13'), room('A', 'Indiv. studovna 1'));
+    expect(r.toBuildingOnly).toBe(true);
+    const text = stepsOf(r, { code: 'Q13', building: 'Q' }, { code: 'Indiv. studovna 1', building: 'A', floor: '1. suterén' }, (c) => c).map((s) => s.text);
+    expect(text.at(-1)).toBe('Jsi u budovy A. Indiv. studovna 1 je v 1. suterénu, dovnitř tě mapa nedovede.');
+    expect(() => route({ kind: 'entrance', building: 'A' }, room('A', 'Indiv. studovna 1'))).toThrow(RouteError);
+  });
+
+  it('without stairs, a straight outdoor leg says it cannot rule out steps', () => {
+    const r = route(room('C', 'C53'), room('E', 'E25'), true);
+    const text = stepsOf(r, { code: 'C53', building: 'C' }, { code: 'E25', building: 'E' }, (c) => c).map((s) => s.text);
+    const approx = r.legs.some((l) => l.kind === 'outdoor' && l.approx);
+    expect(approx).toBe(true);
+    expect(text.find((t) => t.startsWith('Jdi venku'))).toMatch(/schody na ní vyloučit neumí/);
   });
 
   it('to a building without a plan ends at that building', () => {

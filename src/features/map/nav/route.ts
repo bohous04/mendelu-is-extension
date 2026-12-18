@@ -26,6 +26,8 @@ export type Route = {
   toBuildingOnly: boolean;
   /** Where the room the route ends at lies, for "je vlevo/vpravo". */
   target?: XY;
+  /** Asked for without stairs: an approximate (straight) outdoor leg may still have steps the map does not know. */
+  noStairs: boolean;
 };
 
 export class RouteError extends Error {}
@@ -190,7 +192,16 @@ export function findRoute(from: Endpoint, to: Endpoint, ctx: RouteContext, noSta
       heuristic,
     );
   const found = run(false) ?? run(true);
-  if (!found) throw new RouteError(noStairs ? 'Bez schodů se tam mapa cestu nenašla.' : 'Mapa cestu nenašla.');
+  if (!found) {
+    // The room is in the plan but no walkable path reaches its door (study rooms behind other rooms, rooms without
+    // an entrance in the plan): lead to its building instead, which the steps say, as for a room the plan lacks.
+    // Without stairs the reason may be the stairs, so that keeps its own message.
+    if (to.kind === 'room' && !toBuildingOnly && !noStairs) {
+      if (from.kind === 'entrance' && from.building === to.building) throw new RouteError(`Cestu k ${to.code} mapa uvnitř budovy nezná.`);
+      return { ...findRoute(from, { kind: 'entrance', building: to.building }, ctx, noStairs), toBuildingOnly: true, target: undefined };
+    }
+    throw new RouteError(noStairs ? 'Bez schodů se tam mapa cestu nenašla.' : 'Mapa cestu nenašla.');
+  }
 
   // Path → legs.
   const legs: RouteLeg[] = [];
@@ -218,8 +229,10 @@ export function findRoute(from: Endpoint, to: Endpoint, ctx: RouteContext, noSta
       if (cur?.kind === 'indoor' && cur.g === g && cur.fi !== fi) {
         const prevFloor = cur.g.floors[cur.fi].floor;
         const link = g.linksAt.get(path[i - 1] - base.get(g)!)?.find((l) => l.a === id - base.get(g)! || l.b === id - base.get(g)!);
+        // Cells on two floors are adjacent in the path only through a link (indoorEdges): anything else is a bug.
+        if (!link) throw new Error(`přechod mezi patry bez schodiště nebo výtahu v budově ${g.code}`);
         flush();
-        legs.push({ kind: 'floor', building: g.code, via: link?.kind ?? 'stairs', from: prevFloor, to: g.floors[fi].floor });
+        legs.push({ kind: 'floor', building: g.code, via: link.kind, from: prevFloor, to: g.floors[fi].floor });
         cur = { kind: 'indoor', g, fi };
       } else if (cur?.kind !== 'indoor' || cur.g !== g) {
         if (cur?.kind === 'outdoor') {
@@ -256,7 +269,7 @@ export function findRoute(from: Endpoint, to: Endpoint, ctx: RouteContext, noSta
     flush(to.building);
   } else flush();
 
-  return { legs: mergeFloors(legs), metres, seconds: Math.round(found.cost), guessedDoors, toBuildingOnly, target };
+  return { legs: mergeFloors(legs), metres, seconds: Math.round(found.cost), guessedDoors, toBuildingOnly, target, noStairs };
 }
 
 /** Going up several floors passes each one on a stair landing: one floor change from the first to the last. */
