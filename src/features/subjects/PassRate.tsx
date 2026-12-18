@@ -1,23 +1,50 @@
-// "Úspěšnost": how last year's students of the subject did, from IS's own statistics (src/lib/passrate.ts).
+// "Úspěšnost": how earlier students of the subject did, from IS's own statistics (src/lib/passrate.ts). The
+// newest finished run by default; the student can pick an earlier year of the same semester type.
+import { useEffect, useState } from 'preact/hooks';
 import { useQuery } from '../../lib/cache';
-import { passRateQuery, percent, type PassSummary } from '../../lib/passrate';
+import { passRateQuery, percent, type PassSummary, type PeriodChoice } from '../../lib/passrate';
 import type { Subject } from './data';
 import { IconExternal, plural } from './ui';
 
+/** Rate tones: at least 70 % passing reads as good, under 40 % as poor, the rest in between. */
+export const rateTone = (rate: number) => (rate >= 70 ? 'ok' : rate >= 40 ? 'warn' : 'bad');
+
 export function PassRateCard({ uid, subject }: { uid: string; subject: Subject }) {
-  const q = useQuery(passRateQuery(uid, subject.id, subject.code));
+  const [periodId, setPeriodId] = useState<string>();
+  // The choices come with the first answer; they are kept while another year loads, so the select stays put.
+  const [choices, setChoices] = useState<PeriodChoice[]>();
+  const q = useQuery(passRateQuery(uid, subject.id, subject.code, periodId));
   const r = q.data;
+  const fresh = r && r.kind !== 'failed' ? r.choices : undefined;
+  useEffect(() => {
+    if (fresh) setChoices(fresh);
+  }, [fresh]);
+  const offered = fresh ?? choices;
+  const shown = (r && r.kind !== 'failed' && r.periodId) || periodId;
   return (
-    <section class="sj-card">
-      <h2>
+    <section class="sj-card sj-pass">
+      <h2 class="sj-pass-head">
         Úspěšnost
-        {r?.kind === 'ok' && <span class="sj-count">{r.period}</span>}
+        {offered && offered.length > 1 ? (
+          <select
+            class="sj-period"
+            aria-label="Období statistiky"
+            value={shown}
+            onChange={(e) => setPeriodId((e.target as HTMLSelectElement).value)}
+          >
+            {offered.map((c) => (
+              <option value={c.id}>{c.label}</option>
+            ))}
+          </select>
+        ) : (
+          r?.kind === 'ok' && <span class="sj-count">{r.period}</span>
+        )}
       </h2>
       {!r ? (
         q.error ? (
           <p class="sj-inline-err">Statistiku úspěšnosti se nepodařilo načíst ({q.error.message}).</p>
         ) : (
-          <span class="sj-skel" style="width:60%" />
+          <Skeleton />
         )
       ) : r.kind === 'failed' ? (
         <p class="sj-inline-err">Statistiku úspěšnosti se nepodařilo načíst ({r.why}).</p>
@@ -39,6 +66,23 @@ export function PassRateCard({ uid, subject }: { uid: string; subject: Subject }
   );
 }
 
+/** The loaded card's shape (the rate tile and three attempt rows), so the page below does not jump. */
+function Skeleton() {
+  return (
+    <div class="sj-rate" aria-busy="true">
+      <div class="sj-hero">
+        <span class="sj-grade sj-skel-tile" />
+        <span class="sj-skel" style="width:55%" />
+      </div>
+      <div class="sj-rate-skel">
+        <span class="sj-skel" />
+        <span class="sj-skel" />
+        <span class="sj-skel" />
+      </div>
+    </div>
+  );
+}
+
 function Summary({ s, titled }: { s: PassSummary; titled: boolean }) {
   const rate = percent(s.passed, s.students);
   const most = Math.max(...s.grades.map((g) => g.count), 1);
@@ -46,7 +90,7 @@ function Summary({ s, titled }: { s: PassSummary; titled: boolean }) {
     <div class="sj-rate">
       {titled && <div class="sj-subh">{s.ending}</div>}
       <div class="sj-hero">
-        <div class="sj-grade" style="font-size:21px;color:var(--text)">
+        <div class="sj-grade sj-rate-big" data-tone={rateTone(rate)}>
           {rate} %
         </div>
         <div>
@@ -63,7 +107,7 @@ function Summary({ s, titled }: { s: PassSummary; titled: boolean }) {
             <div class="sj-rate-row">
               <span>{a.label[0].toUpperCase() + a.label.slice(1)}</span>
               <span class="sj-rate-bar" aria-hidden="true">
-                <i style={`width:${p}%`} />
+                <i data-tone={rateTone(p)} style={`width:${p}%`} />
               </span>
               <b>{p} %</b>
               <span class="sj-small sj-muted">
@@ -74,15 +118,18 @@ function Summary({ s, titled }: { s: PassSummary; titled: boolean }) {
         })}
       </div>
       {s.grades.length > 1 && (
-        <div class="sj-rate-grades" aria-label="Známky těch, kdo předmět udělali">
-          {s.grades.map((g) => (
-            <span class="sj-rate-grade" title={`${g.label}: ${g.count}`}>
-              <i style={`height:${Math.max(2, Math.round((40 * g.count) / most))}px`} />
-              <b>{g.label}</b>
-              <span class="sj-small sj-muted">{g.count}</span>
-            </span>
-          ))}
-        </div>
+        <figure class="sj-rate-hist">
+          <figcaption class="sj-small sj-muted">Známky úspěšných · F a neúčast tu nejsou</figcaption>
+          <div class="sj-rate-grades">
+            {s.grades.map((g) => (
+              <span class="sj-rate-grade" title={`${g.label}: ${g.count}`}>
+                <i data-grade={g.label} style={`height:${Math.max(2, Math.round((56 * g.count) / most))}px`} />
+                <b>{g.label}</b>
+                <span class="sj-small sj-muted">{g.count}</span>
+              </span>
+            ))}
+          </div>
+        </figure>
       )}
     </div>
   );

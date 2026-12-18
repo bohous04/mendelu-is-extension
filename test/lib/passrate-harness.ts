@@ -12,9 +12,9 @@ const loader = (pages: Record<string, string>, reads?: string[]) => async (path:
 const factsOf = (load: (path: string) => Promise<Document>, id: string) => async () =>
   parseSubjectFacts(await load(`/auth/katalog/syllabus.pl?predmet=${id};lang=cz`));
 
-export function passRateWith(pages: Record<string, string>, id: string, code: string, today: string) {
+export function passRateWith(pages: Record<string, string>, id: string, code: string, today: string, periodId?: string) {
   const load = loader(pages);
-  return passRate(factsOf(load, id), code, today, load);
+  return passRate(factsOf(load, id), code, today, load, load, periodId);
 }
 
 /** The pass rates of several subjects of one faculty at once, and every page read for them. */

@@ -149,6 +149,11 @@ describe.skipIf(typeof b === 'string')('parsers in Chromium', () => {
   });
 });
 
+const CHOICES = [
+  { id: '801', label: 'ZS 2025/2026' },
+  { id: '754', label: 'ZS 2024/2025' },
+];
+
 describe.skipIf(typeof b === 'string')('passRate against stubbed IS', () => {
   const pages: Record<string, string> = {
     '/auth/katalog/syllabus.pl?predmet=600001;lang=cz': syllabus,
@@ -168,7 +173,35 @@ describe.skipIf(typeof b === 'string')('passRate against stubbed IS', () => {
   });
 
   it('says so when the subject did not run in that period', async () => {
-    expect(await bundle.call<unknown>('passRateWith', pages, '600001', 'TST-NEW', '2026-12-18')).toEqual({ kind: 'none', why: 'IS nemá statistiku pod kódem TST-NEW (ZS 2025/2026).' });
+    expect(await bundle.call<unknown>('passRateWith', pages, '600001', 'TST-NEW', '2026-12-18')).toEqual({
+      kind: 'none',
+      why: 'IS nemá statistiku pod kódem TST-NEW (ZS 2025/2026).',
+      periodId: '801',
+      choices: CHOICES,
+    });
+  });
+
+  it('offers the finished periods of the same semester type, newest first, and loads the one picked', async () => {
+    const older = {
+      ...pages,
+      '/auth/student/hodnoceni.pl?fakulta=7;obdobi=754;pismeno=all;lang=cz': period,
+      '/auth/student/hodnoceni.pl?fakulta=7;obdobi=754;odkud=;program=0;predmet=500101;pismeno=;lang=cz': exam,
+    };
+    expect(await bundle.call<unknown>('passRateWith', pages, '600001', 'TST-ALG', '2026-12-18')).toMatchObject({ periodId: '801', choices: CHOICES });
+    expect(await bundle.call<unknown>('passRateWith', older, '600001', 'TST-ALG', '2026-12-18', '754')).toMatchObject({
+      kind: 'ok',
+      period: 'ZS 2024/2025',
+      periodId: '754',
+      choices: CHOICES,
+    });
+  });
+
+  it('says so when the picked period is no longer offered, and still offers the others', async () => {
+    expect(await bundle.call<unknown>('passRateWith', pages, '600001', 'TST-ALG', '2026-12-18', '999')).toEqual({
+      kind: 'none',
+      why: 'Toto období IS mezi ukončenými už nenabízí.',
+      choices: CHOICES,
+    });
   });
 
   it('reads the faculty and period pages once for all subjects of the faculty', async () => {
