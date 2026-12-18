@@ -18,9 +18,7 @@ IS Mendelu+ for rooms including corridors, doors, stairs, elevators and windows,
 
 What that means for the code:
 
-- Not taken until the permission covers them: ramps (`ramp`). One line in `OTHER_KINDS` of `scripts/mm-indoor.mjs`
-  takes them; the format, the map and the routing already handle them. Left out on 2026-12-18 they cost nothing:
-  every classroom reachable without stairs with them is reachable without them.
+- Ramps (`ramp`) added with the owner's confirmation on 2026-12-18 that the permission covers them too.
 - Never taken: walls (`wall`) and the building interior outlines (`outline`, `base`). `scripts/mm-indoor.mjs`
   takes only an allowlist of types, and `test/map/indoor.test.ts` fails if anything else gets into the files.
 - Adapted, not copied: outlines simplified (Douglas-Peucker, 0.3 m) on a 1e-6° grid, only the attributes the map

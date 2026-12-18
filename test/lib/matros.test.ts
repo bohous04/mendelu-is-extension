@@ -1,4 +1,5 @@
-// The Matroš link: a subject's own page only when its IS code and name both match one Matroš entry,
+// The Matroš link: a subject's own page when its IS code and name both match one Matroš entry, or the name alone
+// does where Matroš does not use the code's abbreviation,
 // else PEF's materials section for PEF subjects, and nothing for other faculties.
 import { describe, expect, it } from 'vitest';
 import { matchMatros, matrosLink, type MatrosEntry } from '../../src/lib/matros';
@@ -37,8 +38,19 @@ describe('matchMatros', () => {
     expect(matchMatros('EBC-EKM', 'Ekonometrie 1', T)).toBeUndefined();
   });
 
-  it('has no link for a name alone, without the abbreviation', () => {
-    expect(matchMatros('EBC-PF', 'Podnikové finance', T)).toBeUndefined();
+  it('matches by the name alone when Matroš does not use the abbreviation and one entry has that name', () => {
+    expect(matchMatros('EBC-PF', 'Podnikové finance', T)).toBe(213);
+  });
+
+  it('has no name-only link when two entries share the name, or the abbreviation belongs to another subject', () => {
+    expect(matchMatros('EBC-MKG', 'Marketing 1', [...T, [126, 'MKT', 'Marketing I']])).toBeUndefined();
+    expect(matchMatros('EBC-EKM', 'Ekonometrie 1', [...T, [45, 'EKM1', 'Ekonometrie 1']])).toBeUndefined();
+  });
+
+  it('leaves entries abbreviated with another IS code out of the name match', () => {
+    expect(matchMatros('ENC-UICT', 'Úvod do ICT', T)).toBeUndefined();
+    // "(EBA-AJ2" is left out, so the one other "Angličtina 2" is the match.
+    expect(matchMatros('EBC-ANG2', 'Angličtina 2', T)).toBe(605);
   });
 
   it('prefers the entry whose abbreviation is exactly the code when several share the name', () => {
@@ -53,6 +65,8 @@ describe('matchMatros', () => {
 describe('matrosLink', () => {
   it('links a matched PEF subject to its own page, from the shipped table', () => {
     expect(table.length).toBeGreaterThan(300);
+    // The saved page had some names in the wrong code page ("Manaľerské"); they are stored repaired.
+    expect(table.filter(([, , n]) => /[ľąĽĄ»©]/.test(n as string))).toEqual([]);
     expect(matrosLink('2', 'EBC-ALG', 'Algoritmizace')).toMatchObject({ href: 'https://mendelu.matros.cz/pef/?t=freema&tp=4', exact: true });
   });
 

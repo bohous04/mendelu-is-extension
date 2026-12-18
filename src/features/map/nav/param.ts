@@ -6,8 +6,6 @@ export type NavParam = { to: string; from?: NavStart };
 
 const PREFIX = 'trasa-';
 
-export const isNavParam = (param: string | undefined) => !!param?.startsWith(PREFIX);
-
 export function navParam(to: string, from?: NavStart): string {
   const start = !from ? '' : 'room' in from ? `-${from.room}` : `-v${from.building}`;
   return `${PREFIX}${to}${start}`;

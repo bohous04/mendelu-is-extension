@@ -165,8 +165,6 @@ function nearestWalkable(g: FloorGrid, p: XY, max: number, kind?: number): numbe
   return best;
 }
 
-export const isWalkable = (g: FloorGrid, local: number) => g.cells[local] !== WALL;
-
 /**
  * The graph of a building. `footprint` is the building's outline (buildings.json) for finding its outside doors;
  * `entrances` are OSM entrance points of the building (paths.json), for buildings whose plan has no doors.
