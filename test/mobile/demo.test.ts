@@ -152,6 +152,11 @@ describe.skipIf(typeof browser === 'string')('demo mode in the app (Chromium, An
       await visit(page, '#upozorneni', 'Vánoční turnaj');
       await visit(page, '#profil', 'xukazko@mendelu.cz');
       expect(await shadowText(page)).toContain('V ukázce se potvrzení nevytváří.');
+      // Nastavení works in the demo, on the demo's in-memory storage (checked after Ukončit below).
+      await page.locator('#isplus-root dialog select[aria-label="Vzhled"]').selectOption('dark');
+      await page.waitForFunction(() => document.getElementById('isplus-root')?.shadowRoot?.querySelector('.root')?.getAttribute('data-theme') === 'dark');
+      await page.locator('#isplus-root dialog select[aria-label="Rozvrh na telefonu"]').selectOption('week');
+      expect(await page.evaluate(() => [localStorage.getItem('isplus:theme'), localStorage.getItem('isplus:rozvrh-telefon')])).toEqual(['dark', 'week']);
       await visit(page, '#eduroam', 'V ukázce se eduroam nenastavuje');
       await visit(page, '#hledat', 'Z tvého menu IS');
       await page.locator('#isplus-root input[type="search"], #isplus-root dialog input').first().fill('Dvoř');
