@@ -23,7 +23,7 @@ import { appUrl, extrasBasis, extrasQuery } from './data';
 import { addMinutes, buildIcs } from './ics';
 import { attemptIcon, chipRows, closesSoon, examGroups, heldLine, holdsTerm, isFull, isOpenNow, kindLabel, kindText, needsTerm, termState, termTitle, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
 import type { TermDetail } from './parse';
-import { reasonItems } from './reasons';
+import { OTHER_ATTEMPT, reasonItems } from './reasons';
 import { navParam } from '../map/nav/param';
 import { dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel } from './time';
 
@@ -659,7 +659,7 @@ function HeldLine({ g, now, soonest }: { g: ExamGroup; now: Date; soonest: strin
   return (
     <p class="ex-held">
       {line.text}
-      {g.entries.some((e) => e.section === 'available' && isOpenNow(e.t, now)) && (
+      {line.link && g.entries.some((e) => e.section === 'available' && isOpenNow(e.t, now)) && (
         <>
           {' · '}
           <ExternalLink class="ex-link" href={TERMS_PAGE}>
@@ -668,6 +668,12 @@ function HeldLine({ g, now, soonest }: { g: ExamGroup; now: Date; soonest: strin
         </>
       )}
       {soonest && <span class="ex-warn-text"> · přihlašování končí {soonest}</span>}
+      {line.retake && (
+        <>
+          <br />
+          {line.retake}
+        </>
+      )}
     </p>
   );
 }
@@ -734,14 +740,21 @@ function TermLine(props: {
       </button>
     );
   // IS also offers its one-click link while you hold another term of the row; what it then does with the
-  // held term is unknown, so that case (a swap) stays in IS, said once in the row's HeldLine.
+  // held term is unknown, so that case (a swap) goes through IS's own registration page below.
   else if (canJoin && one === 'register' && !props.holds)
     action = (
       <button class={`btn btn-sm${closesSoon(t, now) ? ' btn-primary' : ''}`} onClick={() => props.onAct(t, 'register')} aria-label={`Přihlásit se: ${what}`}>
         Přihlásit
       </button>
     );
-  // In a held row the line above the terms links IS once.
+  // A swap stays in IS: its registration page for this term says which held term it replaces, and the
+  // student confirms there.
+  else if (canJoin && props.holds)
+    action = (
+      <ExternalLink class="btn btn-sm btn-ghost" href={t.hasApp ? appUrl(list, t.id) : termInfoUrl(list, t.id)} label={`Přehlásit se v IS: ${what}`}>
+        Přehlásit
+      </ExternalLink>
+    );
   else if (!past && !(props.holds && section !== 'registered'))
     action = (
       <ExternalLink class="btn btn-sm btn-ghost" href={(canJoin || canLeave) && t.hasApp ? appUrl(list, t.id) : termInfoUrl(list, t.id)} label={`Otevřít v IS: ${what}`}>
@@ -799,7 +812,8 @@ function LineNote(props: {
   } else if (t.hasReason) {
     if (props.reason)
       text = reasonItems(props.reason)
-        .map((r) => r.label)
+        // A term only for retakes says which, and when it opens to the student.
+        .map((r) => (r.label === OTHER_ATTEMPT && t.attempts.length && !t.attempts.includes('řádný') ? `jen pro ${t.attempts.join(', ')}, po výsledku řádného` : r.label))
         // "Plno" is the seats column, the other held term the line above the terms.
         .filter((l) => !(l === 'Plno' && isFull(t)) && !(props.holds && l.startsWith('Máš jiný termín')))
         .join(' · ');

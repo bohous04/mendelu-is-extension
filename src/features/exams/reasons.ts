@@ -3,13 +3,15 @@
 
 export type ReasonItem = { label: string; text: string };
 
+export const OTHER_ATTEMPT = 'Termín je pro jiný pokus (řádný/opravný)';
+
 const KNOWN: [RegExp, string][] = [
   [/již obsazený|je již plný/i, 'Plno'],
   [/již nelze přihlašovat/i, 'Přihlašování skončilo'],
   [/ještě nelze přihlašovat/i, 'Přihlašování ještě nezačalo'],
   [/stejného druhu, ze kterého se nemůžete odhlásit/i, 'Máš jiný termín stejného druhu, odhlásit už nejde'],
   [/stejného druhu, ze kterého se lze odhlásit/i, 'Máš jiný termín stejného druhu'],
-  [/typ termínu|počtu pokusů/i, 'Termín je pro jiný pokus (řádný/opravný)'],
+  [/typ termínu|počtu pokusů/i, OTHER_ATTEMPT],
   [/zápočet/i, 'Chybí zápočet'],
 ];
 

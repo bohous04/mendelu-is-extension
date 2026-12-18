@@ -259,7 +259,13 @@ describe('row order and chips', () => {
     const two = { ...past, registered: [t('p0', { start: '2030-12-03T09:00' }), ...past.registered] };
     expect(heldLine(examGroups(two, now)[0], now).text).toBe('Zapsané termíny 3. 12., 10. 12. už proběhly');
     const upcoming = { ...past, registered: [...past.registered, t('p3', { start: '2030-12-16T09:00' })] };
-    expect(heldLine(examGroups(upcoming, now)[0], now)).toEqual({ text: 'Máš 16. 12. 9:00', link: 'přehlásit se dá jen v IS' });
+    // With 10. 12. written, the free opravný p2 may be next: no retake hint.
+    expect(heldLine(examGroups(upcoming, now)[0], now)).toEqual({ text: 'Máš 16. 12. 9:00 · jinam se přesuneš tlačítkem Přehlásit' });
+    // Only the upcoming p3: its result is not in yet, so the opravný p2 cannot be registered for.
+    const first = { ...past, registered: [t('p3', { start: '2030-12-16T09:00' })] };
+    expect(heldLine(examGroups(first, now)[0], now)).toEqual({ text: 'Máš 16. 12. 9:00 · jinam se přesuneš tlačítkem Přehlásit', retake: 'Opravný si zapíšeš až po výsledku řádného.' });
+    const radny = { ...first, available: [t('p2', { start: '2030-12-20T09:00', attempts: ['řádný'] })] };
+    expect(heldLine(examGroups(radny, now)[0], now)).toEqual({ text: 'Máš 16. 12. 9:00 · jinam se přesuneš tlačítkem Přehlásit' });
   });
 
   it('shortens attempt labels', () => {

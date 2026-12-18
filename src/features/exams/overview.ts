@@ -98,15 +98,23 @@ const wallStart = (e: SubjectEntry) => toDate(e.t.start);
 
 /**
  * The line said once for a held kind: the upcoming terms the student has, or, when all of them are
- * over, that they were written, and what the link to IS is for.
+ * over, that they were written, and what the link to IS is for. While a held term is still ahead, the
+ * free terms each offer a swap (Přehlásit), and a retake cannot be registered for yet: IS opens opravný
+ * terms only once the řádný one has its result.
  */
-export function heldLine(g: ExamGroup, now: Date): { text: string; link: string } {
+export function heldLine(g: ExamGroup, now: Date): { text: string; link?: string; retake?: string } {
   const mine = g.entries.filter((e) => e.section === 'registered').map(wallStart);
   const upcoming = mine.filter((d) => d > now);
-  if (upcoming.length) return { text: `Máš ${upcoming.map((d) => `${d.getDate()}. ${d.getMonth() + 1}. ${hm(d)}`).join(', ')}`, link: 'přehlásit se dá jen v IS' };
+  if (upcoming.length) {
+    const line = { text: `Máš ${upcoming.map((d) => `${d.getDate()}. ${d.getMonth() + 1}. ${hm(d)}`).join(', ')} · jinam se přesuneš tlačítkem Přehlásit` };
+    const retakes = upcoming.length === mine.length && g.entries.some((e) => e.section !== 'registered' && e.t.attempts.some(isRetake));
+    return retakes ? { ...line, retake: 'Opravný si zapíšeš až po výsledku řádného.' } : line;
+  }
   const days = mine.map((d) => `${d.getDate()}. ${d.getMonth() + 1}.`).join(', ');
   return { text: mine.length > 1 ? `Zapsané termíny ${days} už proběhly` : `Zapsaný termín ${days} už proběhl`, link: 'na další se přihlásíš v IS' };
 }
+
+const isRetake = (attempt: string) => /opravný/.test(attempt);
 
 /**
  * zapsáno / volno / plno / nelze as each term chip shows it, and 'held': free, but the student holds
