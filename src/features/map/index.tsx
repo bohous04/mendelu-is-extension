@@ -384,9 +384,6 @@ function indoorLegFrom(route: Planned, from: number) {
   return legs.slice(from).find((l) => l.kind === 'indoor') ?? legs.slice(0, from).reverse().find((l) => l.kind === 'indoor');
 }
 
-// The pane leaflet-map.ts makes for the route (a constant of the chunk, which this file imports only as a type).
-const ROUTE_PANE = 'isp-route';
-
 /** The floor the switcher starts on: the ground floor, or the one nearest it. */
 const groundFloor = (plan: IndoorPlan) =>
   plan.floors.reduce((best, f) => (Math.abs(f.level - plan.ground) < Math.abs(best.level - plan.ground) ? f : best)).id;
@@ -546,7 +543,7 @@ function MapBox(props: {
     const m = chunkRef.current;
     const leaflet = map.current?.leaflet;
     if (!ready || !route || !m || !leaflet) return;
-    const layer = m.drawRoute(leaflet, ROUTE_PANE, route.route, shown && floor !== undefined ? { building: shown.building, floor } : undefined, activeLeg, room?.code);
+    const layer = m.drawRoute(leaflet, route.route, shown && floor !== undefined ? { building: shown.building, floor } : undefined, activeLeg, room?.code);
     return () => {
       layer.remove();
     };

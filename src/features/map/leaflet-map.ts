@@ -6,6 +6,7 @@ import leafletCss from 'leaflet/dist/leaflet.css';
 import type { Footprint } from './buildings';
 import { labelPoint, type LonLat } from './geometry';
 import type { IndoorFeature, IndoorPlan } from './indoor/types';
+import { ROUTE_PANE } from './nav/chunk';
 
 export { leafletCss };
 
@@ -18,7 +19,7 @@ export type CampusMap = {
   /** Draws one floor of a building inside its outline (undefined: none); `fit` brings the selected room, or the building, into view. */
   showIndoor: (view: IndoorView | undefined) => void;
   /**
-   * The Leaflet map, for layers of other features: the indoor routing draws into the pane ROUTE_PANE, above the
+   * The Leaflet map, for layers of other features: the routing (nav/chunk.ts) draws into its ROUTE_PANE, above the
    * rooms and under the labels.
    */
   leaflet: L.Map;
@@ -34,8 +35,7 @@ export type CampusMapEvents = {
   onView?: (centre: LonLat, zoom: number) => void;
 };
 
-export const INDOOR_PANE = 'isp-indoor';
-export const ROUTE_PANE = 'isp-route';
+const INDOOR_PANE = 'isp-indoor';
 const INDOOR_LABEL_PANE = 'isp-indoor-labels';
 // My MENDELU's data and the permission to use it, adapted (docs/DATA-SOURCES.md).
 const INDOOR_ATTRIBUTION = 'Data místností: © MENDELU (My MENDELU), upraveno';

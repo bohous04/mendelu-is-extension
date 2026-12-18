@@ -42,16 +42,18 @@ export function planRoute(
   return { route, steps: describe(route, opts.names[0], opts.names[1], opts.labelOf) };
 }
 
+/** The map pane the route is drawn into; leaflet-map.ts creates it above the rooms and under the labels. */
+export const ROUTE_PANE = 'isp-route';
+
 const latLng = ([lon, lat]: LonLat): L.LatLngTuple => [lat, lon];
 
 /**
- * Draws the route into `pane`: the outdoor parts always, the indoor parts of the floor on show (building and
+ * Draws the route into ROUTE_PANE: the outdoor parts always, the indoor parts of the floor on show (building and
  * My MENDELU floor id) solid, other floors' parts not at all; `active` (a leg index) is drawn stronger. Returns
  * the layer, to be removed before the next draw.
  */
 export function drawRoute(
   map: L.Map,
-  pane: string,
   route: Route,
   shown: { building: string; floor: number } | undefined,
   active: number | undefined,
@@ -59,6 +61,7 @@ export function drawRoute(
   endName?: string,
 ): L.Layer {
   const group = L.layerGroup();
+  const pane = ROUTE_PANE;
   const legs = route.legs;
   legs.forEach((leg, i) => {
     if (leg.kind === 'floor') return;
