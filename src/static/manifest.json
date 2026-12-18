@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "IS Mendelu+",
   "short_name": "IS+",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Rychlejší a přehlednější IS Mendelu: rozvrh, zkoušky, předměty, menza a moderní vzhled celého IS.",
   "minimum_chrome_version": "120",
   "icons": {
