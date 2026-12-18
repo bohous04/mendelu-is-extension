@@ -17,7 +17,7 @@ import { isNormalHome, parseHomeNotices, type Notice } from '../app/home';
 import { isClassicHome } from '../lib/classic';
 import { silenceHomeScripts, unsilencedReload } from '../lib/home-scripts';
 import { isIosApp } from '../lib/platform';
-import { readPalette, watchScheme } from '../lib/theme';
+import { applyExploration, watchScheme } from '../lib/theme';
 
 const classic = isClassicHome(location.search);
 
@@ -41,8 +41,7 @@ if (!classic && isHome) {
   style.textContent = appCss + palettesCss;
   const container = document.createElement('div');
   container.className = 'root';
-  const palette = readPalette();
-  if (palette) container.dataset.palette = palette;
+  applyExploration(container);
   shadow.append(style, container);
   // The shadow root cannot see <html>'s attribute, so the dashboard carries the scheme itself.
   watchScheme((scheme) => {

@@ -1,6 +1,6 @@
 // The appearance setting: follow the system, or always light / always dark.
 import { describe, expect, it } from 'vitest';
-import { PALETTE_KEY, readPalette, readThemePref, resolveScheme, setThemePref, THEME_KEY, watchScheme, type ThemeWindow } from '../../src/lib/theme';
+import { BG_KEY, PALETTE_KEY, readBackground, readPalette, readThemePref, resolveScheme, setThemePref, THEME_KEY, watchScheme, type ThemeWindow } from '../../src/lib/theme';
 
 /** A window with a settable system scheme, an in-memory localStorage and real event dispatch. */
 function fakeWindow(systemDark = false, stored: Record<string, string> = {}) {
@@ -117,5 +117,8 @@ describe('palette exploration', () => {
       },
     });
     expect(readPalette(w)).toBeUndefined();
+    expect(readBackground(w)).toBeUndefined();
+    expect(readBackground(fakeWindow(false, { [BG_KEY]: 'oled' }).w)).toBe('oled');
+    expect(readBackground(fakeWindow(false, { [BG_KEY]: 'svestka' }).w)).toBeUndefined();
   });
 });

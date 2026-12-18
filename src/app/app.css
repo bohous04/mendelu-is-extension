@@ -29,6 +29,8 @@
   --shadow: 0 1px 2px rgb(20 30 10 / 0.05), 0 4px 14px rgb(20 30 10 / 0.06);
   --shadow-lg: 0 12px 40px rgb(15 22 8 / 0.18);
   --radius: 12px;
+  /* The side nav, and the tab bar on a phone. */
+  --chrome: var(--surface);
 
   /* Event kinds: lecture, seminar (cvičení), consultation, exam term. */
   --lec-bg: #e3f0d0; --lec-fg: #213f08; --lec-edge: #5c9b19;
@@ -89,7 +91,7 @@
 .nav {
   position: sticky; top: 0; height: 100vh;
   display: flex; flex-direction: column; gap: 2px;
-  padding: 18px 12px 16px; border-right: 1px solid var(--border); background: var(--surface);
+  padding: 18px 12px 16px; border-right: 1px solid var(--border); background: var(--chrome);
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 2px 10px 22px; }
 .brand-mark {
@@ -223,7 +225,7 @@
     position: fixed; inset: auto 0 0 0; height: auto; z-index: 40;
     flex-direction: row; gap: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
     border-right: 0; border-top: 1px solid var(--border);
-    background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(10px);
+    background: color-mix(in srgb, var(--chrome) 94%, transparent); backdrop-filter: blur(10px);
   }
   .brand { display: none; }
   .nav-item { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; font-size: 11px; text-align: center; }

@@ -67,19 +67,32 @@ export function watchScheme(apply: (scheme: Scheme) => void, w: ThemeWindow = wi
   };
 }
 
-/** Design exploration: the candidate colour palettes in src/app/palettes.css, tried with
-    `localStorage.setItem('isplus:palette', 'inkoust')` in an IS tab's console and a reload. */
+/** Design exploration: the candidate colour palettes and background systems in src/app/palettes.css, tried
+    with `localStorage.setItem('isplus:palette', 'svestka')` and `localStorage.setItem('isplus:bg', 'oled')`
+    in an IS tab's console and a reload. */
 export const PALETTES = ['mendelu', 'inkoust', 'svestka', 'zne'] as const;
-export type Palette = (typeof PALETTES)[number];
+export const BACKGROUNDS = ['bila', 'seda', 'oled', 'papir', 'nadech', 'barva'] as const;
 export const PALETTE_KEY = 'isplus:palette';
+export const BG_KEY = 'isplus:bg';
 
-/** Set by hand in the IS origin's localStorage; unset, unknown or unreadable means the current palette. */
-export function readPalette(w: Pick<Window, 'localStorage'> = window): Palette | undefined {
+/** Set by hand in the IS origin's localStorage; unset, unknown or unreadable means the current look. */
+function readChoice<T extends string>(key: string, allowed: readonly T[], w: Pick<Window, 'localStorage'>): T | undefined {
   let v: string | null;
   try {
-    v = w.localStorage.getItem(PALETTE_KEY);
+    v = w.localStorage.getItem(key);
   } catch {
     return undefined;
   }
-  return PALETTES.find((p) => p === v);
+  return allowed.find((p) => p === v);
+}
+
+export const readPalette = (w: Pick<Window, 'localStorage'> = window) => readChoice(PALETTE_KEY, PALETTES, w);
+export const readBackground = (w: Pick<Window, 'localStorage'> = window) => readChoice(BG_KEY, BACKGROUNDS, w);
+
+/** Marks a dashboard root with the explored palette and background, when one is set. */
+export function applyExploration(root: HTMLElement, w: Pick<Window, 'localStorage'> = window): void {
+  const palette = readPalette(w);
+  if (palette) root.dataset.palette = palette;
+  const bg = readBackground(w);
+  if (bg) root.dataset.bg = bg;
 }

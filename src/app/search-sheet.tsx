@@ -2,7 +2,7 @@
 // (web-accessible search-sheet.js; inlined into the mobile apps' isplus.js). The dashboard renders
 // SearchSheet itself and never loads this.
 import { render } from 'preact';
-import { readPalette, watchScheme } from '../lib/theme';
+import { applyExploration, watchScheme } from '../lib/theme';
 import appCss from './app.css';
 import palettesCss from './palettes.css';
 import { closeSearch } from './search-nav';
@@ -22,8 +22,7 @@ export function mountSheet(): SheetHost {
   shadow.adoptedStyleSheets = [sheet];
   const root = document.createElement('div');
   root.className = 'root';
-  const palette = readPalette();
-  if (palette) root.dataset.palette = palette;
+  applyExploration(root);
   // .root is the dashboard's full page; here it only carries the tokens.
   root.setAttribute('style', 'min-height:0;background:transparent');
   shadow.append(root);
