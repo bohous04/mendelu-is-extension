@@ -6,7 +6,6 @@
     <color name="text">#000000</color>
     <color name="muted">#3d3d3d</color>
     <color name="accent">#3b6f0a</color>
-    <color name="accent_fill">#79be15</color>
     <color name="on_accent">#ffffff</color>
     <!-- The product mark's tile (scripts/icons.mjs): the adaptive icon's background and the splash icon's. -->
     <color name="icon_bg">#1c1c1c</color>
