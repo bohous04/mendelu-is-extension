@@ -13,6 +13,8 @@ const FLICK_MIN = 32;
 const CAP = 96;
 /** How far the new week slides in from (px). */
 const ENTER = 48;
+/** A swipe starting this close to the screen's side (px) is the system's (iOS back/forward), not a week. */
+const EDGE = 24;
 
 /** `go(1)` must do what the next-week arrow does, `go(-1)` the previous one; `week` is the week on screen. */
 export function useWeekSwipe(box: RefObject<HTMLElement | null>, go: (step: 1 | -1) => void, week: string) {
@@ -38,6 +40,10 @@ export function useWeekSwipe(box: RefObject<HTMLElement | null>, go: (step: 1 | 
     };
     const stop = trackSwipe(el, {
       ratio: RATIO,
+      // Pointer events: .sch-body leaves vertical scrolling and zoom to the browser (touch-action in
+      // schedule.css), so no listener holds up the start of a scroll on the home screen.
+      pointer: true,
+      start: (_ev, x) => x >= EDGE && x <= innerWidth - EDGE,
       claim: (axis, dx, _dy, ev) => {
         if (axis !== 'x' || canScrollX(ev.target, el, dx)) return false;
         clearTimeout(timer);

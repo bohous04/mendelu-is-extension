@@ -161,7 +161,7 @@ export async function mountNotices() {
 }
 export const noticeState = () => (globalThis as any).noticeState();
 
-const weeks = { steps: [] as number[] };
+const weeks = { steps: [] as number[], taps: 0 };
 
 function Timetable() {
   const box = useRef<HTMLDivElement>(null);
@@ -174,6 +174,9 @@ function Timetable() {
     <div class="shell" id="shell">
       <div ref={box} id="tt" class="sch-body" style="height:500px;background:#eee">
         <p>Týden {week}</p>
+        <button id="lesson" style="display:block;width:100%;height:60px" onClick={() => weeks.taps++}>
+          Hodina
+        </button>
         <div id="wide" style="width:300px;overflow-x:auto">
           <div style="width:900px;height:100px;background:#ccc">Široký rozvrh</div>
         </div>
@@ -185,13 +188,15 @@ function Timetable() {
 /** A timetable with a horizontally scrolling strip (#wide) in it; swipes are counted in weekStatus(). */
 export async function mountTimetable() {
   weeks.steps = [];
+  weeks.taps = 0;
   const root = shadow();
   const box = document.createElement('div');
   root.append(box);
   render(<Timetable />, box);
   await new Promise((r) => setTimeout(r, 30));
   const wide = root.getElementById('wide')!.getBoundingClientRect();
-  return { wideY: wide.top + 50, plainY: wide.bottom + 100 };
+  const lesson = root.getElementById('lesson')!.getBoundingClientRect();
+  return { wideY: wide.top + 50, plainY: wide.bottom + 100, lessonY: lesson.top + 30 };
 }
 
 export function weekStatus() {
@@ -200,6 +205,7 @@ export function weekStatus() {
   const tt = root.getElementById('tt')!;
   return {
     steps: weeks.steps,
+    taps: weeks.taps,
     text: root.querySelector('#tt p')!.textContent,
     wideScroll: wide.scrollLeft,
     swiping: 'swiping' in tt.dataset,

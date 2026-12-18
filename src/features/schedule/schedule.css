@@ -134,7 +134,10 @@
 .ag-item[data-past] .ag-time, .ag-item[data-past] .ag-room, .ag-item[data-past] .ev-kind { opacity: 0.7; }
 .ag-gap { padding: 0 0 8px 76px; font-size: 12px; color: var(--muted); }
 
-/* The timetable a week swipe moves (week-swipe.ts): while it is off to the side the page clips it at the
+/* The timetable a week swipe moves (week-swipe.ts): the browser keeps vertical scrolling and zoom, and the
+   sideways moves come to the swipe as pointer events (inner sideways scrollers still scroll themselves). */
+.sch-body { touch-action: pan-y pinch-zoom; }
+/* While it is off to the side the page clips it at the
    screen's edge, so the page never scrolls sideways; clip, not hidden, keeps scrolling and sticky as they are. */
 .shell:has(.sch-body[data-swiping]) { overflow-x: clip; }
 

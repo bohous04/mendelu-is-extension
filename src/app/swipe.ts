@@ -88,10 +88,14 @@ export function canScrollX(target: EventTarget | null, root: Element, dx: number
 export type SwipeHandlers = {
   /** How much the locked axis must dominate (lockAxis). */
   ratio?: number;
-  /** At touchstart: whether this touch may become a swipe at all. */
-  start?: (ev: TouchEvent) => boolean;
+  /** Pointer events instead of touch events, for a host whose CSS gives every other direction to the browser
+   * (`touch-action: pan-y pinch-zoom`): no listener can then hold up the page's scrolling. Touch events are
+   * for hosts that decide per touch whether a move is theirs (a sheet over scrolled content). */
+  pointer?: boolean;
+  /** At the finger's first contact: whether this touch may become a swipe at all. */
+  start?: (ev: Event, x: number, y: number) => boolean;
   /** At the first move past the slop: whether the gesture is ours. False leaves the touch to the browser. */
-  claim: (axis: Axis | 'none', dx: number, dy: number, ev: TouchEvent) => boolean;
+  claim: (axis: Axis | 'none', dx: number, dy: number, ev: Event) => boolean;
   /** Once per frame while it is ours: the finger's offset from where the gesture was claimed, so nothing
    * jumps by the slop. */
   move: (dx: number, dy: number) => void;
@@ -131,17 +135,22 @@ export function trackSwipe(el: HTMLElement, h: SwipeHandlers): () => void {
   };
 
   // WebKit still counts a move of a few px past the slop as a tap: the click after a swipe is not one.
+  // Chromium sends none, so the next touch ends the wait (unswallow): that tap's click is a real one.
   const swallow = (e: Event) => {
     e.preventDefault();
     e.stopPropagation();
   };
-  const swallowNextClick = () => {
+  const unswallowClick = () => {
     clearTimeout(unswallow);
+    el.removeEventListener('click', swallow, { capture: true });
+  };
+  const swallowNextClick = () => {
+    unswallowClick();
     el.addEventListener('click', swallow, { capture: true, once: true });
-    unswallow = setTimeout(() => el.removeEventListener('click', swallow, { capture: true }), 400);
+    unswallow = setTimeout(unswallowClick, 400);
   };
 
-  const finish = (ev: TouchEvent, cancelled: boolean) => {
+  const finish = (ev: Event, cancelled: boolean) => {
     const o = origin;
     const v = releaseVelocity(samples, ev.timeStamp);
     reset();
@@ -150,59 +159,92 @@ export function trackSwipe(el: HTMLElement, h: SwipeHandlers): () => void {
     h.end(last.x - o.x, last.y - o.y, v, cancelled);
   };
 
-  const ownTouch = (list: TouchList) => Array.from(list).find((t) => t.identifier === id);
-
-  const onStart = (ev: TouchEvent) => {
+  /** A finger touches the element; `alone` when it is the only one on the screen. */
+  const down = (ev: Event, finger: number, x: number, y: number, alone: boolean) => {
+    unswallowClick();
     // A second finger on the element (a pinch): whatever the first one was doing stops here.
     if (start) return finish(ev, true);
-    if (h.start && !h.start(ev)) return;
-    const t = ev.changedTouches[0];
-    id = t.identifier;
-    start = last = { x: t.clientX, y: t.clientY };
+    // Two fingers from the start, or one more beside a finger resting elsewhere: a pinch or a zoom, not a swipe.
+    if (!alone || (h.start && !h.start(ev, x, y))) return;
+    id = finger;
+    start = last = { x, y };
     samples = [{ t: ev.timeStamp, ...last }];
   };
 
-  const onMove = (ev: TouchEvent) => {
-    if (!start) return;
-    // Only the finger that started it; others elsewhere on the screen do not move it.
-    const t = ownTouch(ev.touches);
-    if (!t) return finish(ev, true);
-    last = { x: t.clientX, y: t.clientY };
+  /** The followed finger moved; `cancelable` false when the browser has already taken the touch. */
+  const moved = (ev: Event, x: number, y: number, cancelable: boolean): boolean => {
+    if (!start) return false;
+    last = { x, y };
     if (!origin) {
-      const axis = lockAxis(last.x - start.x, last.y - start.y, h.ratio);
-      if (!axis) return;
-      // The browser already scrolling cannot be stopped any more: the touch is its.
-      if (!ev.cancelable || !h.claim(axis, last.x - start.x, last.y - start.y, ev)) return reset();
+      const axis = lockAxis(x - start.x, y - start.y, h.ratio);
+      if (!axis) return false;
+      if (!cancelable || !h.claim(axis, x - start.x, y - start.y, ev)) {
+        reset();
+        return false;
+      }
       origin = last;
     }
-    ev.preventDefault();
     samples = [...samples.filter((s) => ev.timeStamp - s.t < VELOCITY_WINDOW), { t: ev.timeStamp, ...last }];
-    // One style write per frame however many touchmoves arrive.
+    // One style write per frame however many moves arrive.
     frame ||= requestAnimationFrame(() => {
       frame = 0;
       if (origin) h.move(last.x - origin.x, last.y - origin.y);
     });
+    return true;
   };
 
+  const ownTouch = (list: TouchList) => Array.from(list).find((t) => t.identifier === id);
+  const onTouchStart = (ev: TouchEvent) => {
+    const t = ev.changedTouches[0];
+    down(ev, t.identifier, t.clientX, t.clientY, ev.touches.length === 1);
+  };
+  const onTouchMove = (ev: TouchEvent) => {
+    if (!start) return;
+    // Only the finger that started it; others elsewhere on the screen do not move it.
+    const t = ownTouch(ev.touches);
+    if (!t) return finish(ev, true);
+    // The browser already scrolling cannot be stopped any more: the touch is its.
+    if (moved(ev, t.clientX, t.clientY, ev.cancelable)) ev.preventDefault();
+  };
   // Ends when that finger lifts, wherever it is and whether or not others are still down.
-  const onEnd = (ev: TouchEvent) => {
+  const onTouchEnd = (ev: TouchEvent) => {
     const t = start && ownTouch(ev.changedTouches);
     if (!t) return;
     last = { x: t.clientX, y: t.clientY };
     finish(ev, ev.type === 'touchcancel');
   };
 
-  el.addEventListener('touchstart', onStart, { passive: true });
-  el.addEventListener('touchmove', onMove, { passive: false });
-  el.addEventListener('touchend', onEnd);
-  el.addEventListener('touchcancel', onEnd);
+  // With touch-action leaving only some directions to the browser, it sends pointercancel when it takes
+  // the touch for one of those; the others stay ours without any listener holding the page up.
+  const onPointerDown = (ev: PointerEvent) => {
+    if (ev.pointerType === 'touch') down(ev, ev.pointerId, ev.clientX, ev.clientY, ev.isPrimary);
+  };
+  const onPointerMove = (ev: PointerEvent) => {
+    if (ev.pointerId === id) moved(ev, ev.clientX, ev.clientY, true);
+  };
+  const onPointerEnd = (ev: PointerEvent) => {
+    if (!start || ev.pointerId !== id) return;
+    last = { x: ev.clientX, y: ev.clientY };
+    finish(ev, ev.type === 'pointercancel');
+  };
+
+  const on: [string, EventListener, AddEventListenerOptions?][] = h.pointer
+    ? [
+        ['pointerdown', onPointerDown as EventListener],
+        ['pointermove', onPointerMove as EventListener],
+        ['pointerup', onPointerEnd as EventListener],
+        ['pointercancel', onPointerEnd as EventListener],
+      ]
+    : [
+        ['touchstart', onTouchStart as EventListener, { passive: true }],
+        ['touchmove', onTouchMove as EventListener, { passive: false }],
+        ['touchend', onTouchEnd as EventListener],
+        ['touchcancel', onTouchEnd as EventListener],
+      ];
+  for (const [type, f, o] of on) el.addEventListener(type, f, o);
   return () => {
     cancelAnimationFrame(frame);
-    clearTimeout(unswallow);
-    el.removeEventListener('click', swallow, { capture: true });
-    el.removeEventListener('touchstart', onStart);
-    el.removeEventListener('touchmove', onMove);
-    el.removeEventListener('touchend', onEnd);
-    el.removeEventListener('touchcancel', onEnd);
+    unswallowClick();
+    for (const [type, f] of on) el.removeEventListener(type, f);
   };
 }

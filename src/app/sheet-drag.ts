@@ -48,12 +48,13 @@ export function useSheetDrag(sheet: RefObject<HTMLElement | null>, onDismiss: ()
       el.style.transition = settle ? `transform ${how}` : 'none';
       el.style.transform = y ? `translate3d(0, ${y}px, 0)` : '';
       const fade = y ? String(Math.max(0, 1 - y / height)) : '';
-      el.style.setProperty('--sheet-fade', fade);
-      el.style.setProperty('--sheet-fade-t', settle ? `opacity ${how}` : 'none');
       const b = backdrop?.current;
       if (b) {
         b.style.transition = settle ? `opacity ${how}` : 'none';
         b.style.opacity = fade;
+      } else {
+        el.style.setProperty('--sheet-fade', fade);
+        el.style.setProperty('--sheet-fade-t', settle ? `opacity ${how}` : 'none');
       }
     };
     /** Back to the stylesheet's own state once an animation has ended. */
