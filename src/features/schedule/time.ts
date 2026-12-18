@@ -154,3 +154,12 @@ export function czechHoliday(key: DateKey): string | undefined {
   if (key === addDays(easter, 1)) return 'Velikonoční pondělí';
   return undefined;
 }
+
+/** The day a swipe on the one-day timetable goes to from `day`: the next or previous day, into the next or
+ * previous week past the week's end, skipping a Saturday or Sunday with nothing on it (`busy` false), as
+ * the week shows those only when they have something. */
+export function stepDay(day: DateKey, step: 1 | -1, busy: (d: DateKey) => boolean): DateKey {
+  let d = addDays(day, step);
+  while (fromKey(d).getDay() % 6 === 0 && !busy(d)) d = addDays(d, step);
+  return d;
+}

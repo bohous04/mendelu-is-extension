@@ -1,8 +1,8 @@
 import type { CalEvent } from './model';
 import { eventKey } from './model';
 import { dayWeight, EXAM_SLOT_MIN, laneCount, layoutDay, layoutEnd, roomBelow, visibleHours } from './layout';
-import { isPast, kindLabel, timeLabel } from './labels';
-import { czechHoliday, dayNum, weekday, type DateKey } from './time';
+import { isPast, kindLabel, shortCode, timeLabel } from './labels';
+import { czechHoliday, dayNum, weekday, weekdayShort, type DateKey } from './time';
 import type { Now } from '.';
 
 type Props = { days: DateKey[]; events: CalEvent[]; now: Now; onOpen: (e: CalEvent) => void };
@@ -16,7 +16,8 @@ export function WeekGrid({ days, events, now, onOpen }: Props) {
   const placedByDay = days.map((d) => layoutDay(events.filter((e) => e.date === d)));
   const columns = `var(--gutter) ${placedByDay.map((p) => `minmax(0, ${dayWeight(laneCount(p))}fr)`).join(' ')}`;
   return (
-    <div class="wk" style={{ '--cols': columns, '--hours': to - from }}>
+    // lang: subject names are Czech, so a narrow column (the whole week on a phone) hyphenates them properly.
+    <div class="wk" lang="cs" style={{ '--cols': columns, '--days': days.length, '--hours': to - from }}>
       <div class="wk-head">
         <div class="wk-corner" />
         {days.map((d) => {
@@ -24,6 +25,9 @@ export function WeekGrid({ days, events, now, onOpen }: Props) {
           return (
             <div key={d} class="wk-dayhead" data-today={d === now.today || undefined}>
               <span class="wk-dow">{weekday(d)}</span>
+              <span class="wk-dow-short" aria-hidden="true">
+                {weekdayShort(d)}
+              </span>
               <span class="wk-date">{dayNum(d)}.</span>
               {d === now.today && <span class="wk-badge">Dnes</span>}
               {holiday && <span class="wk-holiday">{holiday}</span>}
@@ -91,6 +95,11 @@ function EventCard({ ev, past, style, narrow, onOpen }: { ev: CalEvent; past: bo
     >
       <span class="ev-kind">{kindLabel(ev)}</span>
       <span class="ev-name">{ev.name}</span>
+      {narrow && (
+        <span class="ev-code" aria-hidden="true">
+          {shortCode(ev)}
+        </span>
+      )}
       {teacher && <span class="ev-teacher">{teacher}</span>}
       <span class="ev-meta">
         <span class="ev-time">{timeLabel(ev)}</span>

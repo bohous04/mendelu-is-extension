@@ -1,5 +1,5 @@
 // Home view (#rozvrh): the student's real week from IS (dated occurrences) with registered exam terms.
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ViewProps } from '../registry';
 import { SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
@@ -10,7 +10,7 @@ import { useTerms } from '../../lib/terms';
 import { useWallClock } from '../../lib/time';
 import { examEvents, fetchLessons, lessonsKey, lessonsQuery, teachingWeeksQuery, weekContext } from './data';
 import { eventKey, type CalEvent, type Lesson } from './model';
-import { addDays, lessonYear, czechHoliday, isoWeek, isValidKey, mondayOf, weekRangeLabel, weekRangeShort, type DateKey } from './time';
+import { addDays, lessonYear, czechHoliday, isoWeek, isValidKey, mondayOf, stepDay, weekRangeLabel, weekRangeShort, type DateKey } from './time';
 import { WeekGrid } from './WeekGrid';
 import { Agenda } from './Agenda';
 import { Detail } from './Detail';
@@ -19,6 +19,8 @@ import { ChevronLeft, ChevronRight } from './icons';
 import { isPast, upcomingExams } from './labels';
 import { UpcomingExams } from './UpcomingExams';
 import css from './schedule.css';
+import { useTimetableSwipe } from './timetable-swipe';
+import { usePhoneSchedule } from '../../lib/phone-schedule';
 
 
 export type Now = { today: DateKey; min: number };
@@ -52,6 +54,9 @@ export function ScheduleView(props: ViewProps) {
 function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
   const now = useNow();
   const mobile = useMedia('(max-width: 760px)');
+  // A phone shows one day unless the student chose the whole week (Rozvrh na telefonu).
+  const phoneSchedule = usePhoneSchedule();
+  const oneDay = mobile && phoneSchedule === 'day';
   const thisMonday = mondayOf(now.today);
   const monday = isValidKey(param) ? mondayOf(param) : thisMonday;
   // Lessons are loaded per academic year, the one of the week on screen: navigating into another
@@ -103,6 +108,16 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
   const day = pickedDay && days.includes(pickedDay) ? pickedDay : defaultDay;
 
   const goWeek = (key: DateKey) => navigate('rozvrh', key === thisMonday ? undefined : key);
+  // A sideways swipe on the timetable: the next or previous day in the one-day view, as the day strip and,
+  // past the week's end, the arrows would; the week in the week grid, as the arrows do.
+  const body = useRef<HTMLDivElement>(null);
+  const swipe = (step: 1 | -1) => {
+    if (!oneDay) return goWeek(addDays(monday, 7 * step));
+    const next = stepDay(day, step, (d) => events.some((e) => e.date === d));
+    setDay(next);
+    if (mondayOf(next) !== monday) goWeek(mondayOf(next));
+  };
+  useTimetableSwipe(body, swipe, oneDay ? day : monday);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -167,35 +182,37 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
 
       <Notices lessonsError={all ? lessons.error : undefined} examsError={terms.error} />
 
-      {!loaded ? (
-        lessons.error ? (
-          <Failure error={lessons.error} retry={lessons.refresh} />
+      <div ref={body} class="sch-body">
+        {!loaded ? (
+          lessons.error ? (
+            <Failure error={lessons.error} retry={lessons.refresh} />
+          ) : (
+            <Skeleton inline />
+          )
+        ) : !weekEvents.length ? (
+          <div class="sch-empty">
+            <p>
+              <strong>
+                {exams
+                  ? 'Tento týden nemáš žádnou výuku ani přihlášené termíny.'
+                  : terms.error
+                    ? 'Tento týden nemáš žádnou výuku. Přihlášené termíny se nepodařilo načíst.'
+                    : 'Tento týden nemáš žádnou výuku. Přihlášené termíny ještě načítám…'}
+              </strong>
+            </p>
+            {days.some((d) => czechHoliday(d)) && <p>Svátky: {days.filter((d) => czechHoliday(d)).map((d) => czechHoliday(d)).join(', ')}.</p>}
+            {nextWithEvents && (
+              <button class="btn" onClick={() => goWeek(nextWithEvents)}>
+                Přejít na týden {weekRangeLabel(nextWithEvents, addDays(nextWithEvents, 4))}
+              </button>
+            )}
+          </div>
+        ) : oneDay ? (
+          <Agenda days={days} day={day} setDay={setDay} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
         ) : (
-          <Skeleton inline />
-        )
-      ) : !weekEvents.length ? (
-        <div class="sch-empty">
-          <p>
-            <strong>
-              {exams
-                ? 'Tento týden nemáš žádnou výuku ani přihlášené termíny.'
-                : terms.error
-                  ? 'Tento týden nemáš žádnou výuku. Přihlášené termíny se nepodařilo načíst.'
-                  : 'Tento týden nemáš žádnou výuku. Přihlášené termíny ještě načítám…'}
-            </strong>
-          </p>
-          {days.some((d) => czechHoliday(d)) && <p>Svátky: {days.filter((d) => czechHoliday(d)).map((d) => czechHoliday(d)).join(', ')}.</p>}
-          {nextWithEvents && (
-            <button class="btn" onClick={() => goWeek(nextWithEvents)}>
-              Přejít na týden {weekRangeLabel(nextWithEvents, addDays(nextWithEvents, 4))}
-            </button>
-          )}
-        </div>
-      ) : mobile ? (
-        <Agenda days={days} day={day} setDay={setDay} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
-      ) : (
-        <WeekGrid days={days} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
-      )}
+          <WeekGrid days={days} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
+        )}
+      </div>
 
       {loaded && (
         <UpcomingExams
