@@ -634,7 +634,8 @@ function PassBadge({ uid, g }: { uid: string; g: ExamGroup }) {
 }
 
 function PassBadgeOf({ uid, id, g }: { uid: string; id: string; g: ExamGroup }) {
-  const r = useQuery(passRateQuery(uid, id, g.code)).data;
+  // One load per subject on the first open: background, so the badges never hold up the term list itself.
+  const r = useQuery(passRateQuery(uid, id, g.code), { background: true }).data;
   const s = r?.kind === 'ok' ? r.rates.find((x) => endsWith(g.kind, x)) : undefined;
   if (!s || r?.kind !== 'ok') return null;
   return (

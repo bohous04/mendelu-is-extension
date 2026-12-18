@@ -125,7 +125,7 @@ export function describe(route: Route, from: Named, to: Named, labelOf: (code: s
       const m = leg.points.map(toXY).reduce((s, p, k, all) => (k ? s + dist(all[k - 1], p) : 0), 0);
       const dest = leg.to && leg.to !== leg.from ? ` k budově ${labelOf(leg.to)}` : '';
       steps.push({
-        text: `Jdi venku ${metresText(m)}${dest}.${leg.approx ? ' Část cesty mapa nezná, čárkovaně je vzdušnou čarou.' : ''}`,
+        text: `Jdi venku ${metresText(m)}${dest}.${leg.approx ? ` Část cesty mapa nezná, čárkovaně je vzdušnou čarou${route.noStairs ? ' a schody na ní vyloučit neumí' : ''}.` : ''}`,
         leg: i,
         icon: 'walk',
       });

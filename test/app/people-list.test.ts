@@ -19,6 +19,12 @@ describe.skipIf(typeof b === 'string')('PeopleList in Chromium', () => {
     expect(r.more).toBe(false);
   });
 
+  it('after a failed "Načíst všech", "Zkusit znovu" loads the rest of the list, not just one page', async () => {
+    const r = await call('retryResumes');
+    expect(r.error).toBeUndefined();
+    expect(r.calls).toEqual([0, 1, 1, 2]);
+  });
+
   it('shows a known count before loading, and closing the list stops loading the rest', async () => {
     const r = await call('closeStops');
     expect(r.error).toBeUndefined();

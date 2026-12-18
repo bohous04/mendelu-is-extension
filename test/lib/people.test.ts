@@ -1,8 +1,8 @@
 // People in IS: the search suggest endpoint and the participant lists (classmates of a subject, people
 // registered for an exam term), against synthetic answers and pages.
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { assertSafeIsUrl } from '../../src/lib/is';
-import { pageUrl, parseSuggest, personUrl, searchUrl } from '../../src/lib/people';
+import { fetchPeoplePage, pageUrl, parseSuggest, personUrl, searchUrl } from '../../src/lib/people';
 import { termPeopleUrl } from '../../src/lib/terms';
 import { openBundle } from './browser';
 import classmates from './fixtures/spoluzaci-predmet.html?raw';
@@ -93,8 +93,36 @@ describe.skipIf(typeof b === 'string')('parseClassmateLinks in Chromium', () => 
     });
   });
 
+  it('never takes an e-mail form link for the list of everyone, even when it comes first', async () => {
+    const list = '<td class="odsazena"><a href="/auth/student/spoluzaci.pl?predmet=112;;studium=222;obdobi=333;lang=cz">';
+    expect(overview).toContain(list);
+    const html = overview.replace(list, '<td class="odsazena"><a href="/auth/student/spoluzaci.pl?predmet=112;;studium=222;obdobi=333;email=1;lang=cz">e-mail</a> ' + list.slice('<td class="odsazena">'.length));
+    expect(await (b as Exclude<typeof b, string>).parse('parseClassmateLinks', html)).toMatchObject({
+      '112': { all: '/auth/student/spoluzaci.pl?predmet=112;;studium=222;obdobi=333;lang=cz' },
+    });
+  });
+
   it('says the page changed when it lists no subjects', async () => {
     expect(await (b as Exclude<typeof b, string>).parse('parseClassmateLinks', noTable)).toMatchObject({ name: 'IsPageError' });
+  });
+});
+
+describe('fetchPeoplePage', () => {
+  it('reads a list of other people past the HTTP cache (no-store), so it is never kept there', async () => {
+    const seen: RequestInit[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      seen.push(init);
+      return new Response('<html><body></body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+    });
+    // Node has no DOMParser; what the page says does not matter here, only how it was requested.
+    vi.stubGlobal('DOMParser', class { parseFromString = () => ({ querySelector: () => null, querySelectorAll: () => [], body: null }) });
+    try {
+      await fetchPeoplePage('/auth/student/spoluzaci.pl?predmet=111;;studium=222;obdobi=333;lang=cz', 1, new AbortController().signal).catch(() => undefined);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(seen).toHaveLength(1);
+    expect(seen[0].cache).toBe('no-store');
   });
 });
 

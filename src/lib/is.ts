@@ -132,7 +132,8 @@ export function promoteToForeground(signal: AbortSignal) {
 /** Counts of running IS requests, for tests. */
 export const runningIsRequests = () => ({ ...running });
 
-const isBackground = (signal?: AbortSignal) => !!signal && background.has(signal);
+/** Whether requests made with `signal` are background requests (markBackground). */
+export const isBackground = (signal?: AbortSignal) => !!signal && background.has(signal);
 
 async function inSlot<T>(signal: AbortSignal | undefined, fn: () => Promise<T>): Promise<T> {
   while (isBackground(signal) && (running.foreground > 0 || running.background >= BACKGROUND_LIMIT)) {

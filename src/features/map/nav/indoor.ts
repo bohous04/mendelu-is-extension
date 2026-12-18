@@ -25,8 +25,21 @@ const ROOM_TO_CORRIDOR = 1.0;
 const LINK_TO_WALK = 3;
 /** How far apart the same staircase (elevator) may lie on two floors. */
 const LINK_MATCH = { stairs: 6, elevator: 2.5, ramp: 6 };
-/** A door this close to the building's footprint is an outside door. */
+/** A door this close to the building's footprint is an outside door (on a floor EXIT_LEVELS allows). */
 const DOOR_TO_FOOTPRINT = 1.5;
+/**
+ * Floors (My MENDELU levels) besides the ground floor whose doors at the footprint may lead outside. A door
+ * near the footprint on an upper floor is a balcony, a terrace or a door to a neighbouring wing, not a way out,
+ * so only the ground floor counts unless a building is listed here. Each entry is a building on a slope whose
+ * street-level entrances are below přízemí:
+ * - E: its plan has no outside door on přízemí at all; the five footprint doors on 1. suterén (level -1) face
+ *   the lower street and are the building's entrances.
+ * - M: its plan has no přízemí (levels -2, -1, 1, 2); 1. suterén (level -1) is the lowest floor reached from
+ *   the campus side, with five footprint doors. Its 2. suterén doors (level -2) are left out: unverified.
+ * Not listed on purpose: A's 1. suterén doors (unverified, A has entrances on přízemí), and the footprint
+ * doors on upper floors of B, C, E, M and X.
+ */
+const EXIT_LEVELS: Record<string, number[]> = { E: [-1], M: [-1] };
 /** An OSM entrance joins the nearest walkable cell this close. */
 const ENTRANCE_TO_WALK = 6;
 
@@ -251,8 +264,10 @@ export function buildIndoor(plan: IndoorPlan, footprint: XY[] | undefined, entra
   for (const l of links) for (const c of [l.a, l.b]) linksAt.set(c, [...(linksAt.get(c) ?? []), l]);
 
   const exits: Exit[] = [];
+  const exitLevels = new Set([plan.ground, ...(EXIT_LEVELS[plan.building] ?? [])]);
   if (footprint)
-    for (let fi = 0; fi < floors.length; fi++)
+    for (let fi = 0; fi < floors.length; fi++) {
+      if (!exitLevels.has(floors[fi].floor.level)) continue;
       for (const { f, ring } of on(fi)) {
         if (f.kind !== 'door') continue;
         const at = centre(ring);
@@ -261,6 +276,7 @@ export function buildIndoor(plan: IndoorPlan, footprint: XY[] | undefined, entra
         if (cell !== undefined && nearestWalkable(floors[fi], at, DOOR_TO_CORRIDOR, CORRIDOR) !== undefined)
           exits.push({ cell: global(fi, cell), at });
       }
+    }
   // OSM entrances: on the ground floor if it has a corridor there, else on the nearest floor that has.
   const ground = plan.floors.findIndex((f) => f.level === plan.ground);
   const byGround = floors.map((_, fi) => fi).sort((a, b) => Math.abs(a - ground) - Math.abs(b - ground));

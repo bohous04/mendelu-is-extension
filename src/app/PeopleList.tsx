@@ -24,11 +24,14 @@ export function PeopleList({ title, count, load }: Props) {
   const [error, setError] = useState<string>();
   const [query, setQuery] = useState('');
   const run = useRef<AbortController | undefined>(undefined);
+  /** The page the last load was to stop before, so "Zkusit znovu" carries on with what was asked ("Načíst všech"). */
+  const goal = useRef(0);
   useEffect(() => () => run.current?.abort(), []);
 
   const fetchPages = async (from: number, to: number) => {
     run.current?.abort();
     const ac = (run.current = new AbortController());
+    goal.current = to;
     setBusy(true);
     setError(undefined);
     try {
@@ -105,7 +108,7 @@ export function PeopleList({ title, count, load }: Props) {
           {error && (
             <p class="pl-note pl-error">
               Seznam se nepodařilo načíst ({error}).{' '}
-              <button type="button" class="pl-more" onClick={() => fetchPages(state?.loaded ?? 0, (state?.loaded ?? 0) + 1)}>
+              <button type="button" class="pl-more" onClick={() => fetchPages(state?.loaded ?? 0, Math.max(goal.current, (state?.loaded ?? 0) + 1))}>
                 Zkusit znovu
               </button>
             </p>

@@ -8,9 +8,8 @@
 // - A subject links to its own page only when the abbreviation is the IS code (or its part after the prefix,
 //   EBC-ALG → ALG) and the names agree too (see matchMatros); otherwise a PEF subject links to the PEF materials
 //   section, and subjects of other faculties (by the "Fakulta:" row of the syllabus, PEF = workplace id 2) to nothing.
-import { personalKey, useQuery, type Query } from './cache';
-import { fetchIsDocument } from './is';
-import { parseSubjectFacts } from './passrate';
+import { useQuery } from './cache';
+import { subjectFactsQuery } from './passrate';
 import subjects from './matros-subjects.json';
 
 export type MatrosEntry = [tp: number, abbr: string, name: string];
@@ -56,12 +55,5 @@ export function matrosLink(faculty: string | undefined, code: string, name: stri
     : { href: `${SECTION}&tp=${tp}`, exact: true, title: 'Studentské materiály k předmětu na mendelu.matros.cz (po přihlášení)' };
 }
 
-/** A subject's faculty and semester (from its syllabus); they do not change within a period. */
-const factsQuery = (uid: string, id: string): Query<ReturnType<typeof parseSubjectFacts>> => ({
-  key: personalKey(uid, `subject:facts:v1:${id}`),
-  fetch: (signal) => fetchIsDocument(`/auth/katalog/syllabus.pl?predmet=${id};lang=cz`, signal).then(parseSubjectFacts),
-  fresh: 30 * 24 * 60 * 60_000,
-});
-
 /** The Matroš link for the IS subject `id`; undefined while its faculty is unknown or where Matroš has nothing. */
-export const useMatrosLink = (uid: string, id: string, code: string, name: string) => matrosLink(useQuery(factsQuery(uid, id)).data?.faculty, code, name);
+export const useMatrosLink = (uid: string, id: string, code: string, name: string) => matrosLink(useQuery(subjectFactsQuery(uid, id)).data?.faculty, code, name);
