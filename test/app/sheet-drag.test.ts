@@ -1,5 +1,5 @@
-// Swipe down to close a bottom sheet: the release rule in Node, and real touch drags in Chromium on the
-// Rozvrh detail (phone) and on a scrolled sheet. Skipped when Chromium cannot start.
+// Touch gestures: the sheet's release rule in Node, and real touch drags in Chromium on the Rozvrh detail
+// (phone), a scrolled sheet, the IS notice card and a week-swiped timetable. Skipped when Chromium cannot start.
 import * as esbuild from 'esbuild';
 import { chromium, type Browser, type CDPSession, type Page } from 'playwright';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -66,7 +66,19 @@ async function swipe(cdp: CDPSession, x: number, y: number, dy: number, steps: n
     if (gap) await new Promise((r) => setTimeout(r, gap));
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await new Promise((r) => setTimeout(r, 300));
+  await new Promise((r) => setTimeout(r, 400));
+}
+
+/** One finger from `from` to `to` in `steps` moves `gap` ms apart, then lifted. */
+async function drag(cdp: CDPSession, from: [number, number], to: [number, number], steps: number, gap: number) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from[0], y: from[1] }] });
+  for (let i = 1; i <= steps; i++) {
+    const p = { x: from[0] + ((to[0] - from[0]) * i) / steps, y: from[1] + ((to[1] - from[1]) * i) / steps };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] });
+    if (gap) await new Promise((r) => setTimeout(r, gap));
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await new Promise((r) => setTimeout(r, 400));
 }
 
 type Status = { closed: number; open: boolean; transform: string | null; scrollTop: number | null; focus: string | null };
@@ -100,6 +112,60 @@ describe.skipIf(typeof browser === 'string')('swipe to close in Chromium', () =>
     expect(s.closed).toBe(0);
     expect(s.transform).toBe('');
     expect(s.scrollTop).toBeLessThan(300);
+  });
+
+  it('drags from the grab handle even when the content is scrolled', async () => {
+    const { page, cdp } = await open(true);
+    const m = await call<{ handleY: number }>(page, 'mountScroller', 4);
+    await swipe(cdp, 195, m.handleY, 200, 10, 30);
+    expect(await call<Status>(page, 'status')).toMatchObject({ closed: 1 });
+  });
+
+  it('follows the finger from where the drag began: no jump by the slop', async () => {
+    const { page, cdp } = await open(true);
+    const m = await call<{ top: number }>(page, 'mountDetail');
+    const y = m.top + 12;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 195, y: y + 20 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 195, y: y + 50 }] });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await call<string>(page, 'transform')).toBe('translate3d(0px, 30px, 0px)');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  });
+
+  it('hides a notice swiped sideways, as its close button does, without opening it', async () => {
+    const { page, cdp } = await open(true);
+    const n = await call<{ text: string; x: number; y: number }>(page, 'mountNotices');
+    expect(n.text).toBe('První');
+    // A short slow drag springs back.
+    await drag(cdp, [200, n.y], [170, n.y], 6, 40);
+    expect(await call<any>(page, 'noticeState')).toMatchObject({ text: 'První', transform: '', hidden: 0 });
+    // A vertical move is the page's: the card stays put.
+    await drag(cdp, [200, n.y], [200, n.y - 150], 6, 20);
+    expect(await call<any>(page, 'noticeState')).toMatchObject({ text: 'První', hidden: 0 });
+    await drag(cdp, [200, n.y], [20, n.y], 8, 30);
+    expect(await call<any>(page, 'noticeState')).toMatchObject({ text: expect.stringMatching(/^Druhé/), transform: '', hidden: 1, opened: [] });
+    await drag(cdp, [100, n.y], [380, n.y], 3, 0);
+    expect(await call<any>(page, 'noticeState')).toMatchObject({ text: null, hidden: 2, opened: [] });
+  });
+
+  it('changes the week on a clear sideways swipe, not on a slanted one or one a wide strip scrolls', async () => {
+    const { page, cdp } = await open(true);
+    const m = await call<{ wideY: number; plainY: number }>(page, 'mountTimetable');
+    await drag(cdp, [300, m.plainY], [100, m.plainY], 8, 30);
+    expect(await call<any>(page, 'weekStatus')).toMatchObject({ steps: [1], text: 'Týden 1' });
+    await drag(cdp, [100, m.plainY], [300, m.plainY], 8, 30);
+    expect(await call<any>(page, 'weekStatus')).toMatchObject({ steps: [1, -1], text: 'Týden 0' });
+    // 45°: the page's scroll.
+    await drag(cdp, [300, m.plainY], [150, m.plainY - 150], 8, 30);
+    // On the strip that can still scroll right: the strip scrolls, the week stays.
+    await drag(cdp, [250, m.wideY], [50, m.wideY], 8, 30);
+    const s = await call<any>(page, 'weekStatus');
+    expect(s.steps).toEqual([1, -1]);
+    expect(s.wideScroll).toBeGreaterThan(0);
+    // A short slow drag is not a week either.
+    await drag(cdp, [300, m.plainY], [250, m.plainY], 6, 40);
+    expect((await call<any>(page, 'weekStatus')).steps).toEqual([1, -1]);
   });
 
   it('leaves the desktop side panel alone: no handle', async () => {

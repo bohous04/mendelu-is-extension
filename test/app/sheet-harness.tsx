@@ -1,7 +1,10 @@
-// The Rozvrh detail sheet and a plain scrolling sheet, rendered in Chromium for the swipe-to-close test.
+// The Rozvrh detail sheet, a plain scrolling sheet, the IS notice card and a week-swiped timetable, rendered
+// in Chromium for the touch gesture tests.
 // Both live in a shadow root under #isplus-root, like the dashboard, so focus return is the real path.
 import { render } from 'preact';
 import { useRef, useState } from 'preact/hooks';
+import { Notices } from '../../src/app/NoticeCard';
+import { useWeekSwipe } from '../../src/features/schedule/week-swipe';
 import appCss from '../../src/app/app.css';
 import scheduleCss from '../../src/features/schedule/schedule.css';
 import { Detail } from '../../src/features/schedule/Detail';
@@ -83,6 +86,7 @@ function Scroller() {
   useSheetDrag(sheet, () => state.closed++);
   return (
     <div ref={sheet} id="scroller" style="position:fixed;left:0;right:0;bottom:0;height:400px;overflow-y:auto;background:#fff">
+      <div class="sheet-handle" id="handle" style="margin:20px auto" />
       <div style="height:2000px">Dlouhý obsah</div>
     </div>
   );
@@ -98,7 +102,14 @@ export async function mountScroller(by: number) {
   const el = root.getElementById('scroller')!;
   el.scrollTop = by;
   await new Promise((r) => setTimeout(r, 30));
-  return { top: el.getBoundingClientRect().top };
+  const handle = root.getElementById('handle')!.getBoundingClientRect();
+  return { top: el.getBoundingClientRect().top, handleY: handle.top + handle.height / 2 };
+}
+
+/** The sheet's transform right now, read mid-drag. */
+export function transform() {
+  const root = document.getElementById('isplus-root')!.shadowRoot!;
+  return (root.querySelector('.dt, #scroller') as HTMLElement).style.transform;
 }
 
 export function status() {
@@ -111,4 +122,78 @@ export function status() {
     scrollTop: sheet?.scrollTop ?? null,
     focus: (root.activeElement as HTMLElement | null)?.id ?? null,
   };
+}
+
+/** Two IS notices in the floating card (phone layout); links are recorded, not followed. */
+export async function mountNotices() {
+  const mem = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) },
+  });
+  const root = shadow();
+  const shell = document.createElement('div');
+  shell.className = 'root shell';
+  const main = document.createElement('main');
+  shell.append(main);
+  root.append(shell);
+  const opened: string[] = [];
+  main.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest('a');
+    if (a) {
+      e.preventDefault();
+      opened.push(a.href);
+    }
+  }, true);
+  const ns = [
+    { level: 'crit' as const, parts: [{ text: 'První', href: 'https://is.mendelu.cz/a' }], opensInIs: false },
+    { level: 'warning' as const, parts: [{ text: 'Druhé' }], opensInIs: true },
+  ];
+  render(<Notices notices={ns} />, main);
+  await new Promise((r) => setTimeout(r, 300));
+  const notice = () => {
+    const t = root.querySelector('.toast') as HTMLElement | null;
+    const r = t?.getBoundingClientRect();
+    return { text: t?.querySelector('.toast-text')?.textContent ?? null, transform: t?.style.transform ?? null, x: r?.left, y: r && r.top + r.height / 2 };
+  };
+  (globalThis as any).noticeState = () => ({ ...notice(), opened, hidden: JSON.parse(mem.get('isplus:notices:hidden') ?? '[]').length });
+  return notice();
+}
+export const noticeState = () => (globalThis as any).noticeState();
+
+const weeks = { steps: [] as number[] };
+
+function Timetable() {
+  const box = useRef<HTMLDivElement>(null);
+  const [week, setWeek] = useState(0);
+  useWeekSwipe(box, (step) => {
+    weeks.steps.push(step);
+    setWeek(week + step);
+  }, String(week));
+  return (
+    <div ref={box} id="tt" style="height:500px;background:#eee">
+      <p>Týden {week}</p>
+      <div id="wide" style="width:300px;overflow-x:auto">
+        <div style="width:900px;height:100px;background:#ccc">Široký rozvrh</div>
+      </div>
+    </div>
+  );
+}
+
+/** A timetable with a horizontally scrolling strip (#wide) in it; swipes are counted in weekStatus(). */
+export async function mountTimetable() {
+  weeks.steps = [];
+  const root = shadow();
+  const box = document.createElement('div');
+  root.append(box);
+  render(<Timetable />, box);
+  await new Promise((r) => setTimeout(r, 30));
+  const wide = root.getElementById('wide')!.getBoundingClientRect();
+  return { wideY: wide.top + 50, plainY: wide.bottom + 100 };
+}
+
+export function weekStatus() {
+  const root = document.getElementById('isplus-root')!.shadowRoot!;
+  const wide = root.getElementById('wide')!;
+  return { steps: weeks.steps, text: root.querySelector('#tt p')!.textContent, wideScroll: wide.scrollLeft };
 }

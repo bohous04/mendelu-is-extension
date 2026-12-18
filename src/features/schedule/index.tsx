@@ -1,5 +1,5 @@
 // Home view (#rozvrh): the student's real week from IS (dated occurrences) with registered exam terms.
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ViewProps } from '../registry';
 import { SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
@@ -19,6 +19,7 @@ import { ChevronLeft, ChevronRight } from './icons';
 import { isPast, upcomingExams } from './labels';
 import { UpcomingExams } from './UpcomingExams';
 import css from './schedule.css';
+import { useWeekSwipe } from './week-swipe';
 
 
 export type Now = { today: DateKey; min: number };
@@ -103,6 +104,9 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
   const day = pickedDay && days.includes(pickedDay) ? pickedDay : defaultDay;
 
   const goWeek = (key: DateKey) => navigate('rozvrh', key === thisMonday ? undefined : key);
+  // A sideways swipe on the timetable does what the arrows do.
+  const body = useRef<HTMLDivElement>(null);
+  useWeekSwipe(body, (step) => goWeek(addDays(monday, 7 * step)), monday);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -167,35 +171,37 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
 
       <Notices lessonsError={all ? lessons.error : undefined} examsError={terms.error} />
 
-      {!loaded ? (
-        lessons.error ? (
-          <Failure error={lessons.error} retry={lessons.refresh} />
+      <div ref={body} class="sch-body">
+        {!loaded ? (
+          lessons.error ? (
+            <Failure error={lessons.error} retry={lessons.refresh} />
+          ) : (
+            <Skeleton inline />
+          )
+        ) : !weekEvents.length ? (
+          <div class="sch-empty">
+            <p>
+              <strong>
+                {exams
+                  ? 'Tento týden nemáš žádnou výuku ani přihlášené termíny.'
+                  : terms.error
+                    ? 'Tento týden nemáš žádnou výuku. Přihlášené termíny se nepodařilo načíst.'
+                    : 'Tento týden nemáš žádnou výuku. Přihlášené termíny ještě načítám…'}
+              </strong>
+            </p>
+            {days.some((d) => czechHoliday(d)) && <p>Svátky: {days.filter((d) => czechHoliday(d)).map((d) => czechHoliday(d)).join(', ')}.</p>}
+            {nextWithEvents && (
+              <button class="btn" onClick={() => goWeek(nextWithEvents)}>
+                Přejít na týden {weekRangeLabel(nextWithEvents, addDays(nextWithEvents, 4))}
+              </button>
+            )}
+          </div>
+        ) : mobile ? (
+          <Agenda days={days} day={day} setDay={setDay} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
         ) : (
-          <Skeleton inline />
-        )
-      ) : !weekEvents.length ? (
-        <div class="sch-empty">
-          <p>
-            <strong>
-              {exams
-                ? 'Tento týden nemáš žádnou výuku ani přihlášené termíny.'
-                : terms.error
-                  ? 'Tento týden nemáš žádnou výuku. Přihlášené termíny se nepodařilo načíst.'
-                  : 'Tento týden nemáš žádnou výuku. Přihlášené termíny ještě načítám…'}
-            </strong>
-          </p>
-          {days.some((d) => czechHoliday(d)) && <p>Svátky: {days.filter((d) => czechHoliday(d)).map((d) => czechHoliday(d)).join(', ')}.</p>}
-          {nextWithEvents && (
-            <button class="btn" onClick={() => goWeek(nextWithEvents)}>
-              Přejít na týden {weekRangeLabel(nextWithEvents, addDays(nextWithEvents, 4))}
-            </button>
-          )}
-        </div>
-      ) : mobile ? (
-        <Agenda days={days} day={day} setDay={setDay} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
-      ) : (
-        <WeekGrid days={days} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
-      )}
+          <WeekGrid days={days} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
+        )}
+      </div>
 
       {loaded && (
         <UpcomingExams

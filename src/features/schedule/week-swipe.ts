@@ -1,0 +1,84 @@
+// A sideways swipe on the timetable goes to the previous or next week, as the header's arrows do. Only a
+// clearly sideways move counts, so scrolling the page down a slightly slanted path never flips the week,
+// and never one an element under the finger can still scroll sideways itself.
+import type { RefObject } from 'preact';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { canScrollX, commits, prefersReducedMotion, settleCurve, trackSwipe } from '../../app/swipe';
+
+/** How much the sideways move must dominate the vertical one (2: within about 27° of horizontal). */
+const RATIO = 2;
+/** A flick must still travel this far (px), so a quick sideways twitch of a scrolling thumb is not a week. */
+const FLICK_MIN = 32;
+/** Never more than this far (px) for a slow drag, however wide the timetable. */
+const CAP = 96;
+/** How far the new week slides in from (px). */
+const ENTER = 48;
+
+/** `go(1)` must do what the next-week arrow does, `go(-1)` the previous one; `week` is the week on screen. */
+export function useWeekSwipe(box: RefObject<HTMLElement | null>, go: (step: 1 | -1) => void, week: string) {
+  const goRef = useRef(go);
+  goRef.current = go;
+  // Set by a committed swipe until the new week is on screen: the side it slides in from.
+  const entering = useRef<1 | -1 | undefined>(undefined);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let width = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const paint = (x: number, how?: string) => {
+      el.style.transition = how ? `transform ${how}, opacity ${how}` : 'none';
+      el.style.transform = x ? `translate3d(${x}px, 0, 0)` : '';
+      el.style.opacity = x ? String(1 - Math.min(0.5, Math.abs(x) / width)) : '';
+    };
+    const idle = () => {
+      for (const p of ['transition', 'transform', 'opacity', 'will-change']) el.style.removeProperty(p);
+      delete el.dataset.swiping;
+    };
+    const stop = trackSwipe(el, {
+      ratio: RATIO,
+      claim: (axis, dx, _dy, ev) => {
+        if (axis !== 'x' || canScrollX(ev.target, el, dx)) return false;
+        clearTimeout(timer);
+        width = el.offsetWidth;
+        el.style.willChange = 'transform, opacity';
+        // Lets the page clip the timetable while it is off to the side (schedule.css), so it never scrolls sideways.
+        el.dataset.swiping = '';
+        return true;
+      },
+      move: (dx) => paint(dx),
+      end: (dx, _dy, { vx }, cancelled) => {
+        const dir = Math.sign(dx);
+        const reduced = prefersReducedMotion();
+        if (!cancelled && commits(Math.abs(dx), vx * dir, width, CAP, FLICK_MIN)) {
+          // Finger moving left: the next week, coming in from the right.
+          const step = dir < 0 ? 1 : -1;
+          entering.current = reduced ? undefined : step;
+          if (reduced) idle();
+          goRef.current(step);
+          return;
+        }
+        if (reduced) return idle();
+        const s = settleCurve(Math.abs(dx), -vx * dir);
+        paint(0, `${s.ms}ms ${s.easing}`);
+        timer = setTimeout(idle, s.ms);
+      },
+    });
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }, [box]);
+
+  // The new week is in the DOM now, before it is painted: it slides in from the side the swipe pointed to.
+  useLayoutEffect(() => {
+    const el = box.current;
+    const step = entering.current;
+    entering.current = undefined;
+    if (!el || !step) return;
+    for (const p of ['transition', 'transform', 'opacity', 'will-change']) el.style.removeProperty(p);
+    const s = settleCurve(ENTER, 0);
+    const a = el.animate([{ transform: `translate3d(${step * ENTER}px, 0, 0)`, opacity: 0 }, {}], { duration: s.ms, easing: s.easing });
+    a.onfinish = a.oncancel = () => delete el.dataset.swiping;
+  }, [week]);
+}
