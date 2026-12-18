@@ -57,7 +57,7 @@
 .wk-holiday { flex-basis: 100%; font-size: 12px; color: var(--danger); }
 .wk-body {
   padding: 10px 0;
-  height: clamp(calc(var(--hours) * 56px + 20px), calc(100vh - 196px), calc(var(--hours) * 96px + 20px));
+  height: clamp(calc(var(--hours) * 44px + 20px), calc(100vh - 260px), calc(var(--hours) * 58px + 20px));
 }
 .wk-gutter { position: relative; }
 .wk-hour {
@@ -222,7 +222,7 @@
   .wk-dow-short { display: block; }
   .wk-date { font-size: 12px; }
   .wk-badge, .wk-holiday { display: none; }
-  .wk-body { height: calc(var(--hours) * 72px + 20px); }
+  .wk-body { height: calc(var(--hours) * 50px + 20px); }
   .wk-hour { right: 4px; font-size: 10px; }
   .wk-free { font-size: 10px; }
   .ev { padding: 4px 3px 4px 5px; border-left-width: 2px; border-radius: 6px; }
