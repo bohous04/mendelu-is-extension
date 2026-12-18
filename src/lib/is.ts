@@ -178,9 +178,9 @@ export async function fetchIsText(pathAndQuery: string, signal?: AbortSignal, op
 }
 
 /** A file IS serves for download (dok_server/slozka.pl?download=), e.g. a PDF to preview. */
-export async function fetchIsBlob(pathAndQuery: string, signal?: AbortSignal): Promise<Blob> {
+export async function fetchIsBlob(pathAndQuery: string, signal?: AbortSignal, opts?: IsFetchOptions): Promise<Blob> {
   return inSlot(signal, async () => {
-    const res = await fetchIs(pathAndQuery, signal);
+    const res = await fetchIs(pathAndQuery, signal, opts);
     // IS answers a missing or forbidden file with an HTML page. An uploaded HTML file is text/html too, but IS
     // sends every real file with `Content-Disposition: attachment`, and its own pages never.
     const page = res.headers.get('content-type')?.startsWith('text/html') && !/^\s*attachment/i.test(res.headers.get('content-disposition') ?? '');

@@ -109,14 +109,14 @@ used only as a behavioural reference — we write our own code, never copy their
 
 - IS session cookie: `~/mendelu-cookies.txt`, used only by `shot.mjs` / `curl -b` / the apps' test modes (`mobile/BRIDGE.md`). Never print, log or commit it.
 - Read-only against IS: GET only, never submit forms (exam registration, enrolment, settings, messages).
-  The one exception is the extension's own exam registration: it may follow IS's one-click
+  The first exception is the extension's own exam registration: it may follow IS's one-click
   register/unregister link (`prihlasit_ihned` / `odhlasit_ihned`) only from the student's confirmed click,
   only through `src/lib/registration.ts`, once (never retried or prefetched), only after the term list
   read fresh just before still matches what was confirmed, and judges the result by the term list read
-  again. The second exception is "Potvrzení o studiu": a GET of IS's own print link (`potvrzeni_tisk_el` /
-  `potvrzeni_tisk`), which makes the document, only from the student's click, only through
-  `src/lib/documents.ts` (`fetchStudyPdf`), once. Agents and tests never trigger a mutation against live IS: tests stub
-  `fetch`, and live shots keep `shot.mjs`'s MUTATING guard, which aborts those links (a confirmed click
+  again. The second exception (approved by the owner, 2026-12-18) is "Potvrzení o studiu": a GET of IS's
+  own print link (`potvrzeni_tisk_el` / `potvrzeni_tisk`), which makes the document, only from the student's
+  click, only through `src/lib/documents.ts` (`fetchStudyPdf`), once. Agents and tests never trigger a
+  mutation against live IS: tests stub `fetch`, and live shots keep `shot.mjs`'s MUTATING guard, which aborts those links (a confirmed click
   in a shot must show up in `blocked_requests` and end in the failure state). Never loosen that guard
   and never curl a mutating link.
 - Tests use synthetic HTML fixtures in `test/fixtures/` that mirror IS structure with fake data; never commit

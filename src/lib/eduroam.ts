@@ -17,6 +17,10 @@ export const CERT_FILES = {
   rootPem: '/auth/wifi/certifikat.pl?get=root-pem;lang=cz',
   userP12: '/auth/wifi/certifikat.pl?get=user-p12;lang=cz',
 };
+/**
+ * The RADIUS server's certificate name the university's macOS guide tells the student to trust
+ * (eduroam.mendelu.cz, "Návod pro macOS Ventura"); the Android guide checks the domain mendelu.cz instead.
+ */
 export const SERVER_NAME = 'aleph.mendelu.cz';
 export const DOMAIN = 'mendelu.cz';
 /** The EAP identity the university's guides give: the IS login at the realm. */
@@ -58,9 +62,13 @@ export const fetchCertPage = (signal: AbortSignal) => fetchIsDocument(CERT_PAGE,
 
 export type CertFiles = { rootDer: Uint8Array; userP12: Uint8Array };
 
-/** The root CA and the student's PKCS#12 from IS: only from the student's click. */
+/**
+ * The root CA and the student's PKCS#12 from IS: only from the student's click. no-store: IS sends them without
+ * Cache-Control, and the private key must not stay in the browser's disk cache.
+ */
 export async function fetchCertFiles(signal?: AbortSignal): Promise<CertFiles> {
-  const [rootDer, userP12] = await Promise.all([CERT_FILES.rootDer, CERT_FILES.userP12].map(async (path) => new Uint8Array(await (await fetchIsBlob(path, signal)).arrayBuffer())));
+  const get = async (path: string) => new Uint8Array(await (await fetchIsBlob(path, signal, { cache: 'no-store' })).arrayBuffer());
+  const [rootDer, userP12] = await Promise.all([get(CERT_FILES.rootDer), get(CERT_FILES.userP12)]);
   if (!rootDer.length || !userP12.length) throw new IsPageError('IS poslal prázdný soubor certifikátu');
   return { rootDer, userP12 };
 }
