@@ -1,4 +1,7 @@
 /* Navigation panel and the route on the map. Tokens from the shell, so light and dark follow it. */
+/* The route in blue: the accent green is already the buildings, the selected room and the plan's classrooms. */
+.mp { --nv-route: #1a66d9; }
+.root[data-theme="dark"] .mp { --nv-route: #5ea2ff; }
 .nv { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .nv-head { display: flex; align-items: center; gap: 8px; }
 .nv-title { flex: 1; font-size: 17px; font-weight: 650; }
@@ -8,6 +11,11 @@
 .nv-error { color: var(--danger); }
 .nv-note { color: var(--muted); font-size: 12.5px; }
 .nv-label { font-weight: 600; font-size: 13.5px; }
+.nv-pick { display: grid; gap: 8px; }
+/* The second question of the start picker, apart from the first one's options. */
+.nv-label--gap { margin-top: 12px; }
+.nv-fail { display: grid; gap: 10px; }
+.nv-chip--plain { font-weight: 550; color: var(--muted); }
 .nv-input {
   box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border-strong);
   border-radius: 10px; background: var(--surface); color: var(--text); font: inherit;
@@ -29,7 +37,7 @@
 .nv-chip:hover { border-color: var(--accent); }
 .nv-from { font-size: 14px; }
 .nv-link { padding: 4px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-.nv-check { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; }
+.nv-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
 .nv-check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .nv-sum { font-size: 15px; }
 .nv-steps { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
@@ -43,18 +51,24 @@
 .nv-ic--arrive { color: var(--danger); }
 
 /* The route (Leaflet, in the route pane). */
-.nv-line { fill: none; stroke: var(--accent); stroke-width: 5px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
+.nv-line { fill: none; stroke: var(--nv-route); stroke-width: 5px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
 .nv-line--out { stroke-width: 4px; }
 .nv-line--approx { stroke-dasharray: 2 9; }
 .nv-line--on { stroke-width: 7px; opacity: 1; }
 .nv-mark span {
   position: absolute; transform: translate(-50%, -50%); padding: 2px 7px; border-radius: 999px; white-space: nowrap;
-  background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; box-shadow: var(--shadow);
+  background: var(--nv-route); color: #fff; font-size: 12px; font-weight: 700; box-shadow: var(--shadow);
 }
+.root[data-theme="dark"] .nv-mark span { color: #0b1a2e; }
+/* A light casing, so the line stays apart from the outlines and the rooms under it. */
+.mp-map .leaflet-isp-route-pane svg { filter: drop-shadow(0 0 1.5px var(--surface)) drop-shadow(0 0 1px var(--surface)); }
+/* The destination when its floor is not the one on show: still marked, with its room and floor, but quieter. */
+.nv-mark--off { opacity: 0.65; }
+.nv-mark--end span { transform: translate(-50%, calc(-100% - 12px)); background: var(--danger); color: #fff; }
 .nv-mark--start::before, .nv-mark--end::before {
   content: ""; position: absolute; width: 14px; height: 14px; transform: translate(-50%, -50%); border-radius: 50%;
   border: 3px solid var(--surface); box-shadow: var(--shadow);
 }
-.nv-mark--start::before { background: var(--accent); }
+.nv-mark--start::before { background: var(--nv-route); }
 .nv-mark--end::before { width: 18px; height: 18px; background: var(--danger); }
 .mp-nav { justify-self: start; }

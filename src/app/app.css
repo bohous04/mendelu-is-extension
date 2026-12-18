@@ -273,10 +273,19 @@
   .nav-item { font-size: 10.5px; white-space: nowrap; }
 }
 
-/* Touch: the header's buttons are the most tapped controls, 40 px like the rest of the touch targets. */
+/* Touch: every button at least 40 px, the header's (the most tapped) included. */
 @media (pointer: coarse) {
   .page-head .btn { height: 40px; }
   .page-head .btn-icon, .page-head .fresh-btn { width: 40px; }
+  .root .btn { min-height: 40px; }
+  .root .btn-sm { height: 40px; }
+  .root .btn-icon { width: 40px; height: 40px; }
+  /* Text links keep their look and get a finger-sized hit area around them (as the map's building chips do). */
+  .root .nv-link, .root .sj-back, .root .sj-more, .root .fl-is, .root .pl-more, .root .sj-tag, .root .ex-detail-acts .ex-link { position: relative; }
+  .root .nv-link::after, .root .sj-back::after, .root .sj-more::after, .root .fl-is::after, .root .pl-more::after, .root .sj-tag::after,
+  .root .ex-detail-acts .ex-link::after {
+    content: ''; position: absolute; inset: -12px -6px;
+  }
 }
 
 /* Search (src/app/Search.tsx): a native modal <dialog> over the view, full screen on a phone. */

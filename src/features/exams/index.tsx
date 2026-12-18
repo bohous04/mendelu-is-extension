@@ -6,6 +6,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Freshness, SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
+import { NavIcon } from '../../app/icons';
 import { PeopleList } from '../../app/PeopleList';
 import { useMatrosLink } from '../../lib/matros';
 import { StorageError, useQuery, type Cached } from '../../lib/cache';
@@ -461,8 +462,8 @@ function MyDetail(props: { uid: string; t: Term; list: TermList; now: Date; deta
           <dd>
             <RoomLink t={t} />
             {t.roomId && (
-              <a class="ex-nav" href={`#mapa:${navParam(t.roomId)}`}>
-                Dovést
+              <a class="btn btn-sm ex-nav" href={`#mapa:${navParam(t.roomId)}`}>
+                <NavIcon /> Dovést do {t.room}
               </a>
             )}
           </dd>

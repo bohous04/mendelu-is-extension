@@ -101,10 +101,37 @@ export function NavPanel(props: {
   );
 }
 
-function Steps(props: { plan: PlanState; active: number | undefined; onStep: (i: number) => void }) {
-  const { plan } = props;
+function Steps(props: {
+  plan: PlanState;
+  active: number | undefined;
+  onStep: (i: number) => void;
+  from: NavStart | undefined;
+  rooms: CatalogRoom[] | undefined;
+  buildings: string[];
+  onFrom: (from: NavStart | undefined) => void;
+}) {
+  const { plan, from } = props;
   if (!plan || 'loading' in plan) return <p class="nv-muted" aria-busy="true">Hledám cestu…</p>;
-  if ('error' in plan) return <p class="nv-error">{plan.error}</p>;
+  if ('error' in plan) {
+    // A start room the routing cannot use (one the plan lacks, say): its building's entrance usually still works.
+    const roomBuilding = from && 'room' in from ? props.rooms?.find((r) => r.id === from.room)?.building : undefined;
+    const entrance = roomBuilding && props.buildings.includes(roomBuilding) ? roomBuilding : undefined;
+    return (
+      <div class="nv-fail">
+        <p class="nv-note">{plan.error}</p>
+        <div class="nv-buildings">
+          {entrance && (
+            <button class="nv-chip" onClick={() => props.onFrom({ building: entrance })}>
+              Vchod budovy {labelOf(entrance)}
+            </button>
+          )}
+          <button class="nv-chip nv-chip--plain" onClick={() => props.onFrom(undefined)}>
+            Jiný start
+          </button>
+        </div>
+      </div>
+    );
+  }
   const { route, steps } = plan.planned;
   return (
     <>
@@ -159,7 +186,7 @@ function StartPicker(props: { rooms: CatalogRoom[] | undefined; buildings: strin
             ]}
         {query.trim() && rooms && !results.length && <li class="nv-muted">Nic takového seznam místností nezná.</li>}
       </ul>
-      <p class="nv-label">Nebo jsi u vchodu budovy</p>
+      <p class="nv-label nv-label--gap">Nebo jsi u vchodu budovy</p>
       <div class="nv-buildings">
         {props.buildings.map((b) => (
           <button key={b} class="nv-chip" onClick={() => props.onFrom({ building: b })}>

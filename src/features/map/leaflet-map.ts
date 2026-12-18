@@ -44,6 +44,28 @@ const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
 
 const latLng = ([lon, lat]: LonLat): L.LatLngTuple => [lat, lon];
+
+/** Rooms under this many m² get their label only from zoom 20. */
+const SMALL_ROOM = 25;
+/** A ring's area in m² (shoelace on a local equirectangular projection: a building is far too small to need more). */
+function ringArea(ring: LonLat[]) {
+  const lat0 = (ring[0]?.[1] ?? 0) * (Math.PI / 180);
+  const kx = 111320 * Math.cos(lat0);
+  const ky = 110540;
+  let sum = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[(i + 1) % ring.length];
+    sum += x1 * kx * (y2 * ky) - x2 * kx * (y1 * ky);
+  }
+  return Math.abs(sum) / 2;
+}
+const glyph = (d: string) =>
+  `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const CORE_GLYPH = {
+  stairs: glyph('M4 20h4v-4h4v-4h4V8h4'),
+  elevator: glyph('M6 3h12v18H6zM9.5 10L12 7.5 14.5 10M9.5 14l2.5 2.5 2.5-2.5'),
+} as const;
 const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function createCampusMap(el: HTMLElement, footprints: Footprint[], events: CampusMapEvents): CampusMap {
@@ -106,11 +128,18 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
   const showIndoor = (view: IndoorView | undefined) => {
     indoor?.remove();
     indoor = undefined;
-    if (indoorBuilding) shapes.get(indoorBuilding)?.label.getElement()?.classList.remove('mp-label--indoor');
+    if (indoorBuilding) {
+      const old = shapes.get(indoorBuilding);
+      old?.label.getElement()?.classList.remove('mp-label--indoor');
+      old?.polygon.getElement()?.classList.remove('mp-b--indoor');
+    }
     indoorBuilding = view?.plan.building;
     if (!view) return;
-    // The building's own chip would sit on its rooms.
-    shapes.get(view.plan.building)?.label.getElement()?.classList.add('mp-label--indoor');
+    // The building's own chip would sit on its rooms, and OSM's name for it would show through them: an opaque
+    // base under the floor hides both.
+    const own = shapes.get(view.plan.building);
+    own?.label.getElement()?.classList.add('mp-label--indoor');
+    own?.polygon.getElement()?.classList.add('mp-b--indoor');
     const group = L.layerGroup([], { attribution: INDOOR_ATTRIBUTION });
     const order = { corridor: 0, room: 1, stairs: 2, elevator: 2, ramp: 2, door: 3, window: 3 } as const;
     const features = view.plan.features.filter((f) => f.floor === view.floor).sort((p, q) => order[p.kind] - order[q.kind]);
@@ -133,10 +162,23 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
       const text = f.code ?? f.name;
       if (area && text && pts.length >= 3) {
         const level = on ? 'ir-label--on' : f.code ? 'ir-label--code' : 'ir-label--name';
+        // A small room's label would run over its neighbours' at 19: it shows from 20 (map.css).
+        const small = !on && ringArea(f.ring) < SMALL_ROOM;
         group.addLayer(
           L.marker(latLng(labelPoint(f.ring)), {
             pane: INDOOR_LABEL_PANE,
-            icon: L.divIcon({ className: `ir-label ${level}`, html: `<span>${escape(text)}</span>`, iconSize: [0, 0] }),
+            icon: L.divIcon({ className: `ir-label ${level}${small ? ' ir-label--small' : ''}`, html: `<span>${escape(text)}</span>`, iconSize: [0, 0] }),
+            keyboard: false,
+            interactive: false,
+          }),
+        );
+      }
+      // Stairs and lifts read as what they are, not as grey boxes: a glyph in the middle (from zoom 19).
+      if ((f.kind === 'stairs' || f.kind === 'elevator') && pts.length >= 3) {
+        group.addLayer(
+          L.marker(latLng(labelPoint(f.ring)), {
+            pane: INDOOR_LABEL_PANE,
+            icon: L.divIcon({ className: 'ir-label ir-label--core', html: `<span title="${f.kind === 'stairs' ? 'Schodiště' : 'Výtah'}">${CORE_GLYPH[f.kind]}</span>`, iconSize: [0, 0] }),
             keyboard: false,
             interactive: false,
           }),
