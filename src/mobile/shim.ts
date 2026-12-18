@@ -1,7 +1,9 @@
 // The part of the extension API our code uses (chrome.storage.local, storage.onChanged and
 // runtime.sendMessage for the menza fetch), implemented over the native bridge, plus file saving:
 // a WebView has no download manager for blob: links or for links with a `download` attribute.
+import { nativeResult } from '../lib/eduroam';
 import { assertIsUrlWithoutMutation } from '../lib/is';
+import type { NativeWifi } from '../lib/platform';
 import type { Call, Platform } from './bridge';
 
 type Changes = Record<string, { oldValue?: unknown; newValue?: unknown }>;
@@ -137,5 +139,9 @@ export function installShim(call: Call, w: Window & typeof globalThis = window, 
     else click.call(this);
   };
 
-  (w as any).__isplusMobile = { platform, openFile: (blob: Blob, name: string) => sendFile(call, blob, name, 'open') };
+  const eduroam: NativeWifi = {
+    available: () => call<{ available: boolean }>('eduroam.available').then((v) => v.available === true),
+    install: (args) => call('eduroam.install', args).then(nativeResult),
+  };
+  (w as any).__isplusMobile = { platform, openFile: (blob: Blob, name: string) => sendFile(call, blob, name, 'open'), eduroam };
 }
