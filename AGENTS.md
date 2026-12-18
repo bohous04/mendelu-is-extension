@@ -69,7 +69,18 @@ used only as a behavioural reference — we write our own code, never copy their
   one-off snapshot of its subject list; a PEF subject links to its own page (`?t=freema&tp=<id>`) only when the
   abbreviation is its IS code (or the part after the prefix) and the names agree, else to the PEF materials section
   ("Materiály PEF"). Subjects of other faculties (syllabus "Fakulta:", PEF = workplace id 2) get no link.
-- `src/lib/registration.ts`: the only code that sends a request changing state in IS (see Rules).
+- Header panels (`src/app/Panel.tsx`: a modal `<dialog>` at the right edge, a bottom sheet on a phone, opened on its own
+  hash so Back closes it): the bell (`Bell.tsx`, `#upozorneni`: the Vývěska's new posts with their count on the bell, and
+  the IS notices hidden from the floating card), Profil (`Profile.tsx`, `#profil`) and eduroam (`Eduroam.tsx`, `#eduroam`).
+  Profil copies the student's own data: name and study label from the IS header, login and programme from their own
+  `clovek.pl`, card number and study id from `studium.pl` (`src/lib/profile.ts`, read with no-store while it is open, never
+  stored). eduroam (`src/lib/eduroam.ts`) reads `/auth/wifi/certifikat.pl` (GET only: the certificate's date and password)
+  and builds a `.mobileconfig` (Mac, iPhone) or `.eap-config` (geteduroam, Windows) from IS's root CA and the student's
+  PKCS#12 on their click; a new certificate is made only in IS, by the student (the page's POST form, never sent by us).
+- `src/lib/registration.ts`: the only code that sends a request changing state in IS (see Rules), besides
+  "Potvrzení o studiu" (`src/lib/documents.ts`): each print link of `tisk_dokumentu.pl` makes a document (a sealed one is
+  also filed in the student's Úložiště dokumentů), so `is.ts` refuses every `_tisk` parameter and only `fetchStudyPdf`
+  sends IS's own confirmation link, from the student's click, once, never prefetched or retried.
 - `src/lib/is.ts`: same-origin fetch of IS pages (the browser sends the session cookie itself) with
   session-expiry detection.
 - `src/background.ts`: service worker, proxies cross-origin text fetches for an origin allowlist (menza).
@@ -100,12 +111,14 @@ used only as a behavioural reference — we write our own code, never copy their
 
 - IS session cookie: `~/mendelu-cookies.txt`, used only by `shot.mjs` / `curl -b` / the apps' test modes (`mobile/BRIDGE.md`). Never print, log or commit it.
 - Read-only against IS: GET only, never submit forms (exam registration, enrolment, settings, messages).
-  The one exception is the extension's own exam registration: it may follow IS's one-click
+  The first exception is the extension's own exam registration: it may follow IS's one-click
   register/unregister link (`prihlasit_ihned` / `odhlasit_ihned`) only from the student's confirmed click,
   only through `src/lib/registration.ts`, once (never retried or prefetched), only after the term list
   read fresh just before still matches what was confirmed, and judges the result by the term list read
-  again. Agents and tests never trigger a mutation against live IS: tests stub
-  `fetch`, and live shots keep `shot.mjs`'s MUTATING guard, which aborts those links (a confirmed click
+  again. The second exception (approved by the owner, 2026-12-18) is "Potvrzení o studiu": a GET of IS's
+  own print link (`potvrzeni_tisk_el` / `potvrzeni_tisk`), which makes the document, only from the student's
+  click, only through `src/lib/documents.ts` (`fetchStudyPdf`), once. Agents and tests never trigger a
+  mutation against live IS: tests stub `fetch`, and live shots keep `shot.mjs`'s MUTATING guard, which aborts those links (a confirmed click
   in a shot must show up in `blocked_requests` and end in the failure state). Never loosen that guard
   and never curl a mutating link.
 - Tests use synthetic HTML fixtures in `test/fixtures/` that mirror IS structure with fake data; never commit

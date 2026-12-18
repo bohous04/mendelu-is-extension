@@ -4,9 +4,10 @@ import { CLASSIC_HOME_URL } from '../lib/classic';
 import type { Notice } from './home';
 import { IsLinks } from './IsLinks';
 import { Notices } from './NoticeCard';
+import { AlertsPanel } from './Bell';
+import { ProfilePanel } from './Profile';
 import { Search } from './Search';
 import { ClassicIcon, NAV_ICONS } from './icons';
-import { NoticeBoard } from './NoticeBoard';
 import { startPrefetch } from './prefetch';
 import { FROM_STATE, hashOf, navigationStep, parseHash, withoutFrom, type NavigateOptions, type Route } from './route';
 import { ThemeSwitch } from './ThemeSwitch';
@@ -108,7 +109,6 @@ export function App({ notices }: { notices?: Notice[] }) {
             in the DOM there: Tab and a screen reader reach the view's header first, the card where it shows. */}
         {!phone && card}
         <View param={route.param} navigate={navigate} />
-        {active.id === 'rozvrh' && <NoticeBoard notices={notices} />}
         {active.isLinks && <IsLinks links={active.isLinks} />}
         {/* On a phone the side nav (with its Vzhled row) becomes the bottom tab bar: the setting moves here,
             one place at the end of every view instead of a fifth button in each header, with the one
@@ -120,6 +120,8 @@ export function App({ notices }: { notices?: Notice[] }) {
         {phone && card}
       </main>
       <Search />
+      <AlertsPanel notices={notices} />
+      <ProfilePanel />
     </div>
   );
 }

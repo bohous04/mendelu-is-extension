@@ -179,6 +179,10 @@
    width stays each icon's own attribute: the same number draws thicker in a 16-unit viewBox than in a 24. */
 .root .page-head .btn svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; opacity: 1; }
 .fresh-btn[data-loading] svg { animation: fresh-spin 0.9s linear infinite; }
+/* The refresh button is an icon like the header's search, bell and profile next to it, so the view's own
+   middle (the schedule's "Další") keeps its room; "Obnovit" stays its accessible name and the title says more. */
+.page-head .fresh-btn { width: 34px; padding: 0; }
+.page-head .fresh-btn .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @keyframes fresh-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .fresh-btn[data-loading] svg { animation: none; } }
 
@@ -638,3 +642,121 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 .pl-more { padding: 6px 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--accent); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .pl-toggle svg { transition: none; } }
 h2 + .pl, h3 + .pl { border-top: 0; }
+
+/* Panels (src/app/Panel.tsx: Profil, eduroam, Upozornění): a native modal <dialog> at the right edge; on a
+   phone a bottom sheet (swipe down closes it, sheet-drag.ts). */
+.sp {
+  position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0; width: min(440px, 100%); max-width: none; height: 100%; max-height: none;
+  box-sizing: border-box; overflow: hidden; background: var(--surface); color: var(--text);
+  border: 0; border-left: 1px solid var(--border); box-shadow: var(--shadow-lg); font: inherit; animation: sp-in 0.18s ease-out;
+}
+.sp[open] { display: flex; }
+.sp::backdrop { background: rgb(8 12 6 / 0.38); }
+@keyframes sp-in { from { transform: translateX(24px); opacity: 0; } }
+@keyframes sp-up { from { transform: translateY(32px); opacity: 0; } }
+.sp-in { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.sp-head { display: flex; align-items: center; gap: 10px; padding: 14px 12px 6px 20px; }
+.sp-head-back { gap: 4px; padding-left: 8px; }
+.sp .sp-title { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 680; letter-spacing: -0.01em; }
+.sp-close { margin-left: auto; }
+.sp-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 20px 28px; }
+@media (prefers-reduced-motion: reduce) { .sp { animation: none; } }
+@media (max-width: 760px) {
+  .sp {
+    inset: auto 0 0 0; width: 100%; height: auto; max-height: 90vh; border-left: 0; border-top: 1px solid var(--border);
+    border-radius: 18px 18px 0 0; padding: 14px 0 env(safe-area-inset-bottom); animation-name: sp-up;
+  }
+  .sp-head { padding: 8px 10px 4px 18px; }
+  .sp-body { padding: 4px 18px 24px; }
+}
+
+/* A value copied with a tap (CopyRow): label over value, "Zkopírováno" at the end. */
+.pf-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.cp {
+  all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px;
+  min-height: 52px; padding: 7px 10px; margin: 0 -10px; width: calc(100% + 20px); border-radius: 9px; cursor: pointer;
+}
+.cp:disabled { cursor: default; }
+@media (hover: hover) { .cp:hover:not(:disabled) { background: var(--surface-2); } }
+.cp:active:not(:disabled) { background: var(--surface-2); }
+.cp:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.cp-label { grid-column: 1; color: var(--muted); font-size: 12.5px; }
+.cp-value { grid-column: 1; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cp-note { color: var(--faint); font-weight: 400; }
+.cp-act { grid-column: 2; grid-row: 1 / span 2; display: flex; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.cp-act:not(:has(svg)) { color: var(--accent); }
+
+.pf-hint { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
+.pf-note { margin: 8px 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.pf-err { margin: 8px 0; color: var(--danger); font-size: 13.5px; line-height: 1.45; }
+.sp .pf-section { margin: 22px 0 6px; font-size: 15px; font-weight: 650; }
+.pf-docs { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-link { all: unset; color: var(--accent); font-weight: 600; cursor: pointer; }
+.root a.pf-link { color: var(--accent); }
+.pf-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.pf-link:focus-visible { outline: 2px solid var(--focus); border-radius: 4px; }
+.root a.pf-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 7px 10px; margin: 0 -10px;
+  border-radius: 9px; color: var(--text); text-decoration: none; font-size: 18px;
+}
+@media (hover: hover) { .root a.pf-row:hover { background: var(--surface-2); } }
+.pf-row > span:first-child { display: grid; font-size: 14px; }
+.pf-row-name { font-weight: 600; }
+.pf-row-info { color: var(--muted); font-size: 12.5px; }
+
+/* eduroam (Eduroam.tsx): the device picker and the numbered steps. */
+/* One row of five, so no device is left alone on a second line; three and two where even that is too narrow. */
+.ed-devices { display: flex; gap: 5px; margin: 16px 0 4px; }
+.ed-device {
+  all: unset; box-sizing: border-box; min-height: 36px; flex: 1 1 auto; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border-strong); border-radius: 999px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+}
+.ed-device[aria-checked=true] { background: var(--accent-bg); border-color: var(--accent); color: var(--text); }
+.ed-device:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* After .ed-device: its `all: unset` would undo the spans. */
+@media (max-width: 359px) {
+  .ed-devices { display: grid; grid-template-columns: repeat(6, 1fr); }
+  .ed-device { grid-column: span 2; }
+  .ed-device:nth-child(n + 4) { grid-column: span 3; }
+}
+.ed-steps { margin: 12px 0 4px; padding-left: 22px; display: grid; gap: 10px; font-size: 14px; line-height: 1.45; }
+.ed-steps li::marker { color: var(--muted); font-weight: 650; }
+.ed-files { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (pointer: coarse) { .ed-device { min-height: 40px; } }
+
+/* The header's bell (Bell.tsx): the count of new notice-board posts on its corner, in the brand colour: news,
+   not an alarm next to the red "Důležité" card. */
+.bell { position: relative; }
+.bell-badge {
+  position: absolute; top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
+  border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
+
+/* "Vývěska" and the hidden IS notices in the Upozornění panel (Bell.tsx): quiet, read-only. */
+.board { margin-top: 4px; }
+.board h2 { font-size: 15px; font-weight: 650; margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; }
+.board h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 6px; display: flex; gap: 8px; align-items: baseline; }
+.board-count { font-weight: 500; font-size: 13px; color: var(--muted); }
+.board-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.board-notice { display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; border-radius: var(--radius); font-size: 13.5px; line-height: 1.45; }
+.board-notice a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.board-crit { background: var(--crit-bg); color: var(--crit-fg); }
+.board-warning { background: var(--warn-bg); color: var(--warn-fg); }
+.board-tag { flex: none; font-size: 12px; font-weight: 700; }
+.board-post { display: grid; gap: 1px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.board-post:last-child { border-bottom: 0; }
+.board-post a { color: var(--text); font-size: 14px; font-weight: 500; text-decoration: none; line-height: 1.4; }
+.board-post a:hover { text-decoration: underline; }
+.board-post .board-tag { margin-right: 6px; padding: 1px 6px; border-radius: 6px; vertical-align: 1px; }
+.board-imp-zasadni { background: var(--crit-bg); color: var(--crit-fg); }
+.board-imp-dulezita { background: var(--warn-bg); color: var(--warn-fg); }
+.board-meta { color: var(--muted); font-size: 12.5px; }
+.board-more { display: flex; flex-wrap: wrap; gap: 0 20px; align-items: center; margin-top: 4px; font-size: 13px; }
+/* The expander and the IS link look alike: both are "more of this list", one here, one in IS. */
+.board .board-link { all: unset; display: inline-flex; align-items: center; min-height: 36px; cursor: pointer; color: var(--accent); font-weight: 600; }
+.board .board-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 520px) { .board .board-link { min-height: 44px; } }
+.board-link:focus-visible { outline: 2px solid var(--focus); border-radius: 4px; }
+.board-muted { color: var(--muted); font-size: 13px; }
+.board-err { color: var(--danger); font-size: 13px; }

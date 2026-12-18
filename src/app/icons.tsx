@@ -77,3 +77,11 @@ export const NavIcon = () => (
     <path d="M3 11l18-8-8 18-2-8z" />
   </svg>
 );
+
+/** Profil in the page header. */
+export const ProfileIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="8.5" r="3.5" />
+    <path d="M5 20a7 7 0 0 1 14 0" />
+  </svg>
+);

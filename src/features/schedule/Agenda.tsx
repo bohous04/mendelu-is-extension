@@ -1,4 +1,5 @@
 // Mobile layout: one day at a time with a week strip on top, instead of a squeezed 5-column grid.
+import type { ComponentChildren } from 'preact';
 import type { CalEvent } from './model';
 import { eventKey } from './model';
 import { dayContents, isPast, kindLabel } from './labels';
@@ -6,45 +7,49 @@ import { czechHoliday, dayMonth, dayNum, durationLabel, hm, weekday, weekdayShor
 import { PinIcon } from './icons';
 import type { Now } from '.';
 
-type Props = { days: DateKey[]; day: DateKey; setDay: (d: DateKey) => void; events: CalEvent[]; now: Now; onOpen: (e: CalEvent) => void };
+/** `nav`: the week arrows, beside the strip so the page header keeps its title and icons on one row. */
+type Props = { days: DateKey[]; day: DateKey; setDay: (d: DateKey) => void; events: CalEvent[]; now: Now; onOpen: (e: CalEvent) => void; nav?: ComponentChildren };
 
-export function Agenda({ days, day, setDay, events, now, onOpen }: Props) {
+export function Agenda({ days, day, setDay, events, now, onOpen, nav }: Props) {
   const list = events.filter((e) => e.date === day).sort((a, b) => a.start - b.start);
   const holiday = czechHoliday(day);
   return (
     <div class="ag">
-      <div class="ag-strip" role="tablist" aria-label="Den v týdnu">
-        {days.map((d) => {
-          const dayEvents = events.filter((e) => e.date === d).sort((a, b) => a.start - b.start);
-          const n = dayEvents.length;
-          const exams = dayEvents.filter((e) => e.kind === 'exam').length;
-          return (
-            <button
-              key={d}
-              role="tab"
-              class="day-tile"
-              aria-selected={d === day}
-              data-today={d === now.today || undefined}
-              data-past={d < now.today || undefined}
-              onClick={() => setDay(d)}
-              aria-label={`${weekday(d)} ${dayMonth(d)}, ${dayContents(n, exams)}`}
-            >
-              <span class="day-tile-name">{d === now.today ? 'Dnes' : weekdayShort(d)}</span>
-              <span class="day-tile-main">{dayNum(d)}</span>
-              <span class="ag-dots" aria-hidden="true">
-                {n > 6 ? (
-                  // Too many to dot: the count, and still the exam marker.
-                  <>
-                    <small>{n}</small>
-                    {exams > 0 && <i data-exam />}
-                  </>
-                ) : (
-                  dayEvents.map((e) => <i key={eventKey(e)} data-exam={e.kind === 'exam' || undefined} />)
-                )}
-              </span>
-            </button>
-          );
-        })}
+      <div class="ag-row">
+        <div class="ag-strip" role="tablist" aria-label="Den v týdnu">
+          {days.map((d) => {
+            const dayEvents = events.filter((e) => e.date === d).sort((a, b) => a.start - b.start);
+            const n = dayEvents.length;
+            const exams = dayEvents.filter((e) => e.kind === 'exam').length;
+            return (
+              <button
+                key={d}
+                role="tab"
+                class="day-tile"
+                aria-selected={d === day}
+                data-today={d === now.today || undefined}
+                data-past={d < now.today || undefined}
+                onClick={() => setDay(d)}
+                aria-label={`${weekday(d)} ${dayMonth(d)}, ${dayContents(n, exams)}`}
+              >
+                <span class="day-tile-name">{d === now.today ? 'Dnes' : weekdayShort(d)}</span>
+                <span class="day-tile-main">{dayNum(d)}</span>
+                <span class="ag-dots" aria-hidden="true">
+                  {n > 6 ? (
+                    // Too many to dot: the count, and still the exam marker.
+                    <>
+                      <small>{n}</small>
+                      {exams > 0 && <i data-exam />}
+                    </>
+                  ) : (
+                    dayEvents.map((e) => <i key={eventKey(e)} data-exam={e.kind === 'exam' || undefined} />)
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {nav}
       </div>
       {holiday && <p class="ag-free">{holiday}: státní svátek</p>}
       {!list.length ? (

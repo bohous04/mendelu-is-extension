@@ -274,3 +274,9 @@
 .up-name { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .up-room { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
 .up-room svg { width: 14px; height: 14px; }
+
+/* The week arrows beside the day strip (Agenda's nav) on a phone, so the header keeps title and icons on one
+   row; the header shows them only where there is no strip (an empty week, the week grid). */
+.ag-row { display: flex; align-items: center; gap: 8px; }
+.ag-row > .ag-strip { flex: 1 1 auto; min-width: 0; }
+.sch:has(.ag-row .sch-nav) .page-head .sch-nav { display: none; }

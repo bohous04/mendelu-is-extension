@@ -148,6 +148,20 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
     return later ? mondayOf(later.date) : undefined;
   }, [loaded, weekEvents, events, weekEnd]);
 
+  const weekNav = (
+    <div class="sch-nav" role="group" aria-label="Týden">
+      <button class="btn btn-icon" onClick={() => goWeek(addDays(monday, -7))} aria-label="Předchozí týden" title="Předchozí týden (←)">
+        <ChevronLeft />
+      </button>
+      <button class="btn" onClick={() => goWeek(thisMonday)} disabled={monday === thisMonday}>
+        Dnes
+      </button>
+      <button class="btn btn-icon" onClick={() => goWeek(addDays(monday, 7))} aria-label="Další týden" title="Další týden (→)">
+        <ChevronRight />
+      </button>
+    </div>
+  );
+
   return (
     <>
       <PageHeader
@@ -164,19 +178,7 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
           </span>
         }
         middle={monday === thisMonday && all && <NextUp events={events} now={now} onOpen={(e) => setSelected(eventKey(e))} />}
-        actions={
-          <div class="sch-nav" role="group" aria-label="Týden">
-            <button class="btn btn-icon" onClick={() => goWeek(addDays(monday, -7))} aria-label="Předchozí týden" title="Předchozí týden (←)">
-              <ChevronLeft />
-            </button>
-            <button class="btn" onClick={() => goWeek(thisMonday)} disabled={monday === thisMonday}>
-              Dnes
-            </button>
-            <button class="btn btn-icon" onClick={() => goWeek(addDays(monday, 7))} aria-label="Další týden" title="Další týden (→)">
-              <ChevronRight />
-            </button>
-          </div>
-        }
+        actions={weekNav}
         freshness={<SourcesFreshness sources={[lessons, terms]} />}
       />
 
@@ -208,7 +210,7 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
             )}
           </div>
         ) : oneDay ? (
-          <Agenda days={days} day={day} setDay={setDay} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
+          <Agenda days={days} day={day} setDay={setDay} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} nav={weekNav} />
         ) : (
           <WeekGrid days={days} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
         )}

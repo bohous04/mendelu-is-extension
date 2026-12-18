@@ -53,11 +53,24 @@ const ALLOWED_SCRIPTS = new Set([
   '/auth/mistnosti/index.pl',
   // The suggest list of IS's people search (handler=lide): names, study or workplace, nothing else.
   '/auth/system/uissuggest.pl',
+  // A person's public page: the profile reads the student's own (login, programme). Display only.
+  '/auth/lide/clovek.pl',
+  // The list of study documents to print: display only. Its print links (potvrzeni_tisk_el=1, ...) create a
+  // document and are refused here (FORBIDDEN_PARAMS `_tisk`); only fetchStudyPdf sends one, from a click.
+  '/auth/student/tisk_dokumentu.pl',
+  // The eduroam certificate page and its downloads of the existing certificate (CERT_PARAMS). A new
+  // certificate is made by the page's POST form, which this code never sends.
+  '/auth/wifi/certifikat.pl',
 ]);
 
 // email: spoluzaci.pl's form for mailing a whole group (and IS's email_on).
 // _menuexpand / _menuexpandall: links that change the student's IS menu layout (which sections are open).
-const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit', 'oznacit', 'oznacene', '_menuexpand'];
+// _tisk: tisk_dokumentu.pl's print links (potvrzeni_tisk_el, prehled_tisk, reg_arch_tisk, v7_tisk): each creates a
+// document (a sealed one also lands in the student's Úložiště dokumentů). Only fetchStudyPdf sends one.
+const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit', 'oznacit', 'oznacene', '_menuexpand', '_tisk'];
+
+/** certifikat.pl only shows its page or hands out the existing certificate (`get=`): nothing else is sent to it. */
+const CERT_PARAMS = /^\?(?:(?:get=(?:root-der|root-pem|user-p12)|lang=cz)(?:;|$))+$/;
 
 /**
  * IS scripts whose forms change state (.research/is-live.md §7; scripts/is-guard.mjs MUTATING has them too).
@@ -80,6 +93,7 @@ export function assertSafeIsUrl(url: URL): void {
   // The suggest script serves many lists; only the people one (names, study or workplace) is read.
   if (url.pathname === '/auth/system/uissuggest.pl' && !/(?:^\?|[;&])_suggestHandler=lide(?:[;&]|$)/.test(url.search))
     throw new UnsafeIsUrlError('suggest handler not allow-listed');
+  if (url.pathname === '/auth/wifi/certifikat.pl' && !CERT_PARAMS.test(url.search)) throw new UnsafeIsUrlError('certificate page: only its page and get= downloads');
   assertIsUrlWithoutMutation(url);
 }
 
@@ -164,15 +178,36 @@ export async function fetchIsText(pathAndQuery: string, signal?: AbortSignal, op
 }
 
 /** A file IS serves for download (dok_server/slozka.pl?download=), e.g. a PDF to preview. */
-export async function fetchIsBlob(pathAndQuery: string, signal?: AbortSignal): Promise<Blob> {
+export async function fetchIsBlob(pathAndQuery: string, signal?: AbortSignal, opts?: IsFetchOptions): Promise<Blob> {
   return inSlot(signal, async () => {
-    const res = await fetchIs(pathAndQuery, signal);
+    const res = await fetchIs(pathAndQuery, signal, opts);
     // IS answers a missing or forbidden file with an HTML page. An uploaded HTML file is text/html too, but IS
     // sends every real file with `Content-Disposition: attachment`, and its own pages never.
     const page = res.headers.get('content-type')?.startsWith('text/html') && !/^\s*attachment/i.test(res.headers.get('content-disposition') ?? '');
     if (page) throw new IsPageError('IS místo souboru vrátil stránku');
     return res.blob();
   });
+}
+
+/**
+ * A study document IS makes on request (tisk_dokumentu.pl's print link, e.g. potvrzení o studiu): only from the
+ * student's click, once, never prefetched or retried (each request makes a document; a sealed one is also
+ * filed in their Úložiště dokumentů). `url` is IS's own link from the documents page, checked to be exactly
+ * one confirmation print: potvrzeni_tisk_el (sealed) or potvrzeni_tisk, optional jazyk=eng, studium, lang.
+ * Anything but a PDF is an error.
+ */
+export async function fetchStudyPdf(url: URL, signal?: AbortSignal): Promise<Blob> {
+  const print = /^\?potvrzeni_tisk(?:_el)?=1;(?:jazyk=eng;)?studium=\d+;lang=cz$/;
+  if (url.origin !== 'https://is.mendelu.cz' || url.pathname !== '/auth/student/tisk_dokumentu.pl' || !print.test(url.search))
+    throw new UnsafeIsUrlError(`not a confirmation print: ${url.pathname}${url.search}`);
+  const res = await fetch(url.href, { credentials: 'include', cache: 'no-store', signal });
+  if (res.status === 403) throw new SessionExpiredError();
+  if (!res.ok) throw new IsHttpError(`IS ${url.pathname}: HTTP ${res.status}`, res.status);
+  if (res.headers.get('content-type')?.startsWith('application/pdf')) return res.blob();
+  const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+  if (doc.querySelector('form[action="/system/login.pl"], input[name="credential_1"]')) throw new SessionExpiredError();
+  const msg = (doc.querySelector('div.uis_msg.ko, div.uis_msg')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  throw new IsPageError(msg ? `IS místo PDF odpověděl: ${msg.slice(0, 200)}` : 'IS místo PDF vrátil stránku');
 }
 
 export async function fetchIsDocument(pathAndQuery: string, signal?: AbortSignal, opts?: IsFetchOptions): Promise<Document> {

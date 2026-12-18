@@ -72,6 +72,12 @@ never logged.
 
 - The registration rule in `AGENTS.md` holds in the apps unchanged: only the user's confirmed click,
   through `src/lib/registration.ts`.
+- So does the "Potvrzení o studiu" exception (approved by the owner, 2026-12-18): each print link of
+  `tisk_dokumentu.pl` (`_tisk`) makes a document in IS, so only `src/lib/documents.ts` sends one, a fetch
+  from the user's click, once; the PDF reaches the device as a blob through `file.*`. `_tisk` is in the
+  MUTATING list, so test mode blocks it, iOS never repeats it after a failure, and Android's native download
+  refuses to fetch again a print the WebView started from IS's own page (that would make a second document):
+  the user gets a toast and uses Profil instead.
 - Test runs against live IS (simulator, emulator) use a **test mode** switched on only by a launch
   argument / instrumentation flag that exists in debug builds only. Test mode blocks every non-GET
   request and every request (navigation, fetch, XHR) whose URL matches the same MUTATING list as
