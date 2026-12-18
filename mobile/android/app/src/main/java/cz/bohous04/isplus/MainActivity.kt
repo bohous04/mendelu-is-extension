@@ -37,6 +37,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
@@ -77,6 +78,25 @@ class MainActivity : ComponentActivity() {
     private val writePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionWaiters.forEach { it(granted) }
         permissionWaiters.clear()
+    }
+
+    private var addNetworksDone: ((ActivityResult) -> Unit)? = null
+    private val addNetworksLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        addNetworksDone?.invoke(result)
+        addNetworksDone = null
+    }
+
+    /** Shows the system's dialog for saving Wi-Fi networks (Eduroam.kt); `done` gets its answer. Main thread. */
+    fun addNetworks(intent: Intent, done: (ActivityResult) -> Unit) {
+        // A second tap while the dialog is up: the first request keeps waiting for it, this one is answered as cancelled.
+        if (addNetworksDone != null) return done(ActivityResult(RESULT_CANCELED, null))
+        addNetworksDone = done
+        try {
+            addNetworksLauncher.launch(intent)
+        } catch (_: ActivityNotFoundException) {
+            addNetworksDone = null
+            done(ActivityResult(RESULT_CANCELED, null))
+        }
     }
 
     // Back closes an open dialog of the page first (as Esc would), then goes back in the WebView, then leaves.
