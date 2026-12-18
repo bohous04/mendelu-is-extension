@@ -1,9 +1,12 @@
-// Profil (#profil): the student's own data to copy with a tap. What IS shows in its page header is there at
-// once; login, programme and card number come from two IS pages read while the panel is open and kept only in
-// its state.
+// Profil (#profil): the student's own data to copy with a tap, and "Potvrzení o studiu" as a PDF. What IS
+// shows in its page header is there at once; login, programme and card number come from two IS pages read
+// while the panel is open and kept only in its state.
 import { useEffect, useState } from 'preact/hooks';
+import { CONFIRMATION_FILE, fetchConfirmation, type DocLang } from '../lib/documents';
+import { IsPageError } from '../lib/is';
 import { fetchPerson, fetchStudyFacts, headerProfile, universityEmail, type Person, type StudyFacts } from '../lib/profile';
 import { useStudentUid } from '../lib/student';
+import { save } from './Files';
 import { CopyRow, errorText, Panel, usePanelHash } from './Panel';
 
 export const PROFILE_HASH = '#profil';
@@ -54,6 +57,68 @@ function ProfileBody() {
         <CopyRow label="Číslo karty" value={study.data?.card ?? undefined} note={study.data ? 'IS žádnou kartu neeviduje' : pending(study)} />
       </ul>
       {(person.error || study.error) && <p class="pf-err">Část údajů nejde načíst: {person.error ?? study.error}</p>}
+
+      <h3 class="pf-section">Potvrzení o studiu</h3>
+      <Confirmation studium={study.data?.studium} studyError={study.error} />
+    </>
+  );
+}
+
+type DocState = { step: 'idle' } | { step: 'run' } | { step: 'done' } | { step: 'failed'; message: string; plainToo: boolean };
+
+const LANGS: { lang: DocLang; label: string }[] = [
+  { lang: 'cz', label: 'Česky' },
+  { lang: 'en', label: 'Anglicky' },
+];
+
+/** The two confirmations. Each click asks IS for one document, once; a failed sealed one offers the plain one, never by itself. */
+function Confirmation({ studium, studyError }: { studium: string | undefined; studyError: string | undefined }) {
+  const [docs, setDocs] = useState<Record<DocLang, DocState>>({ cz: { step: 'idle' }, en: { step: 'idle' } });
+  const set = (lang: DocLang, s: DocState) => setDocs((d) => ({ ...d, [lang]: s }));
+  const busy = Object.values(docs).some((d) => d.step === 'run');
+  const get = async (lang: DocLang, sealed: boolean) => {
+    if (!studium || busy) return;
+    set(lang, { step: 'run' });
+    try {
+      const pdf = await fetchConfirmation(studium, lang, sealed);
+      const url = URL.createObjectURL(pdf);
+      save(url, CONFIRMATION_FILE[lang]);
+      // The download has its own copy long before this; the URL only holds memory.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      set(lang, { step: 'done' });
+    } catch (e) {
+      // IS answered, but not with the sealed PDF (its seal service may be down): the plain one is the student's choice.
+      set(lang, { step: 'failed', message: errorText(e), plainToo: sealed && e instanceof IsPageError });
+    }
+  };
+  return (
+    <>
+      <p class="pf-note">PDF s elektronickou pečetí univerzity. IS ho vytvoří, až klepneš, a uloží ho i do tvého Úložiště dokumentů.</p>
+      <div class="pf-docs">
+        {LANGS.map(({ lang, label }) => {
+          const d = docs[lang];
+          return (
+            <button key={lang} type="button" class="btn" disabled={!studium || busy} onClick={() => get(lang, true)}>
+              {d.step === 'run' ? 'Stahuji…' : d.step === 'done' ? `Staženo (${label.toLowerCase()})` : label}
+            </button>
+          );
+        })}
+      </div>
+      {!studium && <p class="pf-note">{studyError ? `Číslo studia nejde načíst: ${studyError}` : 'Načítám číslo studia…'}</p>}
+      {LANGS.map(({ lang, label }) => {
+        const d = docs[lang];
+        if (d.step !== 'failed') return null;
+        return (
+          <p key={lang} class="pf-err">
+            {label}: {d.message}{' '}
+            {d.plainToo && (
+              <button type="button" class="pf-link" disabled={busy} onClick={() => get(lang, false)}>
+                Stáhnout bez pečeti
+              </button>
+            )}
+          </p>
+        );
+      })}
     </>
   );
 }

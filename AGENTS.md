@@ -67,7 +67,10 @@ used only as a behavioural reference — we write our own code, never copy their
   one-off snapshot of its subject list; a PEF subject links to its own page (`?t=freema&tp=<id>`) only when the
   abbreviation is its IS code (or the part after the prefix) and the names agree, else to the PEF materials section
   ("Materiály PEF"). Subjects of other faculties (syllabus "Fakulta:", PEF = workplace id 2) get no link.
-- `src/lib/registration.ts`: the only code that sends a request changing state in IS (see Rules).
+- `src/lib/registration.ts`: the only code that sends a request changing state in IS (see Rules), besides
+  "Potvrzení o studiu" (`src/lib/documents.ts`): each print link of `tisk_dokumentu.pl` makes a document (a sealed one is
+  also filed in the student's Úložiště dokumentů), so `is.ts` refuses every `_tisk` parameter and only `fetchStudyPdf`
+  sends IS's own confirmation link, from the student's click, once, never prefetched or retried.
 - `src/lib/is.ts`: same-origin fetch of IS pages (the browser sends the session cookie itself) with
   session-expiry detection.
 - `src/background.ts`: service worker, proxies cross-origin text fetches for an origin allowlist (menza).
@@ -102,7 +105,9 @@ used only as a behavioural reference — we write our own code, never copy their
   register/unregister link (`prihlasit_ihned` / `odhlasit_ihned`) only from the student's confirmed click,
   only through `src/lib/registration.ts`, once (never retried or prefetched), only after the term list
   read fresh just before still matches what was confirmed, and judges the result by the term list read
-  again. Agents and tests never trigger a mutation against live IS: tests stub
+  again. The second exception is "Potvrzení o studiu": a GET of IS's own print link (`potvrzeni_tisk_el` /
+  `potvrzeni_tisk`), which makes the document, only from the student's click, only through
+  `src/lib/documents.ts` (`fetchStudyPdf`), once. Agents and tests never trigger a mutation against live IS: tests stub
   `fetch`, and live shots keep `shot.mjs`'s MUTATING guard, which aborts those links (a confirmed click
   in a shot must show up in `blocked_requests` and end in the failure state). Never loosen that guard
   and never curl a mutating link.

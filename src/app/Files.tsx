@@ -465,8 +465,8 @@ export function FileRow({ file, folderHref, sel, onPreview }: { file: FolderFile
   );
 }
 
-/** Starts the browser download of `url` under `name` (a same-origin IS link or a blob of ours). */
-function save(url: string, name: string) {
+/** Starts the browser download of `url` under `name` (a same-origin IS link or a blob of ours); in the apps the shim saves it. */
+export function save(url: string, name: string) {
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
