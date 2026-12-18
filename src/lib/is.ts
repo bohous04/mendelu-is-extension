@@ -58,6 +58,9 @@ const ALLOWED_SCRIPTS = new Set([
   // The list of study documents to print: display only. Its print links (potvrzeni_tisk_el=1, ...) create a
   // document and are refused here (FORBIDDEN_PARAMS `_tisk`); only fetchStudyPdf sends one, from a click.
   '/auth/student/tisk_dokumentu.pl',
+  // The eduroam certificate page and its downloads of the existing certificate (CERT_PARAMS). A new
+  // certificate is made by the page's POST form, which this code never sends.
+  '/auth/wifi/certifikat.pl',
 ]);
 
 // email: spoluzaci.pl's form for mailing a whole group (and IS's email_on).
@@ -65,6 +68,9 @@ const ALLOWED_SCRIPTS = new Set([
 // _tisk: tisk_dokumentu.pl's print links (potvrzeni_tisk_el, prehled_tisk, reg_arch_tisk, v7_tisk): each creates a
 // document (a sealed one also lands in the student's Úložiště dokumentů). Only fetchStudyPdf sends one.
 const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit', 'oznacit', 'oznacene', '_menuexpand', '_tisk'];
+
+/** certifikat.pl only shows its page or hands out the existing certificate (`get=`): nothing else is sent to it. */
+const CERT_PARAMS = /^\?(?:(?:get=(?:root-der|root-pem|user-p12)|lang=cz)(?:;|$))+$/;
 
 /**
  * IS scripts whose forms change state (.research/is-live.md §7; scripts/is-guard.mjs MUTATING has them too).
@@ -87,6 +93,7 @@ export function assertSafeIsUrl(url: URL): void {
   // The suggest script serves many lists; only the people one (names, study or workplace) is read.
   if (url.pathname === '/auth/system/uissuggest.pl' && !/(?:^\?|[;&])_suggestHandler=lide(?:[;&]|$)/.test(url.search))
     throw new UnsafeIsUrlError('suggest handler not allow-listed');
+  if (url.pathname === '/auth/wifi/certifikat.pl' && !CERT_PARAMS.test(url.search)) throw new UnsafeIsUrlError('certificate page: only its page and get= downloads');
   assertIsUrlWithoutMutation(url);
 }
 

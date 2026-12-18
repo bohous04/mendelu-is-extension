@@ -1,11 +1,12 @@
-// Profil (#profil): the student's own data to copy with a tap, and "Potvrzení o studiu" as a PDF. What IS
-// shows in its page header is there at once; login, programme and card number come from two IS pages read
-// while the panel is open and kept only in its state.
+// Profil (#profil): the student's own data to copy with a tap, "Potvrzení o studiu" as a PDF, and the way
+// to the eduroam setup (#eduroam). What IS shows in its page header is there at once; login, programme and
+// card number come from two IS pages read while the panel is open and kept only in its state.
 import { useEffect, useState } from 'preact/hooks';
 import { CONFIRMATION_FILE, fetchConfirmation, type DocLang } from '../lib/documents';
 import { IsPageError } from '../lib/is';
 import { fetchPerson, fetchStudyFacts, headerProfile, universityEmail, type Person, type StudyFacts } from '../lib/profile';
 import { useStudentUid } from '../lib/student';
+import { EDUROAM_HASH, Eduroam } from './Eduroam';
 import { save } from './Files';
 import { CopyRow, errorText, Panel, usePanelHash } from './Panel';
 
@@ -13,8 +14,16 @@ export const PROFILE_HASH = '#profil';
 
 export function ProfilePanel() {
   const [open, close] = usePanelHash(PROFILE_HASH);
+  const [wifi, closeWifi] = usePanelHash(EDUROAM_HASH);
+  // Keys: two panels, not one reused, so the eduroam one starts with its own focus.
+  if (wifi)
+    return (
+      <Panel key="eduroam" title="Wi-Fi eduroam" onClose={closeWifi}>
+        <Eduroam />
+      </Panel>
+    );
   return open ? (
-    <Panel title="Profil" onClose={close}>
+    <Panel key="profil" title="Profil" onClose={close}>
       <ProfileBody />
     </Panel>
   ) : null;
@@ -60,6 +69,15 @@ function ProfileBody() {
 
       <h3 class="pf-section">Potvrzení o studiu</h3>
       <Confirmation studium={study.data?.studium} studyError={study.error} />
+
+      <h3 class="pf-section">Wi-Fi</h3>
+      <a class="pf-row" href={EDUROAM_HASH}>
+        <span>
+          <span class="pf-row-name">Nastavit eduroam</span>
+          <span class="pf-row-info">Mac, Windows, iPhone, Android, Linux</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </a>
     </>
   );
 }

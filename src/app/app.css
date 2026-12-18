@@ -693,6 +693,19 @@ h2 + .pl, h3 + .pl { border-top: 0; }
 .pf-row-name { font-weight: 600; }
 .pf-row-info { color: var(--muted); font-size: 12.5px; }
 
+/* eduroam (Eduroam.tsx): the device picker and the numbered steps. */
+.ed-devices { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 4px; }
+.ed-device {
+  all: unset; box-sizing: border-box; min-height: 36px; padding: 0 14px; display: inline-flex; align-items: center;
+  border: 1px solid var(--border-strong); border-radius: 999px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+}
+.ed-device[aria-checked=true] { background: var(--accent-bg); border-color: var(--accent); color: var(--text); }
+.ed-device:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ed-steps { margin: 12px 0 4px; padding-left: 22px; display: grid; gap: 10px; font-size: 14px; line-height: 1.45; }
+.ed-steps li::marker { color: var(--muted); font-weight: 650; }
+.ed-files { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (pointer: coarse) { .ed-device { min-height: 40px; } }
+
 /* The header's bell (Bell.tsx): the count of new notice-board posts on its corner. */
 .bell { position: relative; }
 .bell-badge {

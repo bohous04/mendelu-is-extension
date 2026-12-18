@@ -67,6 +67,14 @@ used only as a behavioural reference — we write our own code, never copy their
   one-off snapshot of its subject list; a PEF subject links to its own page (`?t=freema&tp=<id>`) only when the
   abbreviation is its IS code (or the part after the prefix) and the names agree, else to the PEF materials section
   ("Materiály PEF"). Subjects of other faculties (syllabus "Fakulta:", PEF = workplace id 2) get no link.
+- Header panels (`src/app/Panel.tsx`: a modal `<dialog>` at the right edge, a bottom sheet on a phone, opened on its own
+  hash so Back closes it): the bell (`Bell.tsx`, `#upozorneni`: the Vývěska's new posts with their count on the bell, and
+  the IS notices hidden from the floating card), Profil (`Profile.tsx`, `#profil`) and eduroam (`Eduroam.tsx`, `#eduroam`).
+  Profil copies the student's own data: name and study label from the IS header, login and programme from their own
+  `clovek.pl`, card number and study id from `studium.pl` (`src/lib/profile.ts`, read with no-store while it is open, never
+  stored). eduroam (`src/lib/eduroam.ts`) reads `/auth/wifi/certifikat.pl` (GET only: the certificate's date and password)
+  and builds a `.mobileconfig` (Mac, iPhone) or `.eap-config` (geteduroam, Windows) from IS's root CA and the student's
+  PKCS#12 on their click; a new certificate is made only in IS, by the student (the page's POST form, never sent by us).
 - `src/lib/registration.ts`: the only code that sends a request changing state in IS (see Rules), besides
   "Potvrzení o studiu" (`src/lib/documents.ts`): each print link of `tisk_dokumentu.pl` makes a document (a sealed one is
   also filed in the student's Úložiště dokumentů), so `is.ts` refuses every `_tisk` parameter and only `fetchStudyPdf`
