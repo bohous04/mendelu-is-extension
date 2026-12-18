@@ -144,11 +144,15 @@ function join<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, back
  * fetched; undefined only when nothing was stored and the fetch produced undefined); a failed fetch
  * rejects, and the tab reports it when it is opened and fetches again.
  */
-export async function prefetch<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, fresh: Freshness, signal: AbortSignal): Promise<T | undefined> {
+export function prefetch<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, fresh: Freshness, signal: AbortSignal): Promise<T | undefined> {
+  return load(key, fetcher, fresh, signal, true);
+}
+
+async function load<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, fresh: Freshness, signal: AbortSignal, background: boolean): Promise<T | undefined> {
   const cached = (await chrome.storage.local.get(key))[key] as Entry<T> | undefined;
   if (cached && isFresh(fresh, cached)) return cached.data;
   if (signal.aborted) throw signal.reason;
-  const flight = join(key, fetcher, true);
+  const flight = join(key, fetcher, background);
   const stop = () => flight.release();
   signal.addEventListener('abort', stop);
   try {
@@ -162,16 +166,26 @@ export async function prefetch<T>(key: string, fetcher: (signal: AbortSignal) =>
 /** What a tab loads through useCached: its key, fetcher and freshness, so the prefetch loads exactly the same. */
 export type Query<T> = { key: string; fetch: (signal: AbortSignal) => Promise<T>; fresh: Freshness };
 
-export const useQuery = <T,>(q: Query<T>): Cached<T> => useCached(q.key, q.fetch, q.fresh);
+/** background: an extra on a view (a badge on many rows), loaded like a prefetch so it never holds up the view's own data. */
+export type UseOptions = { background?: boolean };
+
+export const useQuery = <T,>(q: Query<T>, opts: UseOptions = {}): Cached<T> => useCached(q.key, q.fetch, q.fresh, opts);
 
 export const prefetchQuery = <T,>(q: Query<T>, signal: AbortSignal): Promise<T | undefined> => prefetch(q.key, q.fetch, q.fresh, signal);
+
+/**
+ * The data of `q` for another query's fetch (one IS read shared by several queries): the stored entry while
+ * fresh, else a load shared with whoever loads the same key, stored like a tab's. `background` as in prefetch.
+ */
+export const loadQuery = <T,>(q: Query<T>, signal: AbortSignal, background: boolean): Promise<T | undefined> =>
+  load(q.key, q.fetch, q.fresh, signal, background);
 
 /**
  * Returns cached data immediately and refetches when it is no longer fresh (or on refresh()).
  * A failed refetch keeps the cached data visible and reports the error alongside it. State belongs to
  * one key: when the key changes, nothing of the previous key's data or error is shown.
  */
-export function useCached<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, fresh: Freshness): Cached<T> {
+export function useCached<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, fresh: Freshness, opts: UseOptions = {}): Cached<T> {
   const [state, setState] = useState<State<T>>({ key, loading: true });
   const [tick, setTick] = useState(0);
 
@@ -196,7 +210,7 @@ export function useCached<T>(key: string, fetcher: (signal: AbortSignal) => Prom
       }
       update({ entry: cached, loading: true });
       if (ctrl.signal.aborted) return;
-      const flight = join(key, fetcher, false, tick > 0);
+      const flight = join(key, fetcher, !!opts.background, tick > 0);
       release = flight.release;
       let loaded: Loaded<T>;
       try {

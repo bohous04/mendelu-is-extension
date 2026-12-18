@@ -5,8 +5,8 @@
 // IS keys the statistics by faculty, period and the subject's id in that period, so one lookup is: the
 // subject's syllabus (faculty, ZS/LS) → the faculty's periods → that period's subjects (code → id) → the
 // statistics. The two middle pages are the same for every subject of a faculty and are shared in memory.
-import { personalKey, type Query } from './cache';
-import { fetchIsDocument, IsPageError } from './is';
+import { loadQuery, personalKey, type Query } from './cache';
+import { fetchIsDocument, isBackground, IsPageError, markBackground } from './is';
 import { norm, param, readTable } from './html';
 import { parseIsDate, pragueNow } from './time';
 
@@ -32,10 +32,12 @@ export type PassSummary = {
   grades: { label: string; count: number }[];
 };
 
-export type PassRate = { kind: 'ok'; period: string; href: string; rates: PassSummary[] } | { kind: 'none'; why: string };
+/** none: IS has no statistics for the subject (why says what); failed: IS's pages did not read as expected (why has the error). */
+export type PassRate = { kind: 'ok'; period: string; href: string; rates: PassSummary[] } | { kind: 'none'; why: string } | { kind: 'failed'; why: string };
 
 export const facultyUrl = (faculty: string) => `${BASE}?fakulta=${faculty};lang=cz`;
-export const periodUrl = (faculty: string, period: string) => `${BASE}?fakulta=${faculty};obdobi=${period};lang=cz`;
+// pismeno=all: the list of every subject, not of one initial letter (on 2026-12-18 IS listed all of them by default too).
+export const periodUrl = (faculty: string, period: string) => `${BASE}?fakulta=${faculty};obdobi=${period};pismeno=all;lang=cz`;
 export const statsUrl = (faculty: string, period: string, subject: string) =>
   `${BASE}?fakulta=${faculty};obdobi=${period};odkud=;program=0;predmet=${subject};pismeno=;lang=cz`;
 
@@ -143,6 +145,8 @@ type Load = (path: string) => Promise<Document>;
 
 // A faculty's periods and a period's subjects are the same for all subjects; kept for the page's life.
 const shared = new Map<string, Promise<unknown>>();
+/** Forgets the shared pages, so a test can count the reads. */
+export const clearSharedForTest = () => shared.clear();
 function once<T>(key: string, make: () => Promise<T>): Promise<T> {
   let p = shared.get(key) as Promise<T> | undefined;
   if (!p) {
@@ -153,12 +157,22 @@ function once<T>(key: string, make: () => Promise<T>): Promise<T> {
   return p;
 }
 
+type Facts = ReturnType<typeof parseSubjectFacts>;
+
+/** A subject's faculty and semester (from its syllabus); they do not change within a period. */
+export const subjectFactsQuery = (uid: string, id: string): Query<Facts> => ({
+  key: personalKey(uid, `subject:facts:v1:${id}`),
+  fetch: (signal) => fetchIsDocument(`/auth/katalog/syllabus.pl?predmet=${id};lang=cz`, signal).then(parseSubjectFacts),
+  fresh: 30 * 24 * 60 * 60_000,
+});
+
 /**
- * The pass rate of the subject `id` (its current IS id) with code `code`. `load` reads an IS page; the
- * shared faculty and period pages are read without the caller's abort signal, since other subjects wait for them.
+ * The pass rate of the subject with code `code`, whose faculty and semester `facts` gives. `load` reads an IS
+ * page; the shared faculty and period pages are read without the caller's abort signal, since other subjects
+ * wait for them.
  */
-export async function passRate(id: string, code: string, today: string, load: Load, loadShared: Load = load): Promise<PassRate> {
-  const { faculty, semester } = parseSubjectFacts(await load(`/auth/katalog/syllabus.pl?predmet=${id};lang=cz`));
+export async function passRate(facts: () => Promise<Facts>, code: string, today: string, load: Load, loadShared: Load = load): Promise<PassRate> {
+  const { faculty, semester } = await facts();
   const periods = await once(facultyUrl(faculty), () => loadShared(facultyUrl(faculty)).then(parsePeriods));
   const period = lastFinished(periods, semester, today);
   if (!period) return { kind: 'none', why: `IS zatím nemá statistiku z žádného ukončeného ${semester === 'ZS' ? 'zimního' : 'letního'} semestru.` };
@@ -166,22 +180,45 @@ export async function passRate(id: string, code: string, today: string, load: Lo
     loadShared(periodUrl(faculty, period.id)).then(parsePeriodSubjects),
   );
   const then = subjects[code];
-  if (!then) return { kind: 'none', why: `V ${period.label} se předmět nevyučoval.` };
+  if (!then) return { kind: 'none', why: `IS nemá statistiku pod kódem ${code} (${period.label}).` };
   const href = statsUrl(faculty, period.id, then);
   const rates = parseStats(await load(href)).map(summarize).filter((s): s is PassSummary => s !== null);
   if (!rates.length) return { kind: 'none', why: `Z ${period.label} IS k předmětu nemá žádné výsledky.` };
   return { kind: 'ok', period: period.label, href: IS + href, rates };
 }
 
-/** passRate against live IS. */
-export const fetchPassRate = (id: string, code: string, today: string, signal: AbortSignal) =>
-  passRate(id, code, today, (path) => fetchIsDocument(path, signal), (path) => fetchIsDocument(path));
+/**
+ * passRate against live IS. The syllabus is read through subjectFactsQuery, so the Matroš link and every
+ * pass rate of the subject share one read. The shared pages go as background requests when this load does.
+ */
+export async function fetchPassRate(uid: string, id: string, code: string, today: string, signal: AbortSignal): Promise<PassRate> {
+  const background = isBackground(signal);
+  const facts = async () => {
+    const f = await loadQuery(subjectFactsQuery(uid, id), signal, background);
+    if (!f) throw new IsPageError('IS v sylabu neuvádí fakultu nebo semestr předmětu');
+    return f;
+  };
+  const shared = new AbortController();
+  if (background) markBackground(shared.signal);
+  try {
+    return await passRate(facts, code, today, (path) => fetchIsDocument(path, signal), (path) => fetchIsDocument(path, shared.signal));
+  } catch (e) {
+    // A page that no longer reads as expected is stored as such (FAILED_FRESH), so a broken IS page is not
+    // read again for every subject on every open of Zkoušky; the card shows the error. Network and login
+    // errors are not stored.
+    if (e instanceof IsPageError) return { kind: 'failed', why: e.message };
+    throw e;
+  }
+}
+
+const OK_FRESH = 7 * 24 * 60 * 60_000;
+const FAILED_FRESH = 60 * 60_000;
 
 /** Last year's results do not change; a week keeps the lookup rare and picks up a newly finished period soon enough. */
 export const passRateQuery = (uid: string, id: string, code: string): Query<PassRate> => ({
-  key: personalKey(uid, `passrate:v1:${id}`),
-  fetch: (signal) => fetchPassRate(id, code, pragueNow().date, signal),
-  fresh: 7 * 24 * 60 * 60_000,
+  key: personalKey(uid, `passrate:v2:${id}`),
+  fetch: (signal) => fetchPassRate(uid, id, code, pragueNow().date, signal),
+  fresh: (fetchedAt, now, data: PassRate) => now - fetchedAt < (data?.kind === 'failed' ? FAILED_FRESH : OK_FRESH),
 });
 
 /** Whether a term kind ('zkouška', 'zápočet - průběžný', 'zkouška (e-test)') is what a summary's ending counts. */

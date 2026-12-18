@@ -153,7 +153,7 @@ describe.skipIf(typeof b === 'string')('passRate against stubbed IS', () => {
   const pages: Record<string, string> = {
     '/auth/katalog/syllabus.pl?predmet=600001;lang=cz': syllabus,
     '/auth/student/hodnoceni.pl?fakulta=7;lang=cz': faculty,
-    '/auth/student/hodnoceni.pl?fakulta=7;obdobi=801;lang=cz': period,
+    '/auth/student/hodnoceni.pl?fakulta=7;obdobi=801;pismeno=all;lang=cz': period,
     '/auth/student/hodnoceni.pl?fakulta=7;obdobi=801;odkud=;program=0;predmet=500101;pismeno=;lang=cz': exam,
   };
 
@@ -168,6 +168,15 @@ describe.skipIf(typeof b === 'string')('passRate against stubbed IS', () => {
   });
 
   it('says so when the subject did not run in that period', async () => {
-    expect(await bundle.call<unknown>('passRateWith', pages, '600001', 'TST-NEW', '2026-12-18')).toEqual({ kind: 'none', why: 'V ZS 2025/2026 se předmět nevyučoval.' });
+    expect(await bundle.call<unknown>('passRateWith', pages, '600001', 'TST-NEW', '2026-12-18')).toEqual({ kind: 'none', why: 'IS nemá statistiku pod kódem TST-NEW (ZS 2025/2026).' });
+  });
+
+  it('reads the faculty and period pages once for all subjects of the faculty', async () => {
+    const reads = (await bundle.call<string[]>('readsFor', { ...pages, '/auth/katalog/syllabus.pl?predmet=600002;lang=cz': syllabus }, [['600001', 'TST-ALG'], ['600002', 'TST-NEW']], '2026-12-18')) as string[];
+    const count = (path: string) => reads.filter((r) => r === path).length;
+    expect(count('/auth/student/hodnoceni.pl?fakulta=7;lang=cz')).toBe(1);
+    expect(count('/auth/student/hodnoceni.pl?fakulta=7;obdobi=801;pismeno=all;lang=cz')).toBe(1);
+    expect(reads.filter((r) => r.startsWith('/auth/katalog/syllabus.pl'))).toHaveLength(2);
+    expect(reads).toHaveLength(5);
   });
 });

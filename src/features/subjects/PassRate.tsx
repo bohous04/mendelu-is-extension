@@ -19,6 +19,8 @@ export function PassRateCard({ uid, subject }: { uid: string; subject: Subject }
         ) : (
           <span class="sj-skel" style="width:60%" />
         )
+      ) : r.kind === 'failed' ? (
+        <p class="sj-inline-err">Statistiku úspěšnosti se nepodařilo načíst ({r.why}).</p>
       ) : r.kind === 'none' ? (
         <p class="sj-empty">{r.why}</p>
       ) : (
