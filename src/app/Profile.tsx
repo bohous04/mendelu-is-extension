@@ -3,7 +3,7 @@
 // card number come from two IS pages read while the panel is open and kept only in its state.
 import { useEffect, useState } from 'preact/hooks';
 import { CONFIRMATION_FILE, fetchConfirmation, type DocLang } from '../lib/documents';
-import { IsPageError } from '../lib/is';
+import { IsPageError, SessionExpiredError } from '../lib/is';
 import { fetchPerson, fetchStudyFacts, headerProfile, universityEmail, type Person, type StudyFacts } from '../lib/profile';
 import { useStudentUid } from '../lib/student';
 import { EDUROAM_HASH, Eduroam } from './Eduroam';
@@ -15,10 +15,11 @@ export const PROFILE_HASH = '#profil';
 export function ProfilePanel() {
   const [open, close] = usePanelHash(PROFILE_HASH);
   const [wifi, closeWifi] = usePanelHash(EDUROAM_HASH);
-  // Keys: two panels, not one reused, so the eduroam one starts with its own focus.
+  // Keys: two panels, not one reused, so the eduroam one starts with its own focus. Its only way in is Profil's
+  // row, so its way out (Back) leads there.
   if (wifi)
     return (
-      <Panel key="eduroam" title="Wi-Fi eduroam" onClose={closeWifi}>
+      <Panel key="eduroam" title="Wi-Fi eduroam" back onClose={closeWifi}>
         <Eduroam />
       </Panel>
     );
@@ -82,7 +83,7 @@ function ProfileBody() {
   );
 }
 
-type DocState = { step: 'idle' } | { step: 'run' } | { step: 'done' } | { step: 'failed'; message: string; plainToo: boolean };
+type DocState = { step: 'idle' } | { step: 'run' } | { step: 'done' } | { step: 'failed'; message: string; plainToo: boolean; maybeMade: boolean };
 
 const LANGS: { lang: DocLang; label: string }[] = [
   { lang: 'cz', label: 'Česky' },
@@ -105,8 +106,10 @@ function Confirmation({ studium, studyError }: { studium: string | undefined; st
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
       set(lang, { step: 'done' });
     } catch (e) {
+      const answered = e instanceof IsPageError || e instanceof SessionExpiredError;
       // IS answered, but not with the sealed PDF (its seal service may be down): the plain one is the student's choice.
-      set(lang, { step: 'failed', message: errorText(e), plainToo: sealed && e instanceof IsPageError });
+      // No answer (network, HTTP error): IS may have made the sealed one all the same, filed in Úložiště dokumentů.
+      set(lang, { step: 'failed', message: errorText(e), plainToo: sealed && e instanceof IsPageError, maybeMade: sealed && !answered });
     }
   };
   return (
@@ -117,7 +120,7 @@ function Confirmation({ studium, studyError }: { studium: string | undefined; st
           const d = docs[lang];
           return (
             <button key={lang} type="button" class="btn" disabled={!studium || busy} onClick={() => get(lang, true)}>
-              {d.step === 'run' ? 'Stahuji…' : d.step === 'done' ? `Staženo (${label.toLowerCase()})` : label}
+              {d.step === 'run' ? 'Stahuji…' : label}
             </button>
           );
         })}
@@ -125,10 +128,17 @@ function Confirmation({ studium, studyError }: { studium: string | undefined; st
       {!studium && <p class="pf-note">{studyError ? `Číslo studia nejde načíst: ${studyError}` : 'Načítám číslo studia…'}</p>}
       {LANGS.map(({ lang, label }) => {
         const d = docs[lang];
+        if (d.step === 'done')
+          return (
+            <p key={lang} class="pf-note" role="status">
+              {label}: staženo. Další klepnutí vytvoří v IS nové potvrzení.
+            </p>
+          );
         if (d.step !== 'failed') return null;
         return (
           <p key={lang} class="pf-err">
-            {label}: {d.message}{' '}
+            {label}: {d.message}
+            {d.maybeMade && ' Potvrzení už možná vzniklo, podívej se do Úložiště dokumentů, než klepneš znovu.'}{' '}
             {d.plainToo && (
               <button type="button" class="pf-link" disabled={busy} onClick={() => get(lang, false)}>
                 Stáhnout bez pečeti

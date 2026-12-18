@@ -45,7 +45,8 @@ function deepActive(): HTMLElement | null {
   return a instanceof HTMLElement ? a : null;
 }
 
-export function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
+/** `back`: a panel opened from another one, whose way out (Back in the history) leads to it: an arrow, not ✕. */
+export function Panel({ title, back, onClose, children }: { title: string; back?: boolean; onClose: () => void; children: ComponentChildren }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useSheetDrag(dialog, onClose);
   useEffect(() => {
@@ -74,13 +75,22 @@ export function Panel({ title, onClose, children }: { title: string; onClose: ()
     >
       <div class="sp-in">
         <div class="sheet-handle" aria-hidden="true" />
-        <header class="sp-head">
+        <header class={back ? 'sp-head sp-head-back' : 'sp-head'}>
+          {back && (
+            <button type="button" class="btn btn-icon btn-ghost" onClick={onClose} aria-label="Zpět" title="Zpět (Esc)">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          )}
           <h2 class="sp-title">{title}</h2>
-          <button type="button" class="btn btn-icon btn-ghost sp-close" onClick={onClose} aria-label="Zavřít" title="Zavřít (Esc)">
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            </svg>
-          </button>
+          {!back && (
+            <button type="button" class="btn btn-icon btn-ghost sp-close" onClick={onClose} aria-label="Zavřít" title="Zavřít (Esc)">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+            </button>
+          )}
         </header>
         <div class="sp-body">{children}</div>
       </div>
@@ -107,12 +117,10 @@ export function CopyRow({ label, value, note }: { label: string; value: string |
     const t = setTimeout(() => setState('idle'), COPIED_MS);
     return () => clearTimeout(t);
   }, [state]);
-  const copy = () => {
+  const copy = (e: Event) => {
     if (!value) return;
-    navigator.clipboard.writeText(value).then(
-      () => setState('copied'),
-      () => setState('failed'),
-    );
+    const button = e.currentTarget as HTMLButtonElement;
+    writeClipboard(value, button).then((ok) => setState(ok ? 'copied' : 'failed'));
   };
   return (
     <li>
@@ -127,6 +135,32 @@ export function CopyRow({ label, value, note }: { label: string; value: string |
       </button>
     </li>
   );
+}
+
+/**
+ * Copies `text`; false when the browser would not. Without the Clipboard API (missing, or refused in a WebView)
+ * it copies a selected field the old way, next to `button` so it is inside the modal panel and not inert.
+ */
+async function writeClipboard(text: string, button: HTMLButtonElement): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.readOnly = true;
+    field.style.cssText = 'position:fixed;top:0;opacity:0;pointer-events:none';
+    button.after(field);
+    field.select();
+    try {
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      field.remove();
+      button.focus();
+    }
+  }
 }
 
 const CopyIcon = () => (
