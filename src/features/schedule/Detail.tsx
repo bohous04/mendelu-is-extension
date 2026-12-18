@@ -251,26 +251,44 @@ function Materials({ uid, subjectId, code }: { uid: string; subjectId: string; c
 /**
  * Spolužáci of this lesson or term, collapsed like in the subject detail: the people on the exam term; for a
  * seminar the student's own group (matched by day, time and room) and the whole subject; for a lecture the
- * whole subject. Nothing loads until a list is opened.
+ * whole subject. Names load only when a list is opened; a lesson reads the student's own list links
+ * (spoluzaci.pl, cached for a day) to know which lists exist.
+ * Each list is keyed by its URL: "Co tě v předmětu čeká" swaps the event in place, and an unkeyed list would keep
+ * the previous event's people (and finish a pending load into the new one).
  */
-function TermClassmates({ href, others }: { href: string; others?: number }) {
+export function TermClassmates({ href, others }: { href: string; others?: number }) {
   return (
     <section class="dt-sec">
       <h3>Spolužáci</h3>
-      <PeopleList title="Kdo jde na tento termín" count={others} load={(page, signal) => fetchPeoplePage(href, page, signal)} />
+      <PeopleList key={href} title="Kdo jde na tento termín" count={others} load={(page, signal) => fetchPeoplePage(href, page, signal)} />
     </section>
   );
 }
 
 function LessonClassmates({ uid, lesson }: { uid: string; lesson: Lesson }) {
-  const links = useQuery(classmatesQuery(uid)).data?.[lesson.subjectId];
-  if (!links) return null;
-  const group = lesson.kind === 'seminar' ? groupForLesson(links.groups, lesson) : undefined;
+  const q = useQuery(classmatesQuery(uid));
+  const links = q.data?.[lesson.subjectId];
+  // IS has no list for this subject: nothing to offer, as in the subject detail's empty state.
+  if (q.data && !links) return null;
+  const group = links && lesson.kind === 'seminar' ? groupForLesson(links.groups, lesson) : undefined;
   return (
     <section class="dt-sec">
       <h3>Spolužáci</h3>
-      {group && <PeopleList title="Moje cvičení" load={(page, signal) => fetchPeoplePage(group.href, page, signal)} />}
-      <PeopleList title="Celý předmět (přednášky)" load={(page, signal) => fetchPeoplePage(links.all, page, signal)} />
+      {!links ? (
+        q.error ? (
+          <p class="fl-err">Seznamy spolužáků se nepodařilo načíst ({q.error.message}).</p>
+        ) : (
+          // One row of the final height, so the section does not push "Co tě v předmětu čeká" down when it loads.
+          <div class="dt-skel" aria-busy="true">
+            <div class="sk" />
+          </div>
+        )
+      ) : (
+        <>
+          {group && <PeopleList key={group.href} title="Moje cvičení" load={(page, signal) => fetchPeoplePage(group.href, page, signal)} />}
+          <PeopleList key={links.all} title="Celý předmět (přednášky)" load={(page, signal) => fetchPeoplePage(links.all, page, signal)} />
+        </>
+      )}
     </section>
   );
 }

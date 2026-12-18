@@ -245,8 +245,8 @@
   all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px;
   cursor: pointer; font-size: 22px; line-height: 1; color: var(--text);
 }
-.mp-step-btn:hover:not(:disabled) { background: var(--surface-2); }
-.mp-step-btn:disabled { color: var(--faint); cursor: default; }
+.mp-step-btn:hover:not([aria-disabled="true"]) { background: var(--surface-2); }
+.mp-step-btn[aria-disabled="true"] { color: var(--faint); cursor: default; }
 /* OSM has no dark tiles; inverting keeps streets and their names readable on a dark page. */
 .root[data-theme="dark"] .mp-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.6); }
 /* Leaflet's own stylesheet comes later in the shadow root, so these need one more class to win. */

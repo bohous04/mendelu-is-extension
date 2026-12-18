@@ -92,3 +92,29 @@ export async function retryResumes() {
   await until('all', () => names(host) === 84);
   return { calls };
 }
+
+/**
+ * The schedule detail swaps its event in place ("Co tě v předmětu čeká"): the term's list must start closed
+ * for the new term instead of keeping the previous term's open list (src/features/schedule/Detail.tsx).
+ */
+export async function termListResetsOnSwap() {
+  const { TermClassmates } = await import('../../src/features/schedule/Detail');
+  const host = document.createElement('div');
+  document.body.replaceChildren(host);
+  // No IS here: every page load fails, which still leaves the opened list open with its error.
+  const realFetch = window.fetch;
+  window.fetch = () => Promise.reject(new TypeError('offline'));
+  try {
+    const a = 'https://is.mendelu.cz/auth/student/terminy_info.pl?termin=1;spoluzaci=1';
+    const b = 'https://is.mendelu.cz/auth/student/terminy_info.pl?termin=2;spoluzaci=1';
+    render(<TermClassmates href={a} others={3} />, host);
+    click(host, 'Kdo jde na tento termín');
+    await until('A opened', () => host.querySelector('.pl-toggle')?.getAttribute('aria-expanded') === 'true');
+    const openA = !!host.querySelector('.pl-body');
+    render(<TermClassmates href={b} others={5} />, host);
+    await new Promise((r) => setTimeout(r, 50));
+    return { openA, expandedB: host.querySelector('.pl-toggle')?.getAttribute('aria-expanded'), bodyB: !!host.querySelector('.pl-body') };
+  } finally {
+    window.fetch = realFetch;
+  }
+}

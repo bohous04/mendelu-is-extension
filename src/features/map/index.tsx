@@ -579,7 +579,11 @@ function MapBox(props: {
       {planError && !shown && <p class="mp-floors-error">{planError}</p>}
       {props.summary && props.stepper ? (
         <div class="mp-sum mp-sum--steps">
-          <button class="mp-step-btn" onClick={() => props.stepper!.go(props.stepper!.at - 1)} disabled={step === undefined || step === 0} aria-label="Předchozí krok">
+          <button class="mp-step-btn" onClick={() => step !== undefined && step > 0 && props.stepper!.go(props.stepper!.at - 1)}
+            // aria-disabled, not disabled: disabling the focused arrow at the first step would drop focus to the page.
+            aria-disabled={step === undefined || step === 0}
+            aria-label="Předchozí krok"
+          >
             ‹
           </button>
           <button class="mp-sum-text mp-sum-step" onClick={props.onSummary} title="Všechny kroky pod mapou" aria-live="polite">
@@ -587,8 +591,8 @@ function MapBox(props: {
           </button>
           <button
             class="mp-step-btn"
-            onClick={() => props.stepper!.go(step === undefined ? 0 : props.stepper!.at + 1)}
-            disabled={step !== undefined && props.stepper.at >= props.stepper.count - 1}
+            onClick={() => (step === undefined ? props.stepper!.go(0) : props.stepper!.at < props.stepper!.count - 1 && props.stepper!.go(props.stepper!.at + 1))}
+            aria-disabled={step !== undefined && props.stepper.at >= props.stepper.count - 1}
             aria-label="Další krok"
           >
             ›
