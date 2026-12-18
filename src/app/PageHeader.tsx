@@ -1,6 +1,7 @@
 // The header every view starts with, so switching tabs never moves the title, the freshness control
 // or the start of the content.
 import type { ComponentChildren } from 'preact';
+import { BellButton } from './Bell';
 import { FreshnessTail } from './Freshness';
 import { SEARCH_HASH, SearchIcon } from './Search';
 
@@ -20,9 +21,12 @@ export function PageHeader(props: { title: ComponentChildren; sub?: ComponentChi
         {props.actions}
         <FreshnessTail.Provider
           value={
-            <a class="btn btn-icon" href={SEARCH_HASH} aria-label="Hledat v IS" title="Hledat v IS (Ctrl+K)">
-              <SearchIcon />
-            </a>
+            <>
+              <a class="btn btn-icon" href={SEARCH_HASH} aria-label="Hledat v IS" title="Hledat v IS (Ctrl+K)">
+                <SearchIcon />
+              </a>
+              <BellButton />
+            </>
           }
         >
           {props.freshness}

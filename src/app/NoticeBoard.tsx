@@ -1,10 +1,10 @@
-// "Vývěska" under the timetable: the newest unread posts of the IS notice board, then the IS notices the
-// student dismissed from the floating card (so they can be read again; the visible ones are only in the card).
+// The Upozornění panel's content (Bell.tsx): the newest unread posts of the IS notice board ("Vývěska"), then
+// the IS notices the student dismissed from the floating card (so they can be read again; the visible ones are
+// only in the card).
 import { useState } from 'preact/hooks';
 import { useQuery } from '../lib/cache';
 import { SessionExpiredError } from '../lib/is';
 import { useStudentUid } from '../lib/student';
-import css from './board.css';
 import { boardQuery, NEW_POSTS_PAGE, type Post } from './board';
 import type { Notice } from './home';
 import { LEVEL_LABEL, NoticeText, useHiddenNotices } from './notice-ui';
@@ -25,7 +25,6 @@ export function NoticeBoard({ notices }: { notices: Notice[] | undefined }) {
   const dismissed = notices ? hiddenNotices(notices, hidden) : [];
   return (
     <section class="board" aria-label="Vývěska">
-      <style>{css}</style>
       {uid ? <Posts uid={uid} /> : uidError ? <p class="board-err">Vývěsku nejde načíst: {uidError.message}</p> : null}
       {dismissed.length > 0 && (
         <div class="board-hidden">
