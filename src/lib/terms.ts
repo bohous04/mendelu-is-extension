@@ -124,7 +124,7 @@ export function oneClickLink(href: string | null | undefined, termId: string): O
  * and the warning makes an IS layout change visible instead of silently losing one-click actions.
  */
 function warnOneClick(termId: string, problem: string): void {
-  console.warn(`IS Mendelu+: odkaz pro přihlášení/odhlášení u termínu ${termId} nepoužit (${problem}); zůstává odkaz do IS.`);
+  console.warn(`IS+: odkaz pro přihlášení/odhlášení u termínu ${termId} nepoužit (${problem}); zůstává odkaz do IS.`);
 }
 
 const HEADINGS: Record<string, TermSection> = {

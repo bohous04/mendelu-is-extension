@@ -178,7 +178,7 @@ class MainActivity : ComponentActivity() {
             firstPageShown = true
             setContentView(messageScreen(
                 title = "Aplikaci nejde spustit",
-                body = "IS Mendelu+ potřebuje novější Android System WebView ($missing). Aktualizuj ho v Obchodě Play a spusť aplikaci znovu.",
+                body = "IS+ potřebuje novější Android System WebView ($missing). Aktualizuj ho v Obchodě Play a spusť aplikaci znovu.",
                 action = "Aktualizovat WebView",
             ) { openWebViewUpdate() })
             return

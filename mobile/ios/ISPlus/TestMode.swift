@@ -102,7 +102,7 @@ final class TestMode: NSObject, WKScriptMessageHandler {
           window.fetch = function (input, init) {
             const req = input instanceof Request ? input : null;
             if (blocked((init && init.method) || (req ? req.method : 'GET'), req ? req.url : input)) {
-              return Promise.reject(new TypeError('Blocked by IS Mendelu+ test mode'));
+              return Promise.reject(new TypeError('Blocked by IS+ test mode'));
             }
             return fetch0.apply(this, arguments);
           };

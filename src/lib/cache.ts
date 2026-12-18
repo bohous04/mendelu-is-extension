@@ -67,14 +67,14 @@ async function fetchAndStore<T>(key: string, fetcher: (signal: AbortSignal) => P
   if (stored && stored.fetchedAt > startedAt) return { entry: stored };
   const owner = keyOwner(key);
   if (owner !== undefined && storageUid !== owner) {
-    console.warn('IS Mendelu+: úložiště už patří jinému přihlášení, načtená data se neukládají');
+    console.warn('IS+: úložiště už patří jinému přihlášení, načtená data se neukládají');
     return { entry: fresh };
   }
   try {
     await chrome.storage.local.set({ [key]: fresh });
   } catch (e) {
     // The fresh data is on screen already; only the next visit has to fetch it again.
-    console.warn(`IS Mendelu+: data se nepodařilo uložit do úložiště rozšíření (${asError(e).message})`);
+    console.warn(`IS+: data se nepodařilo uložit do úložiště rozšíření (${asError(e).message})`);
   }
   return { entry: fresh };
 }

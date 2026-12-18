@@ -5,7 +5,7 @@ export const indoorStub = {
   name: 'indoor-stub',
   setup(b) {
     b.onLoad({ filter: /[\\/]indoor[\\/]data[\\/][A-Z]+\.json$/ }, () => ({
-      contents: `throw new Error('IS Mendelu+: plány budov rozšíření čte ze svých souborů (indoor/*.json)')`,
+      contents: `throw new Error('IS+: plány budov rozšíření čte ze svých souborů (indoor/*.json)')`,
       loader: 'js',
     }));
   },

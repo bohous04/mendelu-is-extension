@@ -97,7 +97,7 @@ function installDemoNetwork(w: Window & typeof globalThis, fixtures: Fixtures): 
     // A mutating link (one-click registration, a print) must fail as it would without the demo, not get a page back.
     const body = method === 'GET' && !mutates(target) ? fixtures.isPage(target.href) : undefined;
     if (body === undefined) {
-      console.warn('IS Mendelu+ (ukázka): na tohle ukázka neodpovídá', method, target.pathname);
+      console.warn('IS+ (ukázka): na tohle ukázka neodpovídá', method, target.pathname);
       throw new Error(NOT_IN_DEMO);
     }
     const type = body.startsWith('{') ? 'application/json' : 'text/html; charset=utf-8';

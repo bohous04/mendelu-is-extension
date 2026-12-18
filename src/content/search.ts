@@ -50,7 +50,7 @@ function init() {
     (sheet ??= loadSheet()).then(
       (s) => location.hash === SEARCH_HASH && s.show(),
       (e) => {
-        console.error('IS Mendelu+: hledání se nepodařilo načíst', e);
+        console.error('IS+: hledání se nepodařilo načíst', e);
         sheet = undefined;
         closeSearch();
       },

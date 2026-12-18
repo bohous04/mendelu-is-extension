@@ -108,6 +108,8 @@
 .nav-item[aria-current=page] svg { color: var(--accent); }
 .nav-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .nav-classic { font-size: 13px; }
+/* The unaffiliated note (src/lib/unofficial.ts) under the last row; on a phone Profil carries it instead. */
+.nav-note { margin: 8px 12px 0; color: var(--faint); font-size: 11px; line-height: 1.35; text-wrap: balance; }
 
 /* Vzhled (ThemeSwitch.tsx): a row at the foot of the side nav, and in Profil's Nastavení (.pf-settings). */
 .theme-switch {
@@ -229,7 +231,7 @@
     border-right: 0; border-top: 1px solid var(--border);
     background: color-mix(in srgb, var(--chrome) 94%, transparent); backdrop-filter: blur(10px);
   }
-  .brand { display: none; }
+  .brand, .nav-note { display: none; }
   .nav-item { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; font-size: 11px; text-align: center; }
   .nav .theme-switch { display: none; }
   .main { padding: 12px 16px 96px; }
@@ -688,6 +690,7 @@ h2 + .pl, h3 + .pl { border-top: 0; }
 
 .pf-hint { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
 .pf-note { margin: 8px 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.pf-unofficial { margin: 28px 0 4px; color: var(--faint); font-size: 12px; line-height: 1.45; }
 .pf-err { margin: 8px 0; color: var(--danger); font-size: 13.5px; line-height: 1.45; }
 .sp .pf-section { margin: 22px 0 6px; font-size: 15px; font-weight: 650; }
 .pf-docs { display: flex; flex-wrap: wrap; gap: 8px; }

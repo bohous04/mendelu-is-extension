@@ -1,5 +1,5 @@
 /*
- * IS Mendelu+ global restyle: one stylesheet over IS's own univergo.css, injected by the manifest at
+ * IS+ global restyle: one stylesheet over IS's own univergo.css, injected by the manifest at
  * document_start so it applies before first paint. Owned by the restyle builder.
  *
  * Rules of the road (see .research/is-restyle.md):

@@ -50,7 +50,7 @@ export function useRoute(nav: NavParam | undefined, rooms: CatalogRoom[] | undef
         }
       })
       .catch((e: unknown) => {
-        console.error('IS Mendelu+: cestu se nepodařilo spočítat', e);
+        console.error('IS+: cestu se nepodařilo spočítat', e);
         if (alive) setState({ error: 'Cestu se nepodařilo spočítat.' });
       });
     return () => {

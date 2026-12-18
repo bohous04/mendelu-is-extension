@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { FEATURES, type FeatureId } from '../features/registry';
 import { CLASSIC_HOME_URL } from '../lib/classic';
+import { UNOFFICIAL, UNOFFICIAL_SHORT } from '../lib/unofficial';
 import type { Notice } from './home';
 import { IsLinks } from './IsLinks';
 import { Notices } from './NoticeCard';
@@ -83,7 +84,7 @@ export function App({ notices }: { notices?: Notice[] }) {
         <div class="brand">
           <BrandMark />
           <span class="brand-name">
-            Mendelu<span class="brand-plus">+</span>
+            IS<span class="brand-plus">+</span>
           </span>
         </div>
         {FEATURES.map((f) => {
@@ -101,6 +102,9 @@ export function App({ notices }: { notices?: Notice[] }) {
           <ClassicIcon />
           <span>Klasický IS</span>
         </a>
+        <p class="nav-note" title={UNOFFICIAL}>
+          {UNOFFICIAL_SHORT}
+        </p>
       </nav>
       <main class="main">
         {/* At the top of the view, before its header. On a phone it floats above the tab bar, so it comes last

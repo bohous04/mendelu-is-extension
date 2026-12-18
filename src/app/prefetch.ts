@@ -83,7 +83,7 @@ export async function runJobs(jobs: Record<string, Job>, order: string[], signal
       } catch (e) {
         if (both.aborted) return;
         if (e instanceof SessionExpiredError) return stop.abort();
-        console.warn(`IS Mendelu+: data záložky ${tab} se nepodařilo načíst předem`, e);
+        console.warn(`IS+: data záložky ${tab} se nepodařilo načíst předem`, e);
       }
     }
   };
@@ -138,7 +138,7 @@ export function startPrefetch(visible: FeatureId, tabs: FeatureId[], env: Prefet
   const run = async () => {
     await whenVisible(env.doc, signal);
     if (signal.aborted) return;
-    menzaJob(signal).catch((e) => signal.aborted || console.warn('IS Mendelu+: menu menzy se nepodařilo načíst předem', e));
+    menzaJob(signal).catch((e) => signal.aborted || console.warn('IS+: menu menzy se nepodařilo načíst předem', e));
     const uid = await env.uid();
     await new Promise((resolve) => setTimeout(resolve, env.headStartMs));
     if (signal.aborted) return;
@@ -149,7 +149,7 @@ export function startPrefetch(visible: FeatureId, tabs: FeatureId[], env: Prefet
     : run();
   Promise.resolve(locked).catch((e) => {
     // currentUid failed: the visible tab shows that error itself.
-    if (!signal.aborted) console.warn('IS Mendelu+: předběžné načtení neproběhlo', e);
+    if (!signal.aborted) console.warn('IS+: předběžné načtení neproběhlo', e);
   });
   return () => ctrl.abort();
 }

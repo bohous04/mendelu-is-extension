@@ -95,7 +95,7 @@ async function store(uid: string, list: TermList) {
     await chrome.storage.local.set({ [termsKey(uid)]: { data: list, fetchedAt: Date.now() } });
   } catch (e) {
     // What was found stands; the other tabs fetch the list themselves on their next visit.
-    console.warn(`IS Mendelu+: seznam termínů se nepodařilo uložit (${(e as Error).message})`);
+    console.warn(`IS+: seznam termínů se nepodařilo uložit (${(e as Error).message})`);
   }
 }
 

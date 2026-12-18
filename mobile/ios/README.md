@@ -1,4 +1,4 @@
-# IS Mendelu+ for iPhone
+# IS+ for iPhone
 
 A native shell around one WKWebView on https://is.mendelu.cz that injects the extension's code
 (`isplus.js`) and implements the bridge in `mobile/BRIDGE.md`. Swift, iOS 16.4+, iPhone only.
@@ -58,7 +58,7 @@ upload, in the Apple Developer account of team M7DTH7N466:
 2. developer.apple.com > Certificates, IDs & Profiles > Identifiers: register the explicit App ID
    `cz.bohous04.isplus` (no capabilities). Local builds so far were signed with the team's wildcard profile,
    which App Store distribution cannot use.
-3. App Store Connect > Apps > + New App: iOS, name (e.g. "IS Mendelu+", must be unique on the App Store),
+3. App Store Connect > Apps > + New App: iOS, name (e.g. "IS+", must be unique on the App Store),
    primary language Czech, bundle ID `cz.bohous04.isplus`, any SKU (e.g. `isplus-ios`), full access.
 4. Xcode > Settings > Accounts signed in with an Apple ID of the team (Admin or App Manager role), or an App
    Store Connect API key (Users and Access > Integrations, App Manager role) passed as `ASC_KEY_PATH`,

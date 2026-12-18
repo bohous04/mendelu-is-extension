@@ -34,7 +34,7 @@ function fold(line: string): string {
 
 export function buildIcs(terms: Term[], details: Record<string, TermDetail | null>, nowUtc: Date): string {
   const dtstamp = nowUtc.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//IS Mendelu+//zkousky//CS', 'CALSCALE:GREGORIAN'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//IS+//zkousky//CS', 'CALSCALE:GREGORIAN'];
   for (const t of terms) {
     const d = details[t.id];
     const kind = t.form ? `${t.kind} (${t.form})` : t.kind;

@@ -132,7 +132,7 @@ export function buildMobileconfig(files: CertFiles, login: string, uuid: () => s
   <key>PayloadIdentifier</key>${str(PROFILE_ID)}
   <key>PayloadUUID</key>${str(top)}
   <key>PayloadDisplayName</key>${str(PROFILE_NAME)}
-  <key>PayloadOrganization</key>${str('IS Mendelu+')}
+  <key>PayloadOrganization</key>${str('IS+')}
   <key>PayloadContent</key>
   <array>
     <dict>

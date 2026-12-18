@@ -18,7 +18,7 @@ export function PhoneScheduleSwitch() {
           try {
             setPhoneSchedule(select.value as PhoneSchedule);
           } catch (err) {
-            console.error('IS Mendelu+: nastavení rozvrhu se nepodařilo uložit.', err);
+            console.error('IS+: nastavení rozvrhu se nepodařilo uložit.', err);
             select.value = readPhoneSchedule();
           }
         }}

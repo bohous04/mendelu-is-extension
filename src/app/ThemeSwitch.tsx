@@ -22,7 +22,7 @@ export function ThemeSwitch() {
           try {
             setThemePref(select.value as ThemePref);
           } catch (err) {
-            console.error('IS Mendelu+: nastavení vzhledu se nepodařilo uložit.', err);
+            console.error('IS+: nastavení vzhledu se nepodařilo uložit.', err);
             select.value = readThemePref();
           }
         }}
