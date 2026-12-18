@@ -1,31 +1,18 @@
 // Swipe down to close a bottom sheet on a phone: the sheet follows the finger and closes when let go far
 // enough down or with a downward flick, otherwise it springs back. Only touch on a phone-sized sheet; the
-// mouse and the desktop side panel are left alone.
-//
-// Touch events and not pointer events: whether a downward move drags the sheet or scrolls its content is
-// only known at the first move (content scrolled to its top: drag), and only a cancelable touchmove can
-// still keep the browser from scrolling then. Pointer events would need touch-action fixed before the
-// touch starts, which takes the content's own scrolling away.
+// mouse and the desktop side panel are left alone. The gesture itself is swipe.ts.
 import type { RefObject } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
+import { commits, prefersReducedMotion, settleCurve, trackSwipe, type Settle } from './swipe';
 
 /** Where the panels are bottom sheets (the schedule panel's phone rule). Touch events alone mean a finger. */
 export const SHEET_MEDIA = '(max-width: 760px)';
-
-/** Finger travel before a move counts as a gesture, so a tap that wobbles is still a tap. */
-const SLOP = 8;
-/** px/ms: a flick this fast closes the sheet whatever the distance. */
-const FLICK = 0.5;
-/** Duration of the close and spring-back animations (ms). */
-const SETTLE_MS = 200;
 
 /** Whether a drag released `dy` px down at `velocity` px/ms (down positive) closes a sheet `height` px tall:
  * past a quarter of the sheet (at most 160 px, so a tall sheet does not need a long drag), or a downward
  * flick that has moved at least the slop. */
 export function closesOnRelease(dy: number, velocity: number, height: number): boolean {
-  if (dy <= 0) return false;
-  if (velocity >= FLICK && dy > SLOP) return true;
-  return dy >= Math.min(height / 4, 160);
+  return commits(dy, velocity, height, 160);
 }
 
 /** Whether anything between `target` and the sheet (both included) is scrolled down, so the move scrolls back. */
@@ -37,7 +24,9 @@ function scrolledInside(target: EventTarget | null, sheet: HTMLElement): boolean
 }
 
 /** Makes `sheet` close by a downward swipe; `onDismiss` must do what the sheet's close button does.
- * `backdrop` fades with the drag. */
+ * `backdrop` fades with the drag. A sheet with a native ::backdrop gets the same fade from the
+ * `--sheet-fade` and `--sheet-fade-t` properties set on it (see .ps::backdrop in app.css).
+ * A touch on the grab handle (`.sheet-handle`) always drags, even when the content under it is scrolled. */
 export function useSheetDrag(sheet: RefObject<HTMLElement | null>, onDismiss: () => void, backdrop?: RefObject<HTMLElement | null>) {
   // The latest callback without re-subscribing: hosts pass a new arrow every render, and a re-render mid
   // gesture must not drop the drag or the pending close.
@@ -46,85 +35,69 @@ export function useSheetDrag(sheet: RefObject<HTMLElement | null>, onDismiss: ()
   useEffect(() => {
     const el = sheet.current;
     if (!el) return;
-    const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let start: { x: number; y: number; scrolled: boolean } | undefined;
-    let dragging = false;
+    let height = 0;
+    let scrolled = false;
+    let onHandle = false;
     let closing = false;
-    let samples: { t: number; y: number }[] = [];
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    const paint = (dy: number, animate: boolean) => {
-      const ease = animate && !reduced() ? `transform ${SETTLE_MS}ms ease-out` : 'none';
-      el.style.transition = ease;
-      el.style.transform = dy ? `translateY(${dy}px)` : '';
+    /** Moves the sheet `y` px down; with `settle` it animates there (compositor-only: transform, opacity). */
+    const paint = (y: number, settle?: Settle) => {
+      const how = settle ? `${settle.ms}ms ${settle.easing}` : '';
+      el.style.transition = settle ? `transform ${how}` : 'none';
+      el.style.transform = y ? `translate3d(0, ${y}px, 0)` : '';
+      const fade = y ? String(Math.max(0, 1 - y / height)) : '';
+      el.style.setProperty('--sheet-fade', fade);
+      el.style.setProperty('--sheet-fade-t', settle ? `opacity ${how}` : 'none');
       const b = backdrop?.current;
       if (b) {
-        b.style.transition = ease.replace('transform', 'opacity');
-        b.style.opacity = dy ? String(Math.max(0, 1 - dy / el.offsetHeight)) : '';
+        b.style.transition = settle ? `opacity ${how}` : 'none';
+        b.style.opacity = fade;
       }
     };
-
-    const onStart = (ev: TouchEvent) => {
-      if (closing || ev.touches.length !== 1 || !matchMedia(SHEET_MEDIA).matches) {
-        start = undefined;
-        return;
-      }
-      const t = ev.touches[0];
-      start = { x: t.clientX, y: t.clientY, scrolled: scrolledInside(ev.target, el) };
-      dragging = false;
-      samples = [{ t: ev.timeStamp, y: t.clientY }];
+    /** Back to the stylesheet's own state once an animation has ended. */
+    const idle = () => {
+      for (const p of ['transition', 'will-change', '--sheet-fade', '--sheet-fade-t']) el.style.removeProperty(p);
+      backdrop?.current?.style.removeProperty('transition');
     };
 
-    const onMove = (ev: TouchEvent) => {
-      if (!start) return;
-      const t = ev.touches[0];
-      const dx = t.clientX - start.x;
-      const dy = t.clientY - start.y;
-      if (!dragging) {
-        if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
-        // Sideways, upwards, scrolled content, or the browser already scrolling: not ours for this touch.
-        if (dy <= 0 || Math.abs(dx) > dy || start.scrolled || !ev.cancelable) {
-          start = undefined;
+    const stop = trackSwipe(el, {
+      start: (ev) => {
+        if (closing || !matchMedia(SHEET_MEDIA).matches) return false;
+        onHandle = ev.target instanceof Element && !!ev.target.closest('.sheet-handle');
+        scrolled = scrolledInside(ev.target, el);
+        return true;
+      },
+      // Sideways, upwards or scrolled content: the browser's scroll, not ours.
+      claim: (axis, _dx, dy) => {
+        if (axis !== 'y' || dy <= 0 || (scrolled && !onHandle)) return false;
+        clearTimeout(timer);
+        height = el.offsetHeight;
+        // The opening slide would override the drag's transform: let it end where it was going.
+        for (const a of [...el.getAnimations(), ...(backdrop?.current?.getAnimations() ?? [])]) a.finish();
+        el.style.willChange = 'transform';
+        return true;
+      },
+      move: (_dx, dy) => paint(Math.max(0, dy)),
+      end: (_dx, dy, { vy }, cancelled) => {
+        const reduced = prefersReducedMotion();
+        if (!cancelled && closesOnRelease(dy, vy, height)) {
+          closing = true;
+          if (reduced) return dismiss.current();
+          const s = settleCurve(height - dy, vy);
+          paint(height, s);
+          // Unmounted only once it is out of sight, so neither the sheet nor the backdrop pops.
+          timer = setTimeout(() => dismiss.current(), s.ms);
           return;
         }
-        dragging = true;
-      }
-      ev.preventDefault();
-      samples = [...samples.filter((s) => ev.timeStamp - s.t < 100), { t: ev.timeStamp, y: t.clientY }];
-      paint(Math.max(0, dy), false);
-    };
-
-    const onEnd = (ev: TouchEvent) => {
-      if (!start || !dragging) {
-        start = undefined;
-        return;
-      }
-      const dy = ev.changedTouches[0].clientY - start.y;
-      // Speed over the last 100 ms of movement before the release; a finger that stopped first has none.
-      const recent = samples.filter((s) => ev.timeStamp - s.t < 100);
-      const a = recent[0];
-      const b = recent[recent.length - 1];
-      const velocity = a && b.t > a.t ? (b.y - a.y) / (b.t - a.t) : 0;
-      start = undefined;
-      dragging = false;
-      if (ev.type === 'touchend' && closesOnRelease(dy, velocity, el.offsetHeight)) {
-        closing = true;
-        if (reduced()) return dismiss.current();
-        paint(el.offsetHeight, true);
-        timer = setTimeout(() => dismiss.current(), SETTLE_MS);
-      } else paint(0, true);
-    };
-
-    el.addEventListener('touchstart', onStart, { passive: true });
-    el.addEventListener('touchmove', onMove, { passive: false });
-    el.addEventListener('touchend', onEnd);
-    el.addEventListener('touchcancel', onEnd);
+        const s = reduced ? undefined : settleCurve(dy, -vy);
+        paint(0, s);
+        timer = setTimeout(idle, s?.ms ?? 0);
+      },
+    });
     return () => {
       clearTimeout(timer);
-      el.removeEventListener('touchstart', onStart);
-      el.removeEventListener('touchmove', onMove);
-      el.removeEventListener('touchend', onEnd);
-      el.removeEventListener('touchcancel', onEnd);
+      stop();
     };
   }, [sheet, backdrop]);
 }

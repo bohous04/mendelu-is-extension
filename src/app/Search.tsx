@@ -9,6 +9,7 @@ import { isStale, matchPages, readIndex, refreshIndex, suggestedPages, type IsPa
 import { MIN_QUERY, personUrl, searchPeople, type Person } from '../lib/people';
 import { currentUid } from '../lib/uid';
 import { closeSearch, watchSearch } from './search-nav';
+import { useSheetDrag } from './sheet-drag';
 import { BACKGROUND_REFRESH_MS, refreshPagesInBackground } from './search-refresh';
 
 export { SEARCH_HASH } from './search-nav';
@@ -91,6 +92,8 @@ export function SearchSheet({ close }: { close: () => void }) {
     input.current?.focus();
     return () => d.open && d.close();
   }, []);
+  // Full screen on a phone: a swipe down closes it like Zavřít.
+  useSheetDrag(dialog, close);
 
   const q = query.trim().replace(/\s+/g, ' ');
   useEffect(() => {
@@ -147,6 +150,7 @@ export function SearchSheet({ close }: { close: () => void }) {
       onClick={(e) => e.target === e.currentTarget && close()}
     >
       <div class="ps-in">
+        <div class="sheet-handle" aria-hidden="true" />
         <form class="ps-head" onSubmit={onSubmit}>
           <label class="ps-field">
             <SearchIcon />
