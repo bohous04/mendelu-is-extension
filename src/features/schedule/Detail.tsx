@@ -4,13 +4,17 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { ViewProps } from '../registry';
 import { FolderFiles } from '../../app/Files';
 import { useNotebook } from '../../lib/notebook';
-import { eventKey, type CalEvent } from './model';
+import { eventKey, type CalEvent, type Lesson } from './model';
 import { isPast, kindLabel, personHref, syllabusHref, termInfoHref, timeLabel } from './labels';
 import { dayMonth, durationLabel, fromKey, hm, weekday, weekdayShort } from './time';
 import { CloseIcon, ExternalIcon, NavIcon } from './icons';
 import { navParam } from '../map/nav/param';
 import type { Now } from '.';
 import { useSheetDrag } from '../../app/sheet-drag';
+import { PeopleList } from '../../app/PeopleList';
+import { useQuery } from '../../lib/cache';
+import { classmatesQuery, groupForLesson } from '../../lib/classmates';
+import { fetchPeoplePage } from '../../lib/people';
 
 type Props = {
   uid: string;
@@ -166,6 +170,8 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
 
         {subjectId && <Materials uid={uid} subjectId={subjectId} code={e.code} />}
 
+        {e.kind === 'exam' ? e.peopleHref && <TermClassmates href={e.peopleHref} others={e.others} /> : <LessonClassmates uid={uid} lesson={e} />}
+
         {(lessons.length > 0 || terms.length > 0) && (
           <section class="dt-sec">
             <h3>Co tě v předmětu čeká</h3>
@@ -237,6 +243,33 @@ function Materials({ uid, subjectId, code }: { uid: string; subjectId: string; c
           )}
         </>
       )}
+    </section>
+  );
+}
+
+/**
+ * Spolužáci of this lesson or term, collapsed like in the subject detail: the people on the exam term; for a
+ * seminar the student's own group (matched by day, time and room) and the whole subject; for a lecture the
+ * whole subject. Nothing loads until a list is opened.
+ */
+function TermClassmates({ href, others }: { href: string; others?: number }) {
+  return (
+    <section class="dt-sec">
+      <h3>Spolužáci</h3>
+      <PeopleList title="Kdo jde na tento termín" count={others} load={(page, signal) => fetchPeoplePage(href, page, signal)} />
+    </section>
+  );
+}
+
+function LessonClassmates({ uid, lesson }: { uid: string; lesson: Lesson }) {
+  const links = useQuery(classmatesQuery(uid)).data?.[lesson.subjectId];
+  if (!links) return null;
+  const group = lesson.kind === 'seminar' ? groupForLesson(links.groups, lesson) : undefined;
+  return (
+    <section class="dt-sec">
+      <h3>Spolužáci</h3>
+      {group && <PeopleList title="Moje cvičení" load={(page, signal) => fetchPeoplePage(group.href, page, signal)} />}
+      <PeopleList title="Celý předmět (přednášky)" load={(page, signal) => fetchPeoplePage(links.all, page, signal)} />
     </section>
   );
 }

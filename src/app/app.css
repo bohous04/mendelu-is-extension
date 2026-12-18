@@ -586,7 +586,7 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 /* Shown for the moment a silenced IS home reloads with its own scripts (content/app.tsx). */
 .reloading { margin: 0; padding: 32px 16px; text-align: center; color: var(--muted); font-size: 15px; }
 
-/* "Kdo jde se mnou" (src/app/PeopleList.tsx), on an exam term and in the Předměty detail. */
+/* Spolužáci, "kdo jde se mnou" (src/app/PeopleList.tsx): on an exam term, in the Předměty detail and in a lesson's detail. */
 .pl { border-top: 1px solid var(--border); }
 .pl-toggle {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 0; border: 0; background: none;
@@ -595,7 +595,13 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 .pl-toggle svg { flex: none; color: var(--muted); transition: transform .15s ease; }
 .pl.is-open .pl-toggle svg { transform: rotate(90deg); }
 .pl-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
-.pl-count { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+/* The same count pill as Soubory (.fl-count). */
+.pl-count {
+  min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted);
+  font-size: 12px; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums;
+}
+/* Loading rows of the same height as the closed lists. */
+.pl-skel { display: block; height: 14px; margin: 15px 0; }
 .pl-body { padding: 0 0 10px; }
 .pl-search {
   width: 100%; box-sizing: border-box; height: 38px; padding: 0 12px; margin-bottom: 6px; border: 1px solid var(--border);
@@ -603,6 +609,8 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 }
 .pl-search:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
 .pl-list { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; }
+/* On a phone a scroll box inside the scrolling page traps the thumb; the list scrolls with the page. */
+@media (max-width: 760px) { .pl-list { max-height: none; overflow: visible; } }
 .pl-list a { display: flex; flex-direction: column; gap: 1px; padding: 7px 8px; border-radius: 8px; color: var(--text); text-decoration: none; }
 @media (hover: hover) { .pl-list a:hover { background: var(--surface-2); } }
 .pl-list a:active { background: var(--surface-2); }

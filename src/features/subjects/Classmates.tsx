@@ -1,11 +1,13 @@
-// "Kdo jde se mnou" in the subject detail: everyone enrolled (the lectures), the student's seminar groups and
-// the people on the exam terms the student is registered for. Lists load only when opened (src/app/PeopleList.tsx).
+// "Spolužáci" (kdo jde se mnou) in the subject detail: everyone enrolled (the lectures), the student's seminar
+// groups and the people on the exam terms the student is registered for. Lists load only when opened
+// (src/app/PeopleList.tsx).
 import { PeopleList } from '../../app/PeopleList';
 import { useQuery } from '../../lib/cache';
+import { classmatesQuery } from '../../lib/classmates';
 import { fetchPeoplePage } from '../../lib/people';
 import { othersOn, termPeopleUrl } from '../../lib/terms';
 import type { Data } from './index';
-import { classmatesQuery, fmtTermDate, prettyEvent, subjectTerms, type Subject } from './data';
+import { fmtTermDate, prettyEvent, subjectTerms, type Subject } from './data';
 
 export function ClassmatesCard({ data, subject }: { data: Data; subject: Subject }) {
   const q = useQuery(classmatesQuery(data.uid));
@@ -14,9 +16,19 @@ export function ClassmatesCard({ data, subject }: { data: Data; subject: Subject
   const terms = list ? subjectTerms(subject.id, list, data.now).registered : [];
   return (
     <section class="sj-card">
-      <h2>Kdo jde se mnou</h2>
+      <h2>
+        Spolužáci <span class="sj-count">kdo jde se mnou</span>
+      </h2>
       {!q.data ? (
-        q.error ? <p class="sj-inline-err">Seznamy spolužáků se nepodařilo načíst ({q.error.message}).</p> : <span class="sj-skel" style="width:50%" />
+        q.error ? (
+          <p class="sj-inline-err">Seznamy spolužáků se nepodařilo načíst ({q.error.message}).</p>
+        ) : (
+          // The usual card: the whole subject and one seminar group, as rows of the final height.
+          <div aria-busy="true">
+            <span class="sj-skel pl-skel" style="width:55%" />
+            <span class="sj-skel pl-skel" style="width:70%" />
+          </div>
+        )
       ) : !links ? (
         <p class="sj-empty">IS k tomuto předmětu seznam spolužáků nemá.</p>
       ) : (
