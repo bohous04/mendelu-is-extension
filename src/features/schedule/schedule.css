@@ -97,6 +97,7 @@
 .ev-teacher { display: none; font-size: 12px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin-top: auto; font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0.9; }
 .ev-room { font-weight: 600; }
+.ev-code { display: none; }
 .ev[data-narrow] { padding: 5px 6px 5px 8px; }
 .ev[data-narrow] .ev-name { font-size: 13px; }
 @container (min-height: 100px) and (min-width: 130px) {
@@ -229,8 +230,10 @@
   .ev-kind, .ev .ev-teacher, .ev-time { display: none; }
   .ev-name, .ev[data-narrow] .ev-name { font-size: 11px; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
   .ev[data-narrow] { padding: 4px 2px 4px 4px; }
-  /* Lessons sharing a day are too narrow for the room too; their name is all they show (the tap shows the rest). */
-  .ev[data-narrow] .ev-meta { display: none; }
+  /* Lessons sharing a day are too narrow for a name: the short code on one line, no room; the full name is in
+     the card's label and the tap's detail. */
+  .ev[data-narrow] .ev-meta, .ev[data-narrow] .ev-name { display: none; }
+  .ev[data-narrow] .ev-code { display: block; font-size: 11px; font-weight: 650; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: clip; }
   .ev-meta { font-size: 10.5px; }
   .sk-col:nth-child(n + 2) { display: none; }
   .dt {

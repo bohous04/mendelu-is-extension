@@ -33,3 +33,11 @@ export const dayContents = (events: number, exams: number) =>
   events
     ? `${plural(events, 'událost', 'události', 'událostí')}${exams ? `, z toho ${plural(exams, 'termín zkoušky', 'termíny zkoušek', 'termínů zkoušek')}` : ''}`
     : 'volno';
+
+/** What a lesson too narrow for its name shows (lessons sharing a day in the phone's week view): the part of the
+ * IS code after its prefix (EBC-ARP: "ARP"), else the code, else the name's first word. */
+export function shortCode(e: CalEvent): string {
+  const code = e.code.trim();
+  if (code) return code.slice(code.lastIndexOf('-') + 1) || code;
+  return e.name.trim().split(/\s+/)[0] ?? '';
+}

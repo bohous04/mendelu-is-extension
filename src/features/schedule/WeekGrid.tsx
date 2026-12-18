@@ -1,7 +1,7 @@
 import type { CalEvent } from './model';
 import { eventKey } from './model';
 import { dayWeight, EXAM_SLOT_MIN, laneCount, layoutDay, layoutEnd, roomBelow, visibleHours } from './layout';
-import { isPast, kindLabel, timeLabel } from './labels';
+import { isPast, kindLabel, shortCode, timeLabel } from './labels';
 import { czechHoliday, dayNum, weekday, weekdayShort, type DateKey } from './time';
 import type { Now } from '.';
 
@@ -95,6 +95,11 @@ function EventCard({ ev, past, style, narrow, onOpen }: { ev: CalEvent; past: bo
     >
       <span class="ev-kind">{kindLabel(ev)}</span>
       <span class="ev-name">{ev.name}</span>
+      {narrow && (
+        <span class="ev-code" aria-hidden="true">
+          {shortCode(ev)}
+        </span>
+      )}
       {teacher && <span class="ev-teacher">{teacher}</span>}
       <span class="ev-meta">
         <span class="ev-time">{timeLabel(ev)}</span>
