@@ -22,6 +22,7 @@ import java.util.concurrent.Executors
  */
 class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListener {
     val files = Files(activity)
+    private val eduroam = Eduroam(activity)
     private val store = storeOf(activity)
 
     /** A refusal whose message is meant for the student as is. */
@@ -73,6 +74,11 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
                 activity.applyScheme(scheme)
                 null
             }
+            "eduroam.available" -> answer { JSONObject().put("available", eduroam.available()) }
+            // The arguments carry the student's certificate and its password: never logged, never stored here.
+            "eduroam.install" -> network.execute {
+                eduroam.install(args) { result -> reply(result.map { JSONObject().put("result", it) }) }
+            }
             else -> reply(Result.failure(Refused("Aplikace nezná požadavek $op")))
         }
     }
@@ -83,7 +89,7 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
             onSuccess = { value -> out.put("ok", true).put("value", value) },
             onFailure = { e ->
                 // Only the kind of failure is logged: messages can carry the student's data.
-                if (e !is Refused) Log.w(TAG, "bridge: ${e.javaClass.simpleName}")
+                if (e !is Refused && e !is Eduroam.Refused) Log.w(TAG, "bridge: ${e.javaClass.simpleName}")
                 out.put("ok", false).put("error", e.message ?: e.javaClass.simpleName)
             },
         )

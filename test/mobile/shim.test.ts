@@ -53,6 +53,10 @@ function fakeNative() {
         return args.url.startsWith('https://skm.mendelu.cz/') ? { ok: true, value: { text: 'menu' } } : { ok: false, error: `origin not allowed: ${args.url}` };
       case 'file.begin':
         return { ok: true, value: { id: 'f1' } };
+      case 'eduroam.available':
+        return { ok: true, value: { available: true } };
+      case 'eduroam.install':
+        return { ok: true, value: { result: 'saved' } };
       default:
         return { ok: true };
     }
@@ -99,6 +103,21 @@ describe('chrome.* shim', () => {
     const w = fakeWindow();
     installShim(fakeNative().call, w);
     expect(() => w.chrome.runtime.getURL('map.js')).toThrow(/v aplikaci/);
+  });
+});
+
+describe('eduroam to native', () => {
+  it('asks the phone whether it can save the network and hands it the credentials', async () => {
+    const n = fakeNative();
+    const w = fakeWindow();
+    installShim(n.call, w, 'android');
+    const args = { ssid: 'eduroam', p12: 'AA==', password: 'x', ca: 'AQ==', identity: 'a@mendelu.cz', serverName: 'aleph.mendelu.cz', domain: 'mendelu.cz' };
+    expect(await w.__isplusMobile.eduroam.available()).toBe(true);
+    expect(await w.__isplusMobile.eduroam.install(args)).toBe('saved');
+    expect(n.calls.slice(-2)).toEqual([
+      { op: 'eduroam.available', args: {} },
+      { op: 'eduroam.install', args },
+    ]);
   });
 });
 

@@ -1,10 +1,12 @@
 // Wi-Fi eduroam setup (#eduroam), per device: the certificate IS holds for the student (read from IS's
-// page while the panel is open), its password to copy, and the shortest steps. Mac, iPhone and Windows get
-// one file built from IS's certificate (src/lib/eduroam.ts); Android and Linux follow the university's own
-// guide with IS's files. A certificate is made only in IS, by the student: this panel links there.
+// page while the panel is open), until when it works, and the shortest steps. In the phone apps one button
+// hands the certificate to the system, which saves the network (bridge op eduroam.install). Mac and Windows
+// get one file built from IS's certificate (src/lib/eduroam.ts); Android without the app's setup and Linux
+// follow the university's own guide with IS's files. A certificate is made only in IS, by the student: this
+// panel links there.
 import { useEffect, useState } from 'preact/hooks';
-import { buildEapConfig, buildMobileconfig, CERT_FILES, CERT_PAGE, DOMAIN, expiresOn, fetchCertFiles, fetchCertPage, identity, VALID_DAYS, type CertPage } from '../lib/eduroam';
-import { isIosApp } from '../lib/platform';
+import { buildEapConfig, buildMobileconfig, CERT_FILES, CERT_PAGE, certState, DOMAIN, fetchCertFiles, fetchCertPage, identity, nativeEduroam, VALID_DAYS, type CertPage, type NativeResult } from '../lib/eduroam';
+import { isIosApp, nativeWifi, type NativeWifi } from '../lib/platform';
 import { save } from './Files';
 import { CopyRow, errorText } from './Panel';
 
@@ -44,10 +46,40 @@ const czDate = (iso: string) => {
   return `${d}. ${m}. ${y}`;
 };
 
+/** macOS System Settings opened at Profiles, with the downloaded profiles waiting for install. */
+const MAC_PROFILES = 'x-apple.systempreferences:com.apple.Profiles-Settings.extension?action=showPurgatory';
+
+const localToday = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+/**
+ * The app's own setup on this phone once the native side said it can (iOS, Android 10+); null without it,
+ * undefined while asking, so the manual steps do not flash first.
+ */
+function useNativeWifi(device: Device | undefined, here: Device | undefined): NativeWifi | null | undefined {
+  const native = device === here ? nativeWifi() : undefined;
+  const [answer, setAnswer] = useState<{ for: NativeWifi; ok: boolean }>();
+  useEffect(() => {
+    if (!native || answer?.for === native) return;
+    let live = true;
+    native.available().then(
+      (ok) => live && setAnswer({ for: native, ok }),
+      // The manual steps still work; the failed question is reported, not hidden.
+      (e) => {
+        console.error('IS Mendelu+: aplikace neodpověděla, jestli umí nastavit eduroam.', e);
+        if (live) setAnswer({ for: native, ok: false });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [native]);
+  if (!native) return null;
+  if (answer?.for !== native) return undefined;
+  return answer.ok ? native : null;
+}
+
 export function Eduroam() {
   const [page, setPage] = useState<{ data?: CertPage; error?: string }>({});
-  const here = thisDevice();
-  const [device, setDevice] = useState<Device | undefined>(here);
   useEffect(() => {
     const ctl = new AbortController();
     fetchCertPage(ctl.signal).then(
@@ -81,21 +113,36 @@ export function Eduroam() {
         </a>
       </>
     );
-  const until = expiresOn(cert.made);
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const expired = until < today;
+  const { until, daysLeft, state } = certState(cert.made, localToday());
+  const renew = (
+    <a class="pf-link" href={CERT_PAGE} target="_blank" rel="noopener">
+      Vytvořit nový v IS ↗
+    </a>
+  );
   return (
     <>
-      <p class={expired ? 'pf-err' : 'pf-note'}>
-        {expired
-          ? `Tvůj certifikát z ${czDate(cert.made)} vypršel ${czDate(until)}. Vytvoř si v IS nový a zařízení nastav znovu.`
-          : `Certifikát z ${czDate(cert.made)}, platí do ${czDate(until)}. Nový si vytvoříš v IS.`}{' '}
-        {isLink}
-      </p>
-      <ul class="pf-list">
-        <CopyRow label="Heslo certifikátu" value={cert.password} />
-      </ul>
+      {state === 'expired' ? (
+        <p class="pf-err">
+          Certifikát vypršel {czDate(until)}. Vytvoř si v IS nový a zařízení nastav znovu. {renew}
+        </p>
+      ) : state === 'soon' ? (
+        <p class="ed-warn">
+          Certifikát vyprší {daysLeft === 0 ? 'dnes' : czDate(until)}. Vytvoř si v IS nový, ať ti eduroam nevypadne. {renew}
+        </p>
+      ) : (
+        <p class="pf-note">Certifikát platí do {czDate(until)}.</p>
+      )}
+      {state !== 'expired' && <Setup login={login} password={cert.password} />}
+    </>
+  );
+}
+
+function Setup({ login, password }: { login: string; password: string }) {
+  const here = thisDevice();
+  const [device, setDevice] = useState<Device | undefined>(here);
+  const wifi = useNativeWifi(device, here);
+  return (
+    <>
       <div class="ed-devices" role="radiogroup" aria-label="Zařízení">
         {DEVICES.map((d) => (
           <button key={d.id} type="button" role="radio" aria-checked={device === d.id} class="ed-device" onClick={() => setDevice(d.id)}>
@@ -104,8 +151,9 @@ export function Eduroam() {
         ))}
       </div>
       {device && device !== here && <p class="pf-note">Tohle udělej na tom zařízení: otevři tam IS Mendelu+ nebo is.mendelu.cz.</p>}
-      {device && <Steps device={device} login={login} />}
-      {device && (
+      {device && wifi && <NativeSetup wifi={wifi} login={login} password={password} />}
+      {device && wifi === null && <Steps device={device} login={login} password={password} />}
+      {device && wifi === null && (
         <p class="pf-note">
           <a class="pf-link" href={GUIDES[device]} target="_blank" rel="noopener">
             Návod univerzity s obrázky ↗
@@ -113,6 +161,51 @@ export function Eduroam() {
         </p>
       )}
     </>
+  );
+}
+
+const NATIVE_TEXT: Record<NativeResult, string> = {
+  saved: 'Hotovo, eduroam je uložený. Ve škole se připojíš sám.',
+  already: 'eduroam už je v tomhle telefonu nastavený.',
+  cancelled: 'Nastavení nebylo dokončeno. Klepni znovu.',
+  failed: 'Telefon síť eduroam neuložil. Zkus to znovu.',
+  connected: 'Jsi k eduroamu připojený, takže ho teď nastavit nejde. Kdyby se později nepřipojil, zapomeň síť v Nastavení → Wi-Fi a klepni znovu.',
+};
+
+/** One tap: IS's certificate goes straight to the phone's system, which asks the student to confirm the network. */
+function NativeSetup({ wifi, login, password }: { wifi: NativeWifi; login: string; password: string }) {
+  const [state, setState] = useState<{ step: 'idle' | 'run' } | { step: 'done'; result: NativeResult } | { step: 'error'; message: string }>({ step: 'idle' });
+  const run = async () => {
+    setState({ step: 'run' });
+    try {
+      setState({ step: 'done', result: await wifi.install(nativeEduroam(await fetchCertFiles(), password, login)) });
+    } catch (e) {
+      setState({ step: 'error', message: errorText(e) });
+    }
+  };
+  const ok = state.step === 'done' && (state.result === 'saved' || state.result === 'already');
+  return (
+    <div class="ed-native">
+      <button type="button" class="btn btn-primary" disabled={state.step === 'run'} onClick={run}>
+        {state.step === 'run' ? 'Otevírám nastavení Wi-Fi…' : 'Nastavit eduroam'}
+      </button>
+      {state.step === 'done' && (
+        <p class={ok ? 'ed-ok' : state.result === 'cancelled' ? 'pf-note' : 'pf-err'} role="status">
+          {NATIVE_TEXT[state.result]}
+        </p>
+      )}
+      {state.step === 'done' && state.result === 'saved' && <p class="pf-note">Hláška, že se připojit nepovedlo, nevadí: eduroam tu není v dosahu.</p>}
+      {state.step === 'error' && (
+        <p class="pf-err" role="status">
+          Nastavení eduroamu se nepodařilo: {state.message}
+        </p>
+      )}
+      <p class="pf-note">
+        {isIosApp()
+          ? 'Certifikát jde z IS rovnou do systému. eduroam zůstane nastavený, dokud budeš mít IS Mendelu+ v telefonu.'
+          : 'Certifikát jde z IS rovnou do systému, telefon se tě jen zeptá na potvrzení.'}
+      </p>
+    </div>
   );
 }
 
@@ -152,18 +245,30 @@ const FileLink = ({ href, children }: { href: string; children: string }) => (
   </a>
 );
 
-function Steps({ device, login }: { device: Device; login: string }) {
+function Steps({ device, login, password }: { device: Device; login: string; password: string }) {
   const id = identity(login);
+  const pass = (
+    <ul class="pf-list">
+      <CopyRow label="Heslo certifikátu" value={password} />
+    </ul>
+  );
   switch (device) {
     case 'mac':
       return (
         <ol class="ed-steps">
           <li>
-            <ProfileButton kind="apple" login={login} />
+            <ProfileButton kind="apple" login={login} /> a stažený soubor otevři.
           </li>
-          <li>Otevři stažený soubor. V Nastavení systému najdi Profily (hledej „profil“), otevři „MENDELU eduroam“ a klikni na Instalovat.</li>
-          <li>Na dotaz zadej heslo certifikátu (nahoře) a heslo k Macu.</li>
-          <li>Ve škole se připoj k síti eduroam.</li>
+          <li>
+            <a class="btn" href={MAC_PROFILES}>
+              Otevřít Profily v Nastavení
+            </a>
+          </li>
+          <li>Dvojklik na „MENDELU eduroam“ → Instalovat.</li>
+          <li>
+            Zadej heslo certifikátu:
+            {pass}
+          </li>
         </ol>
       );
     case 'ios':
@@ -173,34 +278,43 @@ function Steps({ device, login }: { device: Device; login: string }) {
             <ProfileButton kind="apple" login={login} />
           </li>
           <li>Vyber Uložit do Souborů. V aplikaci Soubory na profil klepni.</li>
-          <li>Nastavení → Stažený profil → Instalovat. Zadej kód telefonu a heslo certifikátu (nahoře).</li>
-          <li>Ve škole se připoj k síti eduroam.</li>
+          <li>
+            Nastavení → Stažený profil → Instalovat. Zadej kód telefonu a heslo certifikátu:
+            {pass}
+          </li>
         </ol>
       ) : (
         <ol class="ed-steps">
           <li>Na iPhonu otevři is.mendelu.cz v Safari (v jiném prohlížeči to nejde), přihlas se a otevři Certifikát bezdrátové sítě (eduroam).</li>
-          <li>Stáhni uživatelský certifikát PKCS#12 a nainstaluj ho v Nastavení → Stažený profil. Zadej heslo certifikátu (nahoře).</li>
           <li>
-            Wi-Fi → eduroam: Režim EAP-TLS, Identita {id}, pak Důvěřovat.
+            Stáhni uživatelský certifikát PKCS#12 a nainstaluj ho v Nastavení → Stažený profil. Zadej heslo certifikátu:
+            {pass}
           </li>
+          <li>Wi-Fi → eduroam: Režim EAP-TLS, Identita {id}, pak Důvěřovat.</li>
         </ol>
       );
     case 'windows':
       return (
-        <ol class="ed-steps">
-          <li>
-            Jednou si nainstaluj aplikaci{' '}
+        <>
+          <p class="pf-note">
+            Jednou si nainstaluj{' '}
             <a class="pf-link" href="https://www.geteduroam.app/" target="_blank" rel="noopener">
               geteduroam ↗
             </a>
-            .
-          </li>
-          <li>
-            <ProfileButton kind="eap" login={login} />
-          </li>
-          <li>V geteduroam klikni na ··· a vyber Load .eap-config file. Vyber stažený soubor.</li>
-          <li>Na dotaz zadej heslo certifikátu (nahoře). Ve škole se připoj k síti eduroam.</li>
-        </ol>
+          </p>
+          <ol class="ed-steps">
+            <li>
+              <ProfileButton kind="eap" login={login} />
+            </li>
+            <li>V geteduroam: ··· → Load .eap-config file → stažený soubor.</li>
+            <li>Next, pak u certifikátu MENDELU Install.</li>
+            <li>
+              Zadej heslo certifikátu a klikni na Connect:
+              {pass}
+            </li>
+          </ol>
+          <p class="pf-note">Hláška, že se připojit nepovedlo, nevadí: eduroam tu není v dosahu.</p>
+        </>
       );
     case 'android':
       return (
@@ -212,7 +326,10 @@ function Steps({ device, login }: { device: Device; login: string }) {
                 <FileLink href={CERT_FILES.userP12}>Tvůj certifikát</FileLink>
               </span>
             </li>
-            <li>Nastavení → hledej „certifikát“ → Instalovat certifikáty → Certifikát Wi-Fi. Nainstaluj kořenový (.crt), pak svůj (.p12) s heslem certifikátu (nahoře).</li>
+            <li>
+              Nastavení → hledej „certifikát“ → Instalovat certifikáty → Certifikát Wi-Fi. Nainstaluj kořenový (.crt), pak svůj (.p12) s heslem certifikátu:
+              {pass}
+            </li>
             <li>Wi-Fi → eduroam: metoda TLS, certifikát CA ten kořenový, doména a identita níž, uživatelský certifikát ten tvůj.</li>
           </ol>
           <ul class="pf-list">
@@ -232,7 +349,10 @@ function Steps({ device, login }: { device: Device; login: string }) {
               </span>
             </li>
             <li>Wi-Fi eduroam: zabezpečení WPA2/WPA3 Enterprise, ověření TLS, identita a doména níž.</li>
-            <li>Certifikát CA: kořenový. Uživatelský certifikát i soukromý klíč: tvůj .p12, heslo klíče je heslo certifikátu (nahoře).</li>
+            <li>
+              Certifikát CA: kořenový. Uživatelský certifikát i soukromý klíč: tvůj .p12, heslo klíče je heslo certifikátu:
+              {pass}
+            </li>
           </ol>
           <ul class="pf-list">
             <CopyRow label="Identita" value={id} />

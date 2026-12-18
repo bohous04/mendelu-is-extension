@@ -724,6 +724,12 @@ h2 + .pl, h3 + .pl { border-top: 0; }
 .ed-steps { margin: 12px 0 4px; padding-left: 22px; display: grid; gap: 10px; font-size: 14px; line-height: 1.45; }
 .ed-steps li::marker { color: var(--muted); font-weight: 650; }
 .ed-files { display: flex; flex-wrap: wrap; gap: 8px; }
+.ed-steps .pf-list { margin-top: 2px; }
+.ed-warn { margin: 8px 0; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--warn-edge); background: var(--warn-bg); color: var(--warn-fg); font-size: 13.5px; line-height: 1.45; }
+.root .ed-warn a.pf-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.ed-native { margin: 16px 0 4px; display: grid; justify-items: start; }
+.ed-native .btn { min-height: 44px; padding: 0 20px; font-size: 15px; }
+.ed-ok { margin: 10px 0 0; color: var(--text); font-size: 14px; font-weight: 600; line-height: 1.45; }
 @media (pointer: coarse) { .ed-device { min-height: 40px; } }
 
 /* The header's bell (Bell.tsx): the count of new notice-board posts on its corner, in the brand colour: news,

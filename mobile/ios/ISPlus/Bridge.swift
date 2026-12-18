@@ -110,6 +110,18 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             guard let text = args["text"] as? String else { throw BridgeFailure("toast: chybí text.") }
             toast(text)
             return nil
+        case "eduroam.available":
+            return ["available": Eduroam.available]
+        case "eduroam.install":
+            // The arguments carry the student's certificate and its password: never logged, kept only in the keychain.
+            guard let ssid = args["ssid"] as? String, let password = args["password"] as? String,
+                  let identity = args["identity"] as? String, let serverName = args["serverName"] as? String,
+                  let p12 = (args["p12"] as? String).flatMap({ Data(base64Encoded: $0) }),
+                  let ca = (args["ca"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
+                throw BridgeFailure("eduroam.install: chybí nebo je poškozený certifikát, heslo, identita nebo server.")
+            }
+            let request = Eduroam.Request(ssid: ssid, p12: p12, password: password, ca: ca, identity: identity, serverName: serverName)
+            return ["result": try await Eduroam.install(request).rawValue]
         default:
             throw BridgeFailure("Neznámá operace mostu: \(op)")
         }

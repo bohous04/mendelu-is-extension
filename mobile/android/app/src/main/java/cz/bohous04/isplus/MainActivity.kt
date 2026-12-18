@@ -37,6 +37,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
@@ -77,6 +78,24 @@ class MainActivity : ComponentActivity() {
     private val writePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionWaiters.forEach { it(granted) }
         permissionWaiters.clear()
+    }
+
+    private var addNetworksDone: ((Result<ActivityResult>) -> Unit)? = null
+    private val addNetworksLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        addNetworksDone?.invoke(Result.success(result))
+        addNetworksDone = null
+    }
+
+    /** Shows the system's dialog for saving Wi-Fi networks (Eduroam.kt); `done` gets its answer. Main thread. */
+    fun addNetworks(intent: Intent, done: (Result<ActivityResult>) -> Unit) {
+        if (addNetworksDone != null) return done(Result.failure(Eduroam.Refused("Nastavení Wi-Fi už je otevřené.")))
+        addNetworksDone = done
+        try {
+            addNetworksLauncher.launch(intent)
+        } catch (e: Exception) {
+            addNetworksDone = null
+            done(Result.failure(if (e is ActivityNotFoundException) Eduroam.Refused("Telefon nemá nastavení, které by síť uložilo. Nastav eduroam ručně.") else e))
+        }
     }
 
     // Back closes an open dialog of the page first (as Esc would), then goes back in the WebView, then leaves.

@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- eduroam on Android 10: WifiManager.addNetworkSuggestions needs it; Android 11+ uses the system dialog. -->
+    <uses-permission
+        android:name="android.permission.CHANGE_WIFI_STATE"
+        android:maxSdkVersion="29" />
     <!-- Saving to Downloads before Android 10, where MediaStore.Downloads does not exist yet. -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"

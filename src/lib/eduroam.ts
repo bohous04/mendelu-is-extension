@@ -8,6 +8,7 @@
 // For Apple devices and the geteduroam app (Windows) one file sets everything up; it is built here from the
 // two IS files (root CA and the student's PKCS#12), fetched only on the student's click and never stored.
 // The PKCS#12 stays encrypted with IS's password: the system asks for it on install.
+// In the phone apps the same two files and the password go to the system instead (nativeEduroam), which saves the network.
 import { fetchIsBlob, fetchIsDocument, IsPageError } from './is';
 
 export const CERT_PAGE = '/auth/wifi/certifikat.pl?lang=cz';
@@ -27,6 +28,9 @@ export const DOMAIN = 'mendelu.cz';
 export const identity = (login: string) => `${login}@${DOMAIN}`;
 /** IS: a certificate is valid this many days from when it was made. */
 export const VALID_DAYS = 366;
+/** From this many days before its end the panel warns that the certificate runs out. */
+export const WARN_DAYS = 30;
+export const SSID = 'eduroam';
 
 /** cert: null when IS has none for the student yet. made: ISO date. */
 export type CertPage = { login: string; cert: { made: string; password: string } | null };
@@ -58,6 +62,15 @@ export function expiresOn(made: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+export type CertState = { until: string; daysLeft: number; state: 'ok' | 'soon' | 'expired' };
+
+/** How the certificate made on `made` stands on `today` (both ISO dates): its last day and how many days are left. */
+export function certState(made: string, today: string): CertState {
+  const until = expiresOn(made);
+  const daysLeft = Math.round((Date.parse(`${until}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
+  return { until, daysLeft, state: daysLeft < 0 ? 'expired' : daysLeft < WARN_DAYS ? 'soon' : 'ok' };
+}
+
 export const fetchCertPage = (signal: AbortSignal) => fetchIsDocument(CERT_PAGE, signal, { cache: 'no-store' }).then(parseCertPage);
 
 export type CertFiles = { rootDer: Uint8Array; userP12: Uint8Array };
@@ -77,6 +90,27 @@ function base64(bytes: Uint8Array): string {
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin);
+}
+
+/**
+ * What the app's native side needs to save the network itself (bridge op eduroam.install, mobile/BRIDGE.md):
+ * the PKCS#12 and the root CA as base64, the PKCS#12's password, the identity and how the server is checked
+ * (iOS by its certificate name, Android by the domain).
+ */
+export type NativeEduroam = { ssid: string; p12: string; password: string; ca: string; identity: string; serverName: string; domain: string };
+
+export function nativeEduroam(files: CertFiles, password: string, login: string): NativeEduroam {
+  return { ssid: SSID, p12: base64(files.userP12), password, ca: base64(files.rootDer), identity: identity(login), serverName: SERVER_NAME, domain: DOMAIN };
+}
+
+/** How the phone's own setup ended (eduroam.install's `result`); `connected`: it is on eduroam now, so the network cannot be replaced. */
+export const NATIVE_RESULTS = ['saved', 'already', 'cancelled', 'failed', 'connected'] as const;
+export type NativeResult = (typeof NATIVE_RESULTS)[number];
+
+export function nativeResult(value: unknown): NativeResult {
+  const result = (value as { result?: unknown } | null)?.result;
+  if (!NATIVE_RESULTS.includes(result as NativeResult)) throw new Error(`Aplikace vrátila neznámý výsledek: ${String(result)}`);
+  return result as NativeResult;
 }
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -123,7 +157,7 @@ export function buildMobileconfig(files: CertFiles, login: string, uuid: () => s
       <key>PayloadIdentifier</key>${str(`${PROFILE_ID}.wifi`)}
       <key>PayloadUUID</key>${str(wifi)}
       <key>PayloadDisplayName</key>${str('eduroam')}
-      <key>SSID_STR</key>${str('eduroam')}
+      <key>SSID_STR</key>${str(SSID)}
       <key>AutoJoin</key><true/>
       <key>EncryptionType</key>${str('WPA')}
       <key>PayloadCertificateUUID</key>${str(p12)}
@@ -161,7 +195,7 @@ export function buildEapConfig(files: CertFiles, login: string): string {
       </AuthenticationMethod>
     </AuthenticationMethods>
     <CredentialApplicability>
-      <IEEE80211><SSID>eduroam</SSID><MinRSNProto>CCMP</MinRSNProto></IEEE80211>
+      <IEEE80211><SSID>${SSID}</SSID><MinRSNProto>CCMP</MinRSNProto></IEEE80211>
     </CredentialApplicability>
     <ProviderInfo><DisplayName>${PROFILE_NAME}</DisplayName></ProviderInfo>
   </EAPIdentityProvider>

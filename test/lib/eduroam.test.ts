@@ -1,7 +1,7 @@
 // eduroam: the certificate page read from a synthetic IS page (in Chromium), what the IS guard lets reach
 // it, and the profiles built for the OS.
 import { afterAll, describe, expect, it } from 'vitest';
-import { buildEapConfig, buildMobileconfig, expiresOn } from '../../src/lib/eduroam';
+import { buildEapConfig, buildMobileconfig, certState, expiresOn, nativeEduroam, nativeResult } from '../../src/lib/eduroam';
 import { assertSafeIsUrl } from '../../src/lib/is';
 import { openBundle } from './browser';
 import eduroam from './fixtures/eduroam-certifikat.html?raw';
@@ -40,6 +40,35 @@ describe('eduroam profiles', () => {
 
   it('counts 366 days of validity from the day the certificate was made', () => {
     expect(expiresOn('2026-09-03')).toBe('2027-09-04');
+  });
+
+  it('hands the phone the PKCS#12, its password, the root CA and how to check the server', () => {
+    expect(nativeEduroam(files, 'abc.def', 'xtestov')).toEqual({
+      ssid: 'eduroam',
+      p12: '+vv8/Q==',
+      password: 'abc.def',
+      ca: 'AQID',
+      identity: 'xtestov@mendelu.cz',
+      serverName: 'aleph.mendelu.cz',
+      domain: 'mendelu.cz',
+    });
+  });
+});
+
+describe('certificate expiry', () => {
+  it('is fine until 30 days before its last day, then warns, and is expired from the day after', () => {
+    expect(certState('2026-09-03', '2027-08-05')).toEqual({ until: '2027-09-04', daysLeft: 30, state: 'ok' });
+    expect(certState('2026-09-03', '2027-08-06')).toEqual({ until: '2027-09-04', daysLeft: 29, state: 'soon' });
+    expect(certState('2026-09-03', '2027-09-04')).toEqual({ until: '2027-09-04', daysLeft: 0, state: 'soon' });
+    expect(certState('2026-09-03', '2027-09-05')).toEqual({ until: '2027-09-04', daysLeft: -1, state: 'expired' });
+  });
+});
+
+describe('result of the phone setup', () => {
+  it('takes only the results the panel knows how to explain', () => {
+    for (const r of ['saved', 'already', 'cancelled', 'failed', 'connected']) expect(nativeResult({ result: r })).toBe(r);
+    expect(() => nativeResult({ result: 'maybe' })).toThrow(/neznámý výsledek/);
+    expect(() => nativeResult(null)).toThrow(/neznámý výsledek/);
   });
 });
 
