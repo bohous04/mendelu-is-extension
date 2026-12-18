@@ -106,10 +106,21 @@ if (!classic && isHome) {
       return;
     }
     document.title = 'IS+';
+    if (!(typeof ISPLUS_MOBILE !== 'undefined' && ISPLUS_MOBILE)) setFavicon();
     show(parseHomeNotices(document, location.href));
   };
   // Registered before the first render, so even a render that throws cannot keep IS hidden.
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onReady, { once: true });
   show();
   if (document.readyState !== 'loading') onReady();
+}
+
+/** Our mark in the tab instead of the IS logo. */
+function setFavicon() {
+  for (const old of document.querySelectorAll('link[rel~="icon"]')) old.remove();
+  const link = document.createElement('link');
+  link.rel = 'icon';
+  link.type = 'image/svg+xml';
+  link.href = chrome.runtime.getURL('favicon.svg');
+  document.head.append(link);
 }

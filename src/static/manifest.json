@@ -68,6 +68,7 @@
       "resources": [
         "map.js",
         "search-sheet.js",
+        "favicon.svg",
         "indoor/*.json"
       ],
       "matches": [

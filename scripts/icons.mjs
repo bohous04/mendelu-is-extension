@@ -125,6 +125,8 @@ font:700 22px/1 ${font.family};letter-spacing:-0.01em;color:${SPLASH[theme].text
 
 if (process.platform !== 'darwin') throw new Error('The iOS wordmark is set in SF, which Chromium has only on a Mac.');
 
+// The dashboard tab's icon (src/content/app.tsx), the same rounded tile as the 16 px extension icon.
+fs.writeFileSync('src/static/favicon.svg', rounded(1.7));
 for (const theme of ['light', 'dark']) {
   fs.writeFileSync(`${ANDROID}/drawable${theme === 'dark' ? '-night' : ''}/splash_icon.xml`, splashVector(SPLASH[theme].off));
   fs.writeFileSync(`${IOS_ASSETS}/SplashMark.imageset/splash-mark${theme === 'dark' ? '-dark' : ''}.svg`, splashSvg(SPLASH[theme].off));
