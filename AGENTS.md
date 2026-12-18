@@ -19,7 +19,9 @@ used only as a behavioural reference — we write our own code, never copy their
   the IS login form on any page, deletes everything but the public menza menus and the map's campus/room lists (`src/lib/personal.ts`).
 - The Vzhled setting (`isplus:theme`, `src/lib/theme.ts`) is not in `chrome.storage` but in the IS origin's
   `localStorage`, so `restyle.ts` can read it synchronously at `document_start`; it is a viewer preference
-  and survives the purge. In the apps it also drives the native chrome (bridge op `theme.set`).
+  and survives the purge. In the apps it also drives the native chrome (bridge op `theme.set`). "Rozvrh na telefonu"
+  (`isplus:rozvrh-telefon`, `src/lib/phone-schedule.ts`) is kept the same way: one day (default) or the whole week on a
+  phone; a sideways swipe on the timetable then changes the day or the week.
 - `src/content/restyle.css` + `restyle.ts`: global restyle injected on every IS page at `document_start`.
 - `src/app/`: dashboard shell (nav, tabs, shared CSS tokens in `app.css`).
 - `src/features/<name>/`: one folder per feature (`schedule`, `exams`, `subjects`, `menza`, `map`), registered in

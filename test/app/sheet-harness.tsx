@@ -4,7 +4,7 @@
 import { render } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { Notices } from '../../src/app/NoticeCard';
-import { useWeekSwipe } from '../../src/features/schedule/week-swipe';
+import { useTimetableSwipe } from '../../src/features/schedule/timetable-swipe';
 import appCss from '../../src/app/app.css';
 import scheduleCss from '../../src/features/schedule/schedule.css';
 import { Detail } from '../../src/features/schedule/Detail';
@@ -166,7 +166,7 @@ const weeks = { steps: [] as number[], taps: 0 };
 function Timetable() {
   const box = useRef<HTMLDivElement>(null);
   const [week, setWeek] = useState(0);
-  useWeekSwipe(box, (step) => {
+  useTimetableSwipe(box, (step) => {
     weeks.steps.push(step);
     setWeek(week + step);
   }, String(week));

@@ -115,7 +115,7 @@
 .theme-switch svg { flex: none; }
 .theme-switch:hover { color: var(--text); background: var(--surface-2); }
 .theme-switch:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
-.theme-switch select { all: unset; margin-left: auto; color: var(--text); font-size: 13px; cursor: pointer; }
+.theme-switch select { all: unset; margin-left: auto; color: var(--text); font-size: 13px; cursor: pointer; text-align: right; text-align-last: right; }
 /* A chevron after the value, so the row reads as a control (all: unset took the select's own arrow). */
 .theme-switch::after {
   content: ''; flex: none; width: 6px; height: 6px; margin: -3px 2px 0 -4px;

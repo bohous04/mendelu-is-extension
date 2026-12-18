@@ -46,6 +46,7 @@
 .wk-head { border-bottom: 1px solid var(--border); }
 .wk-dayhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; padding: 10px 12px 9px; border-left: 1px solid var(--border); }
 .wk-dow { font-weight: 650; text-transform: capitalize; }
+.wk-dow-short { display: none; font-weight: 650; }
 .wk-date { color: var(--muted); font-variant-numeric: tabular-nums; }
 .wk-dayhead[data-today] { background: var(--today-bg); box-shadow: inset 0 3px 0 var(--accent-fill); }
 .wk-dayhead[data-today] .wk-dow { color: var(--accent); }
@@ -210,6 +211,23 @@
   .nu { flex-direction: column; gap: 6px; }
   .nu-item { width: 100%; }
   .sk-grid { grid-template-columns: minmax(0, 1fr); height: 360px; }
+  /* The whole week on a phone (Rozvrh na telefonu: Celý týden): every day fits the width, so a sideways
+     swipe is always the week's and never a scroll; names wrap, kind and time give way to the name and room. */
+  .wk { --gutter: 30px; }
+  .wk-dayhead { flex-direction: column; align-items: center; gap: 0; padding: 6px 2px 5px; }
+  .wk-dow { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .wk-dow-short { display: block; }
+  .wk-date { font-size: 12px; }
+  .wk-badge, .wk-holiday { display: none; }
+  .wk-body { height: calc(var(--hours) * 72px + 20px); }
+  .wk-hour { right: 4px; font-size: 10px; }
+  .wk-free { font-size: 10px; }
+  .ev { padding: 4px 3px 4px 5px; border-left-width: 2px; border-radius: 6px; }
+  .ev.kind--exam { border-top-width: 2px; }
+  .ev-kind, .ev .ev-teacher, .ev-time { display: none; }
+  .ev-name, .ev[data-narrow] .ev-name { font-size: 11px; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
+  .ev[data-narrow] { padding: 4px 2px 4px 4px; }
+  .ev-meta { font-size: 10.5px; }
   .sk-col:nth-child(n + 2) { display: none; }
   .dt {
     top: auto; width: 100%; max-height: 90vh; padding: 14px 18px calc(28px + env(safe-area-inset-bottom));
