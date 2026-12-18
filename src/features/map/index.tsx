@@ -116,6 +116,13 @@ export function MapView({ param, navigate }: ViewProps) {
   // anything newly opened unfolds it again.
   const [sheetOpen, setSheetOpen] = useState(true);
   useEffect(() => setSheetOpen(true), [param]);
+  // A desktop has no folded line to unfold from (a phone turned sideways, say).
+  useEffect(() => {
+    const mq = matchMedia(SHEET_MEDIA);
+    const unfold = () => setSheetOpen(true);
+    mq.addEventListener('change', unfold);
+    return () => mq.removeEventListener('change', unfold);
+  }, []);
 
   const codeOf = (id: string | undefined) => buildings?.find((b) => b.id === id)?.code;
   // The room's building as IS gives it now (its detail page and the campus list), and as the bundled catalogue had it.
@@ -366,7 +373,7 @@ function useFitToWindow() {
     const fit = () => {
       el.style.setProperty('--mp-top', `${Math.round(el.getBoundingClientRect().top + scrollY)}px`);
       // A phone's tab bar, and the notice card over it while there is one, are fixed over the bottom of the window: the
-      // map ends above them (the notice changes .main's padding, which the observer below sees).
+      // map ends above them.
       const root = el.getRootNode() as ParentNode;
       const tops = [root.querySelector('.nav'), root.querySelector('.toast')].map((x) => x?.getBoundingClientRect().top ?? innerHeight);
       const end = Math.min(...tops);
@@ -374,7 +381,8 @@ function useFitToWindow() {
     };
     fit();
     const ro = new ResizeObserver(fit);
-    if (el.closest('main')) ro.observe(el.closest('main')!);
+    // The border box: a notice coming or going changes only .main's padding, which the content box does not see.
+    if (el.closest('main')) ro.observe(el.closest('main')!, { box: 'border-box' });
     addEventListener('resize', fit);
     return () => {
       ro.disconnect();
@@ -389,6 +397,18 @@ function Sheet({ onFold, children }: { onFold: () => void; children: ComponentCh
   const ref = useRef<HTMLElement>(null);
   // Mounted with each unfolding: the hook leaves a dismissed sheet where the swipe took it.
   useSheetDrag(ref, onFold);
+  // Its height as --mp-sheet on the map area: a phone's map controls (floors, zoom, credits) stay above it (map.css).
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const body = el?.closest<HTMLElement>('.mp-body');
+    if (!el || !body) return;
+    const ro = new ResizeObserver(() => body.style.setProperty('--mp-sheet', `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      body.style.removeProperty('--mp-sheet');
+    };
+  }, []);
   return (
     <aside class="mp-panel" ref={ref}>
       <div class="sheet-handle" aria-hidden="true" />
@@ -507,7 +527,7 @@ function MapBox(props: {
   }, [room?.id, focus?.floor]);
   useEffect(() => {
     setLocalPick(undefined);
-    if (indoorCode) setFloorPick((p) => (p && p.building !== indoorCode ? undefined : p));
+    setFloorPick((p) => (p && p.building !== indoorCode ? undefined : p));
   }, [indoorCode]);
   const floor = shown && (choice?.floor ?? groundFloor(shown));
   const selectedFeature = localPick && localPick.floor === floor ? localPick.id : roomFeature?.id;
@@ -602,13 +622,21 @@ function MapBox(props: {
   };
   useLayoutEffect(() => {
     const el = floorsRef.current;
-    const on = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (el && on) {
-      // Not scrollIntoView: it would scroll the page as well.
-      if (on.offsetTop < el.scrollTop) el.scrollTop = on.offsetTop - 3;
-      else if (on.offsetTop + on.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = on.offsetTop + on.offsetHeight - el.clientHeight + 3;
-    }
-    markFloorsOverflow();
+    if (!el) return;
+    const reveal = () => {
+      const on = el.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (on) {
+        // Not scrollIntoView: it would scroll the page as well.
+        if (on.offsetTop < el.scrollTop) el.scrollTop = on.offsetTop - 3;
+        else if (on.offsetTop + on.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = on.offsetTop + on.offsetHeight - el.clientHeight + 3;
+      }
+      markFloorsOverflow();
+    };
+    reveal();
+    // The switcher shortens when a phone's sheet opens under it.
+    const ro = new ResizeObserver(reveal);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [shown, floor]);
 
   // The route: drawn for the floor on show, redrawn when that or the tapped step changes.
@@ -632,19 +660,25 @@ function MapBox(props: {
     <div class={`mp-map${props.summary ? ' mp-map--sum' : ''}`} ref={host}>
       {error && <p class="mp-map-error">{error}</p>}
       {shown && floor !== undefined && (
-        <div class="mp-floors" ref={floorsRef} onScroll={markFloorsOverflow} role="group" aria-label={`Podlaží budovy ${labelOf(shown.building)}`}>
-          {[...shown.floors].reverse().map((f) => (
-            <button
-              key={f.id}
-              class="mp-floor"
-              aria-pressed={f.id === floor}
-              aria-label={f.label}
-              title={f.label}
-              onClick={() => setFloorPick({ building: shown.building, floor: f.id })}
-            >
-              {f.short}
-            </button>
-          ))}
+        <div class="mp-floors" role="group" aria-label={`Podlaží budovy ${labelOf(shown.building)}`}>
+          {/* Whose floors these are: the plan can come up by itself when zooming in. */}
+          <span class="mp-floors-b" title={`Budova ${labelOf(shown.building)}`} aria-hidden="true">
+            {labelOf(shown.building)}
+          </span>
+          <div class="mp-floors-list" ref={floorsRef} onScroll={markFloorsOverflow}>
+            {[...shown.floors].reverse().map((f) => (
+              <button
+                key={f.id}
+                class="mp-floor"
+                aria-pressed={f.id === floor}
+                aria-label={f.label}
+                title={f.label}
+                onClick={() => setFloorPick({ building: shown.building, floor: f.id })}
+              >
+                {f.short}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       {planError && !shown && <p class="mp-floors-error">{planError}</p>}

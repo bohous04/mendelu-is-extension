@@ -11,7 +11,7 @@
   display: flex; flex-direction: column; gap: 10px; pointer-events: none;
 }
 .mp-over > * { pointer-events: auto; }
-.mp-top { flex: 0 1 auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.mp-top { flex: none; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
 .mp-body--pending .mp-top { visibility: hidden; }
 .mp-panel {
   flex: 0 1 auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -209,8 +209,8 @@
 /* Floor switcher, top right; the zoom buttons are bottom right, above the credits (--mp-floors-end keeps it clear of both). */
 .mp-map { --mp-floors-top: 10px; --mp-floors-end: 96px; }
 .mp-floors {
-  position: absolute; top: var(--mp-floors-top); right: 10px; z-index: 1000; display: flex; flex-direction: column; gap: 2px; padding: 3px;
-  max-height: calc(100% - var(--mp-floors-top) - var(--mp-floors-end)); overflow-y: auto; box-sizing: border-box;
+  position: absolute; top: var(--mp-floors-top); right: 10px; z-index: 1000; display: flex; flex-direction: column; padding: 3px;
+  max-height: calc(100% - var(--mp-floors-top) - var(--mp-floors-end)); box-sizing: border-box;
   border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow);
 }
 .mp-map--sum .mp-floors { max-height: calc(100% - var(--mp-floors-top) - var(--mp-floors-end) - var(--mp-sum-h) - 8px); }
@@ -222,10 +222,16 @@
 .mp-floors .mp-floor[aria-pressed="true"] { background: var(--accent-bg); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .mp-floors .mp-floor:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 @media (pointer: coarse) { .mp-floors .mp-floor { width: 40px; height: 40px; } }
+/* The building's label over its floors; the floors scroll under it. */
+.mp-floors-b {
+  flex: none; padding: 2px 0 4px; margin-bottom: 2px; border-bottom: 1px solid var(--border);
+  text-align: center; color: var(--text); font: 700 12px/1.3 system-ui, sans-serif;
+}
+.mp-floors-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 /* More floors than fit: the list fades at the end it scrolls to (index.tsx sets data-more). */
-.mp-floors[data-more~="down"] { mask-image: linear-gradient(#000 calc(100% - 20px), transparent); }
-.mp-floors[data-more~="up"] { mask-image: linear-gradient(transparent, #000 20px); }
-.mp-floors[data-more~="up"][data-more~="down"] { mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 20px), transparent); }
+.mp-floors-list[data-more~="down"] { mask-image: linear-gradient(#000 calc(100% - 20px), transparent); }
+.mp-floors-list[data-more~="up"] { mask-image: linear-gradient(transparent, #000 20px); }
+.mp-floors-list[data-more~="up"][data-more~="down"] { mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 20px), transparent); }
 .mp-floors-error { position: absolute; top: var(--mp-floors-top); right: 10px; z-index: 1000; margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--surface); color: var(--danger); font-size: 12.5px; box-shadow: var(--shadow); }
 /* One-line summary of the selection over the bottom of the map: what a phone's card folds into when swiped down. */
 .mp-sum {
@@ -268,16 +274,17 @@
   .mp-top { position: absolute; z-index: 2; top: 8px; left: 8px; right: 8px; }
   /* The card as a sheet over the bottom of the map; a swipe down folds it into the summary line (index.tsx Sheet). */
   .mp-panel {
-    position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; max-height: 55%; padding-top: 14px;
+    position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; max-height: 50%; padding-top: 14px;
     border-radius: 16px 16px var(--radius) var(--radius); overflow-anchor: none;
   }
   .mp-panel > .mp-card, .mp-panel > .nv { padding-top: 10px; }
   .mp-sum { display: flex; }
-  /* Clear of the summary: its 8 px offset, its height and 8 px of air. */
+  /* Above the open sheet (--mp-sheet, index.tsx Sheet), or clear of the summary: its 8 px offset, its height and 8 px of air. */
+  .mp-map .leaflet-bottom { bottom: var(--mp-sheet, 0px); }
   .mp-map--sum .leaflet-bottom { bottom: calc(8px + var(--mp-sum-h) + 8px); }
   /* Under the search (index.tsx sets --mp-over to its bottom edge); above the zoom buttons and the credits (OSM's and
      My MENDELU's, which the licence and the permission require), which wrap to two lines on a phone. */
-  .mp-map { --mp-floors-top: calc(var(--mp-over, 52px) + 8px); --mp-floors-end: 120px; }
+  .mp-map { --mp-floors-top: calc(var(--mp-over, 52px) + 8px); --mp-floors-end: calc(120px + var(--mp-sheet, 0px)); }
 }
 /* Finger-sized hit area around the small building chips. */
 @media (max-width: 760px), (pointer: coarse) {
