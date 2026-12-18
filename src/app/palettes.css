@@ -144,17 +144,21 @@
   --sj-g-a: #4f3300; --sj-g-b: #6b4600; --sj-g-c: #845800; --sj-g-d: #976600; --sj-g-e: #a57000;
 }
 
-/* On dark surfaces a ramp reads the other way round: the best grade is the brightest bar.    The Mendelu scale keeps its hues, only brighter. */
+/* On dark surfaces the status hues (dots, meters) get brighter, and a ramp reads the other way round: the best
+   grade is the brightest bar. The Mendelu scale keeps its hues, only brighter. */
 .root[data-palette="mendelu"][data-theme="dark"] .sj {
+  --sj-ok-h: #5cb82a; --sj-warn-h: #d99a1c; --sj-bad-h: #e5675a; --sj-info-h: #5a9bd4;
   --sj-g-a: #5cc46a; --sj-g-b: #9bd649; --sj-g-c: #e3b52c; --sj-g-d: #ec8a3a; --sj-g-e: #f0705a;
 }
 .root[data-palette="inkoust"][data-theme="dark"] .sj {
-  --sj-info-h: #6f8ff0;
+  --sj-ok-h: #2fb3a6; --sj-warn-h: #d99a1c; --sj-bad-h: #e5675a; --sj-info-h: #6f8ff0;
   --sj-g-a: #b4c4ff; --sj-g-b: #93a8fa; --sj-g-c: #7f97f3; --sj-g-d: #6f88ec; --sj-g-e: #637de6;
 }
 .root[data-palette="svestka"][data-theme="dark"] .sj {
+  --sj-ok-h: #2fb3a6; --sj-warn-h: #d99a1c; --sj-bad-h: #e5675a; --sj-info-h: #6a8ee0;
   --sj-g-a: #f3bfe6; --sj-g-b: #e19ad0; --sj-g-c: #d083c0; --sj-g-d: #c172b2; --sj-g-e: #b264a5;
 }
 .root[data-palette="zne"][data-theme="dark"] .sj {
+  --sj-ok-h: #4fb062; --sj-warn-h: #d99a1c; --sj-bad-h: #e5675a; --sj-info-h: #5a9bd4;
   --sj-g-a: #f8dc8c; --sj-g-b: #ecc35a; --sj-g-c: #dcab40; --sj-g-d: #c99632; --sj-g-e: #b5852b;
 }
