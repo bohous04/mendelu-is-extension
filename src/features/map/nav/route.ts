@@ -197,7 +197,8 @@ export function findRoute(from: Endpoint, to: Endpoint, ctx: RouteContext, noSta
     // an entrance in the plan): lead to its building instead, which the steps say, as for a room the plan lacks.
     // Without stairs the reason may be the stairs, so that keeps its own message.
     if (to.kind === 'room' && !toBuildingOnly && !noStairs) {
-      if (from.kind === 'entrance' && from.building === to.building) throw new RouteError(`Cestu k ${to.code} mapa uvnitř budovy nezná.`);
+      // Already in (or at) that building: leading out of the door would be wrong, so say the path is unknown.
+      if (from.building === to.building) throw new RouteError(`Cestu k ${to.code} mapa uvnitř budovy nezná.`);
       return { ...findRoute(from, { kind: 'entrance', building: to.building }, ctx, noStairs), toBuildingOnly: true, target: undefined };
     }
     throw new RouteError(noStairs ? 'Bez schodů se tam mapa cestu nenašla.' : 'Mapa cestu nenašla.');

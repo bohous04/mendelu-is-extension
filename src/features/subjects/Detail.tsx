@@ -90,7 +90,7 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
           <TermsCard data={data} subject={subject} />
           {/* Right under the terms, on a phone too: the student looks for who else is going. */}
           <ClassmatesCard data={data} subject={subject} />
-          <PassRateCard uid={data.uid} subject={subject} />
+          <PassRateCard key={subject.id} uid={data.uid} subject={subject} />
           <FilesCard uid={data.uid} subject={subject} />
         </div>
         <div class="sj-col">

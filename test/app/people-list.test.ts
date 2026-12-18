@@ -25,6 +25,14 @@ describe.skipIf(typeof b === 'string')('PeopleList in Chromium', () => {
     expect(r.calls).toEqual([0, 1, 1, 2]);
   });
 
+  it('a term list in the schedule detail starts closed again when the detail swaps to another term', async () => {
+    const r = await call('termListResetsOnSwap');
+    expect(r.error).toBeUndefined();
+    expect(r.openA).toBe(true);
+    expect(r.expandedB).toBe('false');
+    expect(r.bodyB).toBe(false);
+  });
+
   it('shows a known count before loading, and closing the list stops loading the rest', async () => {
     const r = await call('closeStops');
     expect(r.error).toBeUndefined();
