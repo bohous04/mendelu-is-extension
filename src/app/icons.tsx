@@ -85,3 +85,16 @@ export const ProfileIcon = () => (
     <path d="M5 20a7 7 0 0 1 14 0" />
   </svg>
 );
+
+/** The product mark (Mřížka): a week's grid whose middle row and column form a plus. Same geometry and
+    colours as the extension and app icons drawn by scripts/icons.mjs. */
+export const BrandMark = () => (
+  <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+    <rect width="32" height="32" rx="7" fill="#1c1c1c" />
+    {[0, 1, 2].flatMap((r) =>
+      [0, 1, 2].map((c) => (
+        <rect key={`${r}${c}`} x={5 + c * 7.8} y={5 + r * 7.8} width="6.4" height="6.4" rx="1.5" fill={r === 1 || c === 1 ? '#79be15' : '#3a3d3f'} />
+      )),
+    )}
+  </svg>
+);

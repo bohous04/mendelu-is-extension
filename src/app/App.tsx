@@ -7,7 +7,7 @@ import { Notices } from './NoticeCard';
 import { AlertsPanel } from './Bell';
 import { ProfilePanel } from './Profile';
 import { Search } from './Search';
-import { ClassicIcon, NAV_ICONS } from './icons';
+import { BrandMark, ClassicIcon, NAV_ICONS } from './icons';
 import { startPrefetch } from './prefetch';
 import { FROM_STATE, hashOf, navigationStep, parseHash, withoutFrom, type NavigateOptions, type Route } from './route';
 import { ThemeSwitch } from './ThemeSwitch';
@@ -82,9 +82,7 @@ export function App({ notices }: { notices?: Notice[] }) {
     <div class="shell">
       <nav class="nav" aria-label="Sekce">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            IS
-          </span>
+          <BrandMark />
           <span class="brand-name">
             Mendelu<span class="brand-plus">+</span>
           </span>

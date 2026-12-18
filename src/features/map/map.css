@@ -1,6 +1,6 @@
 /* Campus map view. Colours come from the shell tokens, so light and dark follow the shell. */
-.mp { --mp-b: #3d7a0c; --mp-b-on: #1f4a04; --mp-next-ink: #356b0a; --mp-sum-h: 40px; }
-.root[data-theme="dark"] .mp { --mp-b: #9bd649; --mp-b-on: #cdf28f; --mp-next-ink: var(--accent); }
+.mp { --mp-b: var(--accent); --mp-b-on: #1f4a04; --mp-next-ink: var(--accent); --mp-sum-h: 40px; }
+.root[data-theme="dark"] .mp { --mp-b-on: #cdf28f; }
 .mp h2, .mp h3, .mp h4, .mp p, .mp dl, .mp ul { margin: 0; }
 
 .mp-body { position: relative; height: calc(100vh - var(--mp-top, 150px) - 24px); min-height: 460px; }
@@ -157,12 +157,12 @@
 /* Indoor floor (indoor/, leaflet-map.ts showIndoor). Our own palette: muted fills by what a room is for, corridors
    as the lightest surface, doors as gaps in the room outlines, the selected room in the accent. */
 .mp {
-  --ir-corridor: #fbfbf8; --ir-line: #8f9886; --ir-room: #e8eae2; --ir-class: #d6e8c4; --ir-office: #ebe7dc;
-  --ir-wc: #d9e6ea; --ir-food: #f1e2cc; --ir-other: #e2e2dc; --ir-core: #c4c0b3; --ir-window: #7fa7c4; --ir-ink: #2d3327;
+  --ir-corridor: #fbfbfb; --ir-line: #8f8f8f; --ir-room: #e9e9e9; --ir-class: #d6e8c4; --ir-office: #ebe7dc;
+  --ir-wc: #d9e6ea; --ir-food: #f1e2cc; --ir-other: #e2e2e2; --ir-core: #c2c2c2; --ir-window: #7fa7c4; --ir-ink: #1f1f1f;
 }
 .root[data-theme="dark"] .mp {
-  --ir-corridor: #2a2e27; --ir-line: #6e7866; --ir-room: #353a31; --ir-class: #3c5130; --ir-office: #3e3a32;
-  --ir-wc: #2f3f45; --ir-food: #4a3e2c; --ir-other: #3a3a35; --ir-core: #555247; --ir-window: #6d97b5; --ir-ink: #e6eadf;
+  --ir-corridor: #262626; --ir-line: #6e6e6e; --ir-room: #333333; --ir-class: #3c5130; --ir-office: #3e3a32;
+  --ir-wc: #2f3f45; --ir-food: #4a3e2c; --ir-other: #393939; --ir-core: #525252; --ir-window: #6d97b5; --ir-ink: #eeeeee;
 }
 .mp-map .mp-leaflet:not(.isp-z17) .leaflet-isp-indoor-pane, .mp-map .mp-leaflet:not(.isp-z17) .leaflet-isp-indoor-labels-pane { display: none; }
 .mp-map .mp-label--indoor { display: none; }
