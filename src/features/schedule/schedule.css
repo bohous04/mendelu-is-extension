@@ -145,7 +145,7 @@
 
 /* Detail panel */
 .dt-wrap { position: fixed; inset: 0; z-index: 60; }
-.dt-backdrop { position: absolute; inset: 0; background: rgb(8 12 6 / 0.38); animation: dt-fade 0.15s ease-out; }
+.dt-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 0.38); animation: dt-fade 0.15s ease-out; }
 .dt {
   position: absolute; top: 0; right: 0; bottom: 0; width: min(500px, 100%); overflow-y: auto;
   display: flex; flex-direction: column; gap: 16px; padding: 18px 24px 32px;

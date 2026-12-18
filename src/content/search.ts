@@ -17,8 +17,8 @@ const loadSheet = async (): Promise<SheetHost> =>
 const ICON =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
 // The dashboard's .btn.btn-icon; the colours are copies of app.css .root tokens (text, border-strong, surface, surface-2, focus), kept in step by hand.
-const BUTTON_CSS = `:host{--fg:#000;--bd:#a6a6a6;--bg:#fff;--hover:#f4f4f4;--focus:#3b6f0a}
-:host([data-theme=dark]){--fg:#fff;--bd:#404040;--bg:#0e0e0e;--hover:#1a1a1a;--focus:#96d33f}
+const BUTTON_CSS = `:host{--fg:#000;--bd:#8a8a8a;--bg:#fff;--hover:#f4f4f4;--focus:#3b6f0a}
+:host([data-theme=dark]){--fg:#fff;--bd:#686868;--bg:#0e0e0e;--hover:#1a1a1a;--focus:#96d33f}
 a{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);cursor:pointer}
 a:hover{background:var(--hover)}a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}`;
 

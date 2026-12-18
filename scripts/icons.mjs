@@ -34,8 +34,8 @@ const ANDROID_RES = 'mobile/android/app/src/main/res/drawable-xxxhdpi';
 const ICONS = [
   ...[16, 32, 48].map((size) => ({ path: `src/static/icon${size}.png`, size, body: rounded(1.7), alpha: true })),
   { path: 'src/static/icon128.png', size: 128, body: rounded(1.6), alpha: true },
+  // The iOS asset catalog's AppIcon links to this file.
   { path: 'mobile/icons/ios-1024.png', size: 1024, body: square(1.3) },
-  { path: 'mobile/ios/ISPlus/Assets.xcassets/AppIcon.appiconset/ios-1024.png', size: 1024, body: square(1.3) },
   { path: 'mobile/icons/play-512.png', size: 512, body: square(1.3) },
   // Android adaptive icon (108 dp at xxxhdpi = 432 px): the grid stays inside the 66 dp safe circle (k = 1),
   // the tile colour is the background layer.

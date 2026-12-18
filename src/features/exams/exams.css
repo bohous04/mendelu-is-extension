@@ -192,7 +192,7 @@
   border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg);
   font-size: 14px; line-height: 1.45;
 }
-.ex-dlg::backdrop { background: rgb(10 14 8 / .45); }
+.ex-dlg::backdrop { background: rgb(0 0 0 / .45); }
 .ex .ex-dlg h2 { font-size: 18px; font-weight: 650; margin: 0 0 10px; gap: 10px; }
 .ex-dlg p { margin: 0 0 6px; }
 .ex-dlg-what { font-weight: 650; }

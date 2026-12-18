@@ -21,7 +21,7 @@
     --isp-surface-3: #eeeeee;
     --isp-zebra: #fafafa;
     --isp-border: #e0e0e0;
-    --isp-border-strong: #bdbdbd;
+    --isp-border-strong: #858585;
     --isp-text: #000000;
     --isp-text-2: #2b2b2b;
     --isp-muted: #4f4f4f;
@@ -75,7 +75,7 @@
     --isp-surface-3: #1f1f1f;
     --isp-zebra: #0a0a0a;
     --isp-border: #262626;
-    --isp-border-strong: #404040;
+    --isp-border-strong: #6b6b6b;
     --isp-text: #ffffff;
     --isp-text-2: #d6d6d6;
     --isp-muted: #a8a8a8;
@@ -461,7 +461,7 @@
   :root .portal_menu td:not(.portal_menu_hole):has(> b, > a > b),
   :root .portal_menu td:not(.portal_menu_hole).active {
     background: var(--isp-accent-fill) !important;
-    box-shadow: 0 1px 2px rgb(20 28 18 / 0.18);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
   }
   :root .portal_menu td:not(.portal_menu_hole):has(> b, > a > b) a,
   :root .portal_menu td:not(.portal_menu_hole):has(> b, > a > b) b,
@@ -1163,7 +1163,7 @@
 
   /* ---------- modal boxes, jQuery UI, floating help ---------- */
   :root #uisFixedBox {
-    background-color: rgb(10 14 9 / 0.55);
+    background-color: rgb(0 0 0 / 0.55);
     color: var(--isp-text);
     backdrop-filter: blur(2px);
   }
