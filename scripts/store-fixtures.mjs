@@ -2,6 +2,7 @@
 // Every person, grade and term here is invented; the pages mirror the IS structure our parsers read
 // (see the test fixtures under test/*/fixtures). Nothing in this file comes from a real IS session.
 import buildings from '../src/features/map/buildings.json' with { type: 'json' };
+import catalogue from '../src/features/map/rooms.json' with { type: 'json' };
 
 /** The moment the screenshots show: Tuesday of the 12th teaching week, during the morning lecture. */
 export const NOW = new Date('2026-12-08T10:15:00+01:00');
@@ -37,23 +38,24 @@ const S = {
   dbs: { id: '610002', code: 'EBC-DBS', name: 'Databázové systémy', end: 'zk', credits: 6, req: 'predmet-povinny' },
   mt1: { id: '610003', code: 'EBC-MT1', name: 'Matematika I', end: 'zk', credits: 6, req: 'predmet-povinny' },
   mie: { id: '610004', code: 'EBC-MIE', name: 'Mikroekonomie I', end: 'zk', credits: 5, req: 'predmet-povinny' },
-  upr: { id: '610005', code: 'EBC-UPR', name: 'Úvod do programování', end: 'záp', credits: 4, req: 'predmet-povinny' },
+  upr: { id: '610005', code: 'EBC-PR1', name: 'Programování I', end: 'záp', credits: 4, req: 'predmet-povinny' },
   aj1: { id: '610006', code: 'EBC-AJ1', name: 'Angličtina I', end: 'záp', credits: 2, req: 'predmet-povinne-volitelny' },
   spo: { id: '610007', code: 'CSA-SA1', name: 'Sportovní aktivity I', end: 'zap', credits: 1, req: 'predmet-volitelny' },
 };
 
-// [subject, weekday 1-5, start, end, room, room id, seminar, teacher, campus]
+// [subject, weekday 1-5, start, end, room, room id, seminar, teacher, campus]; rooms and their ids are the public
+// room catalogue's (src/features/map/rooms.json), so the map, its floor plans and routes resolve them.
 const WEEKLY = [
-  [S.alg, 1, '09:00', '10:50', 'Q01', '501', false, T.benes],
-  [S.mie, 1, '13:00', '14:50', 'Q01', '501', false, T.pokorny],
-  [S.dbs, 2, '09:00', '10:50', 'Q02', '502', false, T.horakova],
-  [S.upr, 2, '11:00', '12:50', 'Q11', '511', true, T.simek],
-  [S.aj1, 2, '15:00', '16:50', 'B37', '437', true, T.krizova],
-  [S.mt1, 3, '09:00', '10:50', 'A01', '301', false, T.kralova],
-  [S.alg, 3, '13:00', '14:50', 'Q15', '515', true, T.benes],
-  [S.mt1, 4, '07:00', '08:50', 'B33', '433', true, T.kralova],
-  [S.dbs, 4, '11:00', '12:50', 'Q18', '518', true, T.simek],
-  [S.mie, 4, '13:00', '14:50', 'Q24', '524', true, T.pokorny],
+  [S.alg, 1, '09:00', '10:50', 'Q01', '430', false, T.benes],
+  [S.mie, 1, '13:00', '14:50', 'Q01', '430', false, T.pokorny],
+  [S.dbs, 2, '09:00', '10:50', 'Q02', '431', false, T.horakova],
+  [S.upr, 2, '11:00', '12:50', 'Q11', '446', true, T.simek],
+  [S.aj1, 2, '15:00', '16:50', 'B34', '253', true, T.krizova],
+  [S.mt1, 3, '09:00', '10:50', 'A01', '3', false, T.kralova],
+  [S.alg, 3, '13:00', '14:50', 'Q15', '450', true, T.benes],
+  [S.mt1, 4, '07:00', '08:50', 'B35', '190', true, T.kralova],
+  [S.dbs, 4, '11:00', '12:50', 'Q18', '440', true, T.simek],
+  [S.mie, 4, '13:00', '14:50', 'Q24', '455', true, T.pokorny],
   [S.spo, 5, '10:00', '11:50', 'Mimo areál', '599', true, T.maly, 'Brno - Pisárky'],
 ];
 const SEMESTER_START = new Date(Date.UTC(2026, 8, 21)); // Monday of teaching week 1
@@ -118,15 +120,15 @@ function teachingWeeks() {
 // [id, subject, 'D.M.YYYY H:MM (dd)', room, room id, kind, teacher, taken/capacity, attempts, reg from/to/unreg]
 const TERMS = {
   registered: [
-    ['93001', S.mie, '10.12.2026 13:00 (čt)', 'Q24', '524', 'průběžný test<br/>(písemná)', T.pokorny, '38/40', ['termin-radny'], ['--', '09.12.2026 12:00', '09.12.2026 12:00']],
-    ['93002', S.mt1, '12.1.2027 9:00 (út)', 'A01', '301', 'zkouška<br/>(písemná)', T.kralova, '96/120', ['termin-radny'], ['01.12.2026 08:00', '10.01.2027 23:59', '10.01.2027 23:59']],
-    ['93011', S.dbs, '14.1.2027 8:00 (čt)', 'Q02', '502', 'zkouška<br/>(písemná)', T.horakova, '31/60', ['termin-radny'], ['01.12.2026 08:00', '12.01.2027 23:59', '12.01.2027 23:59']],
-    ['93003', S.mie, '19.1.2027 13:00 (út)', 'Q01', '501', 'zkouška<br/>(písemná)', T.pokorny, '71/150', ['termin-radny', 'termin-opravny-1'], ['01.12.2026 08:00', '17.01.2027 23:59', '17.01.2027 23:59']],
+    ['93001', S.mie, '10.12.2026 13:00 (čt)', 'Q24', '455', 'průběžný test<br/>(písemná)', T.pokorny, '38/40', ['termin-radny'], ['--', '09.12.2026 12:00', '09.12.2026 12:00']],
+    ['93002', S.mt1, '12.1.2027 9:00 (út)', 'A01', '3', 'zkouška<br/>(písemná)', T.kralova, '96/120', ['termin-radny'], ['01.12.2026 08:00', '10.01.2027 23:59', '10.01.2027 23:59']],
+    ['93011', S.dbs, '14.1.2027 8:00 (čt)', 'Q02', '431', 'zkouška<br/>(písemná)', T.horakova, '31/60', ['termin-radny'], ['01.12.2026 08:00', '12.01.2027 23:59', '12.01.2027 23:59']],
+    ['93003', S.mie, '19.1.2027 13:00 (út)', 'Q01', '430', 'zkouška<br/>(písemná)', T.pokorny, '71/150', ['termin-radny', 'termin-opravny-1'], ['01.12.2026 08:00', '17.01.2027 23:59', '17.01.2027 23:59']],
   ],
   available: [
-    ['93012', S.dbs, '21.1.2027 8:00 (čt)', 'Q02', '502', 'zkouška<br/>(písemná)', T.horakova, '18/60', ['termin-radny', 'termin-opravny-1'], ['01.12.2026 08:00', '19.01.2027 23:59', '19.01.2027 23:59']],
-    ['93013', S.mt1, '26.1.2027 9:00 (út)', 'A01', '301', 'zkouška<br/>(písemná)', T.kralova, '12/120', ['termin-radny', 'termin-opravny-1', 'termin-opravny-2'], ['01.12.2026 08:00', '24.01.2027 23:59', '24.01.2027 23:59']],
-    ['93014', S.aj1, '16.12.2026 15:00 (st)', 'B37', '437', 'zápočet<br/>(ústní)', T.krizova, '9/16', ['termin-radny'], ['01.12.2026 08:00', '15.12.2026 12:00', '15.12.2026 12:00']],
+    ['93012', S.dbs, '21.1.2027 8:00 (čt)', 'Q02', '431', 'zkouška<br/>(písemná)', T.horakova, '18/60', ['termin-radny', 'termin-opravny-1'], ['01.12.2026 08:00', '19.01.2027 23:59', '19.01.2027 23:59']],
+    ['93013', S.mt1, '26.1.2027 9:00 (út)', 'A01', '3', 'zkouška<br/>(písemná)', T.kralova, '12/120', ['termin-radny', 'termin-opravny-1', 'termin-opravny-2'], ['01.12.2026 08:00', '24.01.2027 23:59', '24.01.2027 23:59']],
+    ['93014', S.aj1, '16.12.2026 15:00 (st)', 'B34', '253', 'zápočet<br/>(ústní)', T.krizova, '9/16', ['termin-radny'], ['01.12.2026 08:00', '15.12.2026 12:00', '15.12.2026 12:00']],
   ],
   blocked: [],
 };
@@ -352,44 +354,44 @@ const home = () =>
     `<nav><div class="user-info"><a href="/auth/lide/clovek.pl?id=${UID};lang=cz">Student</a></div></nav><div id="menitko"><a href="/auth/student/moje_studium.pl">Moje studium</a></div>`,
   ).replace('<div id="stranka"><main>', '').replace('</main></div>', '');
 
+// Buildings and rooms answer from the public room catalogue snapshot the map ships (rooms.json), so what IS
+// "says" agrees with the snapshot; buildings without catalogued rooms get an invented id.
 let buildingId = 900;
-const CAMPUS_IDS = Object.fromEntries(buildings.buildings.map((b) => [b.code, String(++buildingId)]));
+const CAMPUS_IDS = Object.fromEntries(
+  buildings.buildings.map((b) => [b.code, catalogue.rooms.find((r) => r.building === b.code)?.buildingId ?? String(++buildingId)]),
+);
 
 // A building's room list (mistnosti/index.pl?areal=1;budova=…), see test/map/fixtures/building-rooms.html.
-// The rooms are the ones the timetable uses, so a room link from Rozvrh resolves on the map.
 function roomList(id) {
   const code = Object.keys(CAMPUS_IDS).find((c) => CAMPUS_IDS[c] === id);
   if (!code) return undefined;
-  const rooms = [...new Map(WEEKLY.filter((w) => /^[A-Z]\d/.test(w[4]) && w[4][0] === code).map((w) => [w[5], w[4]]))];
+  const rooms = catalogue.rooms.filter((r) => r.building === code);
   return page(
     'Místnosti',
     `<table><tbody><tr><td>Areál: </td><td>Brno - Černá Pole</td></tr><tr><td>Budova: </td><td>Budova ${code}</td></tr></tbody></table>` +
       table(
         ['Označení', 'Číslo', 'Budova', 'Pracoviště', 'Kapacita', 'Podrobnosti'],
-        rooms.map(([roomId, room]) => [room, `T${roomId}`, code, '', '60', `<a href="index.pl?areal=1;budova=${id};mistnostpodrobne=1;klic=${roomId};lang=cz">${icon('vstup', 'Vstup')}</a>`]),
+        rooms.map((r) => [r.code, r.number ?? '', code, '', String(r.capacity ?? ''), `<a href="index.pl?areal=1;budova=${id};mistnostpodrobne=1;klic=${r.id};lang=cz">${icon('vstup', 'Vstup')}</a>`]),
       ),
   );
 }
 
 // Room detail (mistnosti/index.pl?…mistnostpodrobne=1;klic=…), see test/map/fixtures/room.html.
 function roomDetail(roomId) {
-  const w = WEEKLY.find((x) => x[5] === roomId && /^[A-Z]\d/.test(x[4]));
-  if (!w) return undefined;
-  const room = w[4];
-  const b = room[0];
-  const big = !w[6];
+  const r = catalogue.rooms.find((x) => x.id === roomId);
+  if (!r) return undefined;
   return page(
     'Místnosti',
     table(
       ['Název', 'Hodnota'],
       [
-        ['Označení:', room],
-        ['Druh místnosti:', big ? 'Posluchárna' : 'Učebna počítačová'],
-        ['Kapacita:', big ? '150' : '24'],
+        ['Označení:', r.code],
+        ['Druh místnosti:', r.kind ?? ''],
+        ['Kapacita:', String(r.capacity ?? '')],
         ['Areál:', '<a href="index.pl?areal=1;arealpodrobne=1;klic=1;lang=cz">Brno - Černá Pole</a>'],
-        ['Budova:', `<a href="index.pl?areal=1;budovapodrobne=1;klic=${CAMPUS_IDS[b]};lang=cz">Budova ${b}</a>`],
-        ['Podlaží:', room[1] === '0' ? 'přízemí' : '1. patro'],
-        ['Popis:', '<i>nezadán</i>'],
+        ['Budova:', `<a href="index.pl?areal=1;budovapodrobne=1;klic=${CAMPUS_IDS[r.building]};lang=cz">Budova ${r.building}</a>`],
+        ['Podlaží:', r.floor],
+        ['Popis:', r.description ?? '<i>nezadán</i>'],
       ],
     ),
   );
@@ -412,6 +414,42 @@ const campus = () =>
         buildings.buildings.map((b) => [b.code, `Budova ${b.code}`, '', `<a href="index.pl?areal=1;budova=${CAMPUS_IDS[b.code]};lang=cz">${icon('vstup', 'Vstup')}</a>`]),
       ),
   );
+
+// ---------------------------------------------------------------- bell (vývěska), classmates
+
+// New notice-board posts (vyveska/nove_prispevky.pl), see test/app/fixtures/vyveska-nove.html.
+const POSTS = [
+  ['95003', 'dulezita', 'Změna rozvrhu v týdnu od 14. 12.', ['Provozně ekonomická fakulta', 'Studijní oddělení'], T.krizova, '08.12.2026'],
+  ['95002', 'normalni', 'Vánoční turnaj ve futsalu – přihlášky', ['Studentské spolky', 'Sport'], T.maly, '07.12.2026'],
+  ['95001', 'normalni', 'Nabídka letní stáže v IT firmě', ['Inzerce', 'Nabízím'], T.simek, '04.12.2026'],
+];
+const newPosts = () =>
+  page(
+    'Vývěska',
+    `<div class="tabs"><a href="index.pl?zalozka=1;lang=cz">Strom příspěvků</a> <a href="nove_prispevky.pl?zalozka=2;lang=cz">Nové příspěvky (${POSTS.length})</a></div>` +
+      table(
+        ['Ozn.', 'Důležitost', 'Příspěvky', 'Vložil', 'Vloženo', 'Zobrazit'],
+        POSTS.map(([id, level, title, path, t, date]) => [
+          '',
+          icon(`informace-${level}`),
+          `${title}<br/><span>${path.map((p, i) => `<a href="slozka.pl?id=${40 + i};lang=cz">${p}</a>`).join(' / ')}</span>`,
+          person(t),
+          date,
+          `<a href="slozka.pl?zobrazeni=1;id=41;zalozka=1;klic=${id};nove=1;lang=cz">${icon('vstup', 'Prohlížení informací')}</a>`,
+        ]),
+      ),
+  );
+
+// "Moji spolužáci" (student/spoluzaci.pl), see test/lib/fixtures/spoluzaci-prehled.html.
+function classmates() {
+  const link = (s, extra = '') => `<a href="/auth/student/spoluzaci.pl?predmet=${s.id};;studium=${STUDY};obdobi=${PERIOD};${extra}lang=cz">${icon('vstup', 'Prohlížení informací')}</a>`;
+  const rows = Object.values(S).map((s, i) => {
+    const sem = WEEKLY.find(([x, , , , , , seminar]) => x === s && seminar);
+    const label = sem ? `${s.code} Cv ${DAY[sem[1]]} ${sem[2].replace(':', '.')}-${sem[3].replace(':', '.')} ${sem[4]} (${sem[7].short})` : '';
+    return [s.code, syllabus(s), label, link(s), '', sem ? link(s, `skupina=${88000 + i};`) : ''];
+  });
+  return page('Moji spolužáci', table(['Kód', 'Předmět', 'Cvičení', 'všichni', 'od vyučujícího', 'ze cvičení'], rows));
+}
 
 /** The synthetic answer for an IS url, or undefined when there is none (the caller fails the request). */
 export function isPage(url) {
@@ -438,6 +476,10 @@ export function isPage(url) {
       return /^\?id=\d+;typ=mod;on=0;lang=cz$/.test(q) ? folder(/id=(\d+)/.exec(q)[1]) : undefined;
     case '/auth/katalog/syllabus.pl':
       return syllabusPage(/predmet=(\d+)/.exec(q)?.[1]);
+    case '/auth/vyveska/nove_prispevky.pl':
+      return newPosts();
+    case '/auth/student/spoluzaci.pl':
+      return q === '?lang=cz' ? classmates() : undefined;
     case '/auth/student/terminy_info.pl':
       return termInfo(/termin=(\d+)/.exec(q)?.[1]);
     case '/auth/mistnosti/index.pl': {

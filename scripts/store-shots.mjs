@@ -1,5 +1,5 @@
 // Google Play screenshots of the mobile app's dashboard, rendered offline from synthetic data.
-// Usage: node scripts/build.mjs --mobile && node scripts/store-shots.mjs --out <dir>
+// Usage: node scripts/build.mjs --mobile && node scripts/store-shots.mjs --out <dir> [--only <shot name>|feature]
 //
 // Runs the app's own bundle (mobile/www/isplus.js) in an isolated headless Chromium at a phone viewport,
 // with a stand-in for the Android bridge (storage in memory, menza pages from scripts/store-fixtures.mjs).
@@ -11,28 +11,39 @@ import path from 'node:path';
 import { isPage, menzaPage, NOW } from './store-fixtures.mjs';
 
 const argv = process.argv.slice(2);
-const outIdx = argv.indexOf('--out');
-if (outIdx === -1) {
+const arg = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
+if (!arg('--out')) {
   console.error('missing --out <dir>');
   process.exit(2);
 }
-const out = path.resolve(argv[outIdx + 1]);
+const out = path.resolve(arg('--out'));
+const only = arg('--only');
 const bundle = fs.readFileSync('mobile/www/isplus.js', 'utf8');
 
-// 412 CSS px is the common Android phone width; 1080 px wide at this ratio.
+// Final 1080×1920: a caption band on top, the phone screen below it, inset and running off the bottom edge.
+// 412 CSS px is the common Android phone width.
+const BAND = 300;
+const INSET = 60;
+const SCREEN_W = 1080 - 2 * INSET;
 const W = 412;
-const DPR = 1080 / W;
-const BAND = 296; // caption band above the screen, in final pixels
+const DPR = SCREEN_W / W;
 const H = Math.round((1920 - BAND) / DPR);
 
-// scroll: a selector (in the dashboard's open shadow root) brought to the top of the screen before the shot.
+// The app's own tokens (src/app/app.css): a light shot sits on --accent-bg, a dark one on OLED black.
+const SCHEMES = {
+  light: { bg: '#e8f3da', text: '#000000', muted: '#3d3d3d', edge: '#c6d9ae' },
+  dark: { bg: '#000000', text: '#ffffff', muted: '#b5b5b5', edge: '#2e2e2e' },
+};
+
+// scroll: a selector (in the dashboard's open shadow root) brought to the top of the screen before the shot;
+// swipeDown: a sheet handle dragged down first, so the sheet folds away.
 const SHOTS = [
-  { name: '1-rozvrh', hash: 'rozvrh', title: 'Rozvrh na celý týden', sub: 'Přednášky, cvičení a učebny přehledně' },
-  { name: '2-zkousky', hash: 'zkousky', title: 'Zkoušky bez hledání', sub: 'Přehled přihlášených i volných termínů' },
-  { name: '3-predmety', hash: 'predmety', title: 'Předměty a známky', sub: 'Výsledky a kredity za celý semestr' },
-  { name: '4-predmet', hash: 'predmety:610001', title: 'Vše k předmětu', sub: 'Známka a průběžné body z cvičení' },
-  { name: '5-menza', hash: 'menza', scroll: '.mz-cols', title: 'Co je dnes v menze', sub: 'Jídelníčky menz a S-klubu' },
-  { name: '6-mapa', hash: 'mapa:511', scroll: 'h1', title: 'Najdeš každou učebnu', sub: 'Mapa kampusu Černá Pole' },
+  { name: '1-rozvrh', hash: 'rozvrh', title: 'Rozvrh na celý týden', sub: 'Co tě čeká teď, další hodina i volno mezi nimi' },
+  { name: '2-zkousky', hash: 'zkousky', title: 'Zkoušky bez hledání', sub: 'Tvoje termíny i volná místa podle předmětů' },
+  { name: '3-predmety', hash: 'predmety', title: 'Předměty a známky', sub: 'Kredity, výsledky a průměr za semestr' },
+  { name: '4-predmet', hash: 'predmety:610001', title: 'Vše k předmětu', sub: 'Známka a průběžné body ze cvičení' },
+  { name: '5-menza', hash: 'menza', title: 'Co je dnes v menze', sub: 'Jídelníčky menz a S-klubu s cenami' },
+  { name: '6-mapa', hash: 'mapa:446', scheme: 'dark', swipeDown: '.mp-panel .sheet-handle', title: 'Najdeš každou učebnu', sub: 'Mapa kampusu i s plány pater' },
 ];
 
 const browser = await chromium.launch({ headless: true, args: ['--host-resolver-rules=MAP * ~NOTFOUND'] });
@@ -69,7 +80,7 @@ try {
       const text = menzaPage(args.url);
       if (text === undefined) unanswered.push(args.url);
       return reply(text === undefined ? { ok: false, error: 'HTTP 404' } : { ok: true, value: { text } });
-    } else if (op !== 'toast') return reply({ ok: false, error: `unsupported op ${op}` });
+    } else if (op !== 'toast' && op !== 'theme.set') return reply({ ok: false, error: `unsupported op ${op}` });
     return reply({ ok: true });
   });
   await ctx.addInitScript(() => {
@@ -93,18 +104,37 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
   await page.clock.setFixedTime(NOW);
+  const cdp = await ctx.newCDPSession(page);
 
   const frame = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
   fs.mkdirSync(out, { recursive: true });
   const screens = {};
-  for (const shot of SHOTS) {
+  for (const shot of SHOTS.filter((s) => !only || s.name === only || only === 'feature')) {
+    await page.emulateMedia({ colorScheme: shot.scheme ?? 'light' });
     await page.goto(`https://is.mendelu.cz/auth/#${shot.hash}`);
     await page.waitForTimeout(2500);
+    // IS notices float over the page as a card on a phone; they are not what a store shot is about.
+    await page.locator('#isplus-root').evaluate((host) => {
+      const s = document.createElement('style');
+      s.textContent = '.toast { display: none !important; }';
+      host.shadowRoot.append(s);
+    });
+    if (shot.swipeDown) {
+      // A finger dragging the sheet's handle down (the sheets listen to touch events only).
+      const box = await page.locator(shot.swipeDown).first().boundingBox();
+      const x = box.x + box.width / 2;
+      const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      await touch('touchStart', box.y + 4);
+      for (let dy = 20; dy <= 300; dy += 20) await touch('touchMove', box.y + 4 + dy);
+      await touch('touchEnd');
+      await page.waitForTimeout(800);
+    }
     if (shot.scroll) {
       await page.locator(shot.scroll).first().evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 16));
-      await page.waitForTimeout(300);
     }
+    await page.waitForTimeout(400);
     const screen = (screens[shot.name] = (await page.screenshot()).toString('base64'));
+    if (only === 'feature') continue;
     await frame.setContent(framed(shot, screen));
     await frame.evaluate(() => document.fonts.ready);
     const file = path.join(out, `${shot.name}.png`);
@@ -112,12 +142,14 @@ try {
     console.log(file);
   }
 
-  // Feature graphic: 1024×500, opaque (Play wants a 24-bit PNG), the Play icon and the real Rozvrh screen.
-  await frame.setViewportSize({ width: 1024, height: 500 });
-  await frame.setContent(feature(fs.readFileSync('mobile/icons/play-512.png').toString('base64'), screens['1-rozvrh']));
-  await frame.evaluate(() => document.fonts.ready);
-  await frame.screenshot({ path: path.join(out, 'feature-1024x500.png') });
-  console.log(path.join(out, 'feature-1024x500.png'));
+  if (!only || only === 'feature') {
+    // Feature graphic: 1024×500, opaque (Play wants a 24-bit PNG), the Play icon and the real Rozvrh screen.
+    await frame.setViewportSize({ width: 1024, height: 500 });
+    await frame.setContent(feature(fs.readFileSync('mobile/icons/play-512.png').toString('base64'), screens['1-rozvrh'], screens['6-mapa']));
+    await frame.evaluate(() => document.fonts.ready);
+    await frame.screenshot({ path: path.join(out, 'feature-1024x500.png') });
+    console.log(path.join(out, 'feature-1024x500.png'));
+  }
   if (errors.length) console.error('page errors:', errors);
 } finally {
   await browser.close();
@@ -128,36 +160,39 @@ if (unanswered.length) {
 }
 
 function framed(shot, png) {
+  const c = SCHEMES[shot.scheme ?? 'light'];
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-    body { margin: 0; width: 1080px; height: 1920px; display: flex; flex-direction: column; background: #f3f4ef;
+    body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; display: flex; flex-direction: column; background: ${c.bg}; color: ${c.text};
       font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
-    header { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 72px; background: #e4f0d3; color: #181b15; }
-    h1 { margin: 0; font-size: 68px; line-height: 1.08; font-weight: 750; letter-spacing: -0.02em; }
-    p { margin: 18px 0 0; font-size: 34px; line-height: 1.25; color: #3f4a37; }
-    img { display: block; width: 1080px; border-top: 2px solid #c9cebf; }
+    header { height: ${BAND}px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding: 0 ${INSET + 8}px; }
+    h1 { margin: 0; font-size: 70px; line-height: 1.06; font-weight: 760; letter-spacing: -0.025em; }
+    p { margin: 18px 0 0; font-size: 33px; line-height: 1.25; color: ${c.muted}; }
+    img { display: block; box-sizing: border-box; width: ${SCREEN_W}px; margin: 0 ${INSET}px; border: 3px solid ${c.edge}; border-bottom: 0;
+      border-radius: 48px 48px 0 0; }
   </style></head><body><header><h1>${shot.title}</h1><p>${shot.sub}</p></header><img src="data:image/png;base64,${png}"></body></html>`;
 }
 
-function feature(icon, screen) {
+function feature(icon, light, dark) {
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-    body { margin: 0; width: 1024px; height: 500px; overflow: hidden; position: relative; background: #f3f4ef; color: #181b15;
+    body { margin: 0; width: 1024px; height: 500px; overflow: hidden; position: relative; background: #000; color: #fff;
       font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
-    .panel { position: absolute; left: 560px; top: 0; right: 0; bottom: 0; background: #e4f0d3; }
     .text { position: absolute; left: 64px; top: 0; bottom: 0; width: 470px; display: flex; flex-direction: column; justify-content: center; }
-    .icon { width: 76px; height: 76px; border-radius: 18px; }
-    h1 { margin: 26px 0 0; font-size: 58px; line-height: 1; font-weight: 750; letter-spacing: -0.02em; }
-    h1 span { color: #3d7a0c; }
-    p { margin: 18px 0 0; font-size: 25px; line-height: 1.3; color: #3f4a37; }
-    .tag { align-self: flex-start; margin-top: 28px; padding: 6px 16px; border: 2px solid #8b9283; border-radius: 999px; font-size: 22px; font-weight: 600; color: #3f4a37; }
-    .screen { position: absolute; left: 632px; top: 54px; width: 330px; border-radius: 26px; border: 1px solid #c9cebf; box-shadow: 0 18px 50px rgb(15 22 8 / 0.18); }
+    .icon { width: 84px; height: 84px; border-radius: 20px; box-shadow: 0 0 0 1px #2e2e2e; }
+    h1 { margin: 28px 0 0; font-size: 64px; line-height: 1; font-weight: 760; letter-spacing: -0.025em; }
+    h1 span { color: #79be15; }
+    p { margin: 18px 0 0; font-size: 26px; line-height: 1.3; color: #b5b5b5; }
+    small { position: absolute; left: 64px; bottom: 26px; font-size: 15px; color: #8a8a8a; }
+    .screen { position: absolute; width: 270px; border-radius: 26px 26px 0 0; border: 2px solid #2e2e2e; border-bottom: 0; }
+    .a { left: 536px; top: 92px; }
+    .b { left: 728px; top: 52px; box-shadow: -18px 0 40px rgb(0 0 0 / 0.6); }
   </style></head><body>
-    <div class="panel"></div>
     <div class="text">
       <img class="icon" src="data:image/png;base64,${icon}">
       <h1>IS Mendelu<span>+</span></h1>
-      <p>Rozvrh, známky, zkoušky a menza<br>na jednom místě</p>
-      <span class="tag">neoficiální aplikace</span>
+      <p>Rozvrh, zkoušky, známky, menza<br>a mapa kampusu v kapse</p>
     </div>
-    <img class="screen" src="data:image/png;base64,${screen}">
+    <small>Neoficiální aplikace pro studenty</small>
+    <img class="screen a" src="data:image/png;base64,${light}">
+    <img class="screen b" src="data:image/png;base64,${dark}">
   </body></html>`;
 }
