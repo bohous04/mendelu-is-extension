@@ -1,6 +1,7 @@
-// Profil (#profil): the student's own data to copy with a tap, "Potvrzení o studiu" as a PDF, and the way
-// to the eduroam setup (#eduroam). What IS shows in its page header is there at once; login, programme and
-// card number come from two IS pages read while the panel is open and kept only in its state.
+// Profil (#profil): the student's own data to copy with a tap, "Potvrzení o studiu" as a PDF, the way
+// to the eduroam setup (#eduroam), and last the viewer's Nastavení (Vzhled; Rozvrh na telefonu on a phone).
+// What IS shows in its page header is there at once; login, programme and card number come from two IS pages
+// read while the panel is open and kept only in its state.
 import { useEffect, useState } from 'preact/hooks';
 import { CONFIRMATION_FILE, fetchConfirmation, type DocLang } from '../lib/documents';
 import { IsPageError, SessionExpiredError } from '../lib/is';
@@ -10,6 +11,8 @@ import { useStudentUid } from '../lib/student';
 import { EDUROAM_HASH, Eduroam } from './Eduroam';
 import { save } from './Files';
 import { CopyRow, errorText, Panel, usePanelHash } from './Panel';
+import { PhoneScheduleSwitch } from './PhoneScheduleSwitch';
+import { ThemeSwitch } from './ThemeSwitch';
 
 export const PROFILE_HASH = '#profil';
 
@@ -80,6 +83,12 @@ function ProfileBody() {
         </span>
         <span aria-hidden="true">›</span>
       </a>
+
+      <h3 class="pf-section">Nastavení</h3>
+      <div class="pf-settings">
+        <ThemeSwitch />
+        <PhoneScheduleSwitch />
+      </div>
     </>
   );
 }

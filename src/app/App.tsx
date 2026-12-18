@@ -11,7 +11,6 @@ import { BrandMark, ClassicIcon, NAV_ICONS } from './icons';
 import { startPrefetch } from './prefetch';
 import { FROM_STATE, hashOf, navigationStep, parseHash, withoutFrom, type NavigateOptions, type Route } from './route';
 import { ThemeSwitch } from './ThemeSwitch';
-import { PhoneScheduleSwitch } from './PhoneScheduleSwitch';
 
 const TAB_KEY = 'isplus:tab';
 // The phone layout's breakpoint in app.css.
@@ -96,6 +95,7 @@ export function App({ notices }: { notices?: Notice[] }) {
             </button>
           );
         })}
+        {/* On a phone the nav is the bottom tab bar and hides this row: Vzhled is in Profil's Nastavení there. */}
         <ThemeSwitch />
         <a class="nav-item nav-classic" href={CLASSIC_HOME_URL} title="Původní úvodní stránka IS">
           <ClassicIcon />
@@ -108,13 +108,6 @@ export function App({ notices }: { notices?: Notice[] }) {
         {!phone && card}
         <View param={route.param} navigate={navigate} />
         {active.isLinks && <IsLinks links={active.isLinks} />}
-        {/* On a phone the side nav (with its Vzhled row) becomes the bottom tab bar: the setting moves here,
-            one place at the end of every view instead of a fifth button in each header, with the one
-            setting only a phone has (Rozvrh na telefonu). */}
-        <div class="main-foot">
-          <ThemeSwitch />
-          <PhoneScheduleSwitch />
-        </div>
         {phone && card}
       </main>
       <Search />
