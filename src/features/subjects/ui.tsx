@@ -59,7 +59,7 @@ export function StatusPill({ status, now, termsLoading }: { status: Status; now:
       return (
         <span class="sj-status" data-tone="ok">
           <b>Zápočet máš</b>
-          <span>v e-indexu zatím není zapsaný</span>
+          <span>v e‑indexu zatím není zapsaný</span>
         </span>
       );
     case 'result':
