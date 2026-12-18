@@ -1,6 +1,6 @@
 // The appearance setting: follow the system, or always light / always dark.
 import { describe, expect, it } from 'vitest';
-import { readThemePref, resolveScheme, setThemePref, THEME_KEY, watchScheme, type ThemeWindow } from '../../src/lib/theme';
+import { PALETTE_KEY, readPalette, readThemePref, resolveScheme, setThemePref, THEME_KEY, watchScheme, type ThemeWindow } from '../../src/lib/theme';
 
 /** A window with a settable system scheme, an in-memory localStorage and real event dispatch. */
 function fakeWindow(systemDark = false, stored: Record<string, string> = {}) {
@@ -102,5 +102,20 @@ describe('theme preference', () => {
     const f = fakeWindow(false, { [THEME_KEY]: 'dark' });
     setThemePref('system', f.w);
     expect(THEME_KEY in f.store).toBe(false);
+  });
+});
+
+describe('palette exploration', () => {
+  it('uses a known stored palette, and the current one when none, an unknown one or no storage', () => {
+    expect(readPalette(fakeWindow(false, { [PALETTE_KEY]: 'inkoust' }).w)).toBe('inkoust');
+    expect(readPalette(fakeWindow().w)).toBeUndefined();
+    expect(readPalette(fakeWindow(false, { [PALETTE_KEY]: 'neon' }).w)).toBeUndefined();
+    const w = {} as ThemeWindow;
+    Object.defineProperty(w, 'localStorage', {
+      get() {
+        throw new DOMException('denied', 'SecurityError');
+      },
+    });
+    expect(readPalette(w)).toBeUndefined();
   });
 });

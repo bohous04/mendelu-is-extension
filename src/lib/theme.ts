@@ -66,3 +66,20 @@ export function watchScheme(apply: (scheme: Scheme) => void, w: ThemeWindow = wi
     w.removeEventListener('pageshow', onShow);
   };
 }
+
+/** Design exploration: the candidate colour palettes in src/app/palettes.css, tried with
+    `localStorage.setItem('isplus:palette', 'inkoust')` in an IS tab's console and a reload. */
+export const PALETTES = ['mendelu', 'inkoust', 'svestka', 'zne'] as const;
+export type Palette = (typeof PALETTES)[number];
+export const PALETTE_KEY = 'isplus:palette';
+
+/** Set by hand in the IS origin's localStorage; unset, unknown or unreadable means the current palette. */
+export function readPalette(w: Pick<Window, 'localStorage'> = window): Palette | undefined {
+  let v: string | null;
+  try {
+    v = w.localStorage.getItem(PALETTE_KEY);
+  } catch {
+    return undefined;
+  }
+  return PALETTES.find((p) => p === v);
+}

@@ -1,0 +1,160 @@
+/* Design exploration (logo concepts in design/brand/): four candidate colour palettes, each a full override of the
+   tokens in app.css for light and dark. Off unless the IS origin's localStorage holds `isplus:palette`
+   (src/lib/theme.ts readPalette), so the default look does not change. Appended after app.css: the light
+   block (.root[data-palette]) beats .root, the dark block adds [data-theme] and beats both. The subjects
+   view keeps its status and grade hues on .sj, so each palette sets them there too. */
+
+/* Mendelu: the university's own #79be15 only where it carries the brand, on the grey and black of mendelu.cz. */
+.root[data-palette="mendelu"] {
+  color-scheme: light;
+  --bg: #eff3f4; --surface: #ffffff; --surface-2: #e6ebed; --border: #dce3e4; --border-strong: #b7c1c4;
+  --text: #1c1c1c; --muted: #4f5659; --faint: #626a6d;
+  --accent: #3b6f0a; --accent-bg: #e8f3da; --accent-fill: #79be15; --on-accent-fill: #1c1c1c; --on-accent: #ffffff;
+  --focus: #3b6f0a; --danger: #b3261e;
+  --warn-bg: #fff2d4; --warn-fg: #664400; --warn-edge: #d99a12; --crit-bg: #fde3de; --crit-fg: #6e1d0e;
+  --now: #d93a2b; --today-bg: #f3f8ec;
+  --shadow: 0 1px 2px rgb(28 28 28 / 0.05), 0 4px 14px rgb(28 28 28 / 0.06);
+  --shadow-lg: 0 12px 40px rgb(28 28 28 / 0.18);
+  --lec-bg: #e6f2d6; --lec-fg: #1d3a04; --lec-edge: #6aa80f;
+  --sem-bg: #e2ecf4; --sem-fg: #163955; --sem-edge: #4a86b8;
+  --con-bg: #ede8f6; --con-fg: #38275f; --con-edge: #7d63b8;
+  --exam-bg: #fde6d8; --exam-fg: #682206; --exam-edge: #e0691f;
+}
+.root[data-palette="mendelu"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141516; --surface: #1c1d1e; --surface-2: #252728; --border: #2d3031; --border-strong: #3f4345;
+  --text: #eceeee; --muted: #a9b0b2; --faint: #899093;
+  --accent: #96d33f; --accent-bg: #253219; --accent-fill: #79be15; --on-accent-fill: #1c1c1c; --on-accent: #16210a;
+  --focus: #96d33f; --danger: #ff8a7a;
+  --warn-bg: #33290f; --warn-fg: #f5d58e; --warn-edge: #e0a62a; --crit-bg: #3d1c17; --crit-fg: #ffd0c6;
+  --now: #ff6b4d; --today-bg: #1b2118;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3); --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.5);
+  --lec-bg: #22321a; --lec-fg: #dcefc5; --lec-edge: #79be15;
+  --sem-bg: #1a2937; --sem-fg: #d3e5f5; --sem-edge: #5a9bd4;
+  --con-bg: #29233d; --con-fg: #e4daf8; --con-edge: #9d80e2;
+  --exam-bg: #3b2318; --exam-fg: #ffd9c4; --exam-edge: #f2763c;
+}
+.root[data-palette="mendelu"] .sj {
+  --sj-ok-h: #4e9a1c; --sj-warn-h: #a86d00; --sj-bad-h: #d4483a; --sj-info-h: #3f7fd9;
+  --sj-g-a: #2a7a30; --sj-g-b: #4f8f12; --sj-g-c: #9c7400; --sj-g-d: #c2620f; --sj-g-e: #c4442c;
+}
+
+/* Inkoust: a blue ballpoint on clean paper, like the old paper index. No green in the chrome. */
+.root[data-palette="inkoust"] {
+  color-scheme: light;
+  --bg: #f3f4f8; --surface: #ffffff; --surface-2: #eaecf3; --border: #dde1ea; --border-strong: #bcc2d1;
+  --text: #141a2e; --muted: #474e66; --faint: #5b6380;
+  --accent: #2441b5; --accent-bg: #e5eafb; --accent-fill: #2f50d0; --on-accent-fill: #ffffff; --on-accent: #ffffff;
+  --focus: #2441b5; --danger: #b42318;
+  --warn-bg: #fdf0d3; --warn-fg: #5f3f00; --warn-edge: #d49a1c; --crit-bg: #fce3df; --crit-fg: #6e1a10;
+  --now: #e0433a; --today-bg: #f2f5fd;
+  --shadow: 0 1px 2px rgb(20 26 46 / 0.05), 0 4px 14px rgb(20 26 46 / 0.06);
+  --shadow-lg: 0 12px 40px rgb(20 26 46 / 0.18);
+  --lec-bg: #e5eafb; --lec-fg: #192b77; --lec-edge: #3756d4;
+  --sem-bg: #e2eff3; --sem-fg: #103e4c; --sem-edge: #3a8aa3;
+  --con-bg: #f0e8f8; --con-fg: #43246e; --con-edge: #8a5cc7;
+  --exam-bg: #fde4e0; --exam-fg: #771c13; --exam-edge: #e0533f;
+}
+.root[data-palette="inkoust"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #10131c; --surface: #171b26; --surface-2: #1f2431; --border: #282e3d; --border-strong: #3b4357;
+  --text: #e8ebf3; --muted: #a7aec3; --faint: #8b93aa;
+  --accent: #9fb4ff; --accent-bg: #1f2848; --accent-fill: #4466e6; --on-accent-fill: #ffffff; --on-accent: #0e1433;
+  --focus: #9fb4ff; --danger: #ff8f80;
+  --warn-bg: #33290f; --warn-fg: #f6d895; --warn-edge: #e0a93a; --crit-bg: #3d1c1a; --crit-fg: #ffd3cc;
+  --now: #ff6b5a; --today-bg: #161c2d;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3); --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.5);
+  --lec-bg: #1f2a4f; --lec-fg: #dbe3ff; --lec-edge: #6d8bf5;
+  --sem-bg: #15303a; --sem-fg: #cdeaf3; --sem-edge: #4fb3d0;
+  --con-bg: #2c2244; --con-fg: #e6dbfa; --con-edge: #a184e6;
+  --exam-bg: #3d1f1c; --exam-fg: #ffd6cf; --exam-edge: #f06b57;
+}
+.root[data-palette="inkoust"] .sj {
+  --sj-ok-h: #14867c; --sj-warn-h: #a86d00; --sj-bad-h: #d4483a; --sj-info-h: #3f62d9;
+  --sj-g-a: #14236b; --sj-g-b: #22389e; --sj-g-c: #3450c4; --sj-g-d: #4a68d4; --sj-g-e: #5f7adc;
+}
+
+/* Švestka: a Moravian plum orchard. Deep plum on warm greys, no green in the chrome. */
+.root[data-palette="svestka"] {
+  color-scheme: light;
+  --bg: #f5f3f3; --surface: #ffffff; --surface-2: #eeeaea; --border: #e3dedd; --border-strong: #c8bfbe;
+  --text: #221a1f; --muted: #554b51; --faint: #6b6067;
+  --accent: #7a2d6b; --accent-bg: #f5e7f0; --accent-fill: #8e3a7e; --on-accent-fill: #ffffff; --on-accent: #ffffff;
+  --focus: #7a2d6b; --danger: #b3261e;
+  --warn-bg: #fcefd5; --warn-fg: #5e3f00; --warn-edge: #cf9520; --crit-bg: #fbe3dd; --crit-fg: #6e1d0e;
+  --now: #d9361e; --today-bg: #faf3f7;
+  --shadow: 0 1px 2px rgb(34 26 31 / 0.05), 0 4px 14px rgb(34 26 31 / 0.06);
+  --shadow-lg: 0 12px 40px rgb(34 26 31 / 0.18);
+  --lec-bg: #f5e6f0; --lec-fg: #561c4a; --lec-edge: #a3428f;
+  --sem-bg: #e4ebf5; --sem-fg: #1c395e; --sem-edge: #4b79b5;
+  --con-bg: #faefd9; --con-fg: #573a00; --con-edge: #cf9520;
+  --exam-bg: #fde5d9; --exam-fg: #6c2208; --exam-edge: #e06428;
+}
+.root[data-palette="svestka"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #161114; --surface: #1f191d; --surface-2: #2a2227; --border: #33292f; --border-strong: #4b3e46;
+  --text: #f1eaee; --muted: #baabb4; --faint: #9b8c95;
+  --accent: #e8a6d8; --accent-bg: #3a2034; --accent-fill: #a8488f; --on-accent-fill: #ffffff; --on-accent: #2a0f24;
+  --focus: #e8a6d8; --danger: #ff8f80;
+  --warn-bg: #33290f; --warn-fg: #f5d690; --warn-edge: #e0a93a; --crit-bg: #3d1c17; --crit-fg: #ffd0c6;
+  --now: #ff7a5c; --today-bg: #241a21;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3); --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.5);
+  --lec-bg: #3a1f33; --lec-fg: #f7dcef; --lec-edge: #c862b0;
+  --sem-bg: #1b2a3d; --sem-fg: #d6e4f7; --sem-edge: #6a9be0;
+  --con-bg: #352a12; --con-fg: #f8e2b0; --con-edge: #e0a93a;
+  --exam-bg: #3e2115; --exam-fg: #ffdac6; --exam-edge: #f2763c;
+}
+.root[data-palette="svestka"] .sj {
+  --sj-ok-h: #14867c; --sj-warn-h: #a86d00; --sj-bad-h: #d4483a; --sj-info-h: #4b6fd0;
+  --sj-g-a: #4d1342; --sj-g-b: #6e2160; --sj-g-c: #8e3a7e; --sj-g-d: #a14f95; --sj-g-e: #b0619f;
+}
+
+/* Žně: the agronomy the university grew from. Ripe wheat as the mark, graphite and dark soil around it. */
+.root[data-palette="zne"] {
+  color-scheme: light;
+  --bg: #f3f3f1; --surface: #ffffff; --surface-2: #ebebe7; --border: #e0dfd9; --border-strong: #c3c1b8;
+  --text: #1d1c18; --muted: #52504a; --faint: #67655e;
+  --accent: #7f5300; --accent-bg: #fbf0d4; --accent-fill: #e9b23a; --on-accent-fill: #1f1a10; --on-accent: #ffffff;
+  --focus: #7f5300; --danger: #b3261e;
+  --warn-bg: #fdefd2; --warn-fg: #5e3f00; --warn-edge: #d49a1c; --crit-bg: #fbe2dc; --crit-fg: #6e1d0e;
+  --now: #d1402a; --today-bg: #fcf7ea;
+  --shadow: 0 1px 2px rgb(29 28 24 / 0.05), 0 4px 14px rgb(29 28 24 / 0.06);
+  --shadow-lg: 0 12px 40px rgb(29 28 24 / 0.18);
+  --lec-bg: #fbefd2; --lec-fg: #523600; --lec-edge: #d9a121;
+  --sem-bg: #e3eaf2; --sem-fg: #1d3753; --sem-edge: #4f7aa8;
+  --con-bg: #ece6f5; --con-fg: #3b2964; --con-edge: #7d63b8;
+  --exam-bg: #fbe2dc; --exam-fg: #6c1d0e; --exam-edge: #d1462c;
+}
+.root[data-palette="zne"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141310; --surface: #1c1b17; --surface-2: #26241f; --border: #302e28; --border-strong: #46433b;
+  --text: #efede6; --muted: #b3afa3; --faint: #959186;
+  --accent: #f0c35a; --accent-bg: #352a12; --accent-fill: #e9b23a; --on-accent-fill: #1f1a10; --on-accent: #241a00;
+  --focus: #f0c35a; --danger: #ff8f7a;
+  --warn-bg: #352a12; --warn-fg: #f6d895; --warn-edge: #e0a93a; --crit-bg: #3e1d17; --crit-fg: #ffd3c8;
+  --now: #ff6b4d; --today-bg: #201d14;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3); --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.5);
+  --lec-bg: #3a2d10; --lec-fg: #f8e6bb; --lec-edge: #e3ad35;
+  --sem-bg: #1a2838; --sem-fg: #d4e2f2; --sem-edge: #6a96c8;
+  --con-bg: #2a2340; --con-fg: #e4daf8; --con-edge: #9d80e2;
+  --exam-bg: #3e1d17; --exam-fg: #ffd3c8; --exam-edge: #ee6a4c;
+}
+.root[data-palette="zne"] .sj {
+  --sj-ok-h: #3a8f4a; --sj-warn-h: #a86d00; --sj-bad-h: #d4483a; --sj-info-h: #3f7fd9;
+  --sj-g-a: #4f3300; --sj-g-b: #6b4600; --sj-g-c: #845800; --sj-g-d: #976600; --sj-g-e: #a57000;
+}
+
+/* On dark surfaces a ramp reads the other way round: the best grade is the brightest bar.    The Mendelu scale keeps its hues, only brighter. */
+.root[data-palette="mendelu"][data-theme="dark"] .sj {
+  --sj-g-a: #5cc46a; --sj-g-b: #9bd649; --sj-g-c: #e3b52c; --sj-g-d: #ec8a3a; --sj-g-e: #f0705a;
+}
+.root[data-palette="inkoust"][data-theme="dark"] .sj {
+  --sj-info-h: #6f8ff0;
+  --sj-g-a: #b4c4ff; --sj-g-b: #93a8fa; --sj-g-c: #7f97f3; --sj-g-d: #6f88ec; --sj-g-e: #637de6;
+}
+.root[data-palette="svestka"][data-theme="dark"] .sj {
+  --sj-g-a: #f3bfe6; --sj-g-b: #e19ad0; --sj-g-c: #d083c0; --sj-g-d: #c172b2; --sj-g-e: #b264a5;
+}
+.root[data-palette="zne"][data-theme="dark"] .sj {
+  --sj-g-a: #f8dc8c; --sj-g-b: #ecc35a; --sj-g-c: #dcab40; --sj-g-d: #c99632; --sj-g-e: #b5852b;
+}

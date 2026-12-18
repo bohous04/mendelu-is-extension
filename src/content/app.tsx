@@ -11,12 +11,13 @@
 import { render } from 'preact';
 import { App } from '../app/App';
 import appCss from '../app/app.css';
+import palettesCss from '../app/palettes.css';
 import { Boundary } from '../app/Boundary';
 import { isNormalHome, parseHomeNotices, type Notice } from '../app/home';
 import { isClassicHome } from '../lib/classic';
 import { silenceHomeScripts, unsilencedReload } from '../lib/home-scripts';
 import { isIosApp } from '../lib/platform';
-import { watchScheme } from '../lib/theme';
+import { readPalette, watchScheme } from '../lib/theme';
 
 const classic = isClassicHome(location.search);
 
@@ -37,9 +38,11 @@ if (!classic && isHome) {
   document.documentElement.append(host);
   const shadow = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
-  style.textContent = appCss;
+  style.textContent = appCss + palettesCss;
   const container = document.createElement('div');
   container.className = 'root';
+  const palette = readPalette();
+  if (palette) container.dataset.palette = palette;
   shadow.append(style, container);
   // The shadow root cannot see <html>'s attribute, so the dashboard carries the scheme itself.
   watchScheme((scheme) => {
