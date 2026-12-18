@@ -27,6 +27,16 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_FILE: ISPlus/Info.plist
+    # eduroam (Eduroam.swift): saving the network needs the Hotspot Configuration capability on the App ID, and
+    # NEHotspotEAPSettings reads the certificate only from the networkextensionsharing keychain group. The app's
+    # own group stays first, so it remains the default for any other keychain item.
+    entitlements:
+      path: ISPlus/ISPlus.entitlements
+      properties:
+        com.apple.developer.networking.HotspotConfiguration: true
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)cz.bohous04.isplus
+          - $(AppIdentifierPrefix)com.apple.networkextensionsharing
     info:
       path: ISPlus/Info.plist
       properties:
@@ -38,6 +48,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
+        # The keychain group of the entitlements, for Eduroam.swift (the team prefix is known only at build time).
+        ISPlusEduroamKeychainGroup: $(AppIdentifierPrefix)com.apple.networkextensionsharing
         # The share sheet offers "Save Image" for pictures from IS; without this key iOS kills the app there.
         NSPhotoLibraryAddUsageDescription: Obrázky z IS se uloží do tvých Fotek.
         UILaunchScreen:
