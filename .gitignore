@@ -7,3 +7,6 @@ dist/
 *.cookies.txt
 mendelu-cookies.txt
 mobile/www/
+
+# Agent worktrees (Claude Code)
+.claude/worktrees/

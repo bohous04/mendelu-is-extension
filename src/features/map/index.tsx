@@ -1,18 +1,21 @@
 // Campus map (#mapa, #mapa:<roomId>, #mapa:b-<building code>, #mapa:trasa-… for the navigation, see nav/param.ts): OSM map with the Černá Pole buildings, a room search over the IS
 // room catalogue (bundled, see catalog.ts) and cards for a building and a room. IS has no room positions inside a
 // building; for the buildings My MENDELU maps (indoor/), the map draws the room's floor and highlights the room.
+import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ViewProps } from '../registry';
 import { SourcesFreshness } from '../../app/Freshness';
 import { NavIcon } from '../../app/icons';
 import { PageHeader } from '../../app/PageHeader';
+import { SHEET_MEDIA, useSheetDrag } from '../../app/sheet-drag';
 import { BUILDINGS, FOOTPRINTS, footprintOf, labelOf, metaOf, titleOf } from './buildings';
-import { inside, labelPoint } from './geometry';
+import { labelPoint } from './geometry';
+import { buildingInView, groundFloor, indoorChoice, type BuildingFloor } from './auto-floor';
 import { hasIndoor, loadPlan, roomFloor } from './indoor/plan';
 import type { IndoorFeature, IndoorPlan } from './indoor/types';
 import { CAMPUS_ID, CATALOG_HREF, buildingHref, roomHref, useBuildingInfo, useCampus, useRoomInfo } from './data';
 import type { CatalogRoom } from './catalog';
-import type { CampusMap } from './leaflet-map';
+import type { CampusMap, Obscured } from './leaflet-map';
 import type { CampusBuilding, RoomInfo } from './parse';
 import { catalogText, equipmentItems, queryNamesBuilding, searchBuildings, searchRooms } from './rooms';
 import { nextClass, previousClass } from './nextClass';
@@ -96,7 +99,8 @@ export function MapView({ param, navigate }: ViewProps) {
   const [query, setQuery] = useState('');
   const fromMap = useRef(false);
   const body = useFitToWindow();
-  const panel = useRef<HTMLElement>(null);
+  const top = useRef<HTMLDivElement>(null);
+  useSearchEdge(body, top);
   const now = useWallClock(60_000);
   const events = useTodayEvents(now);
   const next = events === undefined ? undefined : ((events && nextClass(events, { today: now.date, min: now.min })) ?? null);
@@ -108,6 +112,17 @@ export function MapView({ param, navigate }: ViewProps) {
   // The step the student tapped; none until then (the map shows the start's floor).
   const [step, setStep] = useState<number>();
   useEffect(() => setStep(undefined), [planned]);
+  // On a phone the card is a sheet over the bottom of the map; swiped down it folds into the summary line, and
+  // anything newly opened unfolds it again.
+  const [sheetOpen, setSheetOpen] = useState(true);
+  useEffect(() => setSheetOpen(true), [param]);
+  // A desktop has no folded line to unfold from (a phone turned sideways, say).
+  useEffect(() => {
+    const mq = matchMedia(SHEET_MEDIA);
+    const unfold = () => setSheetOpen(true);
+    mq.addEventListener('change', unfold);
+    return () => mq.removeEventListener('change', unfold);
+  }, []);
 
   const codeOf = (id: string | undefined) => buildings?.find((b) => b.id === id)?.code;
   // The room's building as IS gives it now (its detail page and the campus list), and as the bundled catalogue had it.
@@ -138,10 +153,56 @@ export function MapView({ param, navigate }: ViewProps) {
     setQuery('');
     go(navParam(id, from));
   };
-  const showMap = () => {
-    // On a phone the panel is below the map: bring the map back into view.
-    if (matchMedia('(max-width: 760px)').matches) requestAnimationFrame(() => body.current?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' }));
-  };
+  const catalogRoom = nav ? navTarget : roomId ? catalog.rooms?.find((r) => r.id === roomId) : undefined;
+  const summary = nav
+    ? (navSummary(planned, step) ?? `Cesta do ${navTarget?.code ?? 'místnosti'}`)
+    : (summaryOf(roomId ? (roomBuilding?.roomId === roomId ? roomBuilding.info : undefined) : null, selectedCode, buildings, selectedPlan) ??
+      (roomId ? (catalogRoom?.code ?? 'Místnost') : selectedCode && titleOf(selectedCode)));
+
+  const card = query.trim() ? null : nav ? (
+    <NavPanel
+      target={navTarget}
+      targetLoading={!catalog.rooms && !catalog.error}
+      from={nav.from}
+      rooms={catalog.rooms}
+      buildings={FOOTPRINTS.map((f) => f.code)}
+      suggestion={lastClass?.roomId ? catalog.rooms?.find((r) => r.id === lastClass.roomId) : undefined}
+      plan={plan}
+      noStairs={noStairs}
+      onNoStairs={setNoStairs}
+      active={step}
+      onStep={(i) => {
+        setStep(i);
+        // On a phone the steps cover the map: fold them away, the step stays on the line over the map.
+        if (matchMedia(SHEET_MEDIA).matches) setSheetOpen(false);
+      }}
+      onFrom={(from) => navigateTo(nav.to, from)}
+      onClose={() => go(nav.to)}
+    />
+  ) : roomId ? (
+    <RoomCard
+      key={roomId}
+      roomId={roomId}
+      codeOf={buildings && codeOf}
+      onLoaded={(info) => setRoomBuilding({ roomId, buildingId: info.building?.id, info })}
+      onBack={() => go(selectedCode && `${BUILDING}${selectedCode}`)}
+      backLabel={selectedCode ? `Budova ${labelOf(selectedCode)}` : 'Celá mapa'}
+      onNavigate={() => navigateTo(roomId)}
+    />
+  ) : building ? (
+    <BuildingCard
+      key={building}
+      building={buildings?.find((b) => b.code === building)}
+      code={building}
+      campusLoaded={!!buildings}
+      rooms={catalog.rooms}
+      roomsDate={catalog.date}
+      roomsError={catalog.error}
+      onRoom={openRoom}
+      onBack={() => go()}
+    />
+  ) : null;
+  const folded = !!card && !sheetOpen;
 
   return (
     <section class="mp">
@@ -156,80 +217,29 @@ export function MapView({ param, navigate }: ViewProps) {
         }
         freshness={<SourcesFreshness sources={[campus]} />}
       />
-      {/* Hidden until the shortcut is known (a frame or two after the tab opens), so it never pushes the search and the map down. */}
-      <div class={`mp-body${query.trim() ? ' mp-body--searching' : ''}${next === undefined ? ' mp-body--pending' : ''}`} ref={body}>
-        <div class="mp-top">
-          {next && (
-            <NextClassLink event={next.event} running={next.running} today={now.date} active={next.event.roomId === roomId} onOpen={openRoomId} />
-          )}
-          <Search
-            query={query}
-            onQuery={setQuery}
-            catalog={catalog}
-            buildings={buildings}
-            campusName={campus.data?.name}
-            onRoom={openRoom}
-            onBuilding={openBuilding}
-          />
-        </div>
-        <aside class="mp-panel" ref={panel}>
-          {query.trim() ? null : nav ? (
-            <NavPanel
-              target={navTarget}
-              targetLoading={!catalog.rooms && !catalog.error}
-              from={nav.from}
-              rooms={catalog.rooms}
-              buildings={FOOTPRINTS.map((f) => f.code)}
-              suggestion={lastClass?.roomId ? catalog.rooms?.find((r) => r.id === lastClass.roomId) : undefined}
-              plan={plan}
-              noStairs={noStairs}
-              onNoStairs={setNoStairs}
-              active={step}
-              onStep={(i) => {
-                setStep(i);
-                showMap();
-              }}
-              onFrom={(from) => navigateTo(nav.to, from)}
-              onClose={() => go(nav.to)}
-            />
-          ) : roomId ? (
-            <RoomCard
-              key={roomId}
-              roomId={roomId}
-              codeOf={buildings && codeOf}
-              onLoaded={(info) => setRoomBuilding({ roomId, buildingId: info.building?.id, info })}
-              onBack={() => go(selectedCode && `${BUILDING}${selectedCode}`)}
-              backLabel={selectedCode ? `Budova ${labelOf(selectedCode)}` : 'Všechny budovy'}
-              onNavigate={() => navigateTo(roomId)}
-            />
-          ) : building ? (
-            <BuildingCard
-              key={building}
-              building={buildings?.find((b) => b.code === building)}
-              code={building}
-              campusLoaded={!!buildings}
-              rooms={catalog.rooms}
-              roomsDate={catalog.date}
-              roomsError={catalog.error}
-              onRoom={openRoom}
-              onBack={() => go()}
-            />
-          ) : (
-            <BuildingList
+      <div class={`mp-body${next === undefined ? ' mp-body--pending' : ''}`} ref={body}>
+        {/* Over the map: the search on top, the card under it on a desktop and as a sheet from the bottom on a phone. */}
+        <div class="mp-over">
+          {/* Hidden until the shortcut is known (a frame or two after the tab opens), so it never pushes the search down. */}
+          <div class="mp-top" ref={top}>
+            {next && (
+              <NextClassLink event={next.event} running={next.running} today={now.date} active={next.event.roomId === roomId} onOpen={openRoomId} />
+            )}
+            <Search
+              query={query}
+              onQuery={setQuery}
+              catalog={catalog}
               buildings={buildings}
-              error={campus.error}
-              onPick={(code) => {
-                openBuilding(code);
-                // On a phone the list is below the map: bring the map (and the summary over it) back into view.
-                // After the render that swaps the long list for the card, which would cut a smooth scroll short.
-                if (matchMedia('(max-width: 760px)').matches) requestAnimationFrame(() => body.current?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' }));
-              }}
+              campusName={campus.data?.name}
+              onRoom={openRoom}
+              onBuilding={openBuilding}
             />
-          )}
-        </aside>
+          </div>
+          {card && sheetOpen && <Sheet onFold={() => setSheetOpen(false)}>{card}</Sheet>}
+        </div>
         <MapBox
           selected={selectedCode}
-          room={nav ? navTarget : roomId ? catalog.rooms?.find((r) => r.id === roomId) : undefined}
+          room={catalogRoom}
           route={planned}
           step={step}
           fromMap={fromMap}
@@ -241,13 +251,10 @@ export function MapView({ param, navigate }: ViewProps) {
             const r = catalog.rooms?.find((x) => x.building === building && x.code === code);
             if (r) openRoomId(r.id);
           }}
-          summary={
-            nav
-              ? navSummary(planned, step)
-              : summaryOf(roomId ? (roomBuilding?.roomId === roomId ? roomBuilding.info : undefined) : null, selectedCode, buildings, selectedPlan)
-          }
-          onSummary={() => panel.current?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' })}
-          // On a phone the steps are below the map: ‹ › step through them on the map itself.
+          // Only on a phone, and only while the card is folded away: the line it folded into.
+          summary={folded ? summary : undefined}
+          onSummary={() => setSheetOpen(true)}
+          // ‹ › step through the route on the map itself.
           stepper={
             nav && planned && planned.steps.length > 1
               ? {
@@ -262,8 +269,6 @@ export function MapView({ param, navigate }: ViewProps) {
     </section>
   );
 }
-
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Today's and tomorrow's lessons and exams as the schedule and the exam list last stored them (the map never fetches
@@ -356,8 +361,9 @@ function summaryOf(room: RoomInfo | undefined | null, code: string | undefined, 
 }
 
 /**
- * Sets --mp-top on the map area to its distance from the page top, so the map ends at the window's
- * bottom (scrolling the page over a map would zoom the map instead). Content above the map can
+ * Sets --mp-top on the map area to its distance from the page top, --mp-end to what a phone's tab bar covers and
+ * --mp-toast to how far the notice card overlaps the map's bottom,
+ * so the map ends at the window's bottom (scrolling the page over a map would zoom the map instead). Content above the map can
  * change height after the first render, which changes the main column's size.
  */
 function useFitToWindow() {
@@ -365,10 +371,22 @@ function useFitToWindow() {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const fit = () => el.style.setProperty('--mp-top', `${Math.round(el.getBoundingClientRect().top + scrollY)}px`);
+    const fit = () => {
+      el.style.setProperty('--mp-top', `${Math.round(el.getBoundingClientRect().top + scrollY)}px`);
+      // A phone's tab bar is fixed over the bottom of the window: the map ends above it, so nothing of the page shows
+      // under the map. The notice card floats over the map's bottom: --mp-toast lifts the map's controls and the sheet
+      // clear of it (map.css).
+      const root = el.getRootNode() as ParentNode;
+      const bar = root.querySelector('.nav')?.getBoundingClientRect().top ?? innerHeight;
+      el.style.setProperty('--mp-end', `${bar > innerHeight / 2 ? Math.round(innerHeight - bar) : 0}px`);
+      const toast = root.querySelector('.toast')?.getBoundingClientRect();
+      const bottom = el.getBoundingClientRect().bottom;
+      el.style.setProperty('--mp-toast', `${toast && toast.top > innerHeight / 2 ? Math.max(0, Math.round(bottom - toast.top + 8)) : 0}px`);
+    };
     fit();
     const ro = new ResizeObserver(fit);
-    if (el.closest('main')) ro.observe(el.closest('main')!);
+    // The border box: a notice coming or going changes only .main's padding, which the content box does not see.
+    if (el.closest('main')) ro.observe(el.closest('main')!, { box: 'border-box' });
     addEventListener('resize', fit);
     return () => {
       ro.disconnect();
@@ -378,15 +396,55 @@ function useFitToWindow() {
   return ref;
 }
 
+/** The card beside the map on a desktop; on a phone a sheet over the map's bottom that a swipe down folds away. */
+function Sheet({ onFold, children }: { onFold: () => void; children: ComponentChildren }) {
+  const ref = useRef<HTMLElement>(null);
+  // Mounted with each unfolding: the hook leaves a dismissed sheet where the swipe took it.
+  useSheetDrag(ref, onFold);
+  // Its height as --mp-sheet on the map area: a phone's map controls (floors, zoom, credits) stay above it (map.css).
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const body = el?.closest<HTMLElement>('.mp-body');
+    if (!el || !body) return;
+    const ro = new ResizeObserver(() => body.style.setProperty('--mp-sheet', `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      body.style.removeProperty('--mp-sheet');
+    };
+  }, []);
+  return (
+    <aside class="mp-panel" ref={ref}>
+      <div class="sheet-handle" aria-hidden="true" />
+      {children}
+    </aside>
+  );
+}
+
+/**
+ * Sets --mp-over on the map area to the bottom edge of the search field over it, so a phone's floor switcher starts
+ * under the search (map.css). The next class above the search comes a frame or two late; the results below it do not count.
+ */
+function useSearchEdge(body: { current: HTMLElement | null }, top: { current: HTMLElement | null }) {
+  useLayoutEffect(() => {
+    const b = body.current;
+    const t = top.current;
+    const field = t?.querySelector('.mp-field');
+    if (!b || !t || !field) return;
+    const ro = new ResizeObserver(() => b.style.setProperty('--mp-over', `${Math.round(field.getBoundingClientRect().bottom - b.getBoundingClientRect().top)}px`));
+    ro.observe(t);
+    return () => ro.disconnect();
+  }, []);
+}
+
 /** The indoor leg at `from`, else the next one after it, else the last one before it. */
 function indoorLegFrom(route: Planned, from: number) {
   const legs = route.route.legs;
   return legs.slice(from).find((l) => l.kind === 'indoor') ?? legs.slice(0, from).reverse().find((l) => l.kind === 'indoor');
 }
 
-/** The floor the switcher starts on: the ground floor, or the one nearest it. */
-const groundFloor = (plan: IndoorPlan) =>
-  plan.floors.reduce((best, f) => (Math.abs(f.level - plan.ground) < Math.abs(best.level - plan.ground) ? f : best)).id;
+/** The buildings whose floor the map can draw. */
+const INDOOR_FOOTPRINTS = FOOTPRINTS.filter((f) => hasIndoor(f.code));
 
 function MapBox(props: {
   selected: string | undefined;
@@ -416,13 +474,37 @@ function MapBox(props: {
   pick.current = onPick;
   const current = useRef(selected);
   current.current = selected;
-  // Zoomed in on a building that has a plan, without having picked it: its floor shows too.
-  const [viewBuilding, setViewBuilding] = useState<string>();
+  // The view as of the last pan or zoom: its zoom and the building with a plan the student is looking at.
+  const [view, setView] = useState<{ zoom: number; inView?: string }>({ zoom: 0 });
   const [ready, setReady] = useState(false);
-
-  // Whose floor to draw: the selected building's (a room's building is selected with it), else the one in view.
-  const indoorCode = focus?.building ?? (hasIndoor(selected) ? selected : viewBuilding);
   const [plan, setPlan] = useState<IndoorPlan>();
+  // A floor picked in the switcher, and a room without an IS code clicked on the map.
+  const [floorPick, setFloorPick] = useState<BuildingFloor>();
+  const [localPick, setLocalPick] = useState<IndoorFeature>();
+
+  // The route's indoor legs, the one in focus first: their floors win over the ground floor in their buildings.
+  const routeFloors = useMemo(
+    () =>
+      route &&
+      [focus, ...route.route.legs.map((l) => (l.kind === 'indoor' ? { building: l.building, floor: l.floor.id } : undefined))].filter(
+        (f): f is BuildingFloor => !!f,
+      ),
+    [route, focus?.building, focus?.floor],
+  );
+  const roomFloor = room && plan?.building === room.building ? plan.features.find((f) => f.code === room.code)?.floor : undefined;
+  // Whose floor to draw and which (auto-floor.ts): zoomed in, the building in view; else the route's or the selected one.
+  const choice = indoorChoice({
+    zoom: view.zoom,
+    inView: view.inView,
+    selected: hasIndoor(selected) ? selected : undefined,
+    room: room && roomFloor !== undefined ? { building: room.building!, floor: roomFloor } : undefined,
+    route: routeFloors,
+    manual: floorPick,
+  });
+  const indoorCode = choice?.building;
+  // Between two buildings the one on show stays (buildingInView's `prefer`).
+  const showing = useRef(indoorCode);
+  showing.current = indoorCode;
   const [planError, setPlanError] = useState<string>();
   useEffect(() => {
     setPlanError(undefined);
@@ -442,20 +524,16 @@ function MapBox(props: {
   const shown = plan && plan.building === indoorCode ? plan : undefined;
 
   const roomFeature = shown && room && room.building === shown.building ? shown.features.find((f) => f.code === room.code) : undefined;
-  // A floor picked in the switcher, and a room without an IS code clicked on the map; both reset with the room.
-  const [floorPick, setFloorPick] = useState<{ building: string; floor: number }>();
-  const [localPick, setLocalPick] = useState<IndoorFeature>();
+  // Both picks reset with the room and the route's step; the floor picked by hand stays while its building is on show.
   useEffect(() => {
     setFloorPick(undefined);
     setLocalPick(undefined);
-  }, [room?.id, indoorCode, focus?.floor]);
-  const floor =
-    shown &&
-    (floorPick?.building === shown.building
-      ? floorPick.floor
-      : focus?.building === shown.building
-        ? focus.floor
-        : (roomFeature?.floor ?? groundFloor(shown)));
+  }, [room?.id, focus?.floor]);
+  useEffect(() => {
+    setLocalPick(undefined);
+    setFloorPick((p) => (p && p.building !== indoorCode ? undefined : p));
+  }, [indoorCode]);
+  const floor = shown && (choice?.floor ?? groundFloor(shown));
   const selectedFeature = localPick && localPick.floor === floor ? localPick.id : roomFeature?.id;
   // Fly to a room once, when it is opened (not when its floor is switched back to).
   const fitted = useRef<string | undefined>(undefined);
@@ -464,6 +542,25 @@ function MapBox(props: {
   indoorPick.current = (f) => {
     if (f.code && shown) props.onRoom(shown.building, f.code);
     else setLocalPick(f);
+  };
+
+  // What of the map the panels over it cover, so a fit or a pan keeps its target clear of them: the card's column on a
+  // desktop; on a phone the search on top, and the sheet or the line it folds into at the bottom.
+  const obscured = (): Obscured => {
+    const h = host.current;
+    const over = h?.parentElement;
+    if (!h || !over) return { top: 0, bottom: 0, left: 0 };
+    const m = h.getBoundingClientRect();
+    const rect = (css: string) => {
+      const r = over.querySelector(css)?.getBoundingClientRect();
+      return r && r.height ? r : undefined;
+    };
+    const panel = rect('.mp-panel');
+    if (!matchMedia(SHEET_MEDIA).matches) return { top: 0, bottom: 0, left: panel ? panel.right - m.left : 0 };
+    const field = rect('.mp-field');
+    const below = panel ?? rect('.mp-sum');
+    const toast = parseFloat(getComputedStyle(over).getPropertyValue('--mp-toast')) || 0;
+    return { top: field ? field.bottom - m.top : 0, bottom: below ? m.bottom - below.top : toast, left: 0 };
   };
 
   const chunkRef = useRef<Chunk | undefined>(undefined);
@@ -482,9 +579,11 @@ function MapBox(props: {
         map.current = m.createCampusMap(el, FOOTPRINTS, {
           onPick: (code) => pick.current(code),
           onIndoorPick: (f) => indoorPick.current(f),
-          onView: (centre, zoom) => {
-            const f = zoom >= 18 ? FOOTPRINTS.find((x) => hasIndoor(x.code) && inside(centre, x.ring)) : undefined;
-            setViewBuilding(f?.code);
+          obscured,
+          // Once per settled pan or zoom, never during a pinch: the plan changes only when the view has stopped.
+          onView: (centre, zoom, bounds) => {
+            const inView = buildingInView(INDOOR_FOOTPRINTS, centre, bounds, showing.current ?? current.current);
+            setView((v) => (v.zoom === zoom && v.inView === inView ? v : { zoom, inView }));
           },
         });
         map.current.select(current.current, true);
@@ -528,13 +627,21 @@ function MapBox(props: {
   };
   useLayoutEffect(() => {
     const el = floorsRef.current;
-    const on = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (el && on) {
-      // Not scrollIntoView: it would scroll the page as well.
-      if (on.offsetTop < el.scrollTop) el.scrollTop = on.offsetTop - 3;
-      else if (on.offsetTop + on.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = on.offsetTop + on.offsetHeight - el.clientHeight + 3;
-    }
-    markFloorsOverflow();
+    if (!el) return;
+    const reveal = () => {
+      const on = el.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (on) {
+        // Not scrollIntoView: it would scroll the page as well.
+        if (on.offsetTop < el.scrollTop) el.scrollTop = on.offsetTop - 3;
+        else if (on.offsetTop + on.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = on.offsetTop + on.offsetHeight - el.clientHeight + 3;
+      }
+      markFloorsOverflow();
+    };
+    reveal();
+    // The switcher shortens when a phone's sheet opens under it.
+    const ro = new ResizeObserver(reveal);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [shown, floor]);
 
   // The route: drawn for the floor on show, redrawn when that or the tapped step changes.
@@ -551,26 +658,32 @@ function MapBox(props: {
   // A new route comes into view whole; a tapped step brings its leg into view.
   useEffect(() => {
     const leaflet = map.current?.leaflet;
-    if (ready && route && leaflet) chunkRef.current?.fitRoute(leaflet, route.route, activeLeg);
+    if (ready && route && leaflet) chunkRef.current?.fitRoute(leaflet, route.route, activeLeg, map.current?.padding(40));
   }, [ready, route, activeLeg]);
 
   return (
     <div class={`mp-map${props.summary ? ' mp-map--sum' : ''}`} ref={host}>
       {error && <p class="mp-map-error">{error}</p>}
       {shown && floor !== undefined && (
-        <div class="mp-floors" ref={floorsRef} onScroll={markFloorsOverflow} role="group" aria-label={`Podlaží budovy ${labelOf(shown.building)}`}>
-          {[...shown.floors].reverse().map((f) => (
-            <button
-              key={f.id}
-              class="mp-floor"
-              aria-pressed={f.id === floor}
-              aria-label={f.label}
-              title={f.label}
-              onClick={() => setFloorPick({ building: shown.building, floor: f.id })}
-            >
-              {f.short}
-            </button>
-          ))}
+        <div class="mp-floors" role="group" aria-label={`Podlaží budovy ${labelOf(shown.building)}`}>
+          {/* Whose floors these are: the plan can come up by itself when zooming in. */}
+          <span class="mp-floors-b" title={`Budova ${labelOf(shown.building)}`} aria-hidden="true">
+            {labelOf(shown.building)}
+          </span>
+          <div class="mp-floors-list" ref={floorsRef} onScroll={markFloorsOverflow}>
+            {[...shown.floors].reverse().map((f) => (
+              <button
+                key={f.id}
+                class="mp-floor"
+                aria-pressed={f.id === floor}
+                aria-label={f.label}
+                title={f.label}
+                onClick={() => setFloorPick({ building: shown.building, floor: f.id })}
+              >
+                {f.short}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       {planError && !shown && <p class="mp-floors-error">{planError}</p>}
@@ -583,7 +696,7 @@ function MapBox(props: {
           >
             ‹
           </button>
-          <button class="mp-sum-text mp-sum-step" onClick={props.onSummary} title="Všechny kroky pod mapou" aria-live="polite">
+          <button class="mp-sum-text mp-sum-step" onClick={props.onSummary} title="Zobrazit všechny kroky" aria-live="polite">
             {props.summary}
           </button>
           <button
@@ -597,10 +710,10 @@ function MapBox(props: {
         </div>
       ) : (
         props.summary && (
-          <button class="mp-sum" onClick={props.onSummary} title="Podrobnosti pod mapou">
+          <button class="mp-sum" onClick={props.onSummary} title="Zobrazit podrobnosti">
             <span class="mp-sum-text">{props.summary}</span>
             <span class="mp-sum-more" aria-hidden="true">
-              ↓
+              ↑
             </span>
           </button>
         )
@@ -634,7 +747,7 @@ function useFitList(list: { current: HTMLElement | null }) {
       const tabBar = (el.getRootNode() as ParentNode).querySelector('.nav')?.getBoundingClientRect().top ?? Infinity;
       bottom = Math.min(tabBar, visualViewport ? visualViewport.offsetTop + visualViewport.height : innerHeight) - 8;
     } else {
-      bottom = el.closest('.mp-top')!.getBoundingClientRect().bottom;
+      bottom = el.closest('.mp-over')!.getBoundingClientRect().bottom;
     }
     const top = el.getBoundingClientRect().top;
     const below = (el.nextElementSibling?.getBoundingClientRect().height ?? 0) + 1; // the cap line, the border
@@ -794,32 +907,6 @@ function BuildingRow({ building: b, onPick }: { building: CampusBuilding; onPick
   );
 }
 
-function BuildingList({ buildings, error, onPick }: { buildings: CampusBuilding[] | undefined; error: Error | undefined; onPick: (code: string) => void }) {
-  if (!buildings) return error ? <p class="mp-muted">Seznam budov se nepodařilo načíst.</p> : <Skeleton />;
-  const placed = buildings.filter((b) => footprintOf(b.code));
-  const unplaced = buildings.filter((b) => !footprintOf(b.code));
-  const rows = (list: CampusBuilding[]) => (
-    <ul class="mp-list">
-      {list.map((b) => (
-        <BuildingRow key={b.id} building={b} onPick={onPick} />
-      ))}
-    </ul>
-  );
-  return (
-    <div class="mp-card">
-      <h2 class="mp-h">Budovy</h2>
-      {rows(placed)}
-      {unplaced.length > 0 && (
-        <>
-          <h3 class="mp-h">Mimo mapu</h3>
-          {rows(unplaced)}
-        </>
-      )}
-      <p class="mp-muted mp-foot">Ostatní budovy na mapě (třeba O nebo V) IS v areálu nevede, takže u nich místnosti nenajdeš.</p>
-    </div>
-  );
-}
-
 function BuildingCard(props: {
   building: CampusBuilding | undefined;
   code: string;
@@ -834,7 +921,7 @@ function BuildingCard(props: {
   return (
     <div class="mp-card">
       <button class="mp-back" onClick={props.onBack}>
-        ← Všechny budovy
+        ← Celá mapa
       </button>
       <h2 class="mp-title">{titleOf(code)}</h2>
       {props.campusLoaded && !building && <p class="mp-muted">V areálu není budova {code}.</p>}

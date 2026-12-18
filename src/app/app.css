@@ -115,7 +115,7 @@
 .theme-switch svg { flex: none; }
 .theme-switch:hover { color: var(--text); background: var(--surface-2); }
 .theme-switch:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
-.theme-switch select { all: unset; margin-left: auto; color: var(--text); font-size: 13px; cursor: pointer; }
+.theme-switch select { all: unset; margin-left: auto; color: var(--text); font-size: 13px; cursor: pointer; text-align: right; text-align-last: right; }
 /* A chevron after the value, so the row reads as a control (all: unset took the select's own arrow). */
 .theme-switch::after {
   content: ''; flex: none; width: 6px; height: 6px; margin: -3px 2px 0 -4px;
@@ -302,6 +302,9 @@
 .ps[open] { display: flex; }
 /* ::backdrop inherits nothing before Chrome 122, so no tokens here. */
 .ps::backdrop { background: rgb(8 12 6 / 0.38); animation: ps-fade 0.15s ease-out; }
+/* Swipe down to close on a phone (sheet-drag.ts): the backdrop fades with the drag. It reads the dialog's
+   properties only where ::backdrop inherits (Chrome 122, Safari 17.4); elsewhere it just stays. */
+.ps::backdrop { opacity: var(--sheet-fade, 1); transition: var(--sheet-fade-t, none); }
 .ps-in { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 @keyframes ps-fade { from { opacity: 0; } }
 @keyframes ps-in { from { opacity: 0; margin-top: 12px; } }
@@ -351,7 +354,10 @@
 /* Grab handle of a bottom sheet (src/app/sheet-drag.ts): only where the sheet comes up from the bottom. */
 .sheet-handle { display: none; }
 @media (max-width: 760px) {
-  .sheet-handle { display: block; flex: none; width: 36px; height: 5px; margin: -6px auto -6px; border-radius: 999px; background: var(--border-strong); }
+  .sheet-handle { display: block; position: relative; flex: none; width: 36px; height: 5px; margin: -6px auto -6px; border-radius: 999px; background: var(--border-strong); }
+  /* A finger-sized grip around the bar: a touch here always drags the sheet. */
+  .sheet-handle::before { content: ''; position: absolute; inset: -14px -48px -10px; }
+  .ps .sheet-handle { margin: 8px auto -4px; }
 }
 
 /* Buttons shared by views */
