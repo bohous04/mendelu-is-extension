@@ -42,6 +42,9 @@ The WebISKAM login window gets the same guard without a script in it: its naviga
 and a content rule list blocks all fetch/XHR/beacons/CSP reports there (a rule cannot tell methods apart), so a test
 cannot sign in (the university login stops at its first step, "Loading Session Information", whose form posts). A
 request blocked there is recorded by method and origin only: the window's URLs carry SAML.
+`ISPLUS_EVAL=<async function body>` runs once in the page (page world) on the first finished page whose URL contains
+`ISPLUS_EVAL_AT` (any page if unset) and shows the returned string in a label with the identifier `isplus-eval`, for
+UI tests that need the page's answer (`WebiskamTests`).
 
 The UI tests drive the live checks (dashboard tabs, restyled IS page, PDF to QuickLook, file saves and an IS
 attachment download to the share sheet, pull to refresh, a confirmed exam registration ending in the failure
@@ -52,7 +55,9 @@ TEST_RUNNER_ISPLUS_COOKIES=~/mendelu-cookies.txt TEST_RUNNER_ISPLUS_SHOTS=/tmp/i
   xcodebuild test -project ISPlus.xcodeproj -scheme ISPlus -destination 'platform=iOS Simulator,name=<device>'
 ```
 
-`ISPlusTests` are unit tests without a host app (`xcodebuild test … -only-testing:ISPlusTests`).
+`ISPlusTests` are unit tests without a host app (`xcodebuild test … -only-testing:ISPlusTests`). `WebiskamTests` (UI)
+need no cookie file: they check the WebISKAM ops on the IS sign-in page, signed out, in test mode. They send two GETs to
+WebISKAM: `/Konta` (answered by a redirect) and the login window's `/Prihlaseni/AuthShibb` with its redirects.
 
 The back swipe is not in the tests: XCUITest's synthesized edge drags start no back transition in the iOS 27
 simulator (Safari's neither), so check it by hand.

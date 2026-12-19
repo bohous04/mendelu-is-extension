@@ -1,4 +1,5 @@
 #if DEBUG
+import UIKit
 import WebKit
 
 /// Test runs against live IS (mobile/BRIDGE.md, "Safety"). Debug builds only, switched on by the launch
@@ -45,6 +46,41 @@ final class TestMode: NSObject, WKScriptMessageHandler {
             throw BridgeFailure("test mode: the login window's content rule list did not compile")
         }
         config.userContentController.add(list)
+    }
+
+    private var evalScript = ProcessInfo.processInfo.environment["ISPLUS_EVAL"]
+
+    /// The UI tests' way into the page (there is no Web Inspector in an automated run): the script in ISPLUS_EVAL runs
+    /// once, as an async function body in the page world, on the first finished page whose URL contains ISPLUS_EVAL_AT
+    /// (any page if unset). What it returns (a string) becomes a label with the identifier "isplus-eval".
+    func pageFinished(_ web: WKWebView, in view: UIView) {
+        guard let script = evalScript, let url = web.url?.absoluteString else { return }
+        // Not contains(""): that is false for an empty needle.
+        if let at = ProcessInfo.processInfo.environment["ISPLUS_EVAL_AT"], !url.contains(at) { return }
+        evalScript = nil
+        Task {
+            let text: String
+            do {
+                let value = try await web.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)
+                text = value as? String ?? "not a string: \(String(describing: value))"
+            } catch {
+                let message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String
+                text = "error: \(message ?? error.localizedDescription)"
+            }
+            let label = UILabel()
+            label.text = text
+            label.accessibilityIdentifier = "isplus-eval"
+            label.font = .preferredFont(forTextStyle: .caption2)
+            label.numberOfLines = 0
+            label.backgroundColor = .systemBackground
+            view.addSubview(label)
+            label.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                label.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                label.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                label.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            ])
+        }
     }
 
     /// For the navigation delegate: true when this request must not leave the app.

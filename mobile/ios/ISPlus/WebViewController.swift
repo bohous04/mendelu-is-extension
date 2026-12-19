@@ -343,6 +343,9 @@ extension WebViewController: WKNavigationDelegate {
         webView.scrollView.refreshControl?.endRefreshing()
         updateProgress(webView)
         if webView.url.map(Self.isIS) == true { webView.isOpaque = true }
+        #if DEBUG
+        testMode?.pageFinished(webView, in: view)
+        #endif
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
