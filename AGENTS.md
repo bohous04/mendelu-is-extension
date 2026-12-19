@@ -174,6 +174,16 @@ used only as a behavioural reference — we write our own code, never copy their
   mutation against live IS: tests stub `fetch`, and live shots keep `shot.mjs`'s MUTATING guard, which aborts those links (a confirmed click
   in a shot must show up in `blocked_requests` and end in the failure state). Never loosen that guard
   and never curl a mutating link.
+- WebISKAM (https://webiskam.mendelu.cz, dorms and canteens; approved by the owner, 2026-12-19) is read-only too: the
+  ISIC balance ("Hlavní konto", `src/lib/webiskam.ts`, `src/app/Isic.tsx`) comes from one GET of `/Konta`, sent only by
+  the background (`src/lib/webiskam-bg.ts`: fixed URL, `redirect: 'manual'`, only while the optional host permission is
+  granted; the student grants it from "Zobrazit zůstatek ISIC", nothing is fetched before). Agents, tests and the code
+  never POST there, never automate the SSO/SAML login, never touch the `/Konta/ZadostOVraceni` (refund) form. "Dobít"
+  (`/Platby/NabitiKonta/0`) and "Přihlásit do WebISKAM" (`/Prihlaseni/AuthShibb`) are plain links to a new tab. A
+  redirect, or no `.vyskaRiadkuKonto` row on a page without WebISKAM's logout form, means signed out; anything else that
+  does not parse is an error, never 0. Not in the apps
+  (`mobile/BRIDGE.md`, "WebISKAM"). Live check only `curl -s -b ~/webiskam-cookies.txt https://webiskam.mendelu.cz/Konta`;
+  that cookie file and real amounts never get printed, logged or committed.
 - Tests use synthetic HTML fixtures in `test/fixtures/` that mirror IS structure with fake data; never commit
   real personal data scraped from IS.
 - Perf: IS `/auth/` has ~1.2 s TTFB. The dashboard should render at `document_start` without waiting for

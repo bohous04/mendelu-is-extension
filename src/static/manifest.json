@@ -23,6 +23,9 @@
     "https://sklubpixie.cz/*",
     "https://skm.mendelu.cz/*"
   ],
+  "optional_host_permissions": [
+    "https://webiskam.mendelu.cz/*"
+  ],
   "content_scripts": [
     {
       "matches": [

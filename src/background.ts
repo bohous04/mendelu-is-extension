@@ -2,6 +2,7 @@
 // which has host_permissions; content scripts would be blocked by CORS.
 // It also applies the "Přihlásit automaticky" list's changes, one at a time for all tabs (src/lib/autoreg.ts).
 import { isAutoregMessage, runAutoregOp } from './lib/autoreg';
+import { onWebiskamMessage } from './lib/webiskam-bg';
 
 const ALLOWED_ORIGINS = new Set(['https://sklubpixie.cz', 'https://skm.mendelu.cz']);
 
@@ -33,3 +34,6 @@ chrome.runtime.onMessage.addListener((msg: FetchTextRequest, _sender, sendRespon
     .catch((e) => sendResponse({ ok: false, error: String(e) }));
   return true; // async response
 });
+
+// The WebISKAM balance: its own messages, a fixed GET of /Konta only (src/lib/webiskam-bg.ts).
+chrome.runtime.onMessage.addListener(onWebiskamMessage);

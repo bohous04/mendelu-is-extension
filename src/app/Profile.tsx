@@ -11,6 +11,7 @@ import { fetchPerson, fetchStudyFacts, headerProfile, universityEmail, type Pers
 import { useStudentUid } from '../lib/student';
 import { UNOFFICIAL } from '../lib/unofficial';
 import { EDUROAM_HASH, Eduroam } from './Eduroam';
+import { Isic, ISIC_AVAILABLE } from './Isic';
 import { save } from './Files';
 import { CopyRow, errorText, Panel, usePanelHash } from './Panel';
 import { PhoneScheduleSwitch } from './PhoneScheduleSwitch';
@@ -73,6 +74,13 @@ function ProfileBody() {
         <CopyRow label="Číslo karty" value={study.data?.card ?? undefined} note={study.data ? 'IS žádnou kartu neeviduje' : pending(study)} />
       </ul>
       {(person.error || study.error) && <p class="pf-err">Část údajů nejde načíst: {person.error ?? study.error}</p>}
+
+      {ISIC_AVAILABLE && (
+        <>
+          <h3 class="pf-section">ISIC a konta</h3>
+          <Isic variant="list" />
+        </>
+      )}
 
       <h3 class="pf-section">Potvrzení o studiu</h3>
       <Confirmation studium={study.data?.studium} studyError={study.error} />
