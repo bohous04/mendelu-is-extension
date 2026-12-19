@@ -1,5 +1,6 @@
 // Cross-origin fetches (outside is.mendelu.cz) go through the service worker,
 // which has host_permissions; content scripts would be blocked by CORS.
+import { onWebiskamMessage } from './lib/webiskam-bg';
 
 const ALLOWED_ORIGINS = new Set(['https://sklubpixie.cz', 'https://skm.mendelu.cz']);
 
@@ -24,3 +25,6 @@ chrome.runtime.onMessage.addListener((msg: FetchTextRequest, _sender, sendRespon
     .catch((e) => sendResponse({ ok: false, error: String(e) }));
   return true; // async response
 });
+
+// The WebISKAM balance: its own messages, a fixed GET of /Konta only (src/lib/webiskam-bg.ts).
+chrome.runtime.onMessage.addListener(onWebiskamMessage);

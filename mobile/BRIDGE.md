@@ -100,6 +100,16 @@ same data the Play screenshots use, dated around today), and no request to IS.
   links into IS stay put. Exam registration, "Potvrzení o studiu" and the eduroam setup are switched off there with a
   short note (`isDemo()` in `src/lib/platform.ts`). `test/mobile/demo.test.ts` walks the whole demo and checks it.
 
+## WebISKAM (not in the apps)
+
+The ISIC balance (`src/app/Isic.tsx`) is extension-only; `isplus.js` hides it (`ISPLUS_MOBILE`), the demo included, so
+the demo never shows what the app lacks. Bringing it to the apps would take: a WebISKAM session inside the app (its
+Shibboleth login runs on webiskam.mendelu.cz and the university IdP, so those navigations would have to stay in the
+WebView like the eID login, today they open in the system browser), and a bridge op on both platforms that sends the
+one GET of `https://webiskam.mendelu.cz/Konta` with that cookie store (Android `CookieManager`, iOS
+`WKHTTPCookieStore` + `URLSession`), never following redirects, answering `{ redirected }` or `{ text }` like
+`src/lib/webiskam-bg.ts`. Built and tested on ios-builder and an emulator before the flag is lifted.
+
 ## Safety
 
 - The registration rule in `AGENTS.md` holds in the apps unchanged: only the user's confirmed click,

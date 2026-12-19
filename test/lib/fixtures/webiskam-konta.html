@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!-- Synthetic copy of WebISKAM's /Konta (structure checked 2026-12-19); every amount and id here is invented. -->
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>ISKAM 4 - Konta</title>
+    <script>
+        $(function () {
+            $('#btnZadostOVraceni000001').click(function () { });
+        });
+    </script>
+</head>
+<body>
+<nav class="navbar">
+<form action="/Prihlaseni/LogOut" method="post">                        <input type="submit" class="btn btn-default navbar-btn" value="Odhlásit" />
+</form>
+</nav>
+<div class="modal fade" id="PotvrzeniVraceni">
+    <div class="modal-dialog">
+<form action="/Konta/ZadostOVraceni" method="post">            <div Class="modal-body">
+                <p id="textPotvrzeni"></p>
+            </div>
+            <div Class="modal-footer">
+                <input type="hidden" id="idKonta" name="id" value="" />
+                <Button type="submit" Class="btn btn-default">Ano</Button>
+                <Button type="button" Class="btn btn-default" data-dismiss="modal">Ne</Button>
+            </div>
+</form>    </div>
+</div>
+<div Class="panel panel-default maincontent">
+    <div Class="panel-heading">Konta</div>
+
+    <fieldset class="content">
+                <div class="row mb-10 vyskaRiadkuKonto">
+                    <div class="col-xs-4 col-sm-4 col-md-3">Hlavn&#237; konto</div>
+                        <div class="col-xs-4 col-sm-4 col-md-2 text-right">1&nbsp;234,50 Kč</div>
+
+                    <div class="col-xs-1 col-sm-1 col-md-1">
+                            <a href="/Konta/PrevodyUhrady/0A1B2C3D4E5F60718293A4B5C6D7E8F9"><img alt="Detail" title="Detail Hlavn&#237; konto" src="/Content/images/eye.png"></a>
+                    </div>
+                            <div class="col-xs-3  col-sm-3 col-md-2 col-sm-offset-0"><a class="btn btn-sm " value="Nabít" title="Nab&#237;t Hlavn&#237; konto" href="/Platby/NabitiKonta/0">Nabít</a></div>
+                                    </div>
+                <div class="row mb-10 vyskaRiadkuKonto">
+                    <div class="col-xs-4 col-sm-4 col-md-3">Ubytovac&#237; kauce</div>
+                        <div class="col-xs-4 col-sm-4 col-md-2 text-right">2 000 Kč</div>
+
+                    <div class="col-xs-1 col-sm-1 col-md-1">
+                            <a href="/Konta/PrevodyUhrady/F9E8D7C6B5A4938271605F4E3D2C1B0A"><img alt="Detail" title="Detail Ubytovac&#237; kauce" src="/Content/images/eye.png"></a>
+                    </div>
+                            <div class="col-xs-3  col-sm-3 col-sm-offset-0"></div>
+                                    </div>
+                <div class="row mb-10 vyskaRiadkuKonto">
+                    <div class="col-xs-4 col-sm-4 col-md-3">Rezervačn&#237; kauce</div>
+                        <div class="col-xs-4 col-sm-4 col-md-2 text-right">0 Kč</div>
+
+                    <div class="col-xs-1 col-sm-1 col-md-1">
+                            <a href="/Konta/PrevodyUhrady/00112233445566778899AABBCCDDEEFF"><img alt="Detail" title="Detail Rezervačn&#237; kauce" src="/Content/images/eye.png"></a>
+                    </div>
+                            <div class="col-xs-3  col-sm-3 col-md-2 col-sm-offset-0"><a class="btn btn-sm " value="Nabít" title="Nab&#237;t Rezervačn&#237; kauce" href="/Platby/NabitiKonta/2">Nabít</a></div>
+                                    </div>
+    </fieldset>
+</div>
+</body>
+</html>

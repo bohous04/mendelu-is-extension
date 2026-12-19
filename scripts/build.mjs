@@ -59,6 +59,8 @@ const builds = mobile
       { entryPoints: { background: firefox ? 'src/firefox/background.ts' : 'src/background.ts' }, format: 'esm' },
       // Leaflet, imported by app.js only when the Mapa tab opens (web-accessible, see manifest.json).
       { entryPoints: { map: 'src/features/map/leaflet-map.ts' }, format: 'esm' },
+      // The page that asks for the optional WebISKAM permission (src/static/webiskam.html, src/lib/webiskam-bg.ts).
+      { entryPoints: { webiskam: 'src/webiskam-grant.ts' }, format: 'iife' },
       // Firefox: the page src/firefox/background.ts opens when the add-on lacks its host permissions.
       ...(firefox ? [{ entryPoints: { grant: 'src/firefox/grant.ts' }, format: 'iife' }] : []),
     ];

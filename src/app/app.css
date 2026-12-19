@@ -706,6 +706,22 @@ h2 + .pl, h3 + .pl { border-top: 0; }
 .pf-row > span:first-child { display: grid; font-size: 14px; }
 .pf-row-name { font-weight: 600; }
 .pf-row-info { color: var(--muted); font-size: 12.5px; }
+/* The ISIC balance from WebISKAM (Isic.tsx): a strip above the Menza overview, a list of accounts in Profil. */
+.isic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-variant-numeric: tabular-nums; }
+.isic[data-variant=strip] {
+  margin: 0 0 16px; padding: 10px 12px 10px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+}
+.isic[data-variant=strip] > .isic-label { margin-right: auto; color: var(--muted); font-size: 13.5px; }
+.isic-label strong { color: var(--text); font-weight: 650; }
+.isic[data-variant=strip] .isic-amount { font-size: 17px; font-weight: 700; }
+.isic-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.isic-err { margin: 0; color: var(--danger); font-size: 13px; line-height: 1.45; }
+.isic[data-variant=strip] > p { flex-basis: 100%; }
+.isic[data-variant=list] { flex-direction: column; align-items: flex-start; gap: 8px; }
+.isic-accounts { list-style: none; margin: 0; padding: 0; display: grid; width: 100%; }
+.isic-accounts li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+.isic-accounts li:first-child { color: var(--text); font-size: 15px; font-weight: 600; }
+.isic-accounts li:last-child { border-bottom: 0; }
 /* Nastavení, last in Profil: the setting rows (ThemeSwitch, PhoneScheduleSwitch) sized and inked like the panel's other rows. */
 .pf-settings { display: grid; }
 .sp .theme-switch {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { ViewProps } from '../registry';
 import { SourcesFreshness } from '../../app/Freshness';
+import { Isic } from '../../app/Isic';
 import { PageHeader } from '../../app/PageHeader';
 import type { Cached } from '../../lib/cache';
 import { useWallClock, wallDate } from '../../lib/time';
@@ -84,7 +85,11 @@ export function MenzaView({ param, navigate }: ViewProps) {
           <OutletWeek outlet={outlet} today={today} now={now} skm={skm} sklub={sklub} avoided={avoided} onOpen={open} />
         </>
       ) : (
-        <Overview today={today} now={now} skm={skm} sklub={sklub} avoided={avoided} onOpen={open} />
+        <>
+          {/* The ISIC balance where it is spent (WebISKAM, src/app/Isic.tsx). */}
+          <Isic variant="strip" />
+          <Overview today={today} now={now} skm={skm} sklub={sklub} avoided={avoided} onOpen={open} />
+        </>
       )}
     </section>
   );
