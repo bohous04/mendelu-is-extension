@@ -10,3 +10,7 @@ v Brně: rozvrh, zkoušky, předměty a známky, menza, mapa kampusu a nový vzh
 
 - Soukromí: [PRIVACY.md](PRIVACY.md)
 - Vývoj: [AGENTS.md](AGENTS.md)
+
+## License
+
+The code is under the [MIT License](LICENSE). The map data keeps its own terms; it is not covered by the MIT License. This applies to the room plans from My MENDELU (used with permission) and to the paths from OpenStreetMap (ODbL). See [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md).
