@@ -13,4 +13,7 @@ interface TestSession {
 
     /** A blocking response for a request the run must not send, or null to let it through. */
     fun intercept(request: WebResourceRequest): WebResourceResponse?
+
+    /** The same for the WebISKAM login window (WebiskamLogin): every non-GET request, so a test never signs in. */
+    fun interceptLoginWindow(request: WebResourceRequest): WebResourceResponse?
 }

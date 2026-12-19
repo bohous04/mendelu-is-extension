@@ -99,6 +99,21 @@ class MainActivity : ComponentActivity() {
         addNetworksDone = null
     }
 
+    /** The open WebISKAM login window (bridge op `webiskam.login`), one at a time. */
+    private var webiskamLogin: WebiskamLogin? = null
+    val webiskamLoginOpen get() = webiskamLogin != null
+
+    /** Opens the WebISKAM login window; [done] gets "done" or "cancelled" once. Main thread. */
+    fun openWebiskamLogin(done: (String) -> Unit) {
+        check(!isFinishing && !isDestroyed) { "Aplikace se právě zavírá." }
+        val login = WebiskamLogin(this, test) { result ->
+            webiskamLogin = null
+            done(result)
+        }
+        webiskamLogin = login
+        login.show()
+    }
+
     /** Shows the system's dialog for saving Wi-Fi networks (Eduroam.kt); `done` gets its answer. Main thread. */
     fun addNetworks(intent: Intent, done: (Result<ActivityResult>) -> Unit) {
         if (addNetworksDone != null) return done(Result.failure(Eduroam.Refused("Nastavení Wi-Fi už je otevřené.")))
@@ -511,6 +526,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // The page gets its answer while its WebView still exists.
+        webiskamLogin?.finish(WebiskamLogin.CANCELLED)
         if (::web.isInitialized && !rendererGone) web.destroy()
         super.onDestroy()
     }
