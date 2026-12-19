@@ -47,4 +47,15 @@ describe.skipIf(typeof b === 'string')('ConfirmDialog in Chromium', () => {
     expect(r.text).toMatch(/Seznam termínů se mezitím změnil/);
     expect(r.text).toMatch(/Na tento termín už jsi přihlášený\..*Nic se neodeslalo/);
   });
+
+  it('arms “Přihlásit automaticky” without sending anything to IS', async () => {
+    const bb = b as Exclude<typeof b, string>;
+    const r = await bb.call<any>('armScenario', terminy, '1004');
+    expect(r.asked).toMatch(/Přihlašování se otevírá zítra 8:00/);
+    expect(r.asked).toMatch(/stránka zůstane otevřená a zařízení neusne/);
+    expect(r).toMatchObject({ armed: 1, closed: 1, sent: [] });
+    const refused = await bb.call<any>('armScenario', terminy, '1004', true);
+    expect(refused).toMatchObject({ armed: 1, closed: 0, sent: [] });
+    expect(refused.after).toMatch(/Automatické přihlášení se nezapnulo.*už automatické přihlášení čeká/);
+  });
 });

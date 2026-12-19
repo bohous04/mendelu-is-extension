@@ -3,6 +3,7 @@
 import type { Term, TermList, TermSection } from '../../lib/terms';
 import type { EindexRow } from '../subjects/parse';
 import { COMPLETION } from '../subjects/parse';
+import { reasonItems } from './reasons';
 import { hm, registrationWindow, soonLabel, toDate } from './time';
 
 export const isFull = (t: Term) => t.capacity !== undefined && t.taken !== undefined && t.taken >= t.capacity;
@@ -95,6 +96,19 @@ export const holdsTerm = (g: ExamGroup) => g.entries.some((e) => e.section === '
 export const needsTerm = (g: ExamGroup, now: Date) => !holdsTerm(g) && g.entries.some((e) => e.section === 'available' && isOpenNow(e.t, now) && wallStart(e) > now);
 
 const wallStart = (e: SubjectEntry) => toDate(e.t.start);
+
+const NOT_YET = 'Přihlašování ještě nezačalo';
+
+/**
+ * "Přihlásit automaticky" makes sense for this term: it is not the student's, its registration has not opened yet,
+ * it is not full, and the student holds no term of the kind. When IS gives a reason the term is closed, that
+ * reason must be the not-yet-open one only (no credit or a retake-only term would stay closed at the opening).
+ */
+export function canArm(e: SubjectEntry, g: ExamGroup, now: Date, reason: string[] | null | undefined): boolean {
+  if (e.section === 'registered' || holdsTerm(g) || isFull(e.t) || wallStart(e) <= now) return false;
+  if (registrationWindow(e.t.regFrom, e.t.regTo, now).state !== 'notYet') return false;
+  return !reason || reasonItems(reason).every((r) => r.label === NOT_YET);
+}
 
 /**
  * The line said once for a held kind: the upcoming terms the student has, or, when all of them are

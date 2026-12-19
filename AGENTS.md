@@ -84,6 +84,11 @@ used only as a behavioural reference — we write our own code, never copy their
   "Potvrzení o studiu" (`src/lib/documents.ts`): each print link of `tisk_dokumentu.pl` makes a document (a sealed one is
   also filed in the student's Úložiště dokumentů), so `is.ts` refuses every `_tisk` parameter and only `fetchStudyPdf`
   sends IS's own confirmation link, from the student's click, once, never prefetched or retried.
+- "Přihlásit automaticky" (see Rules): `src/lib/autoreg.ts` keeps the armed terms per student (`personalKey`, purged
+  with the rest) and applies every change as an op, one at a time, in `background.ts` (the apps: `src/mobile/shim.ts`);
+  `src/lib/autoreg-scheduler.ts` runs in every open dashboard (`src/app/AutoRegister.tsx`, which also shows the banner
+  and the results and holds a Screen Wake Lock) and calls `changeRegistration`. It works only while a dashboard stays
+  open and awake: a hidden tab's timers may be throttled, so the banner asks the student to keep the page open.
 - `src/lib/is.ts`: same-origin fetch of IS pages (the browser sends the session cookie itself) with
   session-expiry detection.
 - `src/background.ts`: service worker, proxies cross-origin text fetches for an origin allowlist (menza).
@@ -155,7 +160,15 @@ used only as a behavioural reference — we write our own code, never copy their
   register/unregister link (`prihlasit_ihned` / `odhlasit_ihned`) only from the student's confirmed click,
   only through `src/lib/registration.ts`, once (never retried or prefetched), only after the term list
   read fresh just before still matches what was confirmed, and judges the result by the term list read
-  again. The second exception (approved by the owner, 2026-12-18) is "Potvrzení o studiu": a GET of IS's
+  again. "The student's confirmed click" includes, at the owner's request (2026-12-19: "auto-rezervace", as
+  reIS had it), a click the student confirmed ahead of time and executed at the opening moment: "Přihlásit
+  automaticky" arms a term whose registration has not opened yet (not one of a kind the student holds), and
+  an open dashboard registers it through the same `changeRegistration` with all its checks
+  (`src/lib/autoreg.ts`, `src/lib/autoreg-scheduler.ts`): the term list is read from 5 s before the opening,
+  every 2 s for 2 minutes, then every 10 s, given up at 10 minutes, never two reads at once and only by one
+  dashboard tab (a lease); a term is sent only by the tab whose claim moved it from armed to firing (both
+  applied one at a time in the background script, in the apps by the page), at most once, never resent
+  after the link may have gone out; never in the apps' demo mode. The second exception (approved by the owner, 2026-12-18) is "Potvrzení o studiu": a GET of IS's
   own print link (`potvrzeni_tisk_el` / `potvrzeni_tisk`), which makes the document, only from the student's
   click, only through `src/lib/documents.ts` (`fetchStudyPdf`), once. Agents and tests never trigger a
   mutation against live IS: tests stub `fetch`, and live shots keep `shot.mjs`'s MUTATING guard, which aborts those links (a confirmed click

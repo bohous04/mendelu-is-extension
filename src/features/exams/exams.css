@@ -122,6 +122,7 @@
   padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 650; line-height: 19px; white-space: nowrap;
   color: var(--warn-fg); background: var(--warn-bg); border: 1px solid var(--warn-edge);
 }
+.ex-pill-auto { color: var(--ex-ok); background: var(--accent-bg); border-color: color-mix(in oklab, var(--accent) 55%, transparent); }
 .ex-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; min-width: 0; }
 .ex-chip-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .ex-chip-label { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
@@ -175,6 +176,8 @@
 .ex-seats.is-full { color: var(--muted); font-weight: 650; }
 .ex-line-act { grid-area: act; display: flex; justify-content: flex-end; }
 .ex-line-note { grid-area: note; font-size: 12px; color: var(--muted); line-height: 1.35; margin: -2px 0 2px; }
+.ex-armed-note { color: var(--ex-ok); font-weight: 600; }
+.ex-line.is-armed { box-shadow: inset 3px 0 0 var(--accent); }
 .ex-line.is-registered { box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in oklab, var(--accent-bg) 45%, var(--surface)); }
 .ex-line.is-closed .ex-line-when, .ex-line.is-closed .ex-line-where { color: var(--muted); }
 .ex-line.is-closed .ex-atts { color: var(--muted); }

@@ -220,6 +220,32 @@
 }
 .toast-close:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
 .toast-close:focus-visible { outline: 2px solid var(--focus); opacity: 1; }
+/* "Přihlásit automaticky" (AutoRegister.tsx): the waiting banner and the results, in the flow above the view on
+   every width (the IS notice card floats on a phone; these must never cover the view's buttons). */
+.autoreg-stack { display: grid; gap: 8px; margin: 0 0 16px; }
+.autoreg {
+  display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; margin: 0; padding: 10px 6px 10px 14px;
+  border-radius: var(--radius); border-left: 3px solid; font-size: 13px; line-height: 1.4;
+}
+.autoreg-wait { align-items: center; padding-right: 14px; background: var(--accent-bg); color: var(--text); border-color: var(--accent); }
+.autoreg-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: autoreg-pulse 1.6s ease-in-out infinite; }
+@keyframes autoreg-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .autoreg-dot { animation: none; } }
+.autoreg-done { background: var(--accent-bg); color: var(--text); border-color: var(--accent); }
+.autoreg-failed { background: var(--crit-bg); color: var(--crit-fg); border-color: var(--danger); }
+.autoreg-unknown, .autoreg-missed { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-edge); }
+.autoreg-mark { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; font-size: 12px; font-weight: 800; background: color-mix(in srgb, currentColor 14%, transparent); }
+.autoreg-done .autoreg-mark { color: var(--accent); }
+.autoreg-body { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.autoreg a { justify-self: start; font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.autoreg-close {
+  all: unset; flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: -6px 0;
+  border-radius: 8px; cursor: pointer; opacity: 0.7;
+}
+.autoreg-close svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.autoreg-close:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+.autoreg-close:focus-visible { outline: 2px solid var(--focus); opacity: 1; }
+@media (max-width: 760px) { .autoreg-close { width: 40px; height: 40px; margin: -8px 0; } }
 /* Focused only to take focus back from a dismissed notice. */
 .main:focus { outline: none; }
 

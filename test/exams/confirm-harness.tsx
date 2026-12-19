@@ -90,3 +90,31 @@ export async function closeSlow() {
   busyHost!.remove();
   mutationWait = 0;
 }
+
+/** "Přihlásit automaticky" for term `id`: the dialog says when and on what condition, and confirming only arms. */
+export async function armScenario(listHtml: string, id: string, fails = false) {
+  sent = [];
+  lists = [listHtml];
+  const list = parseTermList(new DOMParser().parseFromString(listHtml, 'text/html'));
+  const term = [...list.available, ...list.blocked].find((t) => t.id === id)!;
+  const req: ConfirmRequest = { term, action: 'arm', what: 'Předmět · Zkouška', when: 'čt 17. 12. 13:00', attempt: undefined, unregUntil: undefined, isHref: 'https://is.mendelu.cz/', opens: 'zítra 8:00' };
+  const host = document.createElement('div');
+  document.body.append(host);
+  let closed = 0;
+  let armed = 0;
+  const arm = async () => {
+    armed++;
+    if (fails) throw new Error('Na tento předmět a druh už automatické přihlášení čeká.');
+  };
+  render(<ConfirmDialog uid="123" req={req} arm={arm} onClose={() => closed++} refocus={() => undefined} />, host);
+  await settle();
+  const dlg = host.querySelector('dialog')!;
+  const asked = dlg.textContent;
+  dlg.querySelector<HTMLButtonElement>('.btn-primary')!.click();
+  await settle(100);
+  const result = { asked, after: dlg.textContent, armed, closed, sent: [...sent] };
+  render(null, host);
+  await settle();
+  host.remove();
+  return result;
+}

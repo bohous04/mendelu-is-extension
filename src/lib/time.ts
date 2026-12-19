@@ -45,6 +45,28 @@ export function wallDate(iso: string): Date {
   return new Date(y, mo - 1, da, h, mi);
 }
 
+/**
+ * The real moment (epoch ms) of a Prague wall time 'YYYY-MM-DDTHH:mm', for timers that must fire at an IS
+ * time whatever the browser's zone. A wall time that does not exist (the hour skipped in spring) comes out
+ * an hour later, one that occurs twice (autumn) as its second occurrence.
+ */
+export function pragueEpoch(iso: string): number {
+  const [d, t = '00:00'] = iso.split('T');
+  const [y, mo, da] = d.split('-').map(Number);
+  const [h, mi] = t.split(':').map(Number);
+  const asUtc = Date.UTC(y, mo - 1, da, h, mi);
+  // Prague's offset at a moment, from the wall time it shows then (offsets are whole minutes).
+  const offset = (at: number) => {
+    const w = pragueNow(new Date(at));
+    const [wd, wt] = w.iso.split('T');
+    const [wy, wmo, wda] = wd.split('-').map(Number);
+    const [wh, wmi] = wt.split(':').map(Number);
+    return Date.UTC(wy, wmo - 1, wda, wh, wmi) - (at - (((at % 60_000) + 60_000) % 60_000));
+  };
+  const guess = asUtc - offset(asUtc);
+  return asUtc - offset(guess);
+}
+
 const pad = (s: string) => s.padStart(2, '0');
 
 function validDate(y: string, m: string, d: string): string | undefined {

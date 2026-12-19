@@ -70,3 +70,15 @@ export function registrationWindow(regFrom: string | undefined, regTo: string | 
   if (regTo && toDate(regTo) <= now) return { state: 'closed', at: toDate(regTo) };
   return { state: 'open', at: regTo ? toDate(regTo) : undefined };
 }
+
+/** A countdown to the second: 'za 2 dny 3 h', 'za 1 h 5 min', 'za 9 min 21 s', 'za 4 s'. */
+export function countdownLabel(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const d = Math.floor(s / 86_400);
+  const h = Math.floor((s % 86_400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d) return `za ${d} ${plural(d, 'den', 'dny', 'dní')}${h ? ` ${h} h` : ''}`;
+  if (h) return `za ${h} h ${m} min`;
+  if (m) return `za ${m} min ${s % 60} s`;
+  return `za ${s} s`;
+}

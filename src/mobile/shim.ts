@@ -1,6 +1,7 @@
 // The part of the extension API our code uses (chrome.storage.local, storage.onChanged and
 // runtime.sendMessage for the menza fetch), implemented over the native bridge, plus file saving:
 // a WebView has no download manager for blob: links or for links with a `download` attribute.
+import { isAutoregMessage, runAutoregOp } from '../lib/autoreg';
 import { nativeResult } from '../lib/eduroam';
 import { assertIsUrlWithoutMutation } from '../lib/is';
 import type { NativeWifi } from '../lib/platform';
@@ -97,8 +98,10 @@ export function installShim(call: Call, w: Window & typeof globalThis = window, 
   };
 
   const runtime = {
-    // background.ts's only message: a text fetch from an allow-listed origin (the native side checks the list).
+    // background.ts's messages: a text fetch from an allow-listed origin (the native side checks the list), and
+    // the "Přihlásit automaticky" list's changes, applied here in order: the app is the one page that has the list.
     async sendMessage(msg: { type?: string; url?: string }) {
+      if (isAutoregMessage(msg)) return runAutoregOp(msg).catch((e: Error) => ({ error: e.message }));
       if (msg?.type !== 'fetchText') throw new Error(`unknown message: ${String(msg?.type)}`);
       try {
         return { ok: true, text: (await call<{ text: string }>('fetchText', { url: msg.url })).text };

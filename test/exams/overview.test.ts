@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attemptIcon, attemptLabel, chipRows, examGroups, firstMatch, groupClosesSoon, heldLine, holdsTerm, kindLabel, needsTerm, termTitle, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
+import { attemptIcon, attemptLabel, canArm, chipRows, examGroups, firstMatch, groupClosesSoon, heldLine, holdsTerm, kindLabel, needsTerm, termTitle, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
 import type { Term, TermList } from '../../src/lib/terms';
 
 const now = new Date(2030, 11, 15, 21, 0); // 15. 12. 2030 21:00 local
@@ -282,5 +282,35 @@ describe('term titles', () => {
     expect(kindLabel({ kind: 'zkouška', form: 'písemná' })).toBe('Zkouška, písemná');
     expect(kindLabel({ kind: '', form: 'písemná' })).toBe('Písemná');
     expect(kindLabel({ kind: '', form: undefined })).toBe('');
+  });
+});
+
+describe('canArm (Přihlásit automaticky)', () => {
+  const notYet = { regFrom: '2030-12-17T08:00', regTo: '2030-12-19T12:00', hasReason: true };
+  const groupOf = (list: TermList) => examGroups(list, now)[0];
+  const entry = (list: TermList, id: string) => groupOf(list).entries.find((e) => e.t.id === id)!;
+  const arm = (list: TermList, id: string, reason?: string[] | null) => canArm(entry(list, id), groupOf(list), now, reason);
+  const blocked = (over: Partial<Term> = {}): TermList => ({ registered: [], available: [], blocked: [term({ id: 'b', ...notYet, ...over })], studium: undefined, obdobi: undefined });
+
+  it('offers a term whose registration has not opened yet', () => {
+    expect(arm(blocked(), 'b')).toBe(true);
+    expect(arm(blocked(), 'b', ['Na tento termín se ještě nelze přihlašovat.'])).toBe(true);
+  });
+
+  it('not for an open, closed, past or full term', () => {
+    expect(arm(blocked({ regFrom: '2030-12-15T08:00' }), 'b')).toBe(false);
+    expect(arm(blocked({ regFrom: undefined, regTo: '2030-12-14T08:00' }), 'b')).toBe(false);
+    expect(arm(blocked({ start: '2030-12-14T08:00', regFrom: '2030-12-16T08:00' }), 'b')).toBe(false);
+    expect(arm(blocked({ taken: 10 }), 'b')).toBe(false);
+  });
+
+  it('not while the student holds a term of the kind', () => {
+    const list = blocked();
+    list.registered.push(term({ id: 'r', start: '2030-12-10T09:00' }));
+    expect(arm(list, 'b')).toBe(false);
+  });
+
+  it('not when IS gives another reason too', () => {
+    expect(arm(blocked(), 'b', ['Na tento termín se ještě nelze přihlašovat. Nemáte udělen zápočet.'])).toBe(false);
   });
 });

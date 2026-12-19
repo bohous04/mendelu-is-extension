@@ -11,7 +11,8 @@
 // link: that answer is only searched for IS's message, to explain a failure. The fresh list goes into
 // the shared terms cache, so Rozvrh and Předměty show the same state.
 //
-// Never retried (a lost answer may still have registered you), never prefetched, one at a time.
+// Never retried (a lost answer may still have registered you), never prefetched, one at a time. It throws only
+// before the link is sent; once it is sent, every path returns an outcome (autoreg-scheduler.ts relies on that).
 import { SessionExpiredError } from './is';
 import { fetchTermList, oneClickLink, termsKey, type OneClick, type Term, type TermList, type TermSection } from './terms';
 import { wallDate } from './time';
@@ -90,7 +91,8 @@ function staleReason(now: TermList, term: Term, link: OneClick): string | undefi
   return undefined;
 }
 
-async function store(uid: string, list: TermList) {
+/** Puts a list just read from IS into the shared terms cache, so every tab shows it (also used by autoreg-scheduler.ts). */
+export async function storeTermList(uid: string, list: TermList) {
   try {
     await chrome.storage.local.set({ [termsKey(uid)]: { data: list, fetchedAt: Date.now() } });
   } catch (e) {
@@ -101,7 +103,8 @@ async function store(uid: string, list: TermList) {
 
 /**
  * Sends the term's one-click link once and reports what the term list says afterwards. Call it only
- * from the student's confirmed click. Throws before sending anything when the term has no valid link
+ * from the student's confirmed click (or, for a term they armed ahead of time, from autoreg-scheduler.ts
+ * at the opening). Throws, always before sending anything, when the term has no valid link
  * for `action`, another call is still running, the fresh list cannot be read, or it no longer matches
  * (TermListChangedError, with that list, which is also stored for the view).
  */
@@ -123,7 +126,7 @@ export async function changeRegistration(uid: string, term: Term, action: Regist
     }
     const stale = staleReason(now, term, link);
     if (stale) {
-      await store(uid, now);
+      await storeTermList(uid, now);
       throw new TermListChangedError(stale, now);
     }
 
@@ -147,7 +150,7 @@ export async function changeRegistration(uid: string, term: Term, action: Regist
     } catch (e) {
       return { kind: 'unverified', isMessage: message, signedOut: e instanceof SessionExpiredError };
     }
-    await store(uid, list);
+    await storeTermList(uid, list);
     const registered = list.registered.some((t) => t.id === term.id);
     return registered === (action === 'register') ? { kind: 'done', list } : { kind: 'failed', list, isMessage: message, answered };
   } finally {

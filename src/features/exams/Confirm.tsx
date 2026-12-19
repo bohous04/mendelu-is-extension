@@ -1,6 +1,8 @@
 // The confirm step before IS+ registers or unregisters a term, and the result it then reads back from
 // IS. Nothing is sent until the student presses the confirm button; while IS answers the dialog stays
 // open (Esc does nothing), so the result always lands where the student is looking.
+// 'arm' ("Přihlásit automaticky") sends nothing to IS here: confirming arms the term, and the dashboard
+// registers it through the same path when IS opens registration (src/lib/autoreg-scheduler.ts).
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { changeRegistration, TermListChangedError, type RegistrationAction, type RegistrationOutcome } from '../../lib/registration';
 import { isDemo } from '../../lib/platform';
@@ -8,7 +10,7 @@ import type { Term } from '../../lib/terms';
 
 export type ConfirmRequest = {
   term: Term;
-  action: RegistrationAction;
+  action: RegistrationAction | 'arm';
   /** 'Algoritmizace · Průběžný test 1' */
   what: string;
   /** 'čt 17. 12. 13:00, Q07 (ČP)' */
@@ -19,6 +21,8 @@ export type ConfirmRequest = {
   unregUntil: string | undefined;
   /** The term in IS, for a failure or an unknown result. */
   isHref: string;
+  /** 'arm': when IS opens registration, 'zítra 8:00'. */
+  opens?: string;
 };
 
 /** error: nothing was sent; `changed` when IS's list no longer matched the dialog (the view behind shows it fresh). */
@@ -47,9 +51,10 @@ const TEXT = {
   },
 };
 
-export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose: () => void; refocus: () => void }) {
+export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose: () => void; refocus: () => void; arm?: () => Promise<void> }) {
   const { req } = props;
-  const t = TEXT[req.action];
+  const arming = req.action === 'arm';
+  const t = TEXT[req.action === 'arm' ? 'register' : req.action];
   const ref = useRef<HTMLDialogElement>(null);
   const resultRef = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState<Phase>({ s: 'ask' });
@@ -79,6 +84,10 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
     if (phase.s !== 'ask' || demo) return;
     setPhase({ s: 'busy' });
     try {
+      if (req.action === 'arm') {
+        await props.arm!();
+        return props.onClose();
+      }
       setPhase({ s: 'result', outcome: await changeRegistration(props.uid, req.term, req.action) });
     } catch (e) {
       setPhase({ s: 'error', message: (e as Error).message, changed: e instanceof TermListChangedError });
@@ -103,21 +112,27 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
     <dialog ref={ref} class="ex-dlg" aria-labelledby="ex-dlg-h" onCancel={onCancel} onClose={onDialogClose}>
       {phase.s === 'ask' || phase.s === 'busy' ? (
         <>
-          <h2 id="ex-dlg-h">{t.title}</h2>
+          <h2 id="ex-dlg-h">{arming ? 'Přihlásit automaticky?' : t.title}</h2>
           <p class="ex-dlg-what">{req.what}</p>
           <p class="ex-dlg-when">{req.when}</p>
           {req.attempt && <p class="ex-dlg-when">Pokus: {req.attempt}</p>}
+          {arming && (
+            <>
+              <p>Přihlašování se otevírá {req.opens}. V tu chvíli tě na termín přihlásíme a ověříme to v IS.</p>
+              <p class="ex-dlg-warn">Jen když tahle stránka zůstane otevřená a zařízení neusne.</p>
+            </>
+          )}
           {req.action === 'register' && req.unregUntil && <p class="ex-dlg-when">Odhlásit se půjde do {req.unregUntil}.</p>}
           {req.action === 'unregister' && <p class="ex-dlg-warn">Tvoje místo se uvolní a může ho hned obsadit někdo jiný.</p>}
           <p class="ex-dlg-note" role="status">
-            {busy ? 'Čekám na IS a pak ověřím seznam termínů…' : demo ? 'V ukázce se na termíny nepřihlašuje.' : t.note}
+            {arming ? (busy ? 'Ukládám…' : demo ? 'V ukázce se na termíny nepřihlašuje.' : undefined) : busy ? 'Čekám na IS a pak ověřím seznam termínů…' : demo ? 'V ukázce se na termíny nepřihlašuje.' : t.note}
           </p>
           <div class="ex-dlg-acts">
             <button class="btn" onClick={props.onClose} disabled={busy}>
               Zrušit
             </button>
             <button class={`btn btn-primary${req.action === 'unregister' ? ' ex-btn-danger' : ''}`} onClick={confirm} disabled={busy || demo} aria-busy={busy}>
-              {busy ? t.busy : t.go}
+              {arming ? 'Přihlásit automaticky' : busy ? t.busy : t.go}
             </button>
           </div>
         </>
@@ -149,7 +164,9 @@ function Result(props: {
           ? 'Nevím, jestli to prošlo'
           : changed
             ? 'Seznam termínů se mezitím změnil'
-            : 'Nic se neodeslalo';
+            : req.action === 'arm'
+              ? 'Automatické přihlášení se nezapnulo'
+              : 'Nic se neodeslalo';
   const message = o && 'isMessage' in o ? o.isMessage : undefined;
   return (
     <div role="status" class={`ex-dlg-result ${ok ? 'is-ok' : 'is-bad'}`}>

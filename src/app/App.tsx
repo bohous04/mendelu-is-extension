@@ -6,6 +6,7 @@ import type { Notice } from './home';
 import { IsLinks } from './IsLinks';
 import { Notices } from './NoticeCard';
 import { AlertsPanel } from './Bell';
+import { AutoRegister } from './AutoRegister';
 import { ProfilePanel } from './Profile';
 import { Search } from './Search';
 import { BrandMark, ClassicIcon, NAV_ICONS } from './icons';
@@ -110,6 +111,8 @@ export function App({ notices }: { notices?: Notice[] }) {
         {/* At the top of the view, before its header. On a phone it floats above the tab bar, so it comes last
             in the DOM there: Tab and a screen reader reach the view's header first, the card where it shows. */}
         {!phone && card}
+        {/* "Přihlásit automaticky": runs whatever view is open; its banner and results sit above the view. */}
+        <AutoRegister />
         <View param={route.param} navigate={navigate} />
         {active.isLinks && <IsLinks links={active.isLinks} />}
         {phone && card}

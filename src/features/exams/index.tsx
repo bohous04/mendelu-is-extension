@@ -1,13 +1,18 @@
 // Exams view (#zkousky): my registered terms as a compact strip on top, then one row per subject and
 // kind of term (Algoritmizace · Průběžný test 1) with a chip for each of its terms. A row unfolds into
 // one calm line per term. Where IS offers a one-click link, registering and unregistering happen here
-// after a confirm step (src/lib/registration.ts); everything else links to IS.
+// after a confirm step (src/lib/registration.ts); a term whose registration has not opened yet can be armed
+// to be registered at the opening ("Přihlásit automaticky", src/lib/autoreg.ts); everything else links to IS.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Freshness, SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
 import { NavIcon } from '../../app/icons';
 import { PeopleList } from '../../app/PeopleList';
+import { useAutoreg } from '../../app/AutoRegister';
+import { isActive, sendAutoregOp, type ArmedTerm } from '../../lib/autoreg';
+import { openingOf } from '../../lib/autoreg-scheduler';
+import { isDemo } from '../../lib/platform';
 import { useMatrosLink } from '../../lib/matros';
 import { StorageError, useQuery, type Cached } from '../../lib/cache';
 import { endsWith, passRateQuery, percent } from '../../lib/passrate';
@@ -21,12 +26,21 @@ import css from './exams.css';
 import { ConfirmDialog, type ConfirmRequest } from './Confirm';
 import { appUrl, extrasBasis, extrasQuery } from './data';
 import { addMinutes, buildIcs } from './ics';
-import { attemptIcon, chipRows, closesSoon, examGroups, heldLine, holdsTerm, isFull, isOpenNow, kindLabel, kindText, needsTerm, termState, termTitle, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
+import { attemptIcon, canArm, chipRows, closesSoon, examGroups, heldLine, holdsTerm, isFull, isOpenNow, kindLabel, kindText, needsTerm, termState, termTitle, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
 import type { TermDetail } from './parse';
 import { OTHER_ATTEMPT, reasonItems } from './reasons';
 import { navParam } from '../map/nav/param';
-import { dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel } from './time';
+import { countdownLabel, dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel } from './time';
 
+
+/** What a term's button asks the confirm dialog for. */
+type Action = 'register' | 'unregister' | 'arm';
+
+const disarm = (uid: string, termId: string) =>
+  sendAutoregOp(uid, { op: 'disarm', termId }).then(
+    (r) => r.ok || console.warn(`IS+: automatické přihlášení nejde zrušit (${r.error})`),
+    (e) => console.warn('IS+: automatické přihlášení nejde zrušit', e),
+  );
 
 /** Prague wall time as a Date, comparable with toDate(IS time). */
 function useNow(everyMs: number): Date {
@@ -277,6 +291,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [selected, setSelected] = useState<string>();
   const [confirm, setConfirm] = useState<ConfirmRequest & { groupKey: string }>();
+  const armed = useAutoreg(props.uid)?.filter(isActive) ?? [];
   const root = useRef<HTMLDivElement>(null);
   const focusId = (id: string) => root.current?.querySelector<HTMLElement>(`#${id}`)?.focus();
 
@@ -311,7 +326,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
       return next;
     });
 
-  const ask = (t: Term, action: 'register' | 'unregister') =>
+  const ask = (t: Term, action: Action) =>
     setConfirm({
       term: t,
       action,
@@ -320,8 +335,17 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
       attempt: t.attempts.join(', ') || undefined,
       unregUntil: t.unregTo ? momentLabel(toDate(t.unregTo), now) : undefined,
       isHref: termInfoUrl(list, t.id),
+      opens: t.regFrom ? momentLabel(toDate(t.regFrom), now) : undefined,
       groupKey: groupOf(t).key,
     });
+
+  const arm = (t: Term) => async () => {
+    const r = await sendAutoregOp(props.uid, {
+      op: 'arm',
+      term: { termId: t.id, group: groupOf(t).key, what: termTitle(t), when: termWhen(t), regFrom: t.regFrom!, isHref: termInfoUrl(list, t.id) },
+    });
+    if (!r.ok) throw new Error(r.error);
+  };
 
   const downloadIcs = () => {
     const blob = new Blob([buildIcs(list.registered, ex?.details ?? {}, new Date())], { type: 'text/calendar;charset=utf-8' });
@@ -380,7 +404,19 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
         {groups.length ? (
           <ul class="ex-glist">
             {groups.map((g) => (
-              <GroupRow key={g.key} uid={props.uid} g={g} list={list} now={now} reasons={ex?.reasons} status={extrasStatus} open={open.has(g.key)} onToggle={() => toggle(g.key)} onAct={ask} />
+              <GroupRow
+                key={g.key}
+                uid={props.uid}
+                g={g}
+                list={list}
+                now={now}
+                reasons={ex?.reasons}
+                status={extrasStatus}
+                armed={armed.find((a) => a.group === g.key)}
+                open={open.has(g.key)}
+                onToggle={() => toggle(g.key)}
+                onAct={ask}
+              />
             ))}
           </ul>
         ) : (
@@ -393,6 +429,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
           key={`${confirm.term.id}:${confirm.action}`}
           uid={props.uid}
           req={confirm}
+          arm={confirm.action === 'arm' ? arm(confirm.term) : undefined}
           onClose={() => setConfirm(undefined)}
           // The button that opened the dialog is gone when the term moved (Přihlásit became Odhlásit).
           refocus={() => focusId(domId('ex-g', confirm.groupKey))}
@@ -562,9 +599,11 @@ function GroupRow(props: {
   now: Date;
   reasons: Record<string, string[] | null> | undefined;
   status: ExtrasStatus;
+  /** The group's armed term ("Přihlásit automaticky"), if any: one per subject and kind. */
+  armed: ArmedTerm | undefined;
   open: boolean;
   onToggle: () => void;
-  onAct: (t: Term, action: 'register' | 'unregister') => void;
+  onAct: (t: Term, action: Action) => void;
 }) {
   const { g, now } = props;
   const id = domId('ex-g', g.key);
@@ -581,7 +620,11 @@ function GroupRow(props: {
           <span class="ex-g-kind">
             {kindLabel(g)}
             <PassBadge uid={props.uid} g={g} />
-            {need && <span class="ex-pill">{soonest ? `nemáš zapsáno · končí ${soonest}` : 'nemáš zapsáno'}</span>}
+            {props.armed ? (
+              <span class="ex-pill ex-pill-auto">přihlásím automaticky</span>
+            ) : (
+              need && <span class="ex-pill">{soonest ? `nemáš zapsáno · končí ${soonest}` : 'nemáš zapsáno'}</span>
+            )}
           </span>
         </span>
         {!props.open && (
@@ -606,6 +649,7 @@ function GroupRow(props: {
             {g.entries.map((e) => (
               <TermLine
                 key={`${e.section}-${e.t.id}`}
+                uid={props.uid}
                 e={e}
                 state={termState(e, now, holds)}
                 holds={holds}
@@ -614,6 +658,10 @@ function GroupRow(props: {
                 now={now}
                 reason={props.reasons?.[e.t.id]}
                 status={props.status}
+                armed={props.armed?.termId === e.t.id ? props.armed : undefined}
+                groupArmed={!!props.armed}
+                // One armed term per subject and kind, as IS allows one registered term per kind.
+                armable={!props.armed && !isDemo() && canArm(e, g, now, props.reasons?.[e.t.id])}
                 onAct={props.onAct}
               />
             ))}
@@ -712,6 +760,7 @@ function Seats({ e, state }: { e: SubjectEntry; state: TermState }) {
 }
 
 function TermLine(props: {
+  uid: string;
   e: SubjectEntry;
   state: TermState;
   holds: boolean;
@@ -720,7 +769,11 @@ function TermLine(props: {
   now: Date;
   reason: string[] | null | undefined;
   status: ExtrasStatus;
-  onAct: (t: Term, action: 'register' | 'unregister') => void;
+  armed: ArmedTerm | undefined;
+  /** A term of the row is armed: no one-click register for the others meanwhile, which could race the automatic one. */
+  groupArmed: boolean;
+  armable: boolean;
+  onAct: (t: Term, action: Action) => void;
 }) {
   const { e, now, list, state } = props;
   const { t, section } = e;
@@ -733,7 +786,19 @@ function TermLine(props: {
   const what = `${termTitle(t)}, ${dayLabel(start)} ${hm(start)}`;
 
   let action: ComponentChildren;
-  if (canLeave && one === 'unregister')
+  if (props.armed)
+    action = props.armed.state === 'armed' && (
+      <button class="btn btn-sm btn-ghost" onClick={() => disarm(props.uid, t.id)} aria-label={`Zrušit automatické přihlášení: ${what}`}>
+        Zrušit
+      </button>
+    );
+  else if (props.armable)
+    action = (
+      <button class="btn btn-sm" onClick={() => props.onAct(t, 'arm')} aria-label={`Přihlásit automaticky, až se otevře přihlašování: ${what}`}>
+        Přihlásit automaticky
+      </button>
+    );
+  else if (canLeave && one === 'unregister')
     action = (
       <button class="btn btn-sm" onClick={() => props.onAct(t, 'unregister')} aria-label={`Odhlásit se: ${what}`}>
         Odhlásit
@@ -741,7 +806,7 @@ function TermLine(props: {
     );
   // IS also offers its one-click link while you hold another term of the row; what it then does with the
   // held term is unknown, so that case (a swap) goes through IS's own registration page below.
-  else if (canJoin && one === 'register' && !props.holds)
+  else if (canJoin && one === 'register' && !props.holds && !props.groupArmed)
     action = (
       <button class={`btn btn-sm${closesSoon(t, now) ? ' btn-primary' : ''}`} onClick={() => props.onAct(t, 'register')} aria-label={`Přihlásit se: ${what}`}>
         Přihlásit
@@ -762,7 +827,7 @@ function TermLine(props: {
       </ExternalLink>
     );
 
-  const cls = ['ex-line', `is-${state}`, past && 'is-past'].filter(Boolean).join(' ');
+  const cls = ['ex-line', `is-${state}`, past && 'is-past', props.armed && 'is-armed'].filter(Boolean).join(' ');
   return (
     <li class={cls}>
       <span class="ex-line-att">
@@ -777,9 +842,23 @@ function TermLine(props: {
       </span>
       <Seats e={e} state={state} />
       <span class="ex-line-act">{action}</span>
-      <LineNote {...props} past={past} canJoin={canJoin} unreg={unreg} />
+      {props.armed ? <ArmedNote armed={props.armed} /> : <LineNote {...props} past={past} canJoin={canJoin} unreg={unreg} />}
     </li>
   );
+}
+
+/** An armed term's line: the live countdown to the opening, then what the dashboard is doing. */
+function ArmedNote({ armed }: { armed: ArmedTerm }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  // The client clock, as the scheduler uses (src/lib/autoreg-scheduler.ts).
+  const left = openingOf(armed) - now;
+  const text =
+    armed.state === 'firing' ? 'Přihlašuji…' : left > 0 ? `Přihlásím automaticky · otevírá se ${countdownLabel(left)}` : 'Přihlásím automaticky · čekám, až IS termín otevře';
+  return <span class="ex-line-note ex-armed-note">{text}</span>;
 }
 
 /** The one quiet line under a term: why it is closed, when registration opens or ends, or until when to leave. */

@@ -1,10 +1,19 @@
 // Cross-origin fetches (outside is.mendelu.cz) go through the service worker,
 // which has host_permissions; content scripts would be blocked by CORS.
+// It also applies the "Přihlásit automaticky" list's changes, one at a time for all tabs (src/lib/autoreg.ts).
+import { isAutoregMessage, runAutoregOp } from './lib/autoreg';
 
 const ALLOWED_ORIGINS = new Set(['https://sklubpixie.cz', 'https://skm.mendelu.cz']);
 
 type FetchTextRequest = { type: 'fetchText'; url: string };
 type FetchTextResponse = { ok: true; text: string } | { ok: false; error: string };
+
+chrome.runtime.onMessage.addListener((msg: unknown, sender, sendResponse: (r: unknown) => void) => {
+  // Only our own content scripts (a web page cannot message an extension without externally_connectable).
+  if (!isAutoregMessage(msg) || sender.id !== chrome.runtime.id) return false;
+  runAutoregOp(msg).then(sendResponse, (e: Error) => sendResponse({ error: e.message }));
+  return true;
+});
 
 chrome.runtime.onMessage.addListener((msg: FetchTextRequest, _sender, sendResponse: (r: FetchTextResponse) => void) => {
   if (msg?.type !== 'fetchText') return false;
