@@ -12,13 +12,14 @@ enum WebiskamRules {
     enum Step: Equatable {
         case allow
         case cancel
-        /// Cancel it and close the window with `done`: WebISKAM let the student in.
-        case done
+        /// Where the login ended: load it (WebISKAM may make its session only on this request) with the web view
+        /// hidden, then close the window with `done`.
+        case landing
     }
 
     /// What the login window does with a navigation. Every https main-frame page stays (WebISKAM, its Shibboleth, the
-    /// university login and wherever that leads); the first WebISKAM page outside its login (/Prihlaseni,
-    /// /Shibboleth.sso, case-insensitive) is never shown: the redirect that led there brought the login cookies.
+    /// university login and wherever that leads); a WebISKAM page outside its login (/Prihlaseni, /Shibboleth.sso,
+    /// case-insensitive) is where the login ended.
     /// Frames inside a page load as the page wants (https, or about:/data:/blob: documents); nothing else.
     static func loginStep(_ url: URL, mainFrame: Bool) -> Step {
         let scheme = url.scheme?.lowercased() ?? ""
@@ -26,7 +27,7 @@ enum WebiskamRules {
         guard scheme == "https" else { return .cancel }
         guard url.host?.lowercased() == host else { return .allow }
         let path = url.path.lowercased()
-        return path.hasPrefix("/prihlaseni") || path.hasPrefix("/shibboleth.sso") ? .allow : .done
+        return path.hasPrefix("/prihlaseni") || path.hasPrefix("/shibboleth.sso") ? .allow : .landing
     }
 
     /// What a Set-Cookie answer from `url` sets and what it deletes (already expired: Max-Age=0, a past Expires).

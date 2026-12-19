@@ -111,8 +111,7 @@ final class WebViewController: UIViewController {
         refresh.addAction(UIAction { [weak self] _ in self?.reloadOrHome() }, for: .valueChanged)
         web.scrollView.refreshControl = refresh
         view.insertSubview(web, belowSubview: failure)
-        // Whatever store and agent the web view really has (test mode: a non-persistent store).
-        let webiskam = Webiskam(dataStore: web.configuration.websiteDataStore, userAgentName: web.configuration.applicationNameForUserAgent, presenter: self)
+        let webiskam = Webiskam(mainWebView: web, presenter: self)
         #if DEBUG
         webiskam.testMode = testMode
         #endif

@@ -17,12 +17,12 @@ final class WebiskamRulesTests: XCTestCase {
         XCTAssertEqual(step("https://example.org/anything"), .allow)
     }
 
-    func testFirstWebiskamPageOutsideTheLoginIsDone() {
-        XCTAssertEqual(step("https://webiskam.mendelu.cz/"), .done)
-        XCTAssertEqual(step("https://webiskam.mendelu.cz"), .done)
-        XCTAssertEqual(step("https://webiskam.mendelu.cz/Konta"), .done)
-        XCTAssertEqual(step("https://webiskam.mendelu.cz/Home/Index"), .done)
-        XCTAssertEqual(step("https://Webiskam.Mendelu.cz/Ubytovani"), .done)
+    func testWebiskamPageOutsideTheLoginIsTheLanding() {
+        XCTAssertEqual(step("https://webiskam.mendelu.cz/"), .landing)
+        XCTAssertEqual(step("https://webiskam.mendelu.cz"), .landing)
+        XCTAssertEqual(step("https://webiskam.mendelu.cz/Konta"), .landing)
+        XCTAssertEqual(step("https://webiskam.mendelu.cz/Home/Index"), .landing)
+        XCTAssertEqual(step("https://Webiskam.Mendelu.cz/Ubytovani"), .landing)
     }
 
     func testOtherMainFrameSchemesAreCancelled() {

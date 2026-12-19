@@ -3,12 +3,16 @@ import WebKit
 
 /// The bridge ops `webiskam.konta` and `webiskam.login` (mobile/BRIDGE.md, "WebISKAM"). Read-only: one GET of a fixed
 /// address, and a login window in which the student signs in on the university's own page. Both use the main web
-/// view's website data store, so the cookies are the ones the web view has (in test mode its non-persistent store).
+/// view's website data store, so the cookies are the ones the web view has (in test mode its non-persistent store), and
+/// its user agent (WebISKAM may tie its session to it).
 /// Cookies, the page and the amounts on it are never logged.
 @MainActor
 final class Webiskam {
     private let dataStore: WKWebsiteDataStore
     private let userAgentName: String?
+    private weak var mainWebView: WKWebView?
+    /// The main web view's full user agent, read once.
+    private var userAgent: String?
     private weak var presenter: UIViewController?
     private var loginOpen = false
     #if DEBUG
@@ -29,10 +33,22 @@ final class Webiskam {
         return URLSession(configuration: config)
     }()
 
-    init(dataStore: WKWebsiteDataStore, userAgentName: String?, presenter: UIViewController) {
-        self.dataStore = dataStore
-        self.userAgentName = userAgentName
+    /// Takes whatever store and agent the main web view really has (test mode: a non-persistent store).
+    init(mainWebView: WKWebView, presenter: UIViewController) {
+        dataStore = mainWebView.configuration.websiteDataStore
+        userAgentName = mainWebView.configuration.applicationNameForUserAgent
+        self.mainWebView = mainWebView
         self.presenter = presenter
+    }
+
+    /// The agent the login window ran with: WKWebView's own plus the same applicationNameForUserAgent. Read in the client
+    /// world, where IS's scripts cannot redefine navigator.userAgent.
+    private func mainUserAgent() async throws -> String {
+        if let userAgent { return userAgent }
+        let agent = try? await mainWebView?.callAsyncJavaScript("return navigator.userAgent", arguments: [:], in: nil, contentWorld: .defaultClient)
+        guard let agent = agent as? String, !agent.isEmpty else { throw BridgeFailure("WebISKAM: aplikace nezjistila svůj user agent.") }
+        userAgent = agent
+        return agent
     }
 
     /// `{redirected: true}` for any 3xx (signed out; never followed), `{redirected: false, text}` for a 2xx.
@@ -45,6 +61,7 @@ final class Webiskam {
         request.httpMethod = "GET"
         request.httpShouldHandleCookies = false
         request.setValue("text/html", forHTTPHeaderField: "Accept")
+        request.setValue(try await mainUserAgent(), forHTTPHeaderField: "User-Agent")
         for (name, value) in HTTPCookie.requestHeaderFields(with: cookies) { request.setValue(value, forHTTPHeaderField: name) }
 
         let data: Data, response: URLResponse
@@ -119,6 +136,10 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
     private let message = UILabel()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private var loading: NSKeyValueObservation?
+    /// The login reached WebISKAM's own pages (WebiskamRules.Step.landing): the web view is hidden from then on.
+    private var landed = false
+    /// The navigation that carries the landing load; when it finishes or fails, the window closes with done.
+    private var landing: WKNavigation?
 
     init(configuration: WKWebViewConfiguration, refuse: (@MainActor (URLRequest) -> Bool)?, finished: @escaping (String) -> Void) {
         self.configuration = configuration
@@ -192,12 +213,26 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
             decisionHandler(.allow)
         case .cancel:
             decisionHandler(.cancel)
-        case .done:
-            decisionHandler(.cancel)
-            guard finished != nil, result != "done" else { return }
-            result = "done"
-            closeAsDone()
+        case .landing:
+            // Hidden before it can paint: WebISKAM's own pages are never shown here.
+            webView.isHidden = true
+            message.isHidden = true
+            landed = true
+            decisionHandler(.allow)
         }
+    }
+
+    /// The landing navigation is known only once it starts (a new load) or redirects (a hop of the current one).
+    private func track(_ navigation: WKNavigation?) {
+        if landed, landing == nil { landing = navigation }
+    }
+
+    /// The landing load finished or failed: WebISKAM has had its request, so the login is over.
+    private func ended(_ navigation: WKNavigation?) -> Bool {
+        guard landed, let navigation, navigation === landing else { return false }
+        result = "done"
+        closeAsDone()
+        return true
     }
 
     /// UIKit ignores a dismiss while the sheet is still coming up or being swiped, and one with something shown over the
@@ -213,14 +248,23 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         message.isHidden = true
+        track(navigation)
+    }
+
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+        track(navigation)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        _ = ended(navigation)
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        failed(error)
+        if !ended(navigation) { failed(error) }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        failed(error)
+        if !ended(navigation) { failed(error) }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -230,7 +274,7 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
 
     private func failed(_ error: Error) {
         let ns = error as NSError
-        // Our own cancels (the policy above, done) and a navigation that became a download are not failures to show.
+        // Our own cancels (the policy above) and a navigation that became a download are not failures to show.
         if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
         if ns.domain == "WebKitErrorDomain" && ns.code == 102 { return }
         message.text = "Přihlášení se nepodařilo načíst: \(error.localizedDescription)"
