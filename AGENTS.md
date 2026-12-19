@@ -185,8 +185,9 @@ used only as a behavioural reference — we write our own code, never copy their
   blocks non-GET), never touch the `/Konta/ZadostOVraceni` (refund) form. "Dobít" (`/Platby/NabitiKonta/0`) is a plain
   link to a new tab (the apps: the system browser), as is the extension's "Přihlásit do WebISKAM"
   (`/Prihlaseni/AuthShibb`). A redirect, or no `.vyskaRiadkuKonto` row on a page without WebISKAM's logout form, means
-  signed out; anything else that does not parse is an error, never 0. Live check only
-  `curl -s -b ~/webiskam-cookies.txt https://webiskam.mendelu.cz/Konta`;
+  signed out; anything else that does not parse is an error, never 0. Live checks are GETs only:
+  `curl -s -b ~/webiskam-cookies.txt https://webiskam.mendelu.cz/Konta`, the apps' tests reading `/Konta` signed out
+  and opening the login window in test mode (it blocks every non-GET, so the university's login never gets a POST);
   that cookie file and real amounts never get printed, logged or committed.
 - Tests use synthetic HTML fixtures in `test/fixtures/` that mirror IS structure with fake data; never commit
   real personal data scraped from IS.
