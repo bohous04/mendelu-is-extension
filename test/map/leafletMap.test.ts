@@ -117,6 +117,28 @@ describe('indoor floor', () => {
     expect(r.attribution).not.toContain('MENDELU');
   });
 
+  it('throws nothing when the map goes away in the middle of the zoom to a room', async () => {
+    const errors = await page.evaluate(async (data) => {
+      const w = window as any;
+      const seen: string[] = [];
+      const onError = (e: ErrorEvent) => seen.push(e.message);
+      addEventListener('error', onError);
+      const map = w.make();
+      const plan = w.decodePlan(data);
+      const room = plan.features.find((f: any) => f.code === 'A35');
+      map.showIndoor({ plan, floor: room.floor, selected: room.id, fit: true });
+      // The student leaves Mapa while the zoom animates; Leaflet's transition-end timer is still pending then.
+      for (let t = 0; t < 100 && !map.leaflet._animatingZoom; t++) await new Promise((res) => setTimeout(res, 20));
+      if (!map.leaflet._animatingZoom) seen.push('no zoom animation started');
+      map.destroy();
+      w.map = undefined;
+      await new Promise((res) => setTimeout(res, 600));
+      removeEventListener('error', onError);
+      return seen;
+    }, raw);
+    expect(errors).toEqual([]);
+  });
+
   it('reports a clicked room and removes the floor again', async () => {
     const r = await page.evaluate(async (data) => {
       const w = window as any;
