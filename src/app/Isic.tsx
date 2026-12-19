@@ -74,6 +74,8 @@ function Balance({ uid, variant, onPermissionGone }: { uid: string; variant: Var
 
   const nativeLogin = nativeWebiskamLogin();
   const [loginError, setLoginError] = useState<string>();
+  /** The app's login window said the login ended, so a balance still signed out means it did not take. */
+  const loginEnded = useRef(false);
   const data = konta.data;
   if (!data) {
     if (konta.loading || permissionGone) return <Frame variant={variant} body={<Pending />} />;
@@ -85,7 +87,11 @@ function Balance({ uid, variant, onPermissionGone }: { uid: string; variant: Var
         variant={variant}
         body={
           <>
-            <span class="isic-note">Zůstatek uvidíš po přihlášení do WebISKAM.</span>
+            <span class="isic-note">
+              {loginEnded.current && !konta.loading
+                ? 'Přihlášení do WebISKAM se nepodařilo dokončit. Zkus to znovu.'
+                : 'Zůstatek uvidíš po přihlášení do WebISKAM.'}
+            </span>
             {nativeLogin ? (
               <button
                 type="button"
@@ -94,7 +100,9 @@ function Balance({ uid, variant, onPermissionGone }: { uid: string; variant: Var
                   nativeLogin().then(
                     (result) => {
                       setLoginError(undefined);
-                      if (result === 'done') konta.refresh();
+                      // Also after "Zavřít": the student may have signed in on a page the window did not recognise.
+                      if (result === 'done') loginEnded.current = true;
+                      konta.refresh();
                     },
                     (e) => setLoginError(errorText(e)),
                   )
@@ -112,6 +120,7 @@ function Balance({ uid, variant, onPermissionGone }: { uid: string; variant: Var
         }
       />
     );
+  loginEnded.current = false; // signed in: a later sign-out is WebISKAM's session ending, not a failed login
   const main = data.accounts.find((a) => a.name === MAIN_ACCOUNT)!;
   const others = data.accounts.filter((a) => a !== main && a.halere !== 0);
   // A stored balance shown while it is being read again, or after that failed, says how old it is.
