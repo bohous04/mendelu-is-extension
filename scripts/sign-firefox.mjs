@@ -59,6 +59,8 @@ const version = JSON.parse(fs.readFileSync('dist-firefox/manifest.json', 'utf8')
 const args = ['sign', '--source-dir', 'dist-firefox', '--artifacts-dir', 'dist-zips/signed', '--channel', channel];
 args.push('--upload-source-code', `dist-zips/isplus-${version}-source.zip`);
 if (arg('amo-metadata')) args.push('--amo-metadata', arg('amo-metadata'));
+// A listed version waits for a human review (hours to days): submit and return, the signed file comes from AMO later.
+if (channel === 'listed') args.push('--approval-timeout', '0');
 if (!fs.existsSync(WEB_EXT)) fail(`${WEB_EXT} is missing: run npm ci`);
 const run = spawnSync(WEB_EXT, args, { stdio: 'inherit', env: { ...process.env, WEB_EXT_API_KEY: issuer, WEB_EXT_API_SECRET: secret } });
 if (run.status !== 0) fail(`web-ext sign failed: ${run.error ?? `exit ${run.status}, signal ${run.signal}`}`);
