@@ -7,7 +7,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
-const WEB_EXT = 'web-ext@10.9.0';
+// web-ext is a devDependency, so package-lock.json pins its whole tree (the keys run in its process).
+const WEB_EXT = 'node_modules/.bin/web-ext';
 const KEYS = {
   issuer: 'op://MacBook Service Account/serbsoktyzkyhmsiaaf3xczsqa/qwelv55luinspm52bydu4qyqby',
   secret: 'op://MacBook Service Account/serbsoktyzkyhmsiaaf3xczsqa/hi235xntobayhxilgzrt7vy4ty',
@@ -55,11 +56,9 @@ if (check) {
 // The zips of the committed tree (package.mjs refuses a dirty one), so the upload and its source match.
 execFileSync(process.execPath, ['scripts/package.mjs'], { stdio: 'inherit' });
 const version = JSON.parse(fs.readFileSync('dist-firefox/manifest.json', 'utf8')).version;
-const args = ['--yes', WEB_EXT, 'sign', '--source-dir', 'dist-firefox', '--artifacts-dir', 'dist-zips/signed', '--channel', channel];
+const args = ['sign', '--source-dir', 'dist-firefox', '--artifacts-dir', 'dist-zips/signed', '--channel', channel];
 args.push('--upload-source-code', `dist-zips/isplus-${version}-source.zip`);
 if (arg('amo-metadata')) args.push('--amo-metadata', arg('amo-metadata'));
-// web-ext is fetched (and its packages' install scripts run) in a step of its own, without the keys in the environment.
-const fetched = spawnSync('npx', ['--yes', WEB_EXT, '--version'], { stdio: ['ignore', 'ignore', 'inherit'] });
-if (fetched.status !== 0) fail(`cannot fetch ${WEB_EXT}: ${fetched.error ?? `exit ${fetched.status}, signal ${fetched.signal}`}`);
-const run = spawnSync('npx', args, { stdio: 'inherit', env: { ...process.env, WEB_EXT_API_KEY: issuer, WEB_EXT_API_SECRET: secret } });
+if (!fs.existsSync(WEB_EXT)) fail(`${WEB_EXT} is missing: run npm ci`);
+const run = spawnSync(WEB_EXT, args, { stdio: 'inherit', env: { ...process.env, WEB_EXT_API_KEY: issuer, WEB_EXT_API_SECRET: secret } });
 if (run.status !== 0) fail(`web-ext sign failed: ${run.error ?? `exit ${run.status}, signal ${run.signal}`}`);

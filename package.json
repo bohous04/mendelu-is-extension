@@ -19,7 +19,8 @@
     "playwright": "^1.66.0",
     "rea-agents": "^7.1.0",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "web-ext": "10.9.0"
   },
   "dependencies": {
     "fflate": "0.8.3",
