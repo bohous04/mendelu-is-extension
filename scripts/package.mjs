@@ -9,10 +9,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 
-const dirty = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).trim();
-if (dirty) {
-  console.error(`package: uncommitted changes to tracked files, commit them first:\n${dirty}`);
+const fail = (msg) => {
+  console.error(`package: ${msg}`);
   process.exit(1);
+};
+// Untracked files count under src/ too: build.mjs copies whole folders (src/static, the indoor plans).
+const dirty = [
+  execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).trim(),
+  execFileSync('git', ['status', '--porcelain', '--untracked-files=all', '--', 'src'], { encoding: 'utf8' }).trim(),
+]
+  .filter(Boolean)
+  .join('\n');
+if (dirty) fail(`uncommitted changes, commit them first:\n${dirty}`);
+// The bundled packages must be the lockfile's, or npm ci from the source zip builds something else.
+const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8')).packages;
+for (const name of ['esbuild', 'preact', 'leaflet', 'fflate']) {
+  const installed = JSON.parse(fs.readFileSync(`node_modules/${name}/package.json`, 'utf8')).version;
+  if (installed !== lock[`node_modules/${name}`].version) fail(`node_modules has ${name} ${installed}, package-lock.json ${lock[`node_modules/${name}`].version}: run npm ci`);
 }
 
 const version = JSON.parse(fs.readFileSync('src/static/manifest.json', 'utf8')).version;
@@ -53,7 +66,7 @@ const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
 const npmVersion = execFileSync('npm', ['--version'], { encoding: 'utf8' }).trim();
 const howto = `# Building IS+ ${version} for Firefox from this source
 
-Built with Node.js ${process.version} and npm ${npmVersion}, on macOS; any OS works.
+Built with Node.js ${process.version} and npm ${npmVersion} on ${process.platform}.
 
 \`\`\`sh
 npm ci

@@ -35,7 +35,8 @@ function readKey(name) {
 
 const check = argv.includes('--check');
 const channel = arg('channel');
-if (!check && channel !== 'listed' && channel !== 'unlisted') fail('usage: --channel <listed|unlisted> [--amo-metadata <file>], or --check');
+if (!check && channel !== 'listed' && channel !== 'unlisted')
+  fail('usage: --channel <listed|unlisted> [--amo-metadata <file>] (the first listed version needs the metadata: categories, licence), or --check');
 const issuer = readKey('issuer');
 const secret = readKey('secret');
 
@@ -57,5 +58,8 @@ const version = JSON.parse(fs.readFileSync('dist-firefox/manifest.json', 'utf8')
 const args = ['--yes', WEB_EXT, 'sign', '--source-dir', 'dist-firefox', '--artifacts-dir', 'dist-zips/signed', '--channel', channel];
 args.push('--upload-source-code', `dist-zips/isplus-${version}-source.zip`);
 if (arg('amo-metadata')) args.push('--amo-metadata', arg('amo-metadata'));
+// web-ext is fetched (and its packages' install scripts run) in a step of its own, without the keys in the environment.
+const fetched = spawnSync('npx', ['--yes', WEB_EXT, '--version'], { stdio: ['ignore', 'ignore', 'inherit'] });
+if (fetched.status !== 0) fail(`cannot fetch ${WEB_EXT}: ${fetched.error ?? `exit ${fetched.status}, signal ${fetched.signal}`}`);
 const run = spawnSync('npx', args, { stdio: 'inherit', env: { ...process.env, WEB_EXT_API_KEY: issuer, WEB_EXT_API_SECRET: secret } });
-process.exit(run.status ?? 1);
+if (run.status !== 0) fail(`web-ext sign failed: ${run.error ?? `exit ${run.status}, signal ${run.signal}`}`);

@@ -113,8 +113,8 @@ used only as a behavioural reference — we write our own code, never copy their
   `src/static/manifest.json` (`firefoxManifest` in `build.mjs`: `background.scripts` instead of the service worker, the
   gecko settings, no `minimum_chrome_version`), never kept as a second copy. The add-on id `isplus@bohous04.github.io`
   is its identity on AMO and in every installed profile: never change it. `ISPLUS_FIREFOX` is true only in this build.
-  Firefox-only code is in `src/firefox/`: its background script adds a check after install or update that opens
-  `grant.html` when the host permissions are missing (Firefox grants them at install, but the user can withdraw them
+  Firefox-only code is in `src/firefox/`: its background script opens `grant.html` when the host permissions are
+  missing after an install or update, or when access to IS is withdrawn (Firefox grants them at install, but the user can withdraw them
   and those an update adds are never asked for; without them no content script runs). Content scripts there live in
   an Xray sandbox: a page API must not get a promise back from our callback (why `prefetch.ts` skips `navigator.locks`
   in Firefox). The Chrome build's files must stay byte-identical when Firefox code changes.
