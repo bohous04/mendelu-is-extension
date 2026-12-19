@@ -29,6 +29,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -107,11 +108,21 @@ class MainActivity : ComponentActivity() {
     fun openWebiskamLogin(done: (String) -> Unit) {
         check(!isFinishing && !isDestroyed) { "Aplikace se právě zavírá." }
         val login = WebiskamLogin(this, test) { result ->
-            webiskamLogin = null
             done(result)
+            // Null when onDestroy closed it: no recreate from an activity on its way out.
+            if (webiskamLogin != null) {
+                webiskamLogin = null
+                // A scheme change while the window was open was put off (recreateIfNightChanged).
+                recreateIfNightChanged()
+            }
+        }
+        try {
+            login.show()
+        } catch (e: RuntimeException) {
+            login.discard()
+            throw e
         }
         webiskamLogin = login
-        login.show()
     }
 
     /** Shows the system's dialog for saving Wi-Fi networks (Eduroam.kt); `done` gets its answer. Main thread. */
@@ -170,8 +181,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun recreateIfNightChanged() {
-        // A recreate reloads the page from IS, which would end the demo.
-        if (demoActive) return
+        // A recreate reloads the page from IS, which would end the demo, and closes the WebISKAM login window
+        // (a scheduled night switch must not cancel a login mid-typing): both wait until they end.
+        if (demoActive || webiskamLogin != null) return
         // The application's configuration is the system's: the activity's own carries the Vzhled override.
         val system = applicationContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         if ((AppTheme.nightBits(AppTheme.saved(this)) ?: system) != drawnNight) recreate()
@@ -391,7 +403,7 @@ class MainActivity : ComponentActivity() {
             displayZoomControls = false
             // IS takes the WebView's "Version/4.0" for the old Android browser: it serves a reduced home
             // without #menitko (so the dashboard steps aside) under an "unsupported browser" notice.
-            userAgentString = userAgentString.replace(Regex(" Version/[\\d.]+"), "")
+            userAgentString = userAgent(this@MainActivity)
         }
         CookieManager.getInstance().setAcceptCookie(true)
         WebViewCompat.addWebMessageListener(web, "isplusAndroid", setOf(IsUrls.ORIGIN), bridge)
@@ -527,7 +539,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         // The page gets its answer while its WebView still exists.
-        webiskamLogin?.finish(WebiskamLogin.CANCELLED)
+        webiskamLogin?.let {
+            webiskamLogin = null
+            it.finish(WebiskamLogin.CANCELLED)
+        }
         if (::web.isInitialized && !rendererGone) web.destroy()
         super.onDestroy()
     }
@@ -623,6 +638,12 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /**
+         * WebView's own agent without "Version/4.0": IS takes that token for the old Android browser. Shared by every
+         * WebView of the app and by webiskam.konta, which must look like the login window that made the session.
+         */
+        fun userAgent(context: Context): String = WebSettings.getDefaultUserAgent(context).replace(Regex(" Version/[\\d.]+"), "")
+
         private const val DEMO_TAG = "IsplusDemo"
         private const val SPLASH_MAX_MS = 4000L
         private const val BAR_SAMPLE_DELAY_MS = 300L

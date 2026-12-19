@@ -26,6 +26,7 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
     val files = Files(activity)
     private val eduroam = Eduroam(activity)
     private val store = storeOf(activity)
+    private val userAgent = MainActivity.userAgent(activity)
 
     /** A refusal whose message is meant for the student as is. */
     private class Refused(message: String) : Exception(message)
@@ -157,6 +158,7 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
             conn.connectTimeout = TIMEOUT_MS
             conn.readTimeout = TIMEOUT_MS
             conn.setRequestProperty("Accept", "text/html")
+            conn.setRequestProperty("User-Agent", userAgent)
             cookies.getCookie(WebiskamUrls.KONTA)?.let { conn.setRequestProperty("Cookie", it) }
             val status = conn.responseCode
             // As a browser would keep them: WebISKAM renews its login ticket this way.

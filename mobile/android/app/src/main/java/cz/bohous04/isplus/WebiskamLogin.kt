@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -29,14 +30,16 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 
 /**
  * `webiskam.login` of mobile/BRIDGE.md: a full-screen window with its own WebView (the shared CookieManager) on
  * WebISKAM's Shibboleth login. The student signs in on the university's page; nothing of ours runs there (no
- * isplus.js, no bridge), the page and its URLs (they carry SAML) are neither read nor logged. The window closes
- * with "done" at the first WebISKAM page past the login, whose navigation is cancelled so it is never shown, or
- * with "cancelled". [done] is called exactly once, on the main thread.
+ * isplus.js, no bridge), the page and its URLs (they carry SAML) are neither read nor logged. The first WebISKAM
+ * page past the login still loads (WebISKAM may make its session only on that GET), but hidden, and once it has
+ * finished or failed the window closes with "done"; else it closes with "cancelled". [done] is called exactly
+ * once, on the main thread.
  */
 @SuppressLint("SetJavaScriptEnabled")
 class WebiskamLogin(
@@ -45,6 +48,12 @@ class WebiskamLogin(
     private val done: (String) -> Unit,
 ) {
     private var finished = false
+
+    /** The login reached WebISKAM's own pages: the WebView stays hidden from here on. */
+    private var landing = false
+
+    /** That page's load has started, so the next finish or failure of the main frame is its own. */
+    private var landed = false
 
     // The activity's context carries the Vzhled override, so the window draws with the app's scheme.
     private val dialog = ComponentDialog(activity, R.style.Theme_Isplus)
@@ -59,7 +68,7 @@ class WebiskamLogin(
             domStorageEnabled = true
             setSupportMultipleWindows(false)
             // The same agent as the main WebView (MainActivity.setUpWebView): without the old-browser token.
-            userAgentString = userAgentString.replace(Regex(" Version/[\\d.]+"), "")
+            userAgentString = MainActivity.userAgent(activity)
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
@@ -73,21 +82,26 @@ class WebiskamLogin(
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame) return false
-                val url = request.url.toString()
-                if (WebiskamUrls.isPastLogin(url)) {
-                    finish(DONE)
-                    return true
-                }
-                return request.url.scheme != "https"
+                if (request.url.scheme != "https") return true
+                if (WebiskamUrls.isPastLogin(request.url)) hide()
+                return false
             }
 
-            // A POST navigation skips shouldOverrideUrlLoading: no WebISKAM page is shown either way.
+            // A POST navigation skips shouldOverrideUrlLoading; its page has not painted yet here either.
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 loadError.isVisible = false
-                if (url != null && WebiskamUrls.isPastLogin(url)) {
-                    view.stopLoading()
-                    finish(DONE)
+                if (landing || (url != null && WebiskamUrls.isPastLogin(Uri.parse(url)))) {
+                    hide()
+                    landed = true
                 }
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                if (landed) finish(DONE)
+            }
+
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+                if (landing && request.isForMainFrame) finish(DONE)
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -95,6 +109,7 @@ class WebiskamLogin(
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (!request.isForMainFrame) return
+                if (landing) return finish(DONE)
                 // A native note instead of WebView's error page, which would print the address.
                 loadError.text = "Přihlášení se nepodařilo načíst. Zkontroluj připojení k internetu a zkus to znovu.\n(${error.description})"
                 loadError.isVisible = true
@@ -135,6 +150,16 @@ class WebiskamLogin(
     fun show() {
         dialog.show()
         web.loadUrl(WebiskamUrls.LOGIN)
+    }
+
+    private fun hide() {
+        landing = true
+        web.isInvisible = true
+    }
+
+    /** Destroys the WebView of a window that could not be shown. */
+    fun discard() {
+        web.destroy()
     }
 
     /** Answers once and closes the window; later calls (the dismiss that follows) do nothing. */

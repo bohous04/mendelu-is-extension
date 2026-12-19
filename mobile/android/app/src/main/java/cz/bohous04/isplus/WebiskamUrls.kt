@@ -1,7 +1,6 @@
 package cz.bohous04.isplus
 
-import java.net.URI
-import java.net.URISyntaxException
+import android.net.Uri
 
 /** The fixed WebISKAM addresses of mobile/BRIDGE.md, "WebISKAM": no URL of these ops comes from the page. */
 object WebiskamUrls {
@@ -13,14 +12,10 @@ object WebiskamUrls {
 
     /**
      * Whether a navigation of the login window has left the sign-in: a WebISKAM page outside its login and
-     * Shibboleth paths, reached only once the redirect before it has brought the login cookies.
+     * Shibboleth paths. Takes the URL as the WebView reports it; a stricter parser (java.net.URI) would refuse
+     * what WebView sends unencoded (`|`, spaces in a query) and miss the end of the login.
      */
-    fun isPastLogin(url: String): Boolean {
-        val uri = try {
-            URI(url)
-        } catch (_: URISyntaxException) {
-            return false
-        }
+    fun isPastLogin(uri: Uri): Boolean {
         if (IsUrls.origin(uri) != ORIGIN) return false
         val path = uri.path ?: ""
         return LOGIN_PATHS.none { path.startsWith(it, ignoreCase = true) }
