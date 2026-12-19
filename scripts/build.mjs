@@ -65,7 +65,8 @@ const builds = mobile
 
 // Firefox has no extension service worker: the same module runs as an event page (background.scripts). The id is
 // the add-on's identity on AMO and in every profile it is installed in: it must never change.
-// 140 is the first Firefox that reads data_collection_permissions, which AMO requires of new add-ons.
+// 140 is the first Firefox that reads data_collection_permissions, which AMO requires of new add-ons; on Android
+// that is 142, said in gecko_android so the linter does not warn that Android 140 would ignore the key.
 function firefoxManifest(m) {
   const { minimum_chrome_version, background, ...rest } = m;
   return {
@@ -73,6 +74,7 @@ function firefoxManifest(m) {
     background: { scripts: [background.service_worker], type: background.type },
     browser_specific_settings: {
       gecko: { id: 'isplus@bohous04.github.io', strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } },
+      gecko_android: { strict_min_version: '142.0' },
     },
   };
 }

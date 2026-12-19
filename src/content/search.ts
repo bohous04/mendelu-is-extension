@@ -14,8 +14,18 @@ const loadSheet = async (): Promise<SheetHost> =>
     : ((await import(chrome.runtime.getURL('search-sheet.js'))) as typeof import('../app/search-sheet'))
   ).mountSheet();
 
-const ICON =
-  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+/** The magnifier, built as nodes: no HTML string parsed on IS pages (AMO's linter flags innerHTML). */
+function icon(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const el = (name: string, attrs: Record<string, string>) => {
+    const node = document.createElementNS(ns, name);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    return node;
+  };
+  const svg = el('svg', { width: '18', height: '18', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.9', 'stroke-linecap': 'round', 'aria-hidden': 'true' }) as SVGSVGElement;
+  svg.append(el('circle', { cx: '11', cy: '11', r: '6.5' }), el('path', { d: 'M16 16l4.5 4.5' }));
+  return svg;
+}
 // The dashboard's .btn.btn-icon; the colours are copies of app.css .root tokens (text, border-strong, surface, surface-2, focus), kept in step by hand.
 const BUTTON_CSS = `:host{--fg:#000;--bd:#8a8a8a;--bg:#fff;--hover:#f4f4f4;--focus:#3b6f0a}
 :host([data-theme=dark]){--fg:#fff;--bd:#686868;--bg:#0e0e0e;--hover:#1a1a1a;--focus:#96d33f}
@@ -26,7 +36,14 @@ function addButton(right: Element) {
   const host = document.createElement('span');
   host.setAttribute('style', 'all:initial!important;display:inline-flex!important;align-items:center!important');
   const shadow = host.attachShadow({ mode: 'open' });
-  shadow.innerHTML = `<style>${BUTTON_CSS}</style><a href="${SEARCH_HASH}" aria-label="Hledat v IS" title="Hledat v IS (Ctrl+K)">${ICON}</a>`;
+  const style = document.createElement('style');
+  style.textContent = BUTTON_CSS;
+  const link = document.createElement('a');
+  link.href = SEARCH_HASH;
+  link.setAttribute('aria-label', 'Hledat v IS');
+  link.title = 'Hledat v IS (Ctrl+K)';
+  link.append(icon());
+  shadow.append(style, link);
   watchScheme((scheme) => host.setAttribute('data-theme', scheme));
   right.prepend(host);
   // IS's own search button in the breadcrumb row sat right under ours: two magnifiers. Hidden only here, where
