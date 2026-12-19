@@ -637,8 +637,10 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
       ['Hovězí guláš, houskový knedlík', '1, 3, 7', '86,00'],
     ],
   };
-  // The menus are for the week the calendar shows (teaching week 12).
-  const MENU_MONDAY = addDays(SEMESTER_START, 11 * 7);
+  // The menus are for the week the calendar shows (teaching week 12). On a weekend the menza tab shows the
+  // next Monday, so the menus move to the next week: a reviewer trying the demo on a Saturday sees meals too.
+  const weekend = now.getDay() === 0 || now.getDay() === 6;
+  const MENU_MONDAY = addDays(SEMESTER_START, (weekend ? 12 : 11) * 7);
 
   function skmDay(date: Date, meals: Record<string, string[][]>) {
     const names = ['Neděle', 'Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota'];
