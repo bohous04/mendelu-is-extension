@@ -100,15 +100,19 @@ same data the Play screenshots use, dated around today), and no request to IS.
   links into IS stay put. Exam registration, "Potvrzení o studiu" and the eduroam setup are switched off there with a
   short note (`isDemo()` in `src/lib/platform.ts`). `test/mobile/demo.test.ts` walks the whole demo and checks it.
 
-## WebISKAM (not in the apps)
+## WebISKAM
 
-The ISIC balance (`src/app/Isic.tsx`) is extension-only; `isplus.js` hides it (`ISPLUS_MOBILE`), the demo included, so
-the demo never shows what the app lacks. Bringing it to the apps would take: a WebISKAM session inside the app (its
-Shibboleth login runs on webiskam.mendelu.cz and the university IdP, so those navigations would have to stay in the
-WebView like the eID login, today they open in the system browser), and a bridge op on both platforms that sends the
-one GET of `https://webiskam.mendelu.cz/Konta` with that cookie store (Android `CookieManager`, iOS
-`WKHTTPCookieStore` + `URLSession`), never following redirects, answering `{ redirected }` or `{ text }` like
-`src/lib/webiskam-bg.ts`. Built and tested on ios-builder and an emulator before the flag is lifted.
+The ISIC balance (`src/app/Isic.tsx`, `src/lib/webiskam.ts`) works in the apps as in the extension, read-only (AGENTS.md,
+Rules). The page side is `src/mobile/shim.ts`: it answers `webiskam.granted` / `webiskam.ask` from a consent kept in
+storage (`webiskam:consent`, set by the student's "Zobrazit zůstatek ISIC"; nothing goes to WebISKAM before it) and
+asks the native side for the two ops below. The demo hides the balance and answers both ops itself with a refusal; the
+native side refuses them too while the demo runs. "Dobít" stays a link to another origin, so it opens in the system
+browser: a card payment does not belong in the app's window.
+
+| op | args | value | notes |
+|---|---|---|---|
+| `webiskam.konta` | – | `{ redirected: true }` or `{ redirected: false, text }` | One GET of the fixed `https://webiskam.mendelu.cz/Konta` (no URL comes from the page) with the web view's cookies for it (Android `CookieManager.getCookie`, iOS the main web view's `WKHTTPCookieStore`), `Accept: text/html`, 20 s timeouts. A redirect is never followed: any 3xx is `{ redirected: true }` (signed out). 2xx: the body as UTF-8. `Set-Cookie` of the answer goes back into the web view's cookie store, as a browser would keep it (WebISKAM renews its login ticket that way). Other status: `{ok:false, error:"WebISKAM: HTTP <status>"}`; no answer: `{ok:false, error:"WebISKAM neodpovídá (<reason>)"}`. The cookies, the page and the amounts are never logged. |
+| `webiskam.login` | – | `{ result: "done" \| "cancelled" }` | A native login window over the app (iOS a sheet, Android a full-screen dialog) with its own web view on the same cookie store as the main one (iOS: the main configuration's `websiteDataStore`; Android: the shared `CookieManager`), titled "Přihlášení do WebISKAM" with a "Zavřít" button. It loads the fixed `https://webiskam.mendelu.cz/Prihlaseni/AuthShibb`. In it every https main-frame navigation stays in the window (WebISKAM, its Shibboleth, the university login and whatever that login leads to); others are cancelled; new-window links load in the same window. The first navigation to `https://webiskam.mendelu.cz` whose path does not start with `/Prihlaseni` or `/Shibboleth.sso` (case-insensitive) is cancelled, so WebISKAM's own pages are never shown, and the window closes with `done`: the redirect that led there brought the login cookies. "Zavřít", Android Back on the window's first page, or a swipe down on iOS close it with `cancelled`. Nothing of ours runs in the window (no `isplus.js`, no bridge), it reads neither the page nor the password, and its URLs (they carry SAML) are not logged. One window at a time: a second request while one is open is `{ok:false}`. The main web view and its page stay as they were. In test mode the window lets no non-GET request out, so a test can never sign in. |
 
 ## Safety
 

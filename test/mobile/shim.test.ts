@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import manifest from '../../src/static/manifest.json';
 import { findTransport, makeCall, transportPlatform, BridgeError, type Reply } from '../../src/mobile/bridge';
 import { matchPattern, scriptsFor } from '../../src/mobile/match';
-import { dispositionName, installShim, sendFile } from '../../src/mobile/shim';
+import { dispositionName, installShim, sendFile, WEBISKAM_CONSENT_KEY } from '../../src/mobile/shim';
 
 const at = (u: string) => new URL(u);
 const files = (u: string) => scriptsFor(at(u), manifest.content_scripts).flatMap((s) => [...(s.css ?? []), ...(s.js ?? [])]);
@@ -38,6 +38,7 @@ describe('content scripts by URL, as the manifest says', () => {
 function fakeNative() {
   const store: Record<string, unknown> = {};
   const calls: { op: string; args: any }[] = [];
+  const konta: Reply[] = [];
   const transport = async (op: string, args: any): Promise<Reply> => {
     calls.push({ op, args });
     switch (op) {
@@ -57,11 +58,15 @@ function fakeNative() {
         return { ok: true, value: { available: true } };
       case 'eduroam.install':
         return { ok: true, value: { result: 'saved' } };
+      case 'webiskam.konta':
+        return konta.shift() ?? { ok: false, error: 'no answer queued' };
+      case 'webiskam.login':
+        return { ok: true, value: { result: 'done' } };
       default:
         return { ok: true };
     }
   };
-  return { store, calls, call: makeCall(transport) };
+  return { store, calls, konta, call: makeCall(transport) };
 }
 
 function fakeWindow() {
@@ -118,6 +123,37 @@ describe('eduroam to native', () => {
       { op: 'eduroam.available', args: {} },
       { op: 'eduroam.install', args },
     ]);
+  });
+});
+
+describe('WebISKAM to native', () => {
+  it('asks nothing of WebISKAM before the student allows it, then keeps the consent and reads /Konta natively', async () => {
+    const n = fakeNative();
+    const w = fakeWindow();
+    installShim(n.call, w, 'ios');
+    const send = (type: string) => w.chrome.runtime.sendMessage({ type });
+    expect(await send('webiskam.granted')).toBe(false);
+    expect(await send('webiskam.konta')).toEqual({ ok: false, error: 'IS+ nemá povolený přístup k WebISKAM.', permission: true });
+    expect(n.calls.some((c) => c.op.startsWith('webiskam.'))).toBe(false);
+
+    expect(await send('webiskam.ask')).toBe(true);
+    expect(n.store).toEqual({ [WEBISKAM_CONSENT_KEY]: true });
+    expect(await send('webiskam.granted')).toBe(true);
+    n.konta.push({ ok: true, value: { redirected: false, text: '<div class="row vyskaRiadkuKonto"></div>' } }, { ok: true, value: { redirected: true } });
+    expect(await send('webiskam.konta')).toEqual({ ok: true, redirected: false, text: '<div class="row vyskaRiadkuKonto"></div>' });
+    expect(await send('webiskam.konta')).toEqual({ ok: true, redirected: true });
+    n.konta.push({ ok: false, error: 'WebISKAM: HTTP 500' }, { ok: true, value: { redirected: false } });
+    expect(await send('webiskam.konta')).toEqual({ ok: false, error: 'WebISKAM: HTTP 500' });
+    // A page that did not come is an error, never an empty page (which would read as signed out).
+    expect(await send('webiskam.konta')).toEqual({ ok: false, error: 'aplikace neposlala stránku Konta' });
+  });
+
+  it('opens the native login window and reports how it ended', async () => {
+    const n = fakeNative();
+    const w = fakeWindow();
+    installShim(n.call, w, 'android');
+    expect(await w.__isplusMobile.webiskamLogin()).toBe('done');
+    expect(n.calls.at(-1)).toEqual({ op: 'webiskam.login', args: {} });
   });
 });
 

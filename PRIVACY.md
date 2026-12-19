@@ -22,9 +22,10 @@ IS+ je studentský projekt.
 
 - **is.mendelu.cz**: samotný informační systém, s vaším přihlášením.
 - **skm.mendelu.cz** a **sklubpixie.cz**: veřejné jídelní lístky menzy, bez cookies a bez vašich údajů.
-- **webiskam.mendelu.cz**: jen v rozšíření a jen když to povolíte tlačítkem „Zobrazit zůstatek ISIC“. Rozšíření
-  s vaším přihlášením do WebISKAM přečte stránku Konta (zůstatky kont) a uloží si ji v zařízení jako ostatní údaje.
-  Nic tam neodesílá ani neplatí.
+- **webiskam.mendelu.cz**: jen když to povolíte tlačítkem „Zobrazit zůstatek ISIC“. Rozšíření i aplikace
+  s vaším přihlášením do WebISKAM přečtou stránku Konta (zůstatky kont) a uloží si ji v zařízení jako ostatní údaje.
+  V aplikaci se do WebISKAM přihlašujete v jejím okně přímo na přihlašovací stránce univerzity; aplikace heslo nečte.
+  Nic tam neodesílají ani neplatí.
 - **tile.openstreetmap.org**: podkladová mapa kampusu, bez vašich údajů.
 
 ## Smazání údajů

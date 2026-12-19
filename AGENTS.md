@@ -175,14 +175,18 @@ used only as a behavioural reference — we write our own code, never copy their
   in a shot must show up in `blocked_requests` and end in the failure state). Never loosen that guard
   and never curl a mutating link.
 - WebISKAM (https://webiskam.mendelu.cz, dorms and canteens; approved by the owner, 2026-12-19) is read-only too: the
-  ISIC balance ("Hlavní konto", `src/lib/webiskam.ts`, `src/app/Isic.tsx`) comes from one GET of `/Konta`, sent only by
-  the background (`src/lib/webiskam-bg.ts`: fixed URL, `redirect: 'manual'`, only while the optional host permission is
-  granted; the student grants it from "Zobrazit zůstatek ISIC", nothing is fetched before). Agents, tests and the code
-  never POST there, never automate the SSO/SAML login, never touch the `/Konta/ZadostOVraceni` (refund) form. "Dobít"
-  (`/Platby/NabitiKonta/0`) and "Přihlásit do WebISKAM" (`/Prihlaseni/AuthShibb`) are plain links to a new tab. A
-  redirect, or no `.vyskaRiadkuKonto` row on a page without WebISKAM's logout form, means signed out; anything else that
-  does not parse is an error, never 0. Not in the apps
-  (`mobile/BRIDGE.md`, "WebISKAM"). Live check only `curl -s -b ~/webiskam-cookies.txt https://webiskam.mendelu.cz/Konta`;
+  ISIC balance ("Hlavní konto", `src/lib/webiskam.ts`, `src/app/Isic.tsx`) comes from one GET of `/Konta`. The extension
+  sends it only from the background (`src/lib/webiskam-bg.ts`: fixed URL, `redirect: 'manual'`, only while the optional
+  host permission is granted; the student grants it from "Zobrazit zůstatek ISIC", nothing is fetched before). The apps
+  send it natively (`webiskam.konta`, fixed URL, no redirect followed) only after the same button's consent
+  (`src/mobile/shim.ts`), and sign in to WebISKAM in their own login window (`webiskam.login`, mobile/BRIDGE.md,
+  "WebISKAM"): the student types the password into the university's page, nothing of ours runs there. Agents, tests and
+  the code never POST there, never automate the SSO/SAML login (never type credentials into it, in a test mode the window
+  blocks non-GET), never touch the `/Konta/ZadostOVraceni` (refund) form. "Dobít" (`/Platby/NabitiKonta/0`) is a plain
+  link to a new tab (the apps: the system browser), as is the extension's "Přihlásit do WebISKAM"
+  (`/Prihlaseni/AuthShibb`). A redirect, or no `.vyskaRiadkuKonto` row on a page without WebISKAM's logout form, means
+  signed out; anything else that does not parse is an error, never 0. Live check only
+  `curl -s -b ~/webiskam-cookies.txt https://webiskam.mendelu.cz/Konta`;
   that cookie file and real amounts never get printed, logged or committed.
 - Tests use synthetic HTML fixtures in `test/fixtures/` that mirror IS structure with fake data; never commit
   real personal data scraped from IS.

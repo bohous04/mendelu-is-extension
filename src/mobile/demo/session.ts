@@ -62,6 +62,10 @@ function demoTransport(native: Transport, fixtures: Fixtures): Transport {
       }
       case 'theme.set':
         return ok();
+      // The balance is hidden in the demo (src/app/Isic.tsx); should anything still ask, WebISKAM is not the demo's.
+      case 'webiskam.konta':
+      case 'webiskam.login':
+        return { ok: false, error: NOT_IN_DEMO };
       default:
         return native(op, args);
     }

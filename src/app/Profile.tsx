@@ -11,7 +11,7 @@ import { fetchPerson, fetchStudyFacts, headerProfile, universityEmail, type Pers
 import { useStudentUid } from '../lib/student';
 import { UNOFFICIAL } from '../lib/unofficial';
 import { EDUROAM_HASH, Eduroam } from './Eduroam';
-import { Isic, ISIC_AVAILABLE } from './Isic';
+import { Isic, isicAvailable } from './Isic';
 import { save } from './Files';
 import { CopyRow, errorText, Panel, usePanelHash } from './Panel';
 import { PhoneScheduleSwitch } from './PhoneScheduleSwitch';
@@ -75,7 +75,7 @@ function ProfileBody() {
       </ul>
       {(person.error || study.error) && <p class="pf-err">Část údajů nejde načíst: {person.error ?? study.error}</p>}
 
-      {ISIC_AVAILABLE && (
+      {isicAvailable() && (
         <>
           <h3 class="pf-section">ISIC a konta</h3>
           <Isic variant="list" />

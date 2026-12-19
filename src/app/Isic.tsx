@@ -1,9 +1,12 @@
 // The ISIC / canteen balance from WebISKAM (src/lib/webiskam.ts): a strip in Menza, where it is spent, and the list of
-// accounts in Profil. Nothing is fetched until the student grants the optional permission from the button here; then
-// the balance is read when it is shown, at most once a minute. Top-up and WebISKAM login are links to a new tab.
+// accounts in Profil. Nothing is fetched until the student allows it from the button here (the extension: the optional
+// host permission; the apps: a stored consent); then the balance is read when it is shown, at most once a minute.
+// Top-up is a link to a new tab (the apps: the system browser); WebISKAM login too, except in the apps, which sign in
+// in their own login window (mobile/BRIDGE.md, "WebISKAM").
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useQuery } from '../lib/cache';
+import { isDemo, nativeWebiskamLogin } from '../lib/platform';
 import { useStudentUid } from '../lib/student';
 import {
   askForWebiskam,
@@ -20,11 +23,8 @@ import {
 } from '../lib/webiskam';
 import { errorText } from './Panel';
 
-/**
- * The apps' WebView cannot read WebISKAM: it would need a native fetch with a WebISKAM login kept in the app
- * (mobile/BRIDGE.md, "WebISKAM"). The demo is the app too, so it does not show the balance either.
- */
-export const ISIC_AVAILABLE = !(typeof ISPLUS_MOBILE !== 'undefined' && ISPLUS_MOBILE);
+/** Not in the apps' demo: its data is invented, and a balance would need the reviewer's WebISKAM login. */
+export const isicAvailable = () => !isDemo();
 
 type Variant = 'strip' | 'list';
 type Access = 'checking' | 'granted' | 'missing' | { error: string };
@@ -41,7 +41,7 @@ function useOnVisible(fn: () => void) {
 }
 
 export function Isic({ variant }: { variant: Variant }) {
-  return ISIC_AVAILABLE ? <WithAccess variant={variant} /> : null;
+  return isicAvailable() ? <WithAccess variant={variant} /> : null;
 }
 
 function WithAccess({ variant }: { variant: Variant }) {
@@ -52,7 +52,8 @@ function WithAccess({ variant }: { variant: Variant }) {
   useOnVisible(check);
 
   if (typeof access === 'object') return <Frame variant={variant} body={<p class="isic-err">{access.error}</p>} />;
-  if (access === 'missing') return <Frame variant={variant} body={<Ask variant={variant} />} />;
+  // In the apps the answer is there as soon as the click is (no permission page, so no return to this tab to check on).
+  if (access === 'missing') return <Frame variant={variant} body={<Ask variant={variant} onAsked={check} />} />;
   if (uidError) return <Frame variant={variant} body={<p class="isic-err">{errorText(uidError)}</p>} />;
   if (access === 'checking' || !uid) return <Frame variant={variant} body={<Pending />} />;
   return <Balance uid={uid} variant={variant} onPermissionGone={() => setAccess('missing')} />;
@@ -71,6 +72,8 @@ function Balance({ uid, variant, onPermissionGone }: { uid: string; variant: Var
     if (permissionGone) onPermissionGone();
   }, [permissionGone]);
 
+  const nativeLogin = nativeWebiskamLogin();
+  const [loginError, setLoginError] = useState<string>();
   const data = konta.data;
   if (!data) {
     if (konta.loading || permissionGone) return <Frame variant={variant} body={<Pending />} />;
@@ -83,9 +86,28 @@ function Balance({ uid, variant, onPermissionGone }: { uid: string; variant: Var
         body={
           <>
             <span class="isic-note">Zůstatek uvidíš po přihlášení do WebISKAM.</span>
-            <a class="btn btn-sm" href={LOGIN_URL} target="_blank" rel="noopener noreferrer" onClick={() => (loggingIn.current = true)}>
-              Přihlásit do WebISKAM
-            </a>
+            {nativeLogin ? (
+              <button
+                type="button"
+                class="btn btn-sm"
+                onClick={() =>
+                  nativeLogin().then(
+                    (result) => {
+                      setLoginError(undefined);
+                      if (result === 'done') konta.refresh();
+                    },
+                    (e) => setLoginError(errorText(e)),
+                  )
+                }
+              >
+                Přihlásit do WebISKAM
+              </button>
+            ) : (
+              <a class="btn btn-sm" href={LOGIN_URL} target="_blank" rel="noopener noreferrer" onClick={() => (loggingIn.current = true)}>
+                Přihlásit do WebISKAM
+              </a>
+            )}
+            {loginError && <p class="isic-err">{loginError}</p>}
           </>
         }
       />
@@ -171,13 +193,24 @@ function Failed({ message, retry }: { message: string; retry: () => void }) {
   );
 }
 
-/** The one way to the permission: a click here opens the extension's page that asks for it (src/static/webiskam.html). */
-function Ask({ variant }: { variant: Variant }) {
+/**
+ * The one way to the permission: a click here opens the extension's page that asks for it (src/static/webiskam.html);
+ * in the apps the click itself is the consent.
+ */
+function Ask({ variant, onAsked }: { variant: Variant; onAsked: () => void }) {
   const [error, setError] = useState<string>();
   return (
     <>
       {variant === 'list' && <p class="isic-note">Zůstatek kont načteme z WebISKAM. Jen ho přečteme, nic tam neměníme.</p>}
-      <button type="button" class="btn btn-sm" onClick={() => askForWebiskam().then(() => setError(undefined), (e) => setError(errorText(e)))}>
+      <button type="button" class="btn btn-sm" onClick={() =>
+          askForWebiskam().then(
+            () => {
+              setError(undefined);
+              onAsked();
+            },
+            (e) => setError(errorText(e)),
+          )
+        }>
         Zobrazit zůstatek ISIC
       </button>
       {error && <p class="isic-err">{error}</p>}

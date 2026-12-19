@@ -4,7 +4,8 @@
 import { isAutoregMessage, runAutoregOp } from '../lib/autoreg';
 import { nativeResult } from '../lib/eduroam';
 import { assertIsUrlWithoutMutation } from '../lib/is';
-import type { NativeWifi } from '../lib/platform';
+import type { NativeWebiskamLogin, NativeWifi } from '../lib/platform';
+import type { KontaReply } from '../lib/webiskam-bg';
 import type { Call, Platform } from './bridge';
 
 type Changes = Record<string, { oldValue?: unknown; newValue?: unknown }>;
@@ -73,6 +74,32 @@ export async function saveLink(call: Call, a: HTMLAnchorElement): Promise<boolea
   return true;
 }
 
+/**
+ * The student's "Zobrazit zůstatek ISIC" in the app, kept as the extension keeps its optional host permission: nothing
+ * goes to WebISKAM before it (mobile/BRIDGE.md, "WebISKAM").
+ */
+export const WEBISKAM_CONSENT_KEY = 'webiskam:consent';
+
+/** background.ts's webiskam.* messages (src/lib/webiskam-bg.ts), answered the same way: the page is read natively. */
+async function webiskamMessage(call: Call, type: string): Promise<unknown> {
+  if (type === 'webiskam.granted') {
+    const got = await call<Record<string, unknown>>('storage.get', { keys: [WEBISKAM_CONSENT_KEY] });
+    return got[WEBISKAM_CONSENT_KEY] === true;
+  }
+  if (type === 'webiskam.ask') {
+    await call('storage.set', { items: { [WEBISKAM_CONSENT_KEY]: true } });
+    return true;
+  }
+  const granted = await webiskamMessage(call, 'webiskam.granted');
+  if (!granted) return { ok: false, error: 'IS+ nemá povolený přístup k WebISKAM.', permission: true } satisfies KontaReply;
+  const page = await call<{ redirected: boolean; text?: string }>('webiskam.konta');
+  if (page.redirected) return { ok: true, redirected: true } satisfies KontaReply;
+  if (typeof page.text !== 'string') throw new Error('aplikace neposlala stránku Konta');
+  return { ok: true, redirected: false, text: page.text } satisfies KontaReply;
+}
+
+const WEBISKAM_TYPES = new Set(['webiskam.granted', 'webiskam.ask', 'webiskam.konta']);
+
 export function installShim(call: Call, w: Window & typeof globalThis = window, platform?: Platform, demo = false): void {
   const listeners = new Set<Listener>();
   const fire = (changes: Changes) => listeners.forEach((l) => l(changes, 'local'));
@@ -98,10 +125,14 @@ export function installShim(call: Call, w: Window & typeof globalThis = window, 
   };
 
   const runtime = {
-    // background.ts's messages: a text fetch from an allow-listed origin (the native side checks the list), and
-    // the "Přihlásit automaticky" list's changes, applied here in order: the app is the one page that has the list.
+    // background.ts's messages: a text fetch from an allow-listed origin (the native side checks the list), the
+    // "Přihlásit automaticky" list's changes, applied here in order: the app is the one page that has the list, and
+    // the WebISKAM balance's.
     async sendMessage(msg: { type?: string; url?: string }) {
       if (isAutoregMessage(msg)) return runAutoregOp(msg).catch((e: Error) => ({ error: e.message }));
+      if (WEBISKAM_TYPES.has(msg?.type ?? '')) {
+        return webiskamMessage(call, msg.type!).catch((e: Error) => (msg.type === 'webiskam.konta' ? { ok: false, error: e.message } : { error: e.message }));
+      }
       if (msg?.type !== 'fetchText') throw new Error(`unknown message: ${String(msg?.type)}`);
       try {
         return { ok: true, text: (await call<{ text: string }>('fetchText', { url: msg.url })).text };
@@ -146,5 +177,10 @@ export function installShim(call: Call, w: Window & typeof globalThis = window, 
     available: () => call<{ available: boolean }>('eduroam.available').then((v) => v.available === true),
     install: (args) => call('eduroam.install', args).then(nativeResult),
   };
-  (w as any).__isplusMobile = { platform, demo, openFile: (blob: Blob, name: string) => sendFile(call, blob, name, 'open'), eduroam };
+  const webiskamLogin: NativeWebiskamLogin = () =>
+    call<{ result: string }>('webiskam.login').then((v) => {
+      if (v.result !== 'done' && v.result !== 'cancelled') throw new Error(`neznámý výsledek přihlášení: ${String(v.result)}`);
+      return v.result;
+    });
+  (w as any).__isplusMobile = { platform, demo, openFile: (blob: Blob, name: string) => sendFile(call, blob, name, 'open'), eduroam, webiskamLogin };
 }
