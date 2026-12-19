@@ -113,7 +113,8 @@ describe('indoor floor', () => {
     expect(r.drawn).toBe(r.onFloor);
     expect(r.otherFloors).toBeGreaterThan(0);
     expect(r).toMatchObject({ labelOnRoom: true, roomInView: true });
-    expect(r.attribution).toContain('Data místností: © MENDELU (My MENDELU), upraveno');
+    // The My MENDELU permission asks for no credit, only that the plan does not look like theirs (docs/DATA-SOURCES.md).
+    expect(r.attribution).not.toContain('MENDELU');
   });
 
   it('reports a clicked room and removes the floor again', async () => {

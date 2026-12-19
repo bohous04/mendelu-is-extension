@@ -284,8 +284,8 @@
   .mp-map--sum .leaflet-bottom { bottom: calc(var(--mp-toast, 0px) + 8px + var(--mp-sum-h) + 8px); }
   /* All of the above also clear of the notice card floating over the map's bottom (--mp-toast, index.tsx useFitToWindow). */
   .mp-sum { bottom: calc(8px + var(--mp-toast, 0px)); }
-  /* Under the search (index.tsx sets --mp-over to its bottom edge); above the zoom buttons and the credits (OSM's and
-     My MENDELU's, which the licence and the permission require), which wrap to two lines on a phone. */
+  /* Under the search (index.tsx sets --mp-over to its bottom edge); above the zoom buttons and the credits (OSM's, which
+     its licence requires), which wrap to two lines on a phone. */
   .mp-map { --mp-floors-top: calc(var(--mp-over, 52px) + 8px); --mp-floors-end: calc(120px + var(--mp-sheet, 0px) + var(--mp-toast, 0px)); }
 }
 /* Finger-sized hit area around the small building chips. */

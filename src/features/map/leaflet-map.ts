@@ -46,8 +46,6 @@ export type CampusMapEvents = {
 
 const INDOOR_PANE = 'isp-indoor';
 const INDOOR_LABEL_PANE = 'isp-indoor-labels';
-// My MENDELU's data and the permission to use it, adapted (docs/DATA-SOURCES.md).
-const INDOOR_ATTRIBUTION = 'Data místností: © MENDELU (My MENDELU), upraveno';
 
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
@@ -162,7 +160,7 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
     const own = shapes.get(view.plan.building);
     own?.label.getElement()?.classList.add('mp-label--indoor');
     own?.polygon.getElement()?.classList.add('mp-b--indoor');
-    const group = L.layerGroup([], { attribution: INDOOR_ATTRIBUTION });
+    const group = L.layerGroup([]);
     const order = { corridor: 0, room: 1, stairs: 2, elevator: 2, ramp: 2, door: 3, window: 3 } as const;
     const features = view.plan.features.filter((f) => f.floor === view.floor).sort((p, q) => order[p.kind] - order[q.kind]);
     let chosen: L.Layer | undefined;

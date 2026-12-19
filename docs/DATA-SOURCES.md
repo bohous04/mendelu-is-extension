@@ -23,6 +23,7 @@ What that means for the code:
   takes only an allowlist of types, and `test/map/indoor.test.ts` fails if anything else gets into the files.
 - Adapted, not copied: outlines simplified (Douglas-Peucker, 0.3 m) on a 1e-6° grid, only the attributes the map
   needs (kind, room category, IS code or name, seats), our own colours and labels, no My MENDELU icons.
-- Attribution on the map whenever a floor is shown: "Data místností: © MENDELU (My MENDELU), upraveno".
+- No attribution on the map: the permission does not ask for one (the owner, 2026-12-19); what it asks is that
+  the plans do not look 1:1 like My MENDELU's.
 - Anything beyond this (other types, the API called live from our clients, their icons) needs a new permission
   first.
