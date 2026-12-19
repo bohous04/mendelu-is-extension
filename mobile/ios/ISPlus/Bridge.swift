@@ -15,6 +15,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     private let setTheme: (UIUserInterfaceStyle) -> Void
     /// The demo mode's native side (mobile/BRIDGE.md, "Demo mode"), set by the web view controller.
     var demo: (start: (String) -> Void, stop: () -> Void, isActive: () -> Bool)?
+    /// The WebISKAM ops, set by the web view controller once its web view (and so its cookie store) exists.
+    var webiskam: Webiskam?
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieAcceptPolicy = .never
@@ -65,7 +67,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     private func handle(_ op: String, _ args: [String: Any]) async throws -> Any? {
         // The demo document answers these itself (src/mobile/demo/session.ts); any page that asks while the demo runs
         // gets no access to the student's stored data or the network.
-        if demo?.isActive() == true, op.hasPrefix("storage.") || op == "fetchText" || op == "theme.set" {
+        if demo?.isActive() == true, op.hasPrefix("storage.") || op.hasPrefix("webiskam.") || op == "fetchText" || op == "theme.set" {
             throw BridgeFailure("V ukázce nedostupné: \(op)")
         }
         switch op {
@@ -124,6 +126,12 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             guard let text = args["text"] as? String else { throw BridgeFailure("toast: chybí text.") }
             toast(text)
             return nil
+        case "webiskam.konta":
+            guard let webiskam else { throw BridgeFailure("WebISKAM tu není k dispozici.") }
+            return try await webiskam.konta()
+        case "webiskam.login":
+            guard let webiskam else { throw BridgeFailure("WebISKAM tu není k dispozici.") }
+            return ["result": try await webiskam.login()]
         case "eduroam.available":
             return ["available": Eduroam.available]
         case "eduroam.install":

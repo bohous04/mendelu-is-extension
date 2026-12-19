@@ -86,15 +86,29 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: cz.bohous04.isplus.uitests
         TEST_TARGET_NAME: ISPlus
         GENERATE_INFOPLIST_FILE: YES
+  ISPlusTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    # Hostless: the pure rules are compiled in, so these tests start no app (and no load of IS).
+    sources:
+      - path: ISPlusTests
+      - path: ISPlus/WebiskamRules.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cz.bohous04.isplus.tests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   ISPlus:
     build:
       targets:
         ISPlus: all
+        ISPlusTests: [test]
         ISPlusUITests: [test]
     test:
       config: Debug
       targets:
+        - ISPlusTests
         - ISPlusUITests
     archive:
       config: Release

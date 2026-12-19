@@ -111,6 +111,11 @@ final class WebViewController: UIViewController {
         refresh.addAction(UIAction { [weak self] _ in self?.reloadOrHome() }, for: .valueChanged)
         web.scrollView.refreshControl = refresh
         view.insertSubview(web, belowSubview: failure)
+        let webiskam = Webiskam(mainWebView: web, presenter: self)
+        #if DEBUG
+        webiskam.testMode = testMode
+        #endif
+        bridge.webiskam = webiskam
         // The status bar keeps its own strip (IS pages do not pad for it); the bottom runs under the home
         // indicator, where src/mobile/viewport.ts lets the dashboard's tab bar pad itself like a native one.
         web.translatesAutoresizingMaskIntoConstraints = false
@@ -337,6 +342,9 @@ extension WebViewController: WKNavigationDelegate {
         webView.scrollView.refreshControl?.endRefreshing()
         updateProgress(webView)
         if webView.url.map(Self.isIS) == true { webView.isOpaque = true }
+        #if DEBUG
+        testMode?.pageFinished(webView, in: view)
+        #endif
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
