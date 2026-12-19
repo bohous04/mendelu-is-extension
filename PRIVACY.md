@@ -9,9 +9,13 @@ IS+ je studentský projekt.
 - Aplikace zobrazuje Univerzitní informační systém (https://is.mendelu.cz) a přidává k němu přehled:
   rozvrh, předměty a hodnocení, zkouškové termíny, menzu a mapu kampusu.
 - Přihlašujete se přímo do IS (jménem a heslem, nebo přes eID). Přihlašovací údaje aplikace nečte,
-  neukládá ani nikam neposílá; přihlášení drží IS svým cookie v úložišti aplikace v telefonu.
+  neukládá ani nikam neposílá; přihlášení drží IS svým cookie v úložišti aplikace v telefonu
+  (u rozšíření v prohlížeči jako u každého jiného webu).
+- Heslo a certifikát pro eduroam čte aplikace z IS, jen když otevřete panel eduroam. Neukládá je
+  a použije je jen pro nastavení Wi-Fi, o které sami požádáte.
 - Údaje, které aplikace z IS načte (rozvrh, předměty, hodnocení, termíny), si ukládá jen
-  v soukromém úložišti aplikace ve vašem zařízení, aby se přehled otevřel rychle.
+  v soukromém úložišti aplikace (u rozšíření v úložišti rozšíření v prohlížeči) ve vašem zařízení,
+  aby se přehled otevřel rychle.
 - Nikomu je neposílá. Aplikace nemá vlastní server, analytiku, reklamy ani sledování.
 
 ## S kým aplikace komunikuje
@@ -23,10 +27,10 @@ IS+ je studentský projekt.
 ## Smazání údajů
 
 Odhlášením z IS končí přihlášení. Smazáním dat aplikace v nastavení telefonu nebo jejím odinstalováním
-se smaže všechno, co si aplikace uložila.
+se smaže všechno, co si aplikace uložila. U rozšíření se všechno smaže jeho odebráním z prohlížeče.
 
 ## Kontakt
 
 Dotazy a chyby: https://github.com/bohous04/mendelu-is-extension/issues
 
-Platné od 17. 12. 2026.
+Platné od 19. 12. 2026.

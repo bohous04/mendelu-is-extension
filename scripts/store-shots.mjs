@@ -1,19 +1,23 @@
 // Google Play and App Store screenshots of the mobile app's dashboard, rendered offline from synthetic data.
 // Usage: node scripts/build.mjs --mobile && node scripts/store-shots.mjs --out <dir> [--ios] [--only <shot name>|feature]
+//        npm run build && node scripts/store-shots.mjs --cws --out <dir> [--ext <dir>] [--only <shot name>|promo]
 //
 // Runs the app's own bundle (mobile/www/isplus.js) in an isolated headless Chromium at a phone viewport,
 // with a stand-in for the Android bridge, or the iOS one with --ios (storage in memory, menza pages from
 // src/mobile/demo/fixtures.ts, the synthetic data the apps' demo mode shows too).
+// --cws renders the Chrome Web Store set instead: the built extension itself in a desktop window (1280×800
+// screenshots, the 440×280 small promo tile and the 1400×560 marquee), on the same fixtures.
 // No request leaves the machine: every is.mendelu.cz request is answered from the fixtures, everything
 // else is aborted, and the host resolver maps every name to nothing as a second fence.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import buildings from '../src/features/map/buildings.json' with { type: 'json' };
 import rooms from '../src/features/map/rooms.json' with { type: 'json' };
 import { demoFixtures, SHOT_NOW as NOW } from '../src/mobile/demo/fixtures.ts';
 
-const { isPage, menzaPage } = demoFixtures(NOW, { buildings, rooms });
+const { isPage, menzaPage, demoHome } = demoFixtures(NOW, { buildings, rooms });
 
 const argv = process.argv.slice(2);
 const arg = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
@@ -24,7 +28,6 @@ if (!arg('--out')) {
 const out = path.resolve(arg('--out'));
 const only = arg('--only');
 const ios = argv.includes('--ios');
-const bundle = fs.readFileSync('mobile/www/isplus.js', 'utf8');
 
 // Final 1080×1920 (Play) or 1320×2868 (App Store, 6.9" iPhone): a caption band on top, the phone screen below it,
 // inset and running off the bottom edge. 412 CSS px is the common Android phone width, 440 the iPhone Pro Max's.
@@ -42,6 +45,16 @@ const SCHEMES = {
   light: { bg: '#e8f3da', text: '#000000', muted: '#3d3d3d', edge: '#c6d9ae' },
   dark: { bg: '#000000', text: '#ffffff', muted: '#b5b5b5', edge: '#2e2e2e' },
 };
+
+// On the Chrome Web Store promo images; the Play feature graphic says "aplikace", this is an extension.
+const UNOFFICIAL_PROMO = 'Neoficiální · není spojeno s Mendelovou univerzitou v Brně';
+const FONT = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+
+if (argv.includes('--cws')) {
+  await cwsShots();
+  process.exit();
+}
+const bundle = fs.readFileSync('mobile/www/isplus.js', 'utf8');
 
 // scroll: a selector (in the dashboard's open shadow root) brought to the top of the screen before the shot;
 // swipeDown: a sheet handle dragged down first, so the sheet folds away.
@@ -210,5 +223,172 @@ function feature(icon, light, dark) {
     <small>Neoficiální aplikace · není spojena s Mendelovou univerzitou v Brně</small>
     <img class="screen a" src="data:image/png;base64,${light}">
     <img class="screen b" src="data:image/png;base64,${dark}">
+  </body></html>`;
+}
+
+// Chrome Web Store (--cws): the extension as built into --ext (default dist/), loaded into a desktop Chromium on the
+// fixtures. Menza pages reach it through the extension's service worker, which the same route answers.
+async function cwsShots() {
+  const [OUT_W, OUT_H, BAND, INSET] = [1280, 800, 112, 40];
+  // The page is laid out at a 1440 px wide desktop window (narrower, the Rozvrh header's Teď/Další chips shorten to a
+  // few letters), shot at 2x and drawn into the 1200 px slot.
+  const W = 1440;
+  const H = Math.round(((OUT_H - BAND) * W) / (OUT_W - 2 * INSET));
+  const SHOTS = [
+    { name: '1-rozvrh', hash: 'rozvrh', title: 'Rozvrh na celý týden', sub: 'Co tě čeká teď, další hodina i volno mezi nimi' },
+    { name: '2-zkousky', hash: 'zkousky', title: 'Zkoušky bez hledání', sub: 'Tvoje termíny i volná místa podle předmětů' },
+    { name: '3-predmety', hash: 'predmety', title: 'Předměty a známky', sub: 'Kredity, výsledky a průměr za semestr' },
+    { name: '4-menza', hash: 'menza', title: 'Co je dnes v menze', sub: 'Jídelníčky menz a S-klubu s cenami' },
+    { name: '5-mapa', hash: 'mapa:446', scheme: 'dark', title: 'Najdeš každou učebnu', sub: 'Mapa kampusu i s plány pater' },
+    // The store takes five; this one is a stand-in for any of them.
+    { name: 'alt-hledat', hash: 'rozvrh', scheme: 'dark', search: 'hor', title: 'Celý IS na Ctrl+K', sub: 'Stránky z tvého menu i lidé z celé univerzity' },
+  ];
+
+  // Content scripts run in the extension's isolated world, out of reach of Playwright's clock, so a copy of the
+  // extension starts each one with a Date that runs from NOW.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'isplus-cws-'));
+  const ext = path.join(tmp, 'ext');
+  fs.cpSync(path.resolve(arg('--ext') ?? 'dist'), ext, { recursive: true });
+  const clock = `if(!Date.__shot){const R=Date,o=${NOW.getTime()}-R.now();class D extends R{constructor(...a){a.length?super(...a):super(R.now()+o)}static now(){return R.now()+o}}D.__shot=1;globalThis.Date=D}\n`;
+  const manifest = JSON.parse(fs.readFileSync(path.join(ext, 'manifest.json'), 'utf8'));
+  for (const file of new Set(manifest.content_scripts.flatMap((c) => c.js))) {
+    fs.writeFileSync(path.join(ext, file), clock + fs.readFileSync(path.join(ext, file), 'utf8'));
+  }
+
+  const ctx = await chromium.launchPersistentContext(path.join(tmp, 'profile'), {
+    channel: 'chromium',
+    headless: true,
+    viewport: { width: W, height: H },
+    deviceScaleFactor: 2,
+    locale: 'cs-CZ',
+    timezoneId: 'Europe/Prague',
+    colorScheme: 'light',
+    args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--host-resolver-rules=MAP * ~NOTFOUND'],
+  });
+  const unanswered = [];
+  const errors = [];
+  try {
+    await ctx.route('**/*', (route) => {
+      const url = route.request().url();
+      if (url.startsWith('chrome-extension://')) return route.continue();
+      // The home is the demo's, with the student's menu (the IS search lists its pages).
+      const body = url.startsWith('https://is.mendelu.cz/') ? (new URL(url).pathname === '/auth/' ? demoHome() : isPage(url)) : menzaPage(url);
+      if (body !== undefined) return route.fulfill({ contentType: body.startsWith('{') ? 'application/json' : 'text/html; charset=utf-8', body });
+      if (!url.startsWith('https://tile.openstreetmap.org/')) unanswered.push(url);
+      return route.abort('blockedbyclient');
+    });
+    const page = ctx.pages()[0] ?? (await ctx.newPage());
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
+    const frame = await ctx.newPage();
+    fs.mkdirSync(out, { recursive: true });
+    const save = async (html, name, size, omitBackground = false) => {
+      await frame.setViewportSize(size);
+      await frame.setContent(html);
+      await frame.evaluate(() => document.fonts.ready);
+      const file = path.join(out, `${name}.png`);
+      await frame.screenshot({ path: file, scale: 'css', omitBackground });
+      console.log(file);
+    };
+
+    const screens = {};
+    const promo = !only || only === 'promo';
+    for (const shot of SHOTS.filter((s) => !only || s.name === only || (only === 'promo' && ['1-rozvrh', '5-mapa'].includes(s.name)))) {
+      await page.bringToFront();
+      await page.emulateMedia({ colorScheme: shot.scheme ?? 'light' });
+      await page.goto('about:blank');
+      await page.goto(`https://is.mendelu.cz/auth/#${shot.hash}`);
+      await page.waitForTimeout(2500);
+      // The demo home's notice ("the data are invented") is not what a store shot is about.
+      await page.locator('#isplus-root').evaluate((host) => {
+        const s = document.createElement('style');
+        s.textContent = '.toast { display: none !important; }';
+        host.shadowRoot.append(s);
+      });
+      if (shot.search) {
+        await page.keyboard.press('Control+k');
+        await page.waitForTimeout(600);
+        await page.keyboard.type(shot.search, { delay: 60 });
+        await page.waitForTimeout(1200);
+      }
+      await page.waitForTimeout(400);
+      screens[shot.name] = (await page.screenshot()).toString('base64');
+      if (only !== 'promo') await save(cwsFramed(shot, screens[shot.name], { OUT_W, OUT_H, BAND, INSET }), shot.name, { width: OUT_W, height: OUT_H });
+    }
+    if (promo) {
+      const mark = fs.readFileSync('src/static/favicon.svg', 'utf8');
+      // The listing's icon: the store wants the art at 96×96 with 16 px of transparent margin.
+      await save(`<body style="margin:0;padding:16px;background:transparent"><div style="width:96px;height:96px">${mark}</div></body>`, 'store-icon-128', { width: 128, height: 128 }, true);
+      await save(cwsTile(mark), 'promo-small-440x280', { width: 440, height: 280 });
+      await save(cwsMarquee(mark, screens['1-rozvrh'], screens['5-mapa']), 'promo-marquee-1400x560', { width: 1400, height: 560 });
+    }
+  } finally {
+    await ctx.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  if (errors.length) console.error('page errors:', errors);
+  if (unanswered.length) {
+    console.error('requests without a fixture (aborted):', [...new Set(unanswered)]);
+    process.exitCode = 1;
+  }
+}
+
+// A desktop shot: a caption line on top, the browser's page below it, inset and running off the bottom edge.
+function cwsFramed(shot, png, { OUT_W, OUT_H, BAND, INSET }) {
+  const c = SCHEMES[shot.scheme ?? 'light'];
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+    body { margin: 0; width: ${OUT_W}px; height: ${OUT_H}px; overflow: hidden; display: flex; flex-direction: column; background: ${c.bg}; color: ${c.text};
+      font-family: ${FONT}; -webkit-font-smoothing: antialiased; }
+    header { height: ${BAND}px; box-sizing: border-box; display: flex; align-items: baseline; gap: 20px; padding: 46px ${INSET + 4}px 0; }
+    h1 { margin: 0; font-size: 36px; line-height: 1.1; font-weight: 760; letter-spacing: -0.02em; }
+    p { margin: 0; font-size: 20px; line-height: 1.3; color: ${c.muted}; }
+    img { display: block; box-sizing: border-box; width: ${OUT_W - 2 * INSET}px; margin: 0 ${INSET}px; border: 1px solid ${c.edge}; border-bottom: 0;
+      border-radius: 14px 14px 0 0; }
+  </style></head><body><header><h1>${shot.title}</h1><p>${shot.sub}</p></header><img src="data:image/png;base64,${png}"></body></html>`;
+}
+
+function wordmark(size) {
+  return `<span class="wm" style="font-size:${size}px">IS<span style="color:#79be15">+</span></span>`;
+}
+
+function cwsTile(mark) {
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+    body { margin: 0; width: 440px; height: 280px; overflow: hidden; position: relative; background: #000; color: #fff; font-family: ${FONT}; -webkit-font-smoothing: antialiased; }
+    .row { position: absolute; left: 36px; top: 40px; display: flex; align-items: center; gap: 18px; }
+    .mark { width: 72px; height: 72px; }
+    .wm { font-weight: 760; letter-spacing: -0.025em; line-height: 1; }
+    p { position: absolute; left: 36px; top: 138px; margin: 0; font-size: 21px; line-height: 1.3; color: #d0d0d0; }
+    small { position: absolute; left: 36px; bottom: 20px; font-size: 11px; color: #8a8a8a; }
+  </style></head><body>
+    <div class="row"><div class="mark">${mark}</div>${wordmark(64)}</div>
+    <p>Rozvrh, zkoušky, známky, menza<br>a mapa kampusu v jednom</p>
+    <small>${UNOFFICIAL_PROMO}</small>
+  </body></html>`;
+}
+
+function cwsMarquee(mark, light, dark) {
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+    body { margin: 0; width: 1400px; height: 560px; overflow: hidden; position: relative; background: #000; color: #fff; font-family: ${FONT}; -webkit-font-smoothing: antialiased; }
+    .text { position: absolute; left: 80px; top: 0; bottom: 0; width: 480px; display: flex; flex-direction: column; justify-content: center; }
+    .row { display: flex; align-items: center; gap: 22px; }
+    .mark { width: 92px; height: 92px; }
+    .wm { font-weight: 760; letter-spacing: -0.025em; line-height: 1; }
+    p { margin: 28px 0 0; font-size: 30px; line-height: 1.3; color: #d0d0d0; }
+    small { position: absolute; left: 80px; bottom: 30px; font-size: 15px; color: #8a8a8a; }
+    .screen { position: absolute; overflow: hidden; border-radius: 14px 14px 0 0; border: 1px solid #2e2e2e; border-bottom: 0; }
+    .screen img { display: block; }
+    .a { left: 600px; top: 64px; width: 860px; height: 496px; }
+    .a img { width: 860px; }
+    /* Only the map of the dark shot, without its side nav and header. */
+    .b { left: 930px; top: 250px; width: 470px; height: 310px; box-shadow: -24px -12px 48px rgb(0 0 0 / 0.7); }
+    .b img { width: 864px; margin: -58px 0 0 -154px; }
+  </style></head><body>
+    <div class="text">
+      <div class="row"><div class="mark">${mark}</div>${wordmark(84)}</div>
+      <p>Rychlejší a přehlednější IS:<br>rozvrh, zkoušky, známky, menza<br>a mapa kampusu</p>
+    </div>
+    <small>${UNOFFICIAL_PROMO}</small>
+    <div class="screen a"><img src="data:image/png;base64,${light}"></div>
+    <div class="screen b"><img src="data:image/png;base64,${dark}"></div>
   </body></html>`;
 }
