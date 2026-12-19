@@ -105,7 +105,10 @@ type PrefetchEnv = {
 
 const defaultEnv = (): PrefetchEnv => ({
   doc: document,
-  locks: typeof navigator !== 'undefined' ? navigator.locks : undefined,
+  // Not in Firefox: there the page's LockManager cannot read the promise our callback returns from the content
+  // script's sandbox ("Permission denied to access property "then""), so request() rejects and the lock is let go
+  // at once. Firefox therefore takes the no-locks path.
+  locks: typeof navigator !== 'undefined' && !(typeof ISPLUS_FIREFOX !== 'undefined' && ISPLUS_FIREFOX) ? navigator.locks : undefined,
   uid: currentUid,
   allowed: () => prefetchAllowed(),
   headStartMs: HEAD_START_MS,

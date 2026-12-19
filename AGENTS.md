@@ -109,6 +109,22 @@ used only as a behavioural reference — we write our own code, never copy their
 
 - `npm run build` (→ `dist/`), `node scripts/build.mjs --outdir <dir>` for a separate output, `--mobile` for the apps' bundle,
   `npm run typecheck`, `npm test`.
+- Firefox: `node scripts/build.mjs --firefox` (→ `dist-firefox/`). Same code; its manifest is generated from
+  `src/static/manifest.json` (`firefoxManifest` in `build.mjs`: `background.scripts` instead of the service worker, the
+  gecko settings, no `minimum_chrome_version`), never kept as a second copy. The add-on id `isplus@bohous04.github.io`
+  is its identity on AMO and in every installed profile: never change it. `ISPLUS_FIREFOX` is true only in this build.
+  Firefox-only code is in `src/firefox/`: its background script adds a check after install or update that opens
+  `grant.html` when the host permissions are missing (Firefox grants them at install, but the user can withdraw them
+  and those an update adds are never asked for; without them no content script runs). Content scripts there live in
+  an Xray sandbox: a page API must not get a promise back from our callback (why `prefetch.ts` skips `navigator.locks`
+  in Firefox). The Chrome build's files must stay byte-identical when Firefox code changes.
+  Lint: `npx web-ext@10.9.0 lint -s dist-firefox` (0 errors; the innerHTML warnings are Leaflet's and Preact's own code
+  and `search.ts`'s constant template). Store zips: `node scripts/package.mjs` (committed tree only) →
+  `dist-zips/isplus-<version>-{chrome,firefox,source}.zip`; the source zip is what AMO gets with each upload and holds
+  `SOURCE-BUILD.md`. Signing: `node scripts/sign-firefox.mjs --channel <listed|unlisted> [--amo-metadata <file>]`,
+  `--check` only tests the keys (a GET of the AMO profile). The AMO API key and secret are read from 1Password with `op`
+  at run time (the item's other fields, the account password and TOTP, are never read) and reach web-ext only in its
+  environment; never print, log or write them.
 - Screenshot on live IS: `node scripts/shot.mjs --ext <dir|none> --url <url> --out <png> [--wait ms]
   [--steps '[{"click":"text"},{"css":".sel"},{"type":"Q02"},{"wait":1000},{"key":"Escape"},{"back":true},{"hover":".sel"},
   {"measure":{"name":".sel"}},{"track":".sel","ms":3000}]'] [--ready <css>] [--width --height] [--full]
