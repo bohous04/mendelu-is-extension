@@ -14,7 +14,8 @@ import java.io.InputStream
 /**
  * Test mode, debug builds only: `adb shell am start -n cz.bohous04.isplus/.MainActivity --ez isplus.test true
  * [--es isplus.url <IS url>]`. It blocks every non-GET request and every URL matching scripts/shot.mjs's
- * MUTATING list, and records each in files/test-blocked.txt (method and URL without its query) and logcat.
+ * MUTATING list, and records each in files/test-blocked.txt (method and URL without its query) and logcat. In the
+ * WebISKAM login window it blocks every non-GET request and records only the method.
  *
  * The IS session cookie comes from files/test-cookies.txt (Netscape format), streamed in with
  * `adb shell run-as cz.bohous04.isplus sh -c 'cat > files/test-cookies.txt'` and deleted at the very start
@@ -104,7 +105,16 @@ object TestMode {
         override fun intercept(request: WebResourceRequest): WebResourceResponse? {
             val url = request.url.toString()
             if (request.method.equals("GET", true) && !IsUrls.MUTATING.containsMatchIn(url)) return null
-            val entry = "${request.method} ${url.replace(Regex("[?;].*"), "")}"
+            return block("${request.method} ${url.replace(Regex("[?;].*"), "")}")
+        }
+
+        override fun interceptLoginWindow(request: WebResourceRequest): WebResourceResponse? {
+            if (request.method.equals("GET", true)) return null
+            // Only the method: the login's URLs carry SAML and are never recorded.
+            return block("${request.method} (WebISKAM login window)")
+        }
+
+        private fun block(entry: String): WebResourceResponse {
             Log.w(TAG, "blocked $entry")
             synchronized(this) { blockedLog.appendText("$entry\n") }
             // A stream that fails before the headers makes WebView fail the request as a network error, so the

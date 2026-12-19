@@ -3,6 +3,7 @@ package cz.bohous04.isplus
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
@@ -13,17 +14,19 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URISyntaxException
+import java.net.URL
 import java.util.concurrent.Executors
 
 /**
  * The native side of mobile/BRIDGE.md: `{ id, op, args }` in, `{ id, ok, value? | error }` out, one
- * reply for every request. Storage and file ops run in order on one thread; fetchText runs apart so a
- * slow menza site does not hold up storage.
+ * reply for every request. Storage and file ops run in order on one thread; fetchText and webiskam.konta run apart
+ * so a slow site does not hold up storage.
  */
 class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListener {
     val files = Files(activity)
     private val eduroam = Eduroam(activity)
     private val store = storeOf(activity)
+    private val userAgent = MainActivity.userAgent(activity)
 
     /** A refusal whose message is meant for the student as is. */
     private class Refused(message: String) : Exception(message)
@@ -52,8 +55,8 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
         val args = request.optJSONObject("args") ?: JSONObject()
         val answer = { block: () -> Any? -> reply(runCatching(block)) }
         // The demo document answers these itself (src/mobile/demo/session.ts); any page that asks while the demo runs
-        // gets no access to the student's stored data, the network or the scheme (a recreate would end the demo).
-        if (activity.demoActive && (op.startsWith("storage.") || op == "fetchText" || op == "theme.set")) {
+        // gets no access to the student's stored data, the network, WebISKAM or the scheme (a recreate would end the demo).
+        if (activity.demoActive && (op.startsWith("storage.") || op.startsWith("webiskam.") || op == "fetchText" || op == "theme.set")) {
             reply(Result.failure(Refused("V ukázce nedostupné: $op")))
             return
         }
@@ -82,6 +85,14 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
                 }
                 activity.applyScheme(scheme)
                 null
+            }
+            "webiskam.konta" -> network.execute { answer { webiskamKonta() } }
+            // Answered when the window closes, not now.
+            "webiskam.login" -> if (activity.webiskamLoginOpen) {
+                reply(Result.failure(Refused("Přihlášení do WebISKAM už je otevřené.")))
+            } else {
+                runCatching { activity.openWebiskamLogin { result -> reply(Result.success(JSONObject().put("result", result))) } }
+                    .onFailure { reply(Result.failure(it)) }
             }
             "eduroam.available" -> answer { JSONObject().put("available", eduroam.available()) }
             // The arguments carry the student's certificate and its password: never logged, never stored here.
@@ -133,6 +144,39 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
             }
         }
         throw Refused("Příliš mnoho přesměrování: $url")
+    }
+
+    /**
+     * One GET of WebISKAM's Konta with the web views' cookies for it; a redirect (signed out) is never followed.
+     * The cookies, the page and the amounts are never logged.
+     */
+    private fun webiskamKonta(): JSONObject {
+        val cookies = CookieManager.getInstance()
+        val conn = URL(WebiskamUrls.KONTA).openConnection() as HttpURLConnection
+        try {
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = TIMEOUT_MS
+            conn.readTimeout = TIMEOUT_MS
+            conn.setRequestProperty("Accept", "text/html")
+            conn.setRequestProperty("User-Agent", userAgent)
+            cookies.getCookie(WebiskamUrls.KONTA)?.let { conn.setRequestProperty("Cookie", it) }
+            val status = conn.responseCode
+            // As a browser would keep them: WebISKAM renews its login ticket this way.
+            val setCookies = conn.headerFields.entries.filter { it.key.equals("Set-Cookie", ignoreCase = true) }.flatMap { it.value }
+            if (setCookies.isNotEmpty()) {
+                setCookies.forEach { cookies.setCookie(WebiskamUrls.KONTA, it) }
+                cookies.flush()
+            }
+            return when (status) {
+                in 300..399 -> JSONObject().put("redirected", true)
+                in 200..299 -> JSONObject().put("redirected", false).put("text", conn.inputStream.use { String(it.readBytes(), Charsets.UTF_8) })
+                else -> throw Refused("WebISKAM: HTTP $status")
+            }
+        } catch (e: IOException) {
+            throw Refused("WebISKAM neodpovídá (${e.message ?: e.javaClass.simpleName})")
+        } finally {
+            conn.disconnect()
+        }
     }
 
     private fun parse(url: String): URI = try {
