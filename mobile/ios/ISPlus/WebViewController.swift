@@ -111,6 +111,12 @@ final class WebViewController: UIViewController {
         refresh.addAction(UIAction { [weak self] _ in self?.reloadOrHome() }, for: .valueChanged)
         web.scrollView.refreshControl = refresh
         view.insertSubview(web, belowSubview: failure)
+        // Whatever store and agent the web view really has (test mode: a non-persistent store).
+        let webiskam = Webiskam(dataStore: web.configuration.websiteDataStore, userAgentName: web.configuration.applicationNameForUserAgent, presenter: self)
+        #if DEBUG
+        webiskam.testMode = testMode
+        #endif
+        bridge.webiskam = webiskam
         // The status bar keeps its own strip (IS pages do not pad for it); the bottom runs under the home
         // indicator, where src/mobile/viewport.ts lets the dashboard's tab bar pad itself like a native one.
         web.translatesAutoresizingMaskIntoConstraints = false

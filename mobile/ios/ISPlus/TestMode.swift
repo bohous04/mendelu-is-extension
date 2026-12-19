@@ -35,11 +35,23 @@ final class TestMode: NSObject, WKScriptMessageHandler {
         }
     }
 
+    /// The WebISKAM login window (mobile/BRIDGE.md, "WebISKAM") runs no script of ours, so fetch/XHR/beacons there
+    /// cannot be checked by method: they are all blocked (CSP reports too), and its navigation delegate refuses every
+    /// non-GET (`blocks`).
+    /// No sign-in can leave the window.
+    func guardLoginWindow(_ config: WKWebViewConfiguration) async throws {
+        let json = #"[{"trigger":{"url-filter":".*","resource-type":["raw","ping","csp-report"]},"action":{"type":"block"}}]"#
+        guard let list = try await WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "isplus-test-webiskam", encodedContentRuleList: json) else {
+            throw BridgeFailure("test mode: the login window's content rule list did not compile")
+        }
+        config.userContentController.add(list)
+    }
+
     /// For the navigation delegate: true when this request must not leave the app.
-    func blocks(_ request: URLRequest) -> Bool {
+    func blocks(_ request: URLRequest, recordPath: Bool = true) -> Bool {
         guard let url = request.url else { return false }
         let bad = !mutating.safeToRepeat(request)
-        if bad { record(method: request.httpMethod ?? "GET", url: url.absoluteString) }
+        if bad { record(method: request.httpMethod ?? "GET", url: recordPath ? url.absoluteString : Bridge.origin(of: url) ?? "?") }
         return bad
     }
 

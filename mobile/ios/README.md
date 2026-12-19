@@ -21,7 +21,9 @@ on its own, and the Debug test mode blocks them.
 | File | What it does |
 |---|---|
 | `ISPlus/WebViewController.swift` | the web view: injection, navigation policy (IS and the eID login through `/system/nia.pl` stay, other sites go to Safari), downloads, dialogs, pull to refresh, error screens |
-| `ISPlus/Bridge.swift` | the `isplus` message handler: storage, `fetchText`, files, toast |
+| `ISPlus/Bridge.swift` | the `isplus` message handler: storage, `fetchText`, files, toast, WebISKAM |
+| `ISPlus/Webiskam.swift` | `webiskam.konta` (one GET of `/Konta` with the web view's cookies) and the `webiskam.login` window |
+| `ISPlus/WebiskamRules.swift` | the login window's navigation rules (done detection) and cookie matching, pure; unit-tested in `ISPlusTests` |
 | `ISPlus/Storage.swift` | `chrome.storage.local`: one JSON file in Application Support, written atomically |
 | `ISPlus/Files.swift` | files from the page or from a download: share sheet (`save`) or QuickLook (`open`) |
 | `ISPlus/TestMode.swift` | Debug only: the guard for runs against live IS |
@@ -36,6 +38,11 @@ WebKit content rule list underneath) and records each as `METHOD url-without-que
 loads the IS session into a non-persistent data store (never written to disk). `ISPLUS_START=<url>` starts
 elsewhere than `/auth/`.
 
+The WebISKAM login window gets the same guard without a script in it: its navigation delegate refuses every non-GET
+and a content rule list blocks all fetch/XHR/beacons/CSP reports there (a rule cannot tell methods apart), so a test
+cannot sign in (the university login stops at its first step, "Loading Session Information", whose form posts). A
+request blocked there is recorded by method and origin only: the window's URLs carry SAML.
+
 The UI tests drive the live checks (dashboard tabs, restyled IS page, PDF to QuickLook, file saves and an IS
 attachment download to the share sheet, pull to refresh, a confirmed exam registration ending in the failure
 state). Without a cookie file they skip.
@@ -44,6 +51,8 @@ state). Without a cookie file they skip.
 TEST_RUNNER_ISPLUS_COOKIES=~/mendelu-cookies.txt TEST_RUNNER_ISPLUS_SHOTS=/tmp/isplus-shots \
   xcodebuild test -project ISPlus.xcodeproj -scheme ISPlus -destination 'platform=iOS Simulator,name=<device>'
 ```
+
+`ISPlusTests` are unit tests without a host app (`xcodebuild test … -only-testing:ISPlusTests`).
 
 The back swipe is not in the tests: XCUITest's synthesized edge drags start no back transition in the iOS 27
 simulator (Safari's neither), so check it by hand.
