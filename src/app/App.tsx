@@ -37,22 +37,27 @@ function initialRoute(): Route<FeatureId> {
   return { tab: saved && FEATURES.some((f) => f.id === saved) ? saved : FEATURES[0].id, param: undefined };
 }
 
+/** Puts `route` into the address, replacing the entry. */
+function writeHash(route: Route<FeatureId>) {
+  const hash = hashOf(route);
+  if (location.hash === hash) return;
+  // Within one view the entry keeps where it was opened from (FROM_STATE); switched to another tab, it
+  // is another view, and a back link reading that would step somewhere unexpected.
+  const same = parseHash(location.hash, FEATURE_IDS)?.tab === route.tab;
+  history.replaceState(same ? history.state : withoutFrom(history.state), '', hash);
+}
+
 /** notices: the IS home's critical and warning notices; undefined until the IS page has been parsed. */
 export function App({ notices }: { notices?: Notice[] }) {
   const [route, setRoute] = useState<Route<FeatureId>>(initialRoute);
   const phone = usePhone();
   // Once per open, from the tab it opened on.
   useEffect(() => startPrefetch(route.tab, FEATURE_IDS), []);
-  useEffect(() => {
-    localStorage.setItem(TAB_KEY, route.tab);
-    const hash = hashOf(route);
-    if (location.hash !== hash) {
-      // Within one view the entry keeps where it was opened from (FROM_STATE); switched to another tab, it
-      // is another view, and a back link reading that would step somewhere unexpected.
-      const same = parseHash(location.hash, FEATURE_IDS)?.tab === route.tab;
-      history.replaceState(same ? history.state : withoutFrom(history.state), '', hash);
-    }
-  }, [route]);
+  useEffect(() => localStorage.setItem(TAB_KEY, route.tab), [route.tab]);
+  // The address is written where the route changes (here once for the opening tab, and in navigate), never by
+  // an effect on the route: that runs after the paint, and a hash set in between (a panel's #upozorneni) would
+  // be overwritten with the route it had already left.
+  useEffect(() => writeHash(route), []);
   useEffect(() => {
     const onHash = () => {
       const r = parseHash(location.hash, FEATURE_IDS);
@@ -74,6 +79,7 @@ export function App({ notices }: { notices?: Notice[] }) {
     // The entry remembers where it came from, so going back there steps back instead of adding one.
     // The effect above replaces the entry otherwise.
     if (step === 'push') history.pushState({ [FROM_STATE]: hashOf(route) }, '', hashOf(next));
+    else writeHash(next);
     setRoute(next);
   };
   const active = FEATURES.find((f) => f.id === route.tab) ?? FEATURES[0];
