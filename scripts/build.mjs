@@ -1,5 +1,6 @@
-// Builds the unpacked extension, or with --mobile the single isplus.js the mobile apps inject.
-// Usage: node scripts/build.mjs [--mobile] [--outdir dir] [--watch]
+// Builds the unpacked extension, or with --mobile the single isplus.js the mobile apps inject, or with --firefox the
+// Firefox extension (dist-firefox/; its manifest is derived from src/static/manifest.json, see firefoxManifest).
+// Usage: node scripts/build.mjs [--mobile|--firefox] [--outdir dir] [--watch]
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,7 +10,9 @@ import zlib from 'node:zlib';
 const argv = process.argv.slice(2);
 const outIdx = argv.indexOf('--outdir');
 const mobile = argv.includes('--mobile');
-const outdir = path.resolve(outIdx === -1 ? (mobile ? 'mobile/www' : 'dist') : argv[outIdx + 1]);
+const firefox = argv.includes('--firefox');
+if (mobile && firefox) throw new Error('--mobile and --firefox exclude each other');
+const outdir = path.resolve(outIdx === -1 ? (mobile ? 'mobile/www' : firefox ? 'dist-firefox' : 'dist') : argv[outIdx + 1]);
 const watch = argv.includes('--watch');
 
 fs.rmSync(outdir, { recursive: true, force: true });
@@ -18,14 +21,14 @@ fs.mkdirSync(outdir, { recursive: true });
 const common = {
   bundle: true,
   minify: true,
-  target: 'chrome120',
+  target: firefox ? 'firefox140' : 'chrome120',
   jsx: 'automatic',
   jsxImportSource: 'preact',
   legalComments: 'none',
   logLevel: 'warning',
   // CSS imported from TS is inlined as text so it can go into a shadow root.
   loader: { '.css': 'text', '.svg': 'text' },
-  define: { ISPLUS_MOBILE: String(mobile) },
+  define: { ISPLUS_MOBILE: String(mobile), ISPLUS_FIREFOX: String(firefox) },
 };
 
 // The indoor plans (src/features/map/indoor/plan.ts): the extension fetches them as files of its own, one per
@@ -53,13 +56,34 @@ const builds = mobile
       { entryPoints: { search: 'src/content/search.ts' }, format: 'iife' },
       // Its sheet, imported by search.js the first time the search opens (web-accessible, see manifest.json).
       { entryPoints: { 'search-sheet': 'src/app/search-sheet.tsx' }, format: 'esm' },
-      { entryPoints: { background: 'src/background.ts' }, format: 'esm' },
+      { entryPoints: { background: firefox ? 'src/firefox/background.ts' : 'src/background.ts' }, format: 'esm' },
       // Leaflet, imported by app.js only when the Mapa tab opens (web-accessible, see manifest.json).
       { entryPoints: { map: 'src/features/map/leaflet-map.ts' }, format: 'esm' },
+      // Firefox: the page src/firefox/background.ts opens when the add-on lacks its host permissions.
+      ...(firefox ? [{ entryPoints: { grant: 'src/firefox/grant.ts' }, format: 'iife' }] : []),
     ];
+
+// Firefox has no extension service worker: the same module runs as an event page (background.scripts). The id is
+// the add-on's identity on AMO and in every profile it is installed in: it must never change.
+// 140 is the first Firefox that reads data_collection_permissions, which AMO requires of new add-ons.
+function firefoxManifest(m) {
+  const { minimum_chrome_version, background, ...rest } = m;
+  return {
+    ...rest,
+    background: { scripts: [background.service_worker], type: background.type },
+    browser_specific_settings: {
+      gecko: { id: 'isplus@bohous04.github.io', strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } },
+    },
+  };
+}
 
 if (!mobile) {
   fs.cpSync('src/static', outdir, { recursive: true });
+  if (firefox) {
+    const manifest = JSON.parse(fs.readFileSync('src/static/manifest.json', 'utf8'));
+    fs.writeFileSync(path.join(outdir, 'manifest.json'), `${JSON.stringify(firefoxManifest(manifest), null, 2)}\n`);
+    fs.copyFileSync('src/firefox/grant.html', path.join(outdir, 'grant.html'));
+  }
   fs.mkdirSync(path.join(outdir, 'indoor'));
   for (const f of fs.readdirSync(INDOOR).filter((f) => /^[A-Z]+\.json$/.test(f))) fs.copyFileSync(path.join(INDOOR, f), path.join(outdir, 'indoor', f));
 }
