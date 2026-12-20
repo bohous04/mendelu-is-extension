@@ -1,16 +1,17 @@
 // The confirm step before IS+ registers or unregisters a term, and the result it then reads back from
 // IS. Nothing is sent until the student presses the confirm button; while IS answers the dialog stays
 // open (Esc does nothing), so the result always lands where the student is looking.
+// 'swap' ("Přehlásit") moves the student from the held term `from` to the term with IS's own swap form.
 // 'arm' ("Přihlásit automaticky") sends nothing to IS here: confirming arms the term, and the dashboard
 // registers it through the same path when IS opens registration (src/lib/autoreg-scheduler.ts).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { changeRegistration, TermListChangedError, type RegistrationAction, type RegistrationOutcome } from '../../lib/registration';
+import { changeRegistration, swapRegistration, TermListChangedError, type RegistrationAction, type RegistrationOutcome } from '../../lib/registration';
 import { isDemo } from '../../lib/platform';
 import type { Term } from '../../lib/terms';
 
 export type ConfirmRequest = {
   term: Term;
-  action: RegistrationAction | 'arm';
+  action: RegistrationAction | 'arm' | 'swap';
   /** 'Algoritmizace · Průběžný test 1' */
   what: string;
   /** 'čt 17. 12. 13:00, Q07 (ČP)' */
@@ -19,10 +20,12 @@ export type ConfirmRequest = {
   attempt: string | undefined;
   /** 'po 21. 12. 23:00', the unregistration deadline IS gives. */
   unregUntil: string | undefined;
-  /** The term in IS, for a failure or an unknown result. */
+  /** The term in IS (for a swap, IS's term list with both terms), for a failure or an unknown result. */
   isHref: string;
   /** 'arm': when IS opens registration, 'zítra 8:00'. */
   opens?: string;
+  /** 'swap': the held term the student leaves, and its 'čt 7. 1. 12:00, Q04 (ČP)'. */
+  from?: { term: Term; when: string };
 };
 
 /** error: nothing was sent; `changed` when IS's list no longer matched the dialog (the view behind shows it fresh). */
@@ -49,7 +52,28 @@ const TEXT = {
     failed: 'Odhlášení se nepovedlo',
     failedText: 'V seznamu termínů v IS jsi na něm pořád přihlášený.',
   },
+  swap: {
+    title: 'Přehlásit se na tento termín?',
+    go: 'Přehlásit se',
+    busy: 'Přehlašuji…',
+    note: 'Přehlásíme tě v IS jedním krokem a hned ověříme, že to prošlo.',
+    done: 'Přehlášeno',
+    doneText: 'IS tě má na novém termínu a z původního tě odhlásil',
+    failed: 'Přehlášení se nepovedlo',
+    failedText: 'V seznamu termínů v IS máš pořád původní termín.',
+  },
 };
+
+/**
+ * A swap that did not end as it should, by which of the two terms the re-read list shows. `changed`: the
+ * list is not as it was before, so "the request most likely never left" must not be said.
+ */
+function swapFailure(req: ConfirmRequest, o: Extract<RegistrationOutcome, { kind: 'failed' }>): { title: string; text: string; changed: boolean } {
+  const has = (id: string) => o.list.registered.some((t) => t.id === id);
+  if (has(req.term.id)) return { title: 'Přehlášeno, ale původní termín zůstal', text: 'IS tě má na novém termínu a původní ti v seznamu zůstal. Zkontroluj oba v IS.', changed: true };
+  if (has(req.from!.term.id)) return { title: TEXT.swap.failed, text: TEXT.swap.failedText, changed: false };
+  return { title: 'Nemáš zapsaný ani jeden z termínů', text: 'V seznamu termínů v IS teď není nový ani původní termín. Zkontroluj to hned v IS.', changed: true };
+}
 
 export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose: () => void; refocus: () => void; arm?: () => Promise<void> }) {
   const { req } = props;
@@ -88,7 +112,8 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
         await props.arm!();
         return props.onClose();
       }
-      setPhase({ s: 'result', outcome: await changeRegistration(props.uid, req.term, req.action) });
+      const outcome = req.action === 'swap' ? swapRegistration(props.uid, req.term, req.from!.term) : changeRegistration(props.uid, req.term, req.action);
+      setPhase({ s: 'result', outcome: await outcome });
     } catch (e) {
       setPhase({ s: 'error', message: (e as Error).message, changed: e instanceof TermListChangedError });
     }
@@ -114,7 +139,14 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
         <>
           <h2 id="ex-dlg-h">{arming ? 'Přihlásit automaticky?' : t.title}</h2>
           <p class="ex-dlg-what">{req.what}</p>
-          <p class="ex-dlg-when">{req.when}</p>
+          {req.action === 'swap' ? (
+            <>
+              <p class="ex-dlg-when">Nový termín: {req.when}</p>
+              <p class="ex-dlg-when">Původní termín: {req.from!.when}</p>
+            </>
+          ) : (
+            <p class="ex-dlg-when">{req.when}</p>
+          )}
           {req.attempt && <p class="ex-dlg-when">Pokus: {req.attempt}</p>}
           {arming && (
             <>
@@ -123,7 +155,9 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
             </>
           )}
           {req.action === 'register' && req.unregUntil && <p class="ex-dlg-when">Odhlásit se půjde do {req.unregUntil}.</p>}
+          {req.action === 'swap' && req.unregUntil && <p class="ex-dlg-when">Z nového termínu se půjde odhlásit do {req.unregUntil}.</p>}
           {req.action === 'unregister' && <p class="ex-dlg-warn">Tvoje místo se uvolní a může ho hned obsadit někdo jiný.</p>}
+          {req.action === 'swap' && <p class="ex-dlg-warn">Místo na původním termínu se uvolní a může ho hned obsadit někdo jiný.</p>}
           <p class="ex-dlg-note" role="status">
             {arming ? (busy ? 'Ukládám…' : demo ? 'V ukázce se na termíny nepřihlašuje.' : undefined) : busy ? 'Čekám na IS a pak ověřím seznam termínů…' : demo ? 'V ukázce se na termíny nepřihlašuje.' : t.note}
           </p>
@@ -154,10 +188,11 @@ function Result(props: {
   const o = phase.s === 'result' ? phase.outcome : undefined;
   const ok = o?.kind === 'done';
   const changed = phase.s === 'error' && phase.changed;
+  const swapFailed = o?.kind === 'failed' && req.action === 'swap' ? swapFailure(req, o) : undefined;
   const title = ok
     ? t.done
     : o?.kind === 'failed'
-      ? t.failed
+      ? (swapFailed?.title ?? t.failed)
       : o?.kind === 'expired'
         ? 'Přihlášení do IS vypršelo'
         : o?.kind === 'unverified'
@@ -168,6 +203,7 @@ function Result(props: {
               ? 'Automatické přihlášení se nezapnulo'
               : 'Nic se neodeslalo';
   const message = o && 'isMessage' in o ? o.isMessage : undefined;
+  const failedText = swapFailed?.text ?? t.failedText;
   return (
     <div role="status" class={`ex-dlg-result ${ok ? 'is-ok' : 'is-bad'}`}>
       <h2 id="ex-dlg-h">
@@ -182,9 +218,9 @@ function Result(props: {
         {ok
           ? `${t.doneText}, ověřeno v seznamu termínů.`
           : o?.kind === 'failed'
-            ? o.answered
-              ? t.failedText
-              : `Požadavek se nejspíš neodeslal, IS na něj neodpověděl. ${t.failedText}`
+            ? o.answered || swapFailed?.changed
+              ? failedText
+              : `Požadavek se nejspíš neodeslal, IS na něj neodpověděl. ${failedText}`
             : o?.kind === 'expired'
               ? 'IS nic nezměnil. Přihlas se do IS znovu, obnov stránku a zkus to ještě jednou.'
               : o?.kind === 'unverified'
@@ -203,7 +239,7 @@ function Result(props: {
       <div class="ex-dlg-acts">
         {!ok && (
           <a class="ex-link" href={req.isHref} target="_blank" rel="noopener">
-            Otevřít termín v IS
+            {req.action === 'swap' ? 'Otevřít termíny v IS' : 'Otevřít termín v IS'}
           </a>
         )}
         <button ref={props.buttonRef} class="btn" onClick={props.onClose}>

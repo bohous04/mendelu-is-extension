@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attemptIcon, attemptLabel, canArm, chipRows, examGroups, firstMatch, groupClosesSoon, heldLine, holdsTerm, kindLabel, needsTerm, termTitle, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize } from '../../src/features/exams/overview';
+import { attemptIcon, attemptLabel, canArm, chipRows, examGroups, firstMatch, groupClosesSoon, heldLine, holdsTerm, kindLabel, needsTerm, termTitle, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize, swapSource } from '../../src/features/exams/overview';
 import type { Term, TermList } from '../../src/lib/terms';
 
 const now = new Date(2030, 11, 15, 21, 0); // 15. 12. 2030 21:00 local
@@ -266,6 +266,19 @@ describe('row order and chips', () => {
     expect(heldLine(examGroups(first, now)[0], now)).toEqual({ text: 'Máš 16. 12. 9:00 · jinam se přesuneš tlačítkem Přehlásit', retake: 'Opravný si zapíšeš až po výsledku řádného.' });
     const radny = { ...first, available: [t('p2', { start: '2030-12-20T09:00', attempts: ['řádný'] })] };
     expect(heldLine(examGroups(radny, now)[0], now)).toEqual({ text: 'Máš 16. 12. 9:00 · jinam se přesuneš tlačítkem Přehlásit' });
+  });
+
+  it('offers the swap from IS+ only for the one held term that is still ahead and can be left', () => {
+    const free = [t('p2', { start: '2030-12-20T09:00' })];
+    const source = (registered: Term[]) => swapSource(examGroups({ registered, available: free, blocked: [], studium: undefined, obdobi: undefined }, now)[0], now)?.id;
+    expect(source([t('p3', { start: '2030-12-16T09:00' })])).toBe('p3');
+    expect(source([t('p3', { start: '2030-12-16T09:00', unregTo: '2030-12-15T23:00' })])).toBe('p3');
+    // Unregistration closed or not offered by IS, already written, two held terms, none: that swap stays in IS.
+    expect(source([t('p3', { start: '2030-12-16T09:00', unregTo: '2030-12-15T20:00' })])).toBeUndefined();
+    expect(source([t('p3', { start: '2030-12-16T09:00', hasApp: false })])).toBeUndefined();
+    expect(source([t('p1', { start: '2030-12-10T09:00' })])).toBeUndefined();
+    expect(source([t('p1', { start: '2030-12-10T09:00' }), t('p3', { start: '2030-12-16T09:00' })])).toBeUndefined();
+    expect(source([])).toBeUndefined();
   });
 
   it('shortens attempt labels', () => {

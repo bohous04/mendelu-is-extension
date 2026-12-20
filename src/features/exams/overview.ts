@@ -92,6 +92,19 @@ export function examGroups(list: TermList, now: Date): ExamGroup[] {
  */
 export const holdsTerm = (g: ExamGroup) => g.entries.some((e) => e.section === 'registered');
 
+/**
+ * The held term a free term of the row can be swapped for from IS+ (src/lib/registration.ts): the row's only
+ * registered term, still ahead and still open for leaving (IS links its registration page for it and the
+ * unregistration deadline, if any, has not passed). With more than one, a written one or one that cannot be
+ * left, the swap stays in IS.
+ */
+export function swapSource(g: ExamGroup, now: Date): Term | undefined {
+  const mine = g.entries.filter((e) => e.section === 'registered');
+  if (mine.length !== 1) return undefined;
+  const t = mine[0].t;
+  return t.hasApp && toDate(t.start) > now && (!t.unregTo || toDate(t.unregTo) > now) ? t : undefined;
+}
+
 /** The student holds no term of this kind and some are still free to register. */
 export const needsTerm = (g: ExamGroup, now: Date) => !holdsTerm(g) && g.entries.some((e) => e.section === 'available' && isOpenNow(e.t, now) && wallStart(e) > now);
 
@@ -132,7 +145,7 @@ const isRetake = (attempt: string) => /opravný/.test(attempt);
 
 /**
  * zapsáno / volno / plno / nelze as each term chip shows it, and 'held': free, but the student holds
- * another term of the kind, so moving there is a swap in IS.
+ * another term of the kind, so moving there is a swap.
  */
 export type TermState = 'registered' | 'open' | 'held' | 'full' | 'closed';
 

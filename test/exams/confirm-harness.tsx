@@ -8,15 +8,24 @@ const settle = (ms = 50) => new Promise((r) => setTimeout(r, ms));
 (globalThis as any).chrome = { storage: { local: { get: async () => ({}), set: async () => undefined } } };
 
 let sent: string[] = [];
+/** The body of every POST. */
+let posted: string[] = [];
+/** What a GET of IS's swap form page answers. */
+let formPage = '';
 /** The pages IS answers list reads with, in turn (the check before sending, then the re-read); the last repeats. */
 let lists: string[] = [];
 /** How long IS takes to answer the link. */
 let mutationWait = 0;
-globalThis.fetch = (async (input: RequestInfo | URL) => {
+/** No answer comes to a POST (network error). */
+let postLost = false;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
   sent.push(url);
+  const post = init?.method === 'POST';
+  if (post) posted.push(String(init.body));
+  if (post && postLost) throw new TypeError('Failed to fetch');
   if (/_ihned=1/.test(url) && mutationWait) await settle(mutationWait);
-  const body = /_ihned=1/.test(url) ? '<html></html>' : lists.length > 1 ? lists.shift()! : lists[0];
+  const body = post || /_ihned=1/.test(url) ? '<html></html>' : /terminy_prihlaseni\.pl/.test(url) ? formPage : lists.length > 1 ? lists.shift()! : lists[0];
   return new Response(body, { status: 200 });
 }) as typeof fetch;
 
@@ -113,6 +122,46 @@ export async function armScenario(listHtml: string, id: string, fails = false) {
   dlg.querySelector<HTMLButtonElement>('.btn-primary')!.click();
   await settle(100);
   const result = { asked, after: dlg.textContent, armed, closed, sent: [...sent] };
+  render(null, host);
+  await settle();
+  host.remove();
+  return result;
+}
+
+/**
+ * "Přehlásit" from the held term `heldId` to term `id`: what the dialog asks, then `press`. IS shows
+ * `formHtml` on its swap page and `afterHtml` when the list is read again; `lost`: the POST gets no answer.
+ */
+export async function swapScenario(listHtml: string, id: string, heldId: string, formHtml: string, press: 'cancel' | 'confirm', afterHtml: string, lost = false) {
+  sent = [];
+  posted = [];
+  postLost = lost;
+  lists = [listHtml, afterHtml];
+  formPage = formHtml;
+  const list = parseTermList(new DOMParser().parseFromString(listHtml, 'text/html'));
+  const term = list.available.find((t) => t.id === id)!;
+  const held = list.registered.find((t) => t.id === heldId)!;
+  const req: ConfirmRequest = {
+    term,
+    action: 'swap',
+    what: 'Předmět · Zkouška',
+    when: 'út 17. 12. 9:00',
+    attempt: undefined,
+    unregUntil: 'po 16. 12. 23:00',
+    isHref: 'https://is.mendelu.cz/',
+    from: { term: held, when: 'ne 5. 1. 9:30' },
+  };
+  const host = document.createElement('div');
+  document.body.append(host);
+  let closed = 0;
+  render(<ConfirmDialog uid="123" req={req} onClose={() => closed++} refocus={() => undefined} />, host);
+  await settle();
+  const dlg = host.querySelector('dialog')!;
+  const asked = dlg.textContent;
+  const buttons = [...dlg.querySelectorAll('button')];
+  buttons.find((b) => (press === 'cancel' ? b.textContent === 'Zrušit' : b.classList.contains('btn-primary')))!.click();
+  await settle(150);
+  const result = { asked, after: dlg.textContent, closed, sent: [...sent], posted: [...posted] };
   render(null, host);
   await settle();
   host.remove();

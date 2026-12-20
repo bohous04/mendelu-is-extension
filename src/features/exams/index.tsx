@@ -26,7 +26,7 @@ import css from './exams.css';
 import { ConfirmDialog, type ConfirmRequest } from './Confirm';
 import { appUrl, extrasBasis, extrasQuery } from './data';
 import { addMinutes, buildIcs } from './ics';
-import { attemptIcon, canArm, chipRows, closesSoon, examGroups, heldLine, holdsTerm, isFull, isOpenNow, kindLabel, kindText, needsTerm, termState, termTitle, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
+import { attemptIcon, canArm, chipRows, closesSoon, examGroups, heldLine, holdsTerm, isFull, isOpenNow, kindLabel, kindText, needsTerm, swapSource, termState, termTitle, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
 import type { TermDetail } from './parse';
 import { OTHER_ATTEMPT, reasonItems } from './reasons';
 import { navParam } from '../map/nav/param';
@@ -34,7 +34,7 @@ import { countdownLabel, dayLabel, hm, momentLabel, plural, registrationWindow, 
 
 
 /** What a term's button asks the confirm dialog for. */
-type Action = 'register' | 'unregister' | 'arm';
+type Action = 'register' | 'unregister' | 'arm' | 'swap';
 
 const disarm = (uid: string, termId: string) =>
   sendAutoregOp(uid, { op: 'disarm', termId }).then(
@@ -326,7 +326,10 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
       return next;
     });
 
-  const ask = (t: Term, action: Action) =>
+  const ask = (t: Term, action: Action) => {
+    const g = groupOf(t);
+    const from = action === 'swap' ? swapSource(g, now) : undefined;
+    if (action === 'swap' && !from) return;
     setConfirm({
       term: t,
       action,
@@ -334,10 +337,13 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
       when: termWhen(t),
       attempt: t.attempts.join(', ') || undefined,
       unregUntil: t.unregTo ? momentLabel(toDate(t.unregTo), now) : undefined,
-      isHref: termInfoUrl(list, t.id),
+      // After a swap both terms matter, and IS's list shows them and leads to its own registration page.
+      isHref: action === 'swap' ? TERMS_PAGE : termInfoUrl(list, t.id),
       opens: t.regFrom ? momentLabel(toDate(t.regFrom), now) : undefined,
-      groupKey: groupOf(t).key,
+      from: from && { term: from, when: termWhen(from) },
+      groupKey: g.key,
     });
+  };
 
   const arm = (t: Term) => async () => {
     const r = await sendAutoregOp(props.uid, {
@@ -608,6 +614,7 @@ function GroupRow(props: {
   const { g, now } = props;
   const id = domId('ex-g', g.key);
   const holds = holdsTerm(g);
+  const swappable = !!swapSource(g, now);
   const need = needsTerm(g, now);
   const soonest = firstSoon(g, now);
   const chips = chipRows(g, now);
@@ -653,6 +660,7 @@ function GroupRow(props: {
                 e={e}
                 state={termState(e, now, holds)}
                 holds={holds}
+                swappable={swappable}
                 mixedForms={!g.form && g.entries.some((x) => x.t.form)}
                 list={props.list}
                 now={now}
@@ -764,6 +772,8 @@ function TermLine(props: {
   e: SubjectEntry;
   state: TermState;
   holds: boolean;
+  /** The row's held term can be swapped for a free one from IS+ (swapSource). */
+  swappable: boolean;
   mixedForms: boolean;
   list: TermList;
   now: Date;
@@ -805,15 +815,21 @@ function TermLine(props: {
       </button>
     );
   // IS also offers its one-click link while you hold another term of the row; what it then does with the
-  // held term is unknown, so that case (a swap) goes through IS's own registration page below.
+  // held term is unknown, so that case (a swap) goes through IS's own swap form below.
   else if (canJoin && one === 'register' && !props.holds && !props.groupArmed)
     action = (
       <button class={`btn btn-sm${closesSoon(t, now) ? ' btn-primary' : ''}`} onClick={() => props.onAct(t, 'register')} aria-label={`Přihlásit se: ${what}`}>
         Přihlásit
       </button>
     );
-  // A swap stays in IS: its registration page for this term says which held term it replaces, and the
-  // student confirms there.
+  else if (canJoin && props.swappable && t.hasApp && !props.groupArmed)
+    action = (
+      <button class="btn btn-sm" onClick={() => props.onAct(t, 'swap')} aria-label={`Přehlásit se: ${what}`}>
+        Přehlásit
+      </button>
+    );
+  // Any other swap stays in IS: its registration page for this term says which held term it replaces, and
+  // the student confirms there.
   else if (canJoin && props.holds)
     action = (
       <ExternalLink class="btn btn-sm btn-ghost" href={t.hasApp ? appUrl(list, t.id) : termInfoUrl(list, t.id)} label={`Přehlásit se v IS: ${what}`}>

@@ -206,9 +206,26 @@ Cell formats:
 | `terminy_seznam.pl?termin=..;prihlasit_ihned=1` | `small-arrow-right-double` "Ihned se přihlásit na termín" | **registers immediately** |
 | `terminy_seznam.pl?termin=..;odhlasit_ihned=1` | `small-arrow-right-double` "Ihned se odhlásit z termínu" | **unregisters immediately** |
 | `terminy_seznam.pl?termin=..;aktivace=1` | `terminy-pes` "Hlídat termín" | turns on a watchdog |
-| `terminy_prihlaseni.pl?termin=..` | `base-op` "Přejít do aplikace Přihlášení/Odhlášení" | registration app (not opened) |
+| `terminy_prihlaseni.pl?termin=..` | `base-op` "Přejít do aplikace Přihlášení/Odhlášení" | registration app: the GET shows the term and one POST form (opened once, 2026-12-20, with the owner's approval; see below) |
 | `terminy_seznam.pl?termin=..;zobraz_duvod=1` | `studevid-nesplnene-povinnosti` "Zobrazit důvod" | probably read-only, not opened |
 | `onclick="favourite(id, v)"` | `hvezda-(ne)svitici` | `$.post("/auth/oblibeny_predmet_conf.pl", {user, sysid, value})` |
+
+The registration app of a free term while another term of the same subject and kind is held (the swap; ids are
+placeholders): the term's detail table, then the page's only form,
+
+```html
+<form method="post" action="/auth/student/terminy_prihlaseni.pl" enctype="application/x-www-form-urlencoded">
+  <input value="cz" name="lang" type="hidden"/><input value="<TERMIN>" name="termin" type="hidden"/>
+  <input value="<STUDIUM>" name="studium" type="hidden"/><input value="<OBDOBI>" name="obdobi" type="hidden"/>
+  <div class="uis_msg info">Jste přihlášen na jiném termínu stejného druhu, který se koná DD.MM.YYYY HH:MM.</div>
+  <span class="small">… Pokud se na tento termín přihlásíte, budete z původního termínu odhlášeni.</span>
+  <input value="<HELD TERMIN>" name="odhlas_termin" type="hidden"/>
+  <input value="Přihlásit na termín" name="odhlasit_prihlasit" type="submit"/>
+</form>
+```
+
+No token; UTF-8. IS+ sends exactly this form (`swapRegistration` in `src/lib/registration.ts`); the POST itself was
+never sent by an agent, so IS's answer to it is known only from reIS ("Operace byla úspěšně provedena").
 
 So "GET = safe" does **not** hold in IS. Any generic link crawler, `<link rel=prefetch>`,
 hover-preview or "open all" feature in the extension must use an allow-list of scripts+params.

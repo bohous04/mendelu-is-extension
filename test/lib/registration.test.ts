@@ -6,6 +6,8 @@ import { openBundle } from './browser';
 import terminy from '../exams/fixtures/terminy.html?raw';
 import poPrihlaseni from '../exams/fixtures/terminy_po_prihlaseni.html?raw';
 import prazdne from '../exams/fixtures/terminy_prazdne.html?raw';
+import prehlaseni from '../exams/fixtures/terminy_prehlaseni.html?raw';
+import { heldOver, holding, keptBoth, lostBoth, swapped } from '../exams/swap-pages';
 import type { Reply } from './registration-harness';
 
 const IS = 'https://is.mendelu.cz/auth/student/terminy_seznam.pl';
@@ -205,5 +207,181 @@ describe.skipIf(typeof b === 'string')('changeRegistration in Chromium', () => {
     expect(r.second).toMatchObject({ busy: true });
     expect(r.first).toMatchObject({ kind: 'done' });
     expect(mutations(r.sent)).toHaveLength(1);
+  });
+});
+
+describe.skipIf(typeof b === 'string')('swapRegistration in Chromium', () => {
+  const call = (fn: string, ...args: unknown[]) => (b as Exclude<typeof b, string>).call<any>(fn, ...args);
+  const APP = 'https://is.mendelu.cz/auth/student/terminy_prihlaseni.pl';
+  const FORM_PAGE = `${APP}?termin=1003;studium=111111;obdobi=222;lang=cz`;
+  const ok: Reply = { body: '<html><body><div class="uis_msg ok">Operace byla úspěšně provedena.</div></body></html>' };
+  const form: Reply = { body: prehlaseni };
+  const swap = (over: { form?: Reply; post?: Reply; after?: Reply; now?: Reply; before?: string } = {}) =>
+    call('runSwap', over.before ?? holding, '1003', '1002', over.form ?? form, over.post ?? ok, over.after ?? { body: swapped }, over.now);
+
+  it('reads the list and IS’s form fresh, sends the form once as IS gave it, then lets the re-read list decide', async () => {
+    const r = await swap();
+    expect(r.outcome).toMatchObject({ kind: 'done', registered: ['1001', '1003'] });
+    expect(r.sent).toEqual([`${IS}?lang=cz`, FORM_PAGE, APP, `${IS}?lang=cz`]);
+    expect(r.caches).toEqual(['no-store', 'no-store', 'no-store', 'no-store']);
+    expect(r.posts).toEqual([
+      {
+        url: APP,
+        body: 'lang=cz&termin=1003&studium=111111&obdobi=222&odhlas_termin=1002&odhlasit_prihlasit=P%C5%99ihl%C3%A1sit+na+term%C3%ADn',
+        type: 'application/x-www-form-urlencoded',
+      },
+    ]);
+    expect(r.stored).toEqual(['1001', '1003']);
+  });
+
+  it('reports a failure, with IS’s message, when the list still shows the held term and not the new one', async () => {
+    const r = await swap({ post: { body: '<div class="uis_msg ko">Termín je již plný.</div>' }, after: { body: holding } });
+    expect(r.outcome).toMatchObject({ kind: 'failed', isMessage: 'Termín je již plný.', registered: ['1001', '1002'], answered: true });
+    expect(r.posts).toHaveLength(1);
+  });
+
+  it('is not done unless the new term is registered and the held one is gone', async () => {
+    // Neither: the list the dialog gets shows that the held term is gone too.
+    expect((await swap({ after: { body: lostBoth } })).outcome).toMatchObject({ kind: 'failed', registered: ['1001'] });
+    // Both: IS registered the new term and kept the old one.
+    expect((await swap({ after: { body: keptBoth } })).outcome).toMatchObject({ kind: 'failed', registered: ['1001', '1003', '1002'] });
+  });
+
+  it('never retries: a lost answer is one POST, and the list decides', async () => {
+    const lost = await swap({ post: { throws: true }, after: { body: holding } });
+    expect(lost.posts).toHaveLength(1);
+    expect(lost.outcome).toMatchObject({ kind: 'failed', answered: false });
+    const server = await swap({ post: { status: 500 } });
+    expect(server.posts).toHaveLength(1);
+    expect(server.outcome).toMatchObject({ kind: 'done' });
+  });
+
+  it('maps a 403 or the login form to an expired session, on the form page before anything is sent or on the POST', async () => {
+    for (const reply of [{ status: 403 }, { body: '<form action="/system/login.pl"></form>' }]) {
+      const early = await swap({ form: reply });
+      expect(early.outcome).toEqual({ kind: 'expired' });
+      expect(early.posts).toEqual([]);
+      const late = await swap({ post: reply });
+      expect(late.outcome).toEqual({ kind: 'expired' });
+      expect(late.posts).toHaveLength(1);
+      expect(late.sent).toHaveLength(3);
+    }
+  });
+
+  it('says it cannot tell when the list cannot be read again', async () => {
+    expect((await swap({ after: { status: 500 } })).outcome).toEqual({ kind: 'unverified', isMessage: 'Operace byla úspěšně provedena.', signedOut: false });
+    expect((await swap({ after: { status: 403 } })).outcome).toMatchObject({ kind: 'unverified', signedOut: true });
+  });
+
+  it.each([
+    ['another term to leave', prehlaseni.replace('value="1002" name="odhlas_termin"', 'value="1001" name="odhlas_termin"'), /jiných termínů/],
+    ['another term to join', prehlaseni.replace('value="1003" name="termin"', 'value="1004" name="termin"'), /jiných termínů/],
+    ['another study', prehlaseni.replace('value="111111" name="studium"', 'value="111112" name="studium"'), /jiného studia/],
+    ['a non-numeric period', prehlaseni.replace('value="222" name="obdobi"', 'value="" name="obdobi"'), /jiného studia/],
+    ['an extra field', prehlaseni.replace('<input value="1002"', '<input value="1" name="aktivace" type="hidden"/><input value="1002"'), /jinak, než ho IS\+ zná/],
+    ['a repeated field', prehlaseni.replace('<input value="1002"', '<input value="1003" name="termin" type="hidden"/><input value="1002"'), /jinak, než ho IS\+ zná/],
+    ['a visible field', prehlaseni.replace('name="odhlas_termin" type="hidden"', 'name="odhlas_termin" type="text"'), /jinak, než ho IS\+ zná/],
+    ['another button', prehlaseni.replace('value="Přihlásit na termín"', 'value="Odhlásit z termínu"'), /jinak, než ho IS\+ zná/],
+    ['a missing button', prehlaseni.replace(/<input value="Přihlásit na termín"[^>]*>/, ''), /jinak, než ho IS\+ zná/],
+    ['a disabled button', prehlaseni.replace('name="odhlasit_prihlasit" type="submit"', 'name="odhlasit_prihlasit" type="submit" disabled'), /jinak, než ho IS\+ zná/],
+    ['a disabled field', prehlaseni.replace('name="odhlas_termin" type="hidden"', 'name="odhlas_termin" type="hidden" disabled'), /jinak, než ho IS\+ zná/],
+    ['its fields in a disabled fieldset', prehlaseni.replace('<input value="1002"', '<fieldset disabled><input value="1002"').replace('</form>', '</fieldset></form>'), /jinak, než ho IS\+ zná/],
+    ['a field outside that belongs to it', prehlaseni.replace('name="f1">', 'name="f1" id="f1">').replace('</form>', '</form><input value="1" name="aktivace" type="hidden" form="f1"/>'), /jinak, než ho IS\+ zná/],
+    ['a field inside that belongs to another form', prehlaseni.replace('name="odhlas_termin" type="hidden"', 'name="odhlas_termin" type="hidden" form="other"'), /jinak, než ho IS\+ zná/],
+    ['a button that sends it elsewhere', prehlaseni.replace('name="odhlasit_prihlasit" type="submit"', 'name="odhlasit_prihlasit" type="submit" formaction="/auth/student/terminy_seznam.pl"'), /jinak, než ho IS\+ zná/],
+    ['another encoding', prehlaseni.replace('enctype="application/x-www-form-urlencoded"', 'enctype="multipart/form-data"'), /vede jinam/],
+    ['another charset', prehlaseni.replace('method="post"', 'method="post" accept-charset="iso-8859-2"'), /vede jinam/],
+    ['another language', prehlaseni.replace('value="cz" name="lang"', 'value="en" name="lang"'), /jinak, než ho IS\+ zná/],
+    ['another script', prehlaseni.replace('action="/auth/student/terminy_prihlaseni.pl"', 'action="/auth/student/terminy_seznam.pl"'), /vede jinam/],
+    ['another origin', prehlaseni.replace('action="/auth/student/terminy_prihlaseni.pl"', 'action="https://example.com/auth/student/terminy_prihlaseni.pl"'), /vede jinam/],
+    ['a query in the action', prehlaseni.replace('action="/auth/student/terminy_prihlaseni.pl"', 'action="/auth/student/terminy_prihlaseni.pl?prihlasit_ihned=1"'), /vede jinam/],
+    ['a GET form', prehlaseni.replace('method="post"', 'method="get"'), /vede jinam/],
+    ['no swap form (a plain registration page)', prehlaseni.replace(/<input value="1002" name="odhlas_termin"[^>]*>/, ''), /přehlášení nenabízí/],
+    ['two swap forms', prehlaseni.replace(/(<form.*<\/form>)/s, '$1$1'), /přehlášení nenabízí/],
+  ])('sends nothing when IS’s form has %s', async (_, page, why) => {
+    const r = await swap({ form: { body: page } });
+    expect(r.outcome).toMatchObject({ thrown: expect.stringMatching(why), changed: false });
+    expect(r.posts).toEqual([]);
+    expect(r.sent).toEqual([`${IS}?lang=cz`, FORM_PAGE]);
+  });
+
+  it('sends nothing when the list gives no study to hold the form’s against', async () => {
+    const r = await swap({ before: holding.replaceAll('studium=111111;', '') });
+    expect(r.outcome).toMatchObject({ thrown: expect.stringMatching(/jiného studia/) });
+    expect(r.posts).toEqual([]);
+    expect(r.sent).toEqual([`${IS}?lang=cz`, `${APP}?termin=1003;obdobi=222;lang=cz`]);
+  });
+
+  it('sends nothing when the form page cannot be read', async () => {
+    for (const reply of [{ status: 500 }, { throws: true }]) {
+      const r = await swap({ form: reply });
+      expect(r.outcome).toMatchObject({ thrown: expect.stringMatching(/Stránku přehlášení v IS se nepodařilo načíst/) });
+      expect(r.posts).toEqual([]);
+    }
+  });
+
+  describe('checks the list fresh from IS before even reading the form', () => {
+    it.each([
+      ['the held term is no longer registered', lostBoth, /Původní termín už zapsaný nemáš/],
+      ['the swap already happened', swapped, /už jsi přihlášený/],
+      ['the new term is gone', prazdne, /už v seznamu termínů v IS není/],
+      ['the held term already took place', heldOver, /už proběhl/],
+      ['the held term can no longer be left', holding.replace('03.01.2031 23:59', '03.01.2020 23:59'), /odhlásit nejde/],
+      ['IS no longer links its registration page for the held term', holding.replace('<a href="terminy_prihlaseni.pl?termin=1002;', '<a href="terminy_info.pl?termin=1002;'), /odhlásit nejde/],
+      ['IS moved the new term', holding.replace('17.12.2030 09:00', '18.12.2030 09:00'), /přesunul na 18\. 12\. 09:00/],
+      ['another term of the kind is held instead', holding.replace('termin=1002;', 'termin=1009;').replace('termin=1002;', 'termin=1009;').replace('termin=1002;', 'termin=1009;'), /se v IS změnily/],
+      ['IS no longer links its registration page for the term', holding.replace('<a href="terminy_prihlaseni.pl?termin=1003;', '<a href="terminy_info.pl?termin=1003;'), /přehlášení nenabízí/],
+    ])('sends nothing when %s, and stores the fresh list', async (_, page, why) => {
+      const r = await swap({ now: { body: page } });
+      expect(r.outcome).toMatchObject({ changed: true, thrown: expect.stringMatching(why) });
+      expect(r.sent).toEqual([`${IS}?lang=cz`]);
+      expect(r.posts).toEqual([]);
+      expect(r.stored).toBeDefined();
+    });
+
+    it('sends nothing when the check cannot read the list', async () => {
+      const expired = await swap({ now: { status: 403 } });
+      expect(expired.outcome).toEqual({ kind: 'expired' });
+      expect(expired.sent).toHaveLength(1);
+      const down = await swap({ now: { throws: true } });
+      expect(down.outcome).toMatchObject({ changed: false, thrown: expect.stringMatching(/nic se neodeslalo/i) });
+      expect(down.sent).toHaveLength(1);
+    });
+  });
+
+  it('refuses a second swap while one is running', async () => {
+    const r = await call('swapTwice', holding, '1003', '1002', prehlaseni, swapped);
+    expect(r.second).toMatchObject({ busy: true });
+    expect(r.first).toMatchObject({ kind: 'done' });
+    expect(r.posts).toHaveLength(1);
+  });
+});
+
+// IS states Prague wall times; the browser may run anywhere (src/lib/time.ts).
+const ny = await openBundle('test/lib/registration-harness.ts', undefined, 'America/New_York');
+afterAll(() => (typeof ny === 'string' ? undefined : ny.close()));
+
+describe.skipIf(typeof ny === 'string')('swapRegistration in a browser six hours behind Prague', () => {
+  /** Prague wall time `min` minutes from now, as IS writes it: '5.1.2031 9:30'. */
+  const pragueIn = (min: number) => {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Prague', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(Date.now() + min * 60_000));
+    const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));
+    return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
+  };
+  const swapWithHeldAt = (min: number) => {
+    const page = holding.replace('5.1.2031 9:30', pragueIn(min));
+    return (ny as Exclude<typeof ny, string>).call<any>('runSwap', page, '1003', '1002', { body: prehlaseni }, { body: '' }, { body: swapped });
+  };
+
+  it('never swaps away a held term that started in Prague, though the browser’s own clock is hours before it', async () => {
+    const r = await swapWithHeldAt(-30);
+    expect(r.outcome).toMatchObject({ changed: true, thrown: expect.stringMatching(/už proběhl/) });
+    expect(r.posts).toEqual([]);
+  });
+
+  it('swaps a held term that is still ahead in Prague', async () => {
+    const r = await swapWithHeldAt(90);
+    expect(r.outcome).toMatchObject({ kind: 'done' });
+    expect(r.posts).toHaveLength(1);
   });
 });

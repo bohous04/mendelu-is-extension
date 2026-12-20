@@ -1,6 +1,6 @@
 // Scenarios for src/lib/registration.ts, run in Chromium (see registration.test.ts) with a recording
 // fetch stub and an in-memory chrome.storage: nothing here can reach IS.
-import { changeRegistration, RegistrationBusyError, TermListChangedError, type RegistrationAction, type RegistrationOutcome } from '../../src/lib/registration';
+import { changeRegistration, RegistrationBusyError, swapRegistration, TermListChangedError, type RegistrationAction, type RegistrationOutcome } from '../../src/lib/registration';
 import { parseTermList, termsKey, type Term } from '../../src/lib/terms';
 
 const store: Record<string, unknown> = {};
@@ -19,15 +19,22 @@ export type Reply = { status?: number; body?: string; throws?: boolean; wait?: n
 let sent: string[] = [];
 /** The cache mode of each request, in the order of `sent`. */
 let caches: string[] = [];
+/** Every POST: where it went, its body and its content type. */
+let posts: { url: string; body: string; type: string | null }[] = [];
+/** What a GET of the swap form page answers. */
+let formReply: Reply = {};
 /** IS answers the list reads in turn with `lists` (the check before sending, then the re-read); the last one repeats. */
 function stub(mutation: Reply, ...lists: Reply[]) {
   sent = [];
   caches = [];
+  posts = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     sent.push(url);
     caches.push(init?.cache ?? 'default');
-    const r = /_ihned=1/.test(url) ? mutation : lists.length > 1 ? lists.shift()! : lists[0];
+    const post = init?.method === 'POST';
+    if (post) posts.push({ url, body: String(init.body), type: new Headers(init.headers).get('content-type') });
+    const r = post || /_ihned=1/.test(url) ? mutation : /terminy_prihlaseni\.pl/.test(url) ? formReply : lists.length > 1 ? lists.shift()! : lists[0];
     if (r.wait) await new Promise((ok) => setTimeout(ok, r.wait));
     if (r.throws) throw new TypeError('Failed to fetch');
     return new Response(r.body ?? '', { status: r.status ?? 200 });
@@ -92,4 +99,35 @@ export async function twice(before: string, id: string, after: string): Promise<
   const first = attempt(t, 'register');
   const second = await attempt(t, 'register');
   return { first: await first, second, sent: [...sent] };
+}
+
+type SwapResult = Result & { posts: typeof posts };
+
+async function attemptSwap(term: Term, held: Term) {
+  try {
+    return summary(await swapRegistration(UID, term, held));
+  } catch (e) {
+    return summary({ thrown: (e as Error).message, busy: e instanceof RegistrationBusyError, changed: e instanceof TermListChangedError });
+  }
+}
+
+/**
+ * One confirmed swap from the held term `heldId` to term `id` of the page `before`. IS answers the check
+ * before sending with `now` (by default the same page), the form page with `form`, the form's POST with
+ * `mutation` and the re-read with `after`.
+ */
+export async function runSwap(before: string, id: string, heldId: string, form: Reply, mutation: Reply, after: Reply, now: Reply = { body: before }): Promise<SwapResult> {
+  delete store[termsKey(UID)];
+  stub(mutation, now, after);
+  formReply = form;
+  return { ...(await result(await attemptSwap(termIn(before, id), termIn(before, heldId)))), posts: [...posts] };
+}
+
+/** A second confirmed swap while the first one is still waiting for IS. */
+export async function swapTwice(before: string, id: string, heldId: string, form: string, after: string): Promise<{ first: Record<string, unknown>; second: Record<string, unknown>; posts: typeof posts }> {
+  stub({ body: '', wait: 100 }, { body: before }, { body: after });
+  formReply = { body: form };
+  const first = attemptSwap(termIn(before, id), termIn(before, heldId));
+  const second = await attemptSwap(termIn(before, id), termIn(before, heldId));
+  return { first: await first, second, posts: [...posts] };
 }

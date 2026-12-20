@@ -170,7 +170,17 @@ used only as a behavioural reference — we write our own code, never copy their
   applied one at a time in the background script, in the apps by the page), at most once, never resent
   after the link may have gone out; never in the apps' demo mode. The second exception (approved by the owner, 2026-12-18) is "Potvrzení o studiu": a GET of IS's
   own print link (`potvrzeni_tisk_el` / `potvrzeni_tisk`), which makes the document, only from the student's
-  click, only through `src/lib/documents.ts` (`fetchStudyPdf`), once. Agents and tests never trigger a
+  click, only through `src/lib/documents.ts` (`fetchStudyPdf`), once. The third exception (approved by the
+  owner, 2026-12-20) is "Přehlásit", moving from a held exam term to a free one of the same subject and kind:
+  IS's own swap form on `terminy_prihlaseni.pl` (a POST of `odhlas_termin` + `termin` + `odhlasit_prihlasit`,
+  which leaves the held term and registers the new one in one step), only from the student's confirmed click,
+  only through `swapRegistration` in `src/lib/registration.ts`, once (never retried, never by "Přihlásit
+  automaticky"), only when the term list read fresh still shows that one held term (upcoming, still open for
+  leaving) and the new term at the confirmed time, and the form read fresh from IS is exactly that swap
+  (`swapFormBody`: what a browser would submit is nothing but its known fields, those two terms and the
+  list's study, urlencoded, to that script); the result is judged by the term list read again. The view offers it only for a row's
+  single held term that is still ahead and open for leaving (`swapSource`); any other swap stays a link to
+  IS's page. The form page itself is read only there, never through `is.ts`. Agents and tests never trigger a
   mutation against live IS: tests stub `fetch`, and live shots keep `shot.mjs`'s MUTATING guard, which aborts those links (a confirmed click
   in a shot must show up in `blocked_requests` and end in the failure state). Never loosen that guard
   and never curl a mutating link.

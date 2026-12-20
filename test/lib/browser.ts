@@ -14,8 +14,11 @@ export type Bundle = {
   close: () => Promise<void>;
 };
 
-/** `url`: serve the empty page from this address instead of about:blank (history needs a real origin). */
-export async function openBundle(entry: string, url?: string): Promise<Bundle | string> {
+/**
+ * `url`: serve the empty page from this address instead of about:blank (history needs a real origin).
+ * `timezoneId`: the browser's zone, for code that must not depend on it.
+ */
+export async function openBundle(entry: string, url?: string, timezoneId?: string): Promise<Bundle | string> {
   let browser: Browser;
   try {
     browser = await chromium.launch({ channel: 'chromium', headless: true });
@@ -32,7 +35,7 @@ export async function openBundle(entry: string, url?: string): Promise<Bundle | 
     jsx: 'automatic',
     jsxImportSource: 'preact',
   });
-  const page = await browser.newPage();
+  const page = await browser.newPage({ timezoneId });
   const blank = '<!doctype html><title>t</title>';
   if (url) {
     // Answered here, nothing is fetched.
