@@ -12,7 +12,8 @@ export const THEME_KEY = 'isplus:theme';
 const CHANGE_EVENT = 'isplus:theme';
 
 export const THEME_PREFS: { value: ThemePref; label: string }[] = [
-  { value: 'system', label: 'Podle systému' },
+  // Short: the side nav's row has room for 'Vzhled', the widest of these labels and the chevron, no more.
+  { value: 'system', label: 'Systém' },
   { value: 'light', label: 'Světlý' },
   { value: 'dark', label: 'Tmavý' },
 ];
