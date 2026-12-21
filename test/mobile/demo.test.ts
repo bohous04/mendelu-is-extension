@@ -144,6 +144,10 @@ describe.skipIf(typeof browser === 'string')('demo mode in the app (Chromium, An
       // Every tab and the panels, each showing invented data.
       await visit(page, '#rozvrh', 'výukový týden');
       await visit(page, '#zkousky', 'Mikroekonomie I');
+      // Testy a zkoušení: terms, submission boxes, the notebook's e-tests and the e-osnovy's tests together.
+      await visit(page, '#zkousky:testy', 'Integrály – cvičný test');
+      for (const shown of ['Návrh databáze (ER diagram)', 'SQL minitest', 'Průběžný test 1', 'Nemáš zapsáno']) expect(await shadowText(page)).toContain(shown);
+      expect(await shadowText(page)).not.toContain('Něco se nenačetlo');
       await visit(page, '#predmety', 'Algoritmizace');
       await visit(page, '#predmety:610001', 'Průběžné úkoly');
       // The detail's tabs: the pass rate from the demo's hodnoceni.pl pages, the seminar group's list.

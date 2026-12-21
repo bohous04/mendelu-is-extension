@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { assertOpenableIsPage, assertSafeIsUrl, fetchIsBlob, IsHttpError, IsPageError, SessionExpiredError, UnsafeIsUrlError } from '../src/lib/is';
+import { assertOpenableIsPage, assertSafeIsUrl, fetchIsBlob, fetchIsText, IsHttpError, IsPageError, SessionExpiredError, UnsafeIsUrlError } from '../src/lib/is';
 import { searchUrl } from '../src/lib/people';
 
 const u = (s: string) => new URL(s, 'https://is.mendelu.cz/');
@@ -40,6 +40,42 @@ describe('assertSafeIsUrl', () => {
     expect(() => assertSafeIsUrl(u('/auth/system/uissuggest.pl?_suggestKey=x&_suggestHandler=lidex'))).toThrow(/handler/);
   });
 
+  it('reads the e-osnovy list, an outline’s details and its statistics', () => {
+    for (const path of [
+      '/auth/elis/student/seznam_osnov.pl?lang=cz',
+      '/auth/elis/student/seznam_osnov.pl?studium=1;obdobi=2;lang=cz',
+      '/auth/elis/student/seznam_osnov.pl?studium=1;obdobi=2;zobrazit=3;lang=cz',
+      '/auth/elis/student/seznam_osnov.pl?studium=1;obdobi=2;statistiky=3;lang=cz',
+    ])
+      expect(() => assertSafeIsUrl(u(path))).not.toThrow();
+  });
+
+  it.each([
+    // "Vstup" and where IS redirects it: opening the outline is the student's own step in IS.
+    '/auth/elis/student/seznam_osnov.pl?studium=1;obdobi=2;osnova=3;lang=cz',
+    '/auth/elis/student/seznam_osnov.pl?provest=1;omezit=4;osnova=3;obdobi=2;studium=1;lang=cz',
+    '/auth/elis/student/seznam_osnov.pl?provest=1',
+    '/auth/elis/student/seznam_osnov.pl?OSNOVA=3',
+    '/auth/elis/student/seznam_osnov.pl?studium=1&osnova=3',
+    '/auth/elis/student/seznam_osnov.pl?%6Fsnova=3',
+    // osnova smuggled into another parameter's value, a statistics form submit, a per-activity detail.
+    '/auth/elis/student/seznam_osnov.pl?studium=1;zpet=%2Fauth%2Felis%2Fstudent%2Fseznam_osnov.pl%3Fosnova%3D3',
+    '/auth/elis/student/seznam_osnov.pl?statistiky=3;stat_provest=Prov%C3%A9st',
+    '/auth/elis/student/seznam_osnov.pl?stat_menu_id=3;statistiky=3;studium=1;stat_student=5;stat_aktivita=6;lang=cz',
+    '/auth/elis/student/seznam_osnov.pl?zobrazit=abc',
+    '/auth/elis/student/seznam_osnov.pl',
+  ])('refuses e-osnovy url %s', (path) => {
+    expect(() => assertSafeIsUrl(u(path))).toThrow(UnsafeIsUrlError);
+  });
+
+  it('refuses osnova and provest on every script, also in links the student opens', () => {
+    expect(() => assertSafeIsUrl(u('/auth/student/list.pl?osnova=3'))).toThrow(/mutating/);
+    expect(() => assertSafeIsUrl(u('/auth/student/list.pl?provest=1'))).toThrow(/mutating/);
+    expect(() => assertOpenableIsPage(u('/auth/elis/student/seznam_osnov.pl?studium=1;obdobi=2;osnova=3;lang=cz'))).toThrow(/mutating/);
+    expect(() => assertOpenableIsPage(u('/auth/elis/student/seznam_osnov.pl?provest=1;osnova=3'))).toThrow(/mutating/);
+    expect(() => assertOpenableIsPage(u('/auth/elis/student/seznam_osnov.pl?studium=1;obdobi=2;lang=cz'))).not.toThrow();
+  });
+
   it('rejects the links that change the IS menu layout', () => {
     expect(() => assertSafeIsUrl(u('/auth/?_menuexpand=27'))).toThrow(/mutating/);
     expect(() => assertSafeIsUrl(u('/auth/?_menuexpandall=1'))).toThrow(/mutating/);
@@ -55,6 +91,19 @@ describe('assertOpenableIsPage', () => {
     'refuses %s',
     (path) => expect(() => assertOpenableIsPage(u(path))).toThrow(UnsafeIsUrlError),
   );
+});
+
+describe('e-osnovy fetches', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('never follow a redirect (osnova= redirects to provest=1)', async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response('<html></html>', { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    await fetchIsText('/auth/elis/student/seznam_osnov.pl?studium=1;obdobi=2;statistiky=3;lang=cz');
+    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ redirect: 'error' }));
+    await fetchIsText('/auth/student/list.pl?lang=cz');
+    expect(fetch.mock.calls[1][1]).not.toHaveProperty('redirect');
+  });
 });
 
 describe('fetchIsBlob', () => {

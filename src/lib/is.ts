@@ -61,16 +61,25 @@ const ALLOWED_SCRIPTS = new Set([
   // The eduroam certificate page and its downloads of the existing certificate (CERT_PARAMS). A new
   // certificate is made by the page's POST form, which this code never sends.
   '/auth/wifi/certifikat.pl',
+  // The student's e-osnovy: their list, an outline's details (zobrazit=) and its statistics (statistiky=), all display
+  // pages (.research/eosnovy.md). Its "Vstup" link (osnova=) redirects to provest=1, which opens the outline itself:
+  // EOSNOVY_PARAMS admits nothing but the display parameters, and FORBIDDEN_PARAMS refuses osnova/provest everywhere.
+  '/auth/elis/student/seznam_osnov.pl',
 ]);
 
 // email: spoluzaci.pl's form for mailing a whole group (and IS's email_on).
 // _menuexpand / _menuexpandall: links that change the student's IS menu layout (which sections are open).
 // _tisk: tisk_dokumentu.pl's print links (potvrzeni_tisk_el, prehled_tisk, reg_arch_tisk, v7_tisk): each creates a
 // document (a sealed one also lands in the student's Úložiště dokumentů). Only fetchStudyPdf sends one.
-const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit', 'oznacit', 'oznacene', '_menuexpand', '_tisk'];
+// osnova / provest: seznam_osnov.pl's entry into an e-osnova (osnova=<id>, which IS redirects to provest=1): opening it
+// is the student's own step in IS, never a fetch of ours (stat_provest, its statistics form's submit, is caught too).
+const FORBIDDEN_PARAMS = ['prihlasit_ihned', 'odhlasit_ihned', 'aktivace', 'email', 'logout', '_odeslat', 'odeslat', 'smazat', 'zrusit', 'oznacit', 'oznacene', '_menuexpand', '_tisk', 'osnova', 'provest'];
 
 /** certifikat.pl only shows its page or hands out the existing certificate (`get=`): nothing else is sent to it. */
 const CERT_PARAMS = /^\?(?:(?:get=(?:root-der|root-pem|user-p12)|lang=cz)(?:;|$))+$/;
+
+/** seznam_osnov.pl: only the list (studium, obdobi), an outline's details (zobrazit=) or statistics (statistiky=), numeric ids. */
+const EOSNOVY_PARAMS = /^\?(?:(?:(?:studium|obdobi|zobrazit|statistiky)=\d+|lang=cz)(?:;|$))+$/;
 
 /**
  * IS scripts whose forms change state (.research/is-live.md §7; scripts/is-guard.mjs MUTATING has them too).
@@ -94,6 +103,7 @@ export function assertSafeIsUrl(url: URL): void {
   if (url.pathname === '/auth/system/uissuggest.pl' && !/(?:^\?|[;&])_suggestHandler=lide(?:[;&]|$)/.test(url.search))
     throw new UnsafeIsUrlError('suggest handler not allow-listed');
   if (url.pathname === '/auth/wifi/certifikat.pl' && !CERT_PARAMS.test(url.search)) throw new UnsafeIsUrlError('certificate page: only its page and get= downloads');
+  if (url.pathname === '/auth/elis/student/seznam_osnov.pl' && !EOSNOVY_PARAMS.test(url.search)) throw new UnsafeIsUrlError('e-osnovy: only the list, zobrazit= and statistiky=');
   assertIsUrlWithoutMutation(url);
 }
 
@@ -116,7 +126,9 @@ export type IsFetchOptions = { cache?: RequestCache };
 async function fetchIs(pathAndQuery: string, signal?: AbortSignal, opts: IsFetchOptions = {}): Promise<Response> {
   const url = new URL(pathAndQuery, 'https://is.mendelu.cz/');
   assertSafeIsUrl(url);
-  const res = await fetch(url.href, { credentials: 'include', signal, ...(opts.cache && { cache: opts.cache }) });
+  // seznam_osnov.pl redirects its outline entry (osnova=) to provest=1: a redirect from it is never followed.
+  const noRedirect = url.pathname === '/auth/elis/student/seznam_osnov.pl' && { redirect: 'error' as const };
+  const res = await fetch(url.href, { credentials: 'include', signal, ...(opts.cache && { cache: opts.cache }), ...noRedirect });
   // An expired session answers 403 with the login form (no redirect).
   if (res.status === 403) throw new SessionExpiredError();
   if (!res.ok) throw new IsHttpError(`IS ${url.pathname}: HTTP ${res.status}`, res.status);

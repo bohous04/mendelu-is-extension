@@ -298,7 +298,8 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
         const ops =
           e === 0
             ? `<td class="odsazena" rowspan="${events.length}" title="Průběžné hodnocení">${s === S.dbs || s === S.alg ? `<a href="/auth/student/list.pl?studium=${STUDY};obdobi=${PERIOD};predmet=${s.id};prubezne=1;lang=cz">${icon('hodnoceni-prubezne')}</a>` : '-'}</td>` +
-              `<td class="odsazena" rowspan="${events.length}" title="Složka ${s.code} ${s.name}"><a target="_blank" href="../dok_server/slozka.pl?ds=1;id=${s.id.replace('61', '78')};lang=cz">${icon('post-slozky')}</a></td>`
+              `<td class="odsazena" rowspan="${events.length}" title="Složka ${s.code} ${s.name}"><a target="_blank" href="../dok_server/slozka.pl?ds=1;id=${s.id.replace('61', '78')};lang=cz">${icon('post-slozky')}</a></td>` +
+              `<td class="odsazena" rowspan="${events.length}" title="Výsledky testů">${ETESTS[s.id] ? `<a href="/auth/student/list.pl?studium=${STUDY};obdobi=${PERIOD};predmet=${s.id};test=1;lang=cz">${icon('vysledky-testu')}</a>` : '-'}</td>`
             : '';
         return `<tr class=" uis-hl-table">${first}<td class="odsazena">${label}</td>${occ}${ops}</tr>`;
       });
@@ -581,6 +582,112 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
     return page('Moji spolužáci', table(['Kód', 'Předmět', 'Cvičení', 'všichni', 'od vyučujícího', 'ze cvičení'], rows));
   }
 
+  // ---------------------------------------------------------------- e-tests and e-osnovy
+
+  // The teacher's notebook's test results (list.pl?test=1), see test/subjects/fixtures/tests.html:
+  // [name, points, max, percent, handed in].
+  const ETESTS: Record<string, [string, string, string, string, string][]> = {
+    [S.alg.id]: [['Vstupní test', '8,50', '10', '85,00 %', `${dmy(day(2026, 10, 7))} 13:20`]],
+    [S.dbs.id]: [['SQL minitest', '4,00', '5', '80,00 %', `${dmy(day(2026, 11, 18))} 9:40`]],
+  };
+  function etests(id: string | undefined) {
+    const s = SUBJECTS.find((x) => x.id === id);
+    if (!s || !ETESTS[s.id]) return undefined;
+    return page(
+      'List záznamníku učitele',
+      `<b>Předmět - ${s.name} ${s.code}</b><p></p>` +
+        table(
+          ['Název testu', 'Dosaženo bodů', 'Max. bodů', 'Způsob interpretace výsledků', 'Úspěšnost', 'Odevzdáno', 'Správce', 'Podrobnosti'],
+          ETESTS[s.id].map(([name, got, max, pct, at]) => [name, got, max, 'základní', pct, at, person(GUARANTOR[s.id]), '']),
+        ),
+    );
+  }
+
+  // E-osnovy (elis/student/seznam_osnov.pl), see test/exams/fixtures/eosnov*.html: the list, each outline's details and
+  // statistics, with the legends that explain their icons. Glyph ids are as IS draws them; the row's type icon is the
+  // legend's "-small" variant with the same glyph.
+  const eicon = (sysid: string, label: string, glyphs: number[]) =>
+    `<span class="uf-icon xs" role="img" data-sysid="${sysid}" aria-label="${label}" title="${label}">${glyphs.map((g) => `<svg aria-hidden="true"><use xlink:href="/icons.svg#uc-glyph${g}" /></svg>`).join('')}</span>`;
+  const legend = (entries: [string, string, number[], string][]) =>
+    `<div class="uisLegend"><div class="uisLegendTitle"><a href="javascript:void(0)">Legenda</a></div><div class="uisLegendContent"><table><tbody><tr>${entries
+      .map(([sysid, label, glyphs, text]) => `<td class="odsazena">${eicon(sysid, label, glyphs)}</td><td class="odsazena">${text}</td><td class="odsazena">&nbsp;</td>`)
+      .join('')}</tr></tbody></table></div></div>`;
+  const STATE_ICON: Record<string, [string, string, number[], string]> = {
+    active: ['stav-aktivni2', 'Aktivní', [1021], 'aktivní'],
+    notYet: ['stav-neprobehly', 'Neproběhlý', [1021], 'neproběhlé'],
+    ended: ['stav-ukonceny2', 'Ukončený', [1021, 978], 'ukončené'],
+  };
+  const TYPE_ICON: Record<string, [string, string, number[], string]> = {
+    test: ['cvicny-test', 'Cvičný test umožňující autoevaluaci nabytých znalostí.', [311], 'cvičný test'],
+    text: ['text-opora', 'Studijní text předkládaný ve formě celé e-opory.', [460], 'studijní text - e-opora'],
+  };
+  type Activity = [string, 'test' | 'text', 'active' | 'notYet' | 'ended', string, number, string];
+  // [id, subject, name, available from, to, activities: name, type, state, module, accesses, last access]
+  const OUTLINES: [string, Subject, string, Date, Date, Activity[]][] = [
+    ['41001', S.mie, 'E-testy z mikroekonomie', day(2026, 9, 21), day(2027, 2, 5), [
+      ['Průběžný test 1', 'test', 'ended', 'Poptávka a nabídka', 2, `${dmy0(day(2026, 11, 12))} 14:20`],
+      ['Průběžný test 2', 'test', 'active', 'Trh a konkurence', 0, ''],
+      ['Studijní opora', 'text', 'active', 'Trh a konkurence', 5, `${dmy0(day(2026, 12, 2))} 18:45`],
+      ['Závěrečný test', 'test', 'notYet', 'Opakování', 0, ''],
+    ]],
+    ['41002', S.mt1, 'Procvičování', day(2026, 10, 1), day(2026, 12, 20), [
+      ['Derivace – cvičný test', 'test', 'active', 'Derivace', 3, `${dmy0(day(2026, 12, 6))} 20:10`],
+      ['Integrály – cvičný test', 'test', 'notYet', 'Integrály', 0, ''],
+    ]],
+  ];
+  function eosnovy(q: string) {
+    const portal = `<form><div id="titulek"><b>Portál studenta</b><div><input value="${STUDY}" name="studium" type="hidden"/>Studium – <b>${STUDY_LABEL}</b>, období – <b>${PERIOD_NAME}</b></div></div><table class="portal_menu"><tbody><tr><td class="odsazena"><b><a href="/auth/elis/student/seznam_osnov.pl?studium=${STUDY};obdobi=${PERIOD};lang=cz" title="E-osnovy předmětů">E-osnovy předmětů</a></b></td></tr></tbody></table></form>`;
+    const ids = `studium=${STUDY};obdobi=${PERIOD};`;
+    const listLegend = legend([['osnova-pristupna', 'Přístupná osnova', [1021], 'přístupná osnova'], ['osnova-nepristupna', 'Nepřístupná osnova', [1021], 'nepřístupná osnova']]);
+    const headers = ['Název předmětu', 'Název osnovy', 'Stav', 'Založil', 'Založeno', 'Podrobnosti', 'Statistiky', 'Vstup'];
+    // Without study and period IS lists no outline; its own menu link carries them.
+    if (q === '?lang=cz') return page('eLearningové osnovy', portal + '<b>eLearningové osnovy</b>' + table(headers, []) + listLegend);
+    if (q === `?${ids}lang=cz`)
+      return page(
+        'eLearningové osnovy',
+        portal +
+          '<b>eLearningové osnovy</b>' +
+          table(
+            headers,
+            OUTLINES.map(([id, s, name, from]) => [
+              syllabus(s),
+              name,
+              eicon('osnova-pristupna', 'přístupná osnova', [1021]),
+              person(GUARANTOR[s.id]),
+              dmy0(addDays(from, -7)),
+              `<a href="/auth/elis/student/seznam_osnov.pl?${ids}zobrazit=${id};lang=cz">${icon('prohlizeni-info', 'Prohlížení informací')}</a>`,
+              `<a href="/auth/elis/student/seznam_osnov.pl?${ids}statistiky=${id};lang=cz">${icon('statistika-prehled', '')}</a>`,
+              `<a href="/auth/elis/student/seznam_osnov.pl?${ids}osnova=${id};lang=cz">${icon('base-op', 'Vstup')}</a>`,
+            ]),
+          ) +
+          listLegend,
+      );
+    const shown = /^\?studium=\d+;obdobi=\d+;(zobrazit|statistiky)=(\d+);lang=cz$/.exec(q);
+    const o = shown && OUTLINES.find(([id]) => id === shown[2]);
+    if (!shown || !o) return undefined;
+    const [, s, name, from, to, activities] = o;
+    if (shown[1] === 'zobrazit') {
+      const pair = (l: string, v: string) => `<tr><td class="odsazena"><b>${l}: </b></td><td class="odsazena" colspan="2">${v}</td></tr>`;
+      return page(
+        'eLearningové osnovy',
+        portal +
+          '<b>Informace o osnově</b><p></p><table><tbody>' +
+          [pair('Název', name), pair('Popis', 'nezadán'), pair('Typ', 'tématická osnova'), pair('Historie', 'ano'), pair('Omezení času', 'ano'), pair('Dostupnost', `${dmy(from)} 00:00 – ${dmy(to)} 23:59`), pair('Založeno', dmy(addDays(from, -7))), pair('Založil', person(GUARANTOR[s.id]))].join('') +
+          '</tbody></table>',
+      );
+    }
+    const rows = activities.map(([act, type, state, module, count, last]) => {
+      const [tsys, tlabel, tglyphs] = TYPE_ICON[type];
+      const [ssys, slabel, sglyphs] = STATE_ICON[state];
+      return [act, eicon(`${tsys}-small`, tlabel, tglyphs), eicon(ssys, slabel, sglyphs), module, String(count), last, icon('prohlizeni-info', 'Prohlížení informací')];
+    });
+    rows.push(['<b>Celkem: </b>', '', '', '', String(activities.reduce((n, a) => n + a[4], 0)), '', '']);
+    return page(
+      'eLearningové osnovy',
+      portal + `<b>Statistika osnovy ${name}</b><p></p>` + table(['Aktivita', 'Typ', 'Stav', 'Modul', 'Počet<br/>přístupů', 'Poslední přístup', 'Podrobnosti'], rows) + legend([...Object.values(STATE_ICON), ...Object.values(TYPE_ICON)]),
+    );
+  }
+
   // ---------------------------------------------------------------- the student, people (demo only)
 
   // The demo document: the home of a signed-in student, as the dashboard reads it (header, menu, notices).
@@ -649,9 +756,12 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
       case '/auth/student/studium.pl':
         return studyInfo();
       case '/auth/student/list.pl':
+        if (q.includes('test=1')) return etests(/predmet=(\d+)/.exec(q)?.[1]);
         return q.includes('prubezne=1') ? assessment(/predmet=(\d+)/.exec(q)?.[1]) : notebook();
       case '/auth/student/odevzdavarny.pl':
         return submissions();
+      case '/auth/elis/student/seznam_osnov.pl':
+        return eosnovy(q);
       case '/auth/dok_server/slozka.pl':
         return /^\?id=\d+;typ=mod;on=0;lang=cz$/.test(q) ? folder(/id=(\d+)/.exec(q)![1]) : undefined;
       case '/auth/katalog/syllabus.pl':

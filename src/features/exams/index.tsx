@@ -31,6 +31,8 @@ import type { TermDetail } from './parse';
 import { OTHER_ATTEMPT, reasonItems } from './reasons';
 import { navParam } from '../map/nav/param';
 import { countdownLabel, dayLabel, hm, momentLabel, plural, registrationWindow, soonLabel, toDate, untilLabel } from './time';
+import { ExamsNav, ExamsSwitch, TESTING_PARAM, TestingView } from './TestingView';
+import type { ViewProps } from '../registry';
 
 
 /** What a term's button asks the confirm dialog for. */
@@ -154,8 +156,12 @@ function ExternalLink(props: { href: string; class?: string; label?: string; chi
   );
 }
 
-export function ExamsView() {
+export function ExamsView({ param, navigate }: ViewProps) {
   const { uid, error } = useStudentUid();
+  return <ExamsNav.Provider value={navigate}>{param === TESTING_PARAM ? <TestingView uid={uid} error={error} /> : <TermsView uid={uid} error={error} />}</ExamsNav.Provider>;
+}
+
+function TermsView({ uid, error }: { uid: string | undefined; error: Error | undefined }) {
   return (
     <section class="ex">
       <style>{css}</style>
@@ -188,6 +194,7 @@ function ExamsHeader(props: { freshness: ComponentChildren; onCalendar?: () => v
   return (
     <PageHeader
       title="Zkoušky"
+      middle={<ExamsSwitch current="terminy" />}
       actions={
         <>
           {props.onCalendar && (
