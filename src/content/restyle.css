@@ -17,10 +17,10 @@
     --isp-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --isp-bg: #ffffff;
     --isp-surface: #ffffff;
-    --isp-surface-2: #f7f7f7;
-    --isp-surface-3: #eeeeee;
+    --isp-surface-2: #f6f6f4;
+    --isp-surface-3: #f1f2ef;
     --isp-zebra: #fafafa;
-    --isp-border: #e0e0e0;
+    --isp-border: #e3e3e1;
     --isp-border-strong: #858585;
     --isp-text: #171717;
     --isp-text-2: #2b2b2b;
@@ -39,8 +39,8 @@
     --isp-warn: #8a4b00;
     --isp-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 1px 1px rgb(0 0 0 / 0.03);
     --isp-shadow-lg: 0 12px 32px -8px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.08);
-    --isp-radius: 12px;
-    --isp-radius-sm: 8px;
+    --isp-radius: 14px;
+    --isp-radius-sm: 10px;
 
     /* Timetable cells keep IS's convention (lectures green, exercises cyan-blue) but tell the two
        apart by hue, lightness and a solid edge in the type colour, not by two similar pastels. */
@@ -72,9 +72,9 @@
     --isp-bg: #000000;
     --isp-surface: #0e0e0e;
     --isp-surface-2: #141414;
-    --isp-surface-3: #1f1f1f;
+    --isp-surface-3: #1b1b1b;
     --isp-zebra: #0a0a0a;
-    --isp-border: #262626;
+    --isp-border: #252525;
     --isp-border-strong: #6b6b6b;
     --isp-text: #ededed;
     --isp-text-2: #d6d6d6;

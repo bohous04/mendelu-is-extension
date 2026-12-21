@@ -16,22 +16,24 @@ const BellIcon = () => (
   </svg>
 );
 
-export function BellButton() {
+/** nav: the labelled row of the side nav on a computer, instead of the page header's icon button. */
+export function BellButton({ nav }: { nav?: boolean }) {
   const { uid } = useStudentUid();
-  return uid ? <Bell uid={uid} /> : <BellLink count={0} />;
+  return uid ? <Bell uid={uid} nav={nav} /> : <BellLink count={0} nav={nav} />;
 }
 
-function Bell({ uid }: { uid: string }) {
+function Bell({ uid, nav }: { uid: string; nav?: boolean }) {
   // Background: the badge never holds up the view's own data (the dashboard's prefetch loads the board anyway).
   const board = useQuery(boardQuery(uid), { background: true });
-  return <BellLink count={board.data?.total ?? 0} />;
+  return <BellLink count={board.data?.total ?? 0} nav={nav} />;
 }
 
-function BellLink({ count }: { count: number }) {
+function BellLink({ count, nav }: { count: number; nav?: boolean }) {
   const label = count ? `Upozornění: ${count} ${count === 1 ? 'nový příspěvek' : count < 5 ? 'nové příspěvky' : 'nových příspěvků'} na vývěsce` : 'Upozornění';
   return (
-    <a class="btn btn-icon bell" href={ALERTS_HASH} aria-label={label} title={label}>
+    <a class={nav ? 'nav-item bell' : 'btn btn-icon bell'} href={ALERTS_HASH} aria-label={label} title={label}>
       <BellIcon />
+      {nav && <span>Upozornění</span>}
       {count > 0 && (
         <span class="bell-badge" aria-hidden="true">
           {count > 99 ? '99+' : count}
