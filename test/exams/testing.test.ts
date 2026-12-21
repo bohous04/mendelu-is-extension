@@ -224,6 +224,12 @@ describe('buildOverview: submissions, e-tests, e-osnovy', () => {
     expect(o.past.map((i) => i.title)).toEqual(['Opakovací test']);
     expect(o.problems).toEqual(['E-osnova Cvičné testy (Komunikace v testech): E-osnovy: tabulka aktivit nenalezena.']);
   });
+
+  it('gives a test IS ended, never opened, inside a running window no future date to sort by', () => {
+    const never = { name: 'Zrušený test', type: 'cvičný test', test: true, state: 'ended' as const, stateLabel: 'ukončené', module: 'M', accesses: 0, lastAccess: undefined };
+    const o = buildOverview({ terms: list(), eosnovy: { studium: '1', obdobi: '2', outlines: [outline({ detail: { ok: { window: { from: '2030-09-01T00:00', to: '2031-02-05T23:59' }, activities: [never] } } })] } }, NOW);
+    expect(o.past.map((i) => [i.title, i.at])).toEqual([['Zrušený test', undefined]]);
+  });
 });
 
 describe('whenParts', () => {

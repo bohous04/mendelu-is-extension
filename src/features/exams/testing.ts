@@ -228,7 +228,8 @@ function eosnovaItems(src: OverviewSources, now: Date, nowIso: string): { items:
           subject: o.subject,
           title: a.name,
           when: done ? { type: 'done', at: done } : window ? { type: 'window', from: window.from, to: window.to } : undefined,
-          at: past ? (a.lastAccess ?? window?.to) : window?.to,
+          // A test IS ended while its window still runs has no past moment but its last access.
+          at: done || (window && (!past || window.to < nowIso) ? window.to : undefined),
           place: 'online',
           status: a.state === 'other' ? { text: a.stateLabel, tone: 'muted' } : { text: STATE_TEXT[a.state], tone: a.state === 'active' ? 'ok' : 'muted' },
           note: [`e-osnova ${o.name}`, opened, last, closed].filter(Boolean).join(' · '),

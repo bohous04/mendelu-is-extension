@@ -126,7 +126,9 @@ export type IsFetchOptions = { cache?: RequestCache };
 async function fetchIs(pathAndQuery: string, signal?: AbortSignal, opts: IsFetchOptions = {}): Promise<Response> {
   const url = new URL(pathAndQuery, 'https://is.mendelu.cz/');
   assertSafeIsUrl(url);
-  const res = await fetch(url.href, { credentials: 'include', signal, ...(opts.cache && { cache: opts.cache }) });
+  // seznam_osnov.pl redirects its outline entry (osnova=) to provest=1: a redirect from it is never followed.
+  const noRedirect = url.pathname === '/auth/elis/student/seznam_osnov.pl' && { redirect: 'error' as const };
+  const res = await fetch(url.href, { credentials: 'include', signal, ...(opts.cache && { cache: opts.cache }), ...noRedirect });
   // An expired session answers 403 with the login form (no redirect).
   if (res.status === 403) throw new SessionExpiredError();
   if (!res.ok) throw new IsHttpError(`IS ${url.pathname}: HTTP ${res.status}`, res.status);

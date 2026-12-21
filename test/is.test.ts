@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { assertOpenableIsPage, assertSafeIsUrl, fetchIsBlob, IsHttpError, IsPageError, SessionExpiredError, UnsafeIsUrlError } from '../src/lib/is';
+import { assertOpenableIsPage, assertSafeIsUrl, fetchIsBlob, fetchIsText, IsHttpError, IsPageError, SessionExpiredError, UnsafeIsUrlError } from '../src/lib/is';
 import { searchUrl } from '../src/lib/people';
 
 const u = (s: string) => new URL(s, 'https://is.mendelu.cz/');
@@ -91,6 +91,19 @@ describe('assertOpenableIsPage', () => {
     'refuses %s',
     (path) => expect(() => assertOpenableIsPage(u(path))).toThrow(UnsafeIsUrlError),
   );
+});
+
+describe('e-osnovy fetches', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('never follow a redirect (osnova= redirects to provest=1)', async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response('<html></html>', { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    await fetchIsText('/auth/elis/student/seznam_osnov.pl?studium=1;obdobi=2;statistiky=3;lang=cz');
+    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ redirect: 'error' }));
+    await fetchIsText('/auth/student/list.pl?lang=cz');
+    expect(fetch.mock.calls[1][1]).not.toHaveProperty('redirect');
+  });
 });
 
 describe('fetchIsBlob', () => {

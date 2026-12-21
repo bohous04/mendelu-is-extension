@@ -141,7 +141,7 @@ export type Activity = {
 
 /** The activities of an outline's Statistiky (its aggregated listing, as IS opens it). */
 export function parseOutlineStats(doc: Document): Activity[] {
-  const table = findTable(doc, ['Aktivita', 'Typ', 'Stav', 'Poslední přístup']);
+  const table = findTable(doc, ['Aktivita', 'Typ', 'Stav', 'Počet', 'Poslední přístup']);
   if (!table) throw new IsPageError('E-osnovy: tabulka aktivit nenalezena.');
   const rows = table.rows.filter((r) => !/^Celkem\b/.test(norm(r.cells[0]?.textContent)));
   if (!rows.length) return [];
@@ -152,7 +152,7 @@ export function parseOutlineStats(doc: Document): Activity[] {
     const name = norm(cell('Aktivita').textContent);
     const type = iconMeaning(cell('Typ').querySelector('.uf-icon'), legend, `typ aktivity ${name}`);
     const stateLabel = iconMeaning(cell('Stav').querySelector('.uf-icon'), legend, `stav aktivity ${name}`);
-    const count = norm(cell('Počet')?.textContent);
+    const count = norm(cell('Počet').textContent);
     if (count && !/^\d+$/.test(count)) throw new IsPageError(`E-osnovy: nečitelný počet přístupů „${count}“.`);
     const last = norm(cell('Poslední přístup').textContent);
     const lastAccess = last && last !== '--' ? parseIsDateTime(last) : undefined;

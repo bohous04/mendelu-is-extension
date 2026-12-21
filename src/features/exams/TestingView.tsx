@@ -196,14 +196,15 @@ function Body(props: Sources & { list: TermList; tests?: OverviewSources['tests'
   const sources = [props.terms, ...named.map(([c]) => c)];
   const loading = named.filter(([c]) => c.loading && c.data === undefined).map(([, n]) => n);
   const failed = named.filter(([c]) => c.error && !c.loading);
-  const problems = [...failed.map(([c, n]) => `${n.charAt(0).toUpperCase() + n.slice(1)}: ${errorText(c.error!)}`), ...(props.testProblems ?? []), ...o.problems];
+  const problems = [
+    ...failed.map(([c, n]) => `${n.charAt(0).toUpperCase() + n.slice(1)}: ${errorText(c.error!)}${c.data !== undefined ? ' Ukazuji data z dřívějška.' : ''}`), ...(props.testProblems ?? []), ...o.problems];
 
   return (
     <>
       <Header freshness={<SourcesFreshness sources={sources} primary={[props.terms]} />} />
       {problems.length > 0 && (
         <div class="tz-problems" role="status">
-          <p>Něco se nenačetlo, v seznamu to chybí:</p>
+          <p>Něco se nenačetlo:</p>
           <ul>
             {problems.map((p) => (
               <li key={p}>{p}</li>
