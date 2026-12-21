@@ -53,8 +53,17 @@ export function parseWeekRange(line: string, now: Date): { from: string; to: str
   const m = line.match(/^Menu\s+(\d{1,2})\.\s*(\d{1,2})\.?\s*(\d{4})?\s*[-–—]\s*(\d{1,2})\.\s*(\d{1,2})\.?\s*(\d{4})?/i);
   if (!m) return undefined;
   const [d1, m1, d2, m2] = [m[1], m[2], m[4], m[5]].map(Number);
-  const y2 = m[6] ? Number(m[6]) : m[3] ? Number(m[3]) + (m2 < m1 ? 1 : 0) : now.getFullYear();
-  const y1 = m[3] ? Number(m[3]) : y2 - (m1 > m2 ? 1 : 0);
+  const wraps = m2 < m1;
+  if (!m[3] && !m[6]) {
+    // No year anywhere: the one in which the week lies nearest to now (a December week may end in January, and
+    // the January week after it may be read in December).
+    const nowMs = now.getTime();
+    const distance = (y: number) => Math.abs(Date.UTC(y, m1 - 1, d1) - nowMs);
+    const y = [now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].reduce((a, b) => (distance(b) < distance(a) ? b : a));
+    return { from: makeIso(y, m1, d1), to: makeIso(y + (wraps ? 1 : 0), m2, d2) };
+  }
+  const y2 = m[6] ? Number(m[6]) : Number(m[3]) + (wraps ? 1 : 0);
+  const y1 = m[3] ? Number(m[3]) : y2 - (wraps ? 1 : 0);
   return { from: makeIso(y1, m1, d1), to: makeIso(y2, m2, d2) };
 }
 
