@@ -383,11 +383,74 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
         pair('Způsob ukončení a&nbsp;počet kreditů', `<b>${END[s.end]} (${s.credits} ${s.credits === 1 ? 'kredit' : s.credits < 5 ? 'kredity' : 'kreditů'})</b>`),
         pair('Forma výuky a&nbsp;dotace hodin', 'prezenční, 2/2 (počet hodin přednášek týdně / počet hodin cvičení týdně)'),
         pair('Typ předmětu', TYPE[s.req]),
+        // What the pass rate reads (src/lib/passrate.ts parseSubjectFacts); workplace 2 is PEF, as the study label says.
+        pair('Semestr', PERIOD_NAME.replace(/ - PEF$/, '')),
+        pair('Fakulta', '<a href="../pracoviste/pracoviste.pl?id=2;lang=cz">Provozně ekonomická fakulta</a>'),
         pair('Jazyk výuky', 'čeština'),
         pair('Garant předmětu', `<a href="/auth/lide/clovek.pl?id=${g.id};lang=cz">${g.full}</a>`),
         pair('Vyučující', teachers),
       ].join('')}${section('Požadavky na ukončení', 'Aktivní účast na cvičeních, průběžný test a písemná zkouška.')}</tbody></table>`,
     );
+  }
+
+  // Pass-rate statistics (student/hodnoceni.pl), see test/lib/fixtures/hodnoceni-*.html: the faculty's periods,
+  // a period's subjects, then one subject's results. Invented counts, different for each subject and year.
+  const PASS_PERIODS = [0, 1, 2, 3].flatMap((back) => {
+    const y = semY - 1 - back;
+    const zs = { id: String(1000 - 20 * back), label: `ZS ${y}/${y + 1}`, start: day(y, 9, 1), end: day(y + 1, 2, 9) };
+    const ls = { id: String(1010 - 20 * back), label: `LS ${y}/${y + 1}`, start: day(y + 1, 2, 10), end: day(y + 1, 8, 31) };
+    return [ls, zs];
+  });
+  const passPeriods = () =>
+    page(
+      'Hodnocení úspěšnosti předmětů',
+      table(
+        ['Název období', 'Začátek období', 'Konec období', 'Zvolit'],
+        PASS_PERIODS.map((p) => [`${p.label} - PEF`, dmy0(p.start), dmy0(p.end), `<a href="hodnoceni.pl?fakulta=2;obdobi=${p.id};lang=cz">${icon('vstup', 'Zvolit')}</a>`]),
+      ),
+    );
+  const passSubjects = (period: string) =>
+    page(
+      'Hodnocení úspěšnosti předmětů',
+      table(
+        ['Kód', 'Název předmětu', 'Garant', 'Studentů', 'Zvolit'],
+        SUBJECTS.map((s, i) => [s.code, s.name, GUARANTOR[s.id].short, '200', `<a href="hodnoceni.pl?fakulta=2;obdobi=${period};odkud=;program=0;predmet=${period}${i};pismeno=;lang=cz">${icon('vstup', 'Zvolit')}</a>`]),
+      ),
+    );
+  function passStats(period: string, subject: string) {
+    const s = SUBJECTS[Number(subject.slice(period.length))];
+    if (!subject.startsWith(period) || !s) return undefined;
+    // A few points of drift per year, so picking another year visibly changes the card.
+    const k = (Number(period) % 7) + SUBJECTS.indexOf(s);
+    const exam = s.end === 'zk';
+    const headers = exam ? ['A', 'B', 'C', 'D', 'E', 'F', 'zk-nedost'] : ['zap', 'nezap', 'zap-nedost'];
+    const rows = exam
+      ? [
+          [14 + k, 22 + k, 31, 28 - k, 25, 58 + 2 * k, 9],
+          [1, 3, 5 + k, 7, 10, 34 - k, 4],
+          [0, 1, 2, 3, 4 + k, 21, 2],
+        ]
+      : [
+          [168 + 3 * k, 24 - k, 5],
+          [11 + k, 7, 1],
+        ];
+    return page(
+      'Hodnocení úspěšnosti předmětů',
+      `<b>${s.code} - ${s.name}</b><b>Ukončení: ${exam ? 'zkouška' : 'zápočet'}</b><p></p>${table(
+        ['Termín', ...headers],
+        rows.map((r, i) => [`termín ${i + 1}`, ...r.map(String)]),
+      )}`,
+    );
+  }
+  function passRatePage(q: string) {
+    const v = (k: string) => new RegExp(`[?;]${k}=(\\d+)`).exec(q)?.[1];
+    const faculty = v('fakulta');
+    if (faculty !== '2') return undefined;
+    const period = v('obdobi');
+    const subject = v('predmet');
+    if (period && subject) return passStats(period, subject);
+    if (period) return q.includes('pismeno=all') ? passSubjects(period) : undefined;
+    return passPeriods();
   }
 
   // Term detail (student/terminy_info.pl), see test/exams/fixtures/terminy_info.html.
@@ -593,6 +656,8 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
         return /^\?id=\d+;typ=mod;on=0;lang=cz$/.test(q) ? folder(/id=(\d+)/.exec(q)![1]) : undefined;
       case '/auth/katalog/syllabus.pl':
         return syllabusPage(/predmet=(\d+)/.exec(q)?.[1]);
+      case '/auth/student/hodnoceni.pl':
+        return passRatePage(q);
       case '/auth/vyveska/nove_prispevky.pl':
         return newPosts();
       case '/auth/student/spoluzaci.pl':

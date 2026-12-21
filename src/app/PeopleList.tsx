@@ -2,13 +2,16 @@
 // Nothing is fetched until the student opens it; long lists come 40 at a time as IS pages them, and the
 // rest only on request, one page after another. Other people's names live in this component's state only.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { personUrl, type PeoplePage, type Person } from '../lib/people';
+import { initials, personUrl, type PeoplePage, type Person } from '../lib/people';
 
 type Props = {
   title: string;
   /** How many people, when it is known before the list is loaded (an exam term's "obsazeno"). */
   count?: number;
   load: (page: number, signal: AbortSignal) => Promise<PeoplePage>;
+  /** Shown as it is, without the fold, loading its first page at once (the Předměty detail's Spolužáci tab, where
+   * picking the list is the student's request); people get an avatar with their initials. */
+  inline?: boolean;
 };
 
 type State = { people: Person[]; loaded: number; pages: number; total: number };
@@ -17,8 +20,8 @@ type State = { people: Person[]; loaded: number; pages: number; total: number };
 const PAGE_GAP_MS = 300;
 const SEARCH_FROM = 12;
 
-export function PeopleList({ title, count, load }: Props) {
-  const [open, setOpen] = useState(false);
+export function PeopleList({ title, count, load, inline }: Props) {
+  const [open, setOpen] = useState(!!inline);
   const [state, setState] = useState<State>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -26,7 +29,10 @@ export function PeopleList({ title, count, load }: Props) {
   const run = useRef<AbortController | undefined>(undefined);
   /** The page the last load was to stop before, so "Zkusit znovu" carries on with what was asked ("Načíst všech"). */
   const goal = useRef(0);
-  useEffect(() => () => run.current?.abort(), []);
+  useEffect(() => {
+    if (inline) fetchPages(0, 1);
+    return () => run.current?.abort();
+  }, []);
 
   const fetchPages = async (from: number, to: number) => {
     run.current?.abort();
@@ -65,14 +71,16 @@ export function PeopleList({ title, count, load }: Props) {
   const shown = state ? (q ? state.people.filter((p) => p.name.toLocaleLowerCase('cs').includes(q)) : state.people) : [];
   const more = state ? state.pages - state.loaded : 0;
   return (
-    <div class={`pl${open ? ' is-open' : ''}`}>
-      <button type="button" class="pl-toggle" aria-expanded={open} onClick={toggle}>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
-          <path d="m9 6 6 6-6 6" />
-        </svg>
-        <span>{title}</span>
-        {total !== undefined && <span class="pl-count">{total}</span>}
-      </button>
+    <div class={`pl${open ? ' is-open' : ''}${inline ? ' pl-inline' : ''}`} aria-label={inline ? title : undefined} role={inline ? 'region' : undefined}>
+      {!inline && (
+        <button type="button" class="pl-toggle" aria-expanded={open} onClick={toggle}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+          <span>{title}</span>
+          {total !== undefined && <span class="pl-count">{total}</span>}
+        </button>
+      )}
       {open && (
         <div class="pl-body">
           {state && state.total >= SEARCH_FROM && (
@@ -85,6 +93,7 @@ export function PeopleList({ title, count, load }: Props) {
               aria-label="Hledat jméno"
             />
           )}
+          {inline && state && state.people.length > 0 && <p class="pl-note pl-total">Celkem {state.total}</p>}
           {state && !state.people.length && <p class="pl-note">Nikdo tu zatím není.</p>}
           {state && state.people.length > 0 && !shown.length && <p class="pl-note">V načtených jménech nikdo takový není.</p>}
           {shown.length > 0 && (
@@ -92,8 +101,15 @@ export function PeopleList({ title, count, load }: Props) {
               {shown.map((p) => (
                 <li key={p.id}>
                   <a href={personUrl(p.id)} target="_blank">
-                    <span class="pl-name">{p.name}</span>
-                    {p.info && <span class="pl-info">{p.info}</span>}
+                    {inline && (
+                      <span class="pl-ava" aria-hidden="true">
+                        {initials(p.name)}
+                      </span>
+                    )}
+                    <span class="pl-text">
+                      <span class="pl-name">{p.name}</span>
+                      {p.info && <span class="pl-info">{p.info}</span>}
+                    </span>
                   </a>
                 </li>
               ))}

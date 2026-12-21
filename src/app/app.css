@@ -669,6 +669,7 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 @media (hover: hover) { .pl-list a:hover { background: var(--surface-2); } }
 .pl-list a:active { background: var(--surface-2); }
 .pl-list a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pl-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .pl-name { font-weight: 550; }
 .pl-info { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .pl-note { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
@@ -676,6 +677,18 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 .pl-actions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; }
 .pl-more { padding: 6px 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--accent); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .pl-toggle svg { transition: none; } }
+/* Always open (the Předměty detail's Spolužáci tab): no fold, the list flows with the page, an initials avatar per person. */
+.pl-inline { border-top: 0; }
+.pl-inline .pl-body { padding: 0; }
+.pl-inline .pl-total { margin: 0 0 6px; }
+/* On a wide card the names flow down one column, then the next, so the list still reads in IS's order. */
+.pl-inline .pl-list { max-height: none; overflow: visible; columns: 280px; column-gap: 8px; }
+.pl-inline .pl-list li { break-inside: avoid; }
+.pl-inline .pl-list a { flex-direction: row; align-items: center; gap: 12px; padding: 8px; }
+.pl-ava {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: var(--surface-2); color: var(--muted); font-size: 12.5px; font-weight: 650;
+}
 h2 + .pl, h3 + .pl { border-top: 0; }
 
 /* Panels (src/app/Panel.tsx: Profil, eduroam, Upozornění): a native modal <dialog> at the right edge; on a

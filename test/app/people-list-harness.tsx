@@ -118,3 +118,19 @@ export async function termListResetsOnSwap() {
     window.fetch = realFetch;
   }
 }
+
+/** The Spolužáci tab's list: no fold, the first page loads at once, each person with their initials. */
+export async function inlineLoadsAtOnce() {
+  const host = document.createElement('div');
+  document.body.replaceChildren(host);
+  const { calls, load } = fakeList();
+  render(<PeopleList title="Cvičení" inline load={load} />, host);
+  await until('first page', () => names(host) === 40);
+  return {
+    calls,
+    toggle: !!host.querySelector('.pl-toggle'),
+    region: host.querySelector('.pl')?.getAttribute('aria-label'),
+    avatar: host.querySelector('.pl-list li .pl-ava')?.textContent,
+    search: !!host.querySelector('.pl-search'),
+  };
+}

@@ -19,6 +19,9 @@ export const IconBack = () => svg(<path d="M15 6l-6 6 6 6" />);
 export const IconRefresh = () => svg(<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" />);
 export const IconExternal = () => svg(<path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4" />);
 export const IconCheck = () => svg(<path d="m5 12.5 4.5 4.5L19 7.5" />);
+export const IconSheet = () => svg(<path d="M8 4.5h8M9 3.5h6v2H9zM6.5 5H8v1.5h8V5h1.5A1.5 1.5 0 0 1 19 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18.5v-12A1.5 1.5 0 0 1 6.5 5zM8.5 11h7M8.5 14.5h7M8.5 18h4" />);
+export const IconOverview = () => svg(<path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z" />);
+export const IconPeople = () => svg(<><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M15.5 5.8a3 3 0 0 1 0 5.4M17 14.2a5.5 5.5 0 0 1 3.5 4.8" /></>);
 export const IconClock = () => svg(<><circle cx="12" cy="12" r="8" /><path d="M12 8v4l2.5 2.5" /></>);
 
 export const OBLIGATION: Record<Obligation, string> = {
@@ -168,12 +171,4 @@ export function ErrorNote({ error, onRetry }: { error: Error; onRetry?: () => vo
       )}
     </div>
   );
-}
-
-export function initials(name: string): string {
-  const parts = name
-    .replace(/,.*$/, '')
-    .split(' ')
-    .filter((p) => p && !p.endsWith('.'));
-  return ((parts[0]?.[0] ?? '') + (parts[parts.length - 1]?.[0] ?? '')).toUpperCase();
 }
