@@ -24,7 +24,11 @@ export function NoticeText({ n }: { n: Notice }) {
 const HIDDEN_KEY = 'isplus:notices:hidden';
 const listeners = new Set<() => void>();
 
+// Set when storage refused the write (full or blocked site data): the dismissal still holds for this visit.
+let unsaved: string[] | undefined;
+
 function readHidden(): string[] {
+  if (unsaved) return unsaved;
   try {
     const v = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]');
     return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
@@ -42,7 +46,12 @@ export function useHiddenNotices(): [string[], (next: string[]) => void] {
     return () => void listeners.delete(update);
   }, []);
   const save = (next: string[]) => {
-    localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
+    try {
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
+      unsaved = undefined;
+    } catch {
+      unsaved = next;
+    }
     listeners.forEach((f) => f());
   };
   return [hidden, save];

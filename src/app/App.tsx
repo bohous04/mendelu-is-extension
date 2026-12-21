@@ -33,7 +33,12 @@ const FEATURE_IDS = FEATURES.map((f) => f.id);
 function initialRoute(): Route<FeatureId> {
   const fromHash = parseHash(location.hash, FEATURE_IDS);
   if (fromHash) return fromHash;
-  const saved = localStorage.getItem(TAB_KEY) as FeatureId | null;
+  let saved: FeatureId | null = null;
+  try {
+    saved = localStorage.getItem(TAB_KEY) as FeatureId | null;
+  } catch {
+    // Blocked site data: the last tab is only a convenience, open on the first one.
+  }
   return { tab: saved && FEATURES.some((f) => f.id === saved) ? saved : FEATURES[0].id, param: undefined };
 }
 
@@ -53,7 +58,13 @@ export function App({ notices }: { notices?: Notice[] }) {
   const phone = usePhone();
   // Once per open, from the tab it opened on.
   useEffect(() => startPrefetch(route.tab, FEATURE_IDS), []);
-  useEffect(() => localStorage.setItem(TAB_KEY, route.tab), [route.tab]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(TAB_KEY, route.tab);
+    } catch {
+      // Full or blocked site data: the tab is just not remembered; a throw here would take the whole dashboard down.
+    }
+  }, [route.tab]);
   // The address is written where the route changes (here once for the opening tab, and in navigate), never by
   // an effect on the route: that runs after the paint, and a hash set in between (a panel's #upozorneni) would
   // be overwritten with the route it had already left.
