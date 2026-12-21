@@ -336,5 +336,6 @@ export function isoDeadline(s: string): string {
 }
 
 export function syllabusHref(id: string) {
-  return `/auth/katalog/syllabus.pl?predmet=${id};lang=cz`;
+  // The id of an unknown subject comes from the address bar (#predmety:<id>), so it must not add IS parameters.
+  return `/auth/katalog/syllabus.pl?predmet=${encodeURIComponent(id)};lang=cz`;
 }
