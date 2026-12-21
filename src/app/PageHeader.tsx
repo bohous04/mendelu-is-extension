@@ -3,7 +3,7 @@
 import type { ComponentChildren } from 'preact';
 import { BellButton } from './Bell';
 import { FreshnessTail } from './Freshness';
-import { ProfileIcon } from './icons';
+import { BrandMark, ProfileIcon } from './icons';
 import { PROFILE_HASH } from './Profile';
 import { SEARCH_HASH, SearchIcon } from './Search';
 
@@ -14,6 +14,10 @@ import { SEARCH_HASH, SearchIcon } from './Search';
 export function PageHeader(props: { title: ComponentChildren; sub?: ComponentChildren; middle?: ComponentChildren; actions?: ComponentChildren; freshness: ComponentChildren }) {
   return (
     <header class="page-head">
+      {/* A phone's header bar carries the mark (the side nav, which has it on a computer, is the tab bar there). */}
+      <span class="head-brand" aria-hidden="true">
+        <BrandMark />
+      </span>
       <div class="page-title">
         <h1>{props.title}</h1>
         <p class="page-sub">{props.sub}</p>
@@ -24,11 +28,14 @@ export function PageHeader(props: { title: ComponentChildren; sub?: ComponentChi
         <FreshnessTail.Provider
           value={
             <>
-              <a class="btn btn-icon" href={SEARCH_HASH} aria-label="Hledat v IS" title="Hledat v IS (Ctrl+K)">
+              {/* These three are the side nav's labelled rows on a computer (app.css hides .head-nav there). */}
+              <a class="btn btn-icon head-nav" href={SEARCH_HASH} aria-label="Hledat v IS" title="Hledat v IS (Ctrl+K)">
                 <SearchIcon />
               </a>
-              <BellButton />
-              <a class="btn btn-icon" href={PROFILE_HASH} aria-label="Profil" title="Profil">
+              <span class="head-nav">
+                <BellButton />
+              </span>
+              <a class="btn btn-icon head-nav" href={PROFILE_HASH} aria-label="Profil" title="Profil">
                 <ProfileIcon />
               </a>
             </>

@@ -6,11 +6,12 @@
   color-scheme: light;
   --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f4f4f4;
-  --border: #dadada;
+  /* The one fill for things that are tapped (buttons, cards, tiles) instead of an outline around them. */
+  --surface-2: #f1f2ef;
+  --border: #e3e3e1;
   --border-strong: #8a8a8a;
   /* The edge of a button: the label or icon says it is one, so a hairline is enough; fields keep --border-strong. */
-  --edge: #bdbdbd;
+  --edge: #c9c9c6;
   --text: #171717;
   --muted: #525252;
   /* Faint is for plain surfaces only: on the tinted fills (accent, warn, crit) it falls under 4.5:1. */
@@ -31,9 +32,21 @@
   --today-bg: #f3f8ec;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 14px rgb(0 0 0 / 0.06);
   --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.18);
-  --radius: 12px;
-  /* The side nav, and the tab bar on a phone. */
-  --chrome: #ffffff;
+  --radius: 14px;
+  --radius-sm: 10px;
+  /* The side nav, and the tab bar on a phone: a plane of its own instead of a line along the content. */
+  --chrome: #f6f6f4;
+
+  /* Type scale: hierarchy comes from size. Page titles and the figure that matters are big, meta is small. */
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 21px;
+  --fs-2xl: 28px;
+  --fs-3xl: 36px;
+  /* One gap between the sections of a view. */
+  --gap-section: 40px;
 
   /* Event kinds: lecture, seminar (cvičení), consultation, exam term. */
   --lec-bg: #e6f2d6; --lec-fg: #1d3a04; --lec-edge: #6aa80f;
@@ -44,7 +57,7 @@
   /* File type chips: coloured text on a tint of the same colour. */
   --ft-pdf: #b4291a; --ft-slides: #9a4a00; --ft-doc: #1f56b3; --ft-sheet: #176b38; --ft-other: #4f4f4f; --ft-tint: 14%;
 
-  font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   color: var(--text);
   background: var(--bg);
@@ -54,8 +67,8 @@
   color-scheme: dark;
   --bg: #000000;
   --surface: #0e0e0e;
-  --surface-2: #1a1a1a;
-  --border: #262626;
+  --surface-2: #1b1b1b;
+  --border: #252525;
   --border-strong: #686868;
   --edge: #3a3a3a;
   --text: #ededed;
@@ -66,7 +79,7 @@
   --accent-fill: #79be15;
   --on-accent-fill: #0f1a06;
   --on-accent: #0f1a06;
-  --chrome: #000000;
+  --chrome: #0c0c0c;
   --focus: #96d33f;
   --danger: #ff8a7a;
   --warn-bg: #33290f;
@@ -92,38 +105,55 @@
 .root :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Shell */
-.shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh; }
+.shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+/* The nav's plane runs the page's whole height, not only the sticky nav's 100vh. */
+@media (min-width: 761px) { .shell { background: linear-gradient(to right, var(--chrome) 248px, var(--bg) 248px); } }
 .nav {
   position: sticky; top: 0; height: 100vh;
-  display: flex; flex-direction: column; gap: 2px;
-  padding: 16px 12px; border-right: 1px solid var(--border); background: var(--chrome);
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 24px 16px 20px; background: var(--chrome);
 }
-.brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 20px; }
-.brand-mark { flex: none; width: 30px; height: 30px; }
-.brand-name { font-weight: 600; font-size: 16px; }
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 24px; }
+.brand-mark { flex: none; width: 34px; height: 34px; }
+.brand-name { font-weight: 600; font-size: 22px; letter-spacing: -0.01em; }
 .brand-plus { color: var(--accent); margin-left: 1px; }
 .nav-item {
-  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
-  padding: 8px 12px; border-radius: 8px; color: var(--muted); font-weight: 500; cursor: pointer;
+  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 44px;
+  padding: 0 12px; border-radius: 12px; color: var(--text); font-size: var(--fs-md); font-weight: 500; cursor: pointer;
 }
-.nav-item svg { flex: none; }
+.nav-item svg { flex: none; color: var(--muted); }
 /* `a.` for "Klasický IS", a link, which `.root a { color: inherit }` would otherwise ink as text. */
-.root a.nav-item { color: var(--muted); }
-.nav-item:hover, .root a.nav-item:hover { color: var(--text); background: var(--surface-2); }
-.nav-item[aria-current=page] { color: var(--text); background: var(--accent-bg); }
-.nav-item[aria-current=page] svg { color: var(--accent); }
-.nav-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.nav-classic { font-size: 13px; }
+.root a.nav-item { color: var(--text); }
+@media (hover: hover) { .nav-item:hover, .root a.nav-item:hover { background: color-mix(in srgb, var(--text) 6%, transparent); } }
+/* The open view: the brand's green as a solid fill, readable from across the room. */
+.nav-item[aria-current=page], .nav-item[aria-current=page]:hover { color: var(--on-accent-fill); background: var(--accent-fill); font-weight: 600; }
+.nav-item[aria-current=page] svg { color: currentColor; }
+.nav-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.nav-classic { font-size: var(--fs-sm); }
+.root a.nav-classic, .root a.nav-classic svg { color: var(--muted); }
+/* Search, Upozornění and Profil as labelled rows on a computer (the page header keeps their icons on a phone),
+   so nothing the student needs is only an unlabelled icon. */
+.root a.nav-search {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 16px; padding: 0 10px 0 12px; border-radius: 12px;
+  background: var(--bg); color: var(--muted); font-size: var(--fs-md); text-decoration: none;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.nav-search svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.root a.nav-search:hover { color: var(--text); box-shadow: inset 0 0 0 1px var(--edge); }
+.nav-search:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.nav-kbd { margin-left: auto; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--muted); font-size: var(--fs-xs); font-weight: 500; }
+.nav-group { margin-top: 16px; }
+.nav-item .bell-badge { position: static; margin-left: auto; }
 /* The unaffiliated note (src/lib/unofficial.ts) under the last row; on a phone Profil carries it instead. */
 .nav-note { margin: 8px 12px 0; color: var(--faint); font-size: 11px; line-height: 1.35; text-wrap: balance; }
 
 /* Vzhled (ThemeSwitch.tsx): a row at the foot of the side nav, and in Profil's Nastavení (.pf-settings). */
 .theme-switch {
-  position: relative; display: flex; align-items: center; gap: 12px; margin-top: auto;
-  padding: 8px 12px; border-radius: 8px; color: var(--muted); font-weight: 500; font-size: 13px; cursor: pointer;
+  position: relative; display: flex; align-items: center; gap: 12px; margin-top: auto; min-height: 40px;
+  padding: 0 12px; border-radius: 12px; color: var(--muted); font-weight: 500; font-size: 13px; cursor: pointer;
 }
 .theme-switch svg { flex: none; }
-.theme-switch:hover { color: var(--text); background: var(--surface-2); }
+.theme-switch:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
 .theme-switch:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
 .theme-switch select { all: unset; margin-left: auto; color: var(--text); font-size: 13px; cursor: pointer; text-align: right; text-align-last: right; }
 /* A chevron after the value, so the row reads as a control (all: unset took the select's own arrow). */
@@ -134,50 +164,57 @@
 /* The row draws the focus ring (:focus-within); a second one on the select itself would double it. */
 .theme-switch select:focus { outline: none; }
 /* "V IS" (IsLinks.tsx): the classic IS pages behind the view, at its end on every tab that has some. */
-.is-links { margin-top: 28px; }
+.is-links { margin-top: var(--gap-section); padding-top: 24px; border-top: 1px solid var(--border); }
 /* .is-links raises it over the views' own heading resets (.ex h2). */
-.is-links .is-links-title { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
-.is-links-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.is-link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-size: 13px; font-weight: 500; text-decoration: none; }
+.is-links .is-links-title { margin: 0 0 12px; font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
+.is-links-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+/* Soft chips: the classic IS pages are a real way out of the view, not a footnote. */
+.is-link {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px;
+  background: var(--surface-2); font-size: var(--fs-sm); font-weight: 500; text-decoration: none;
+}
 .root a.is-link { color: var(--text); }
-.is-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+@media (hover: hover) { .is-link:hover { background: color-mix(in srgb, var(--text) 9%, var(--surface-2)); } }
 .is-link-arrow { color: var(--muted); font-size: 12px; }
-/* Phone: a plain list of 44 px rows, the arrow at the row's end, so each link is one thumb target. A line only
+/* Phone: a plain list of 48 px rows, the arrow at the row's end, so each link is one thumb target. A line only
    between rows: the list is the last thing in the view, so a line before or after it would frame nothing. */
 @media (max-width: 520px) {
   .is-links-list { display: block; }
   .is-links-list > li + li { border-top: 1px solid var(--border); }
-  .is-link { display: flex; justify-content: space-between; min-height: 44px; font-size: 15px; }
+  .is-link { display: flex; justify-content: space-between; min-height: 48px; padding: 0; border-radius: 0; background: none; font-size: var(--fs-md); }
   .is-link-arrow { font-size: 14px; }
 }
-.main { padding: 24px 32px 40px; min-width: 0; max-width: 1384px; }
+.main { padding: 40px 40px 64px; min-width: 0; max-width: 1432px; }
 .placeholder { color: var(--muted); }
 
 /* Day tiles of Rozvrh's week strip (Agenda.tsx) and Menza's days: one look for the selected day
-   (aria-selected or aria-pressed), today ("Dnes" in green) and past days (muted). */
+   (aria-selected or aria-pressed), today ("Dnes" in green) and past days (muted). Filled, not outlined:
+   the picked day is the brand's solid green, the others a quiet fill. */
 .day-tile {
-  all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0;
-  padding: 8px 2px 6px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 0;
+  padding: 8px 2px 8px; border-radius: 14px; background: var(--surface-2); color: var(--text);
   text-align: center; cursor: pointer;
 }
-@media (hover: hover) { .day-tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); } }
+@media (hover: hover) { .day-tile:hover { background: color-mix(in srgb, var(--text) 9%, var(--surface-2)); } }
 .day-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.day-tile-name { font-size: 12px; font-weight: 500; color: var(--muted); }
-.day-tile-main { font-size: 17px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.day-tile[data-today] .day-tile-name { color: var(--accent); }
+.day-tile-name { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
+.day-tile-main { font-size: 20px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.day-tile[data-today] .day-tile-name { color: var(--accent); font-weight: 600; }
 .day-tile[data-past] .day-tile-main { color: var(--muted); }
-.day-tile:is([aria-selected=true], [aria-pressed=true]) { background: var(--accent-bg); border-color: var(--accent); }
-.day-tile:is([aria-selected=true], [aria-pressed=true]) .day-tile-name { color: var(--accent); }
+.day-tile:is([aria-selected=true], [aria-pressed=true]),
+.day-tile:is([aria-selected=true], [aria-pressed=true]):hover { background: var(--accent-fill); color: var(--on-accent-fill); }
+.day-tile:is([aria-selected=true], [aria-pressed=true]) :is(.day-tile-name, .day-tile-main) { color: var(--on-accent-fill); }
 
-/* Page header shared by every view: one title scale, a subtitle line that keeps its height when
+/* Page header shared by every view: one big title, a subtitle line that keeps its height when
    empty, the view's actions and the freshness control at the end, one gap to the content. */
-.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin: 0 0 16px; }
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; margin: 0 0 32px; }
 .page-title { min-width: 0; }
-.page-head h1 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 600; }
-.page-head .page-sub { margin: 4px 0 0; min-height: 1.45em; color: var(--muted); font-size: 14px; }
+.page-head h1 { margin: 0; font-size: var(--fs-3xl); line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; }
+.page-head .page-sub { margin: 8px 0 0; min-height: 1.5em; color: var(--muted); font-size: var(--fs-md); }
 .page-middle { flex: 1 1 0; min-width: 0; display: flex; justify-content: flex-end; }
 .page-actions { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .page-actions > .fresh { margin-left: auto; }
+@media (min-width: 761px) { .page-head .head-nav { display: none; } }
 
 /* Freshness: how old the data is, and the one refresh button. */
 .fresh { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -191,7 +228,7 @@
 .fresh-btn[data-loading] svg { animation: fresh-spin 0.9s linear infinite; }
 /* The refresh button is an icon like the header's search, bell and profile next to it, so the view's own
    middle (the schedule's "Další") keeps its room; "Obnovit" stays its accessible name and the title says more. */
-.page-head .fresh-btn { width: 34px; padding: 0; }
+.page-head .fresh-btn { width: 36px; padding: 0; }
 .page-head .fresh-btn .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @keyframes fresh-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .fresh-btn[data-loading] svg { animation: none; } }
@@ -200,8 +237,8 @@
    page's flow so it never covers content; on a phone a floating card above the tab bar. */
 .toast {
   display: flex; align-items: center; gap: 4px; box-sizing: border-box; margin: 0 0 16px;
-  padding: 10px 6px 10px 14px; border-radius: var(--radius); border-left: 3px solid;
-  font-size: 13px; line-height: 1.4;
+  padding: 12px 8px 12px 16px; border-radius: var(--radius); border: 0;
+  font-size: 14px; line-height: 1.4;
   animation: toast-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .toast[data-linked] { cursor: pointer; }
@@ -230,8 +267,8 @@
    every width (the IS notice card floats on a phone; these must never cover the view's buttons). */
 .autoreg-stack { display: grid; gap: 8px; margin: 0 0 16px; }
 .autoreg {
-  display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; margin: 0; padding: 10px 6px 10px 14px;
-  border-radius: var(--radius); border-left: 3px solid; font-size: 13px; line-height: 1.4;
+  display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; margin: 0; padding: 12px 8px 12px 16px;
+  border-radius: var(--radius); border: 0; font-size: 14px; line-height: 1.4;
 }
 .autoreg-wait { align-items: center; padding-right: 14px; background: var(--accent-bg); color: var(--text); border-color: var(--accent); }
 .autoreg-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: autoreg-pulse 1.6s ease-in-out infinite; }
@@ -257,65 +294,76 @@
 
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
+  /* The tab bar: opaque (no backdrop blur, which costs every scrolled frame on a slow phone), the open tab's
+     icon on a solid green pill, every tab a full-height target. */
   .nav {
     position: fixed; inset: auto 0 0 0; height: auto; z-index: 40;
     flex-direction: row; gap: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-    border-right: 0; border-top: 1px solid var(--border);
-    background: color-mix(in srgb, var(--chrome) 94%, transparent); backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border); background: var(--chrome);
   }
-  .brand, .nav-note { display: none; }
-  .nav-item { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; font-size: 11px; text-align: center; }
+  .brand, .nav-note, .root a.nav-search, .nav-group { display: none; }
+  .nav-item {
+    flex: 1 1 0; flex-direction: column; justify-content: center; gap: 4px; min-height: 56px; padding: 2px;
+    border-radius: 12px; font-size: var(--fs-xs); font-weight: 500; text-align: center; white-space: nowrap;
+  }
+  .nav-item svg { box-sizing: content-box; width: 22px; height: 22px; padding: 4px 14px; border-radius: 999px; }
+  .nav-item[aria-current=page], .nav-item[aria-current=page]:hover { background: none; color: var(--text); }
+  .nav-item[aria-current=page] svg { background: var(--accent-fill); color: var(--on-accent-fill); }
+  .root a.nav-classic { font-size: 11px; color: var(--text); }
   .nav .theme-switch { display: none; }
-  .main { padding: 12px 16px calc(96px + env(safe-area-inset-bottom)); }
+  .main { padding: 8px 20px calc(112px + env(safe-area-inset-bottom)); }
   .toast {
     /* Centred: left/right plus a max width and auto margins keep it in the middle on a wide phone or a tablet. */
-    position: fixed; z-index: 50; left: 12px; right: 12px; max-width: 560px; margin: 0 auto; bottom: calc(78px + env(safe-area-inset-bottom));
+    position: fixed; z-index: 50; left: 12px; right: 12px; max-width: 560px; margin: 0 auto; bottom: calc(84px + env(safe-area-inset-bottom));
     box-shadow: var(--shadow-lg);
   }
   .toast-next { min-height: 40px; margin-block: -10px; }
   /* Room to scroll the last item out from under the card: its offset, its measured height (--toast-h) and air. */
-  .shell:has(.toast) .main { padding-bottom: calc(78px + env(safe-area-inset-bottom) + var(--toast-h, 0px) + 16px); }
+  .shell:has(.toast) .main { padding-bottom: calc(84px + env(safe-area-inset-bottom) + var(--toast-h, 0px) + 16px); }
   .toast-close { width: 40px; height: 40px; margin: -8px 0; }
-  /* One compact header: the title and the actions (icon buttons) on the first line, the subtitle and
-     the data's age as one small line under it. The wrappers step aside (display: contents) so their
-     children can share those lines; the empty ::after breaks the line. */
-  .page-head { flex-direction: row; align-items: center; gap: 2px 6px; margin-bottom: 12px; }
+  /* A large-title header: the mark and the icon buttons on a bar of their own, the title big on the line under
+     them, then the subtitle and the data's age as one small line. The wrappers step aside (display: contents)
+     so their children can share those lines. */
+  .page-head { flex-direction: row; align-items: center; gap: 0 2px; margin-bottom: 24px; }
   .page-title, .page-actions, .page-actions > .fresh { display: contents; }
-  /* The title keeps its natural width (wrapping only past a whole line); when the actions do not fit
-     beside it they move to the next line instead of squeezing the title onto three. */
-  .page-head h1 { order: 1; flex: 1 0 auto; max-width: 100%; font-size: 20px; }
+  .head-brand { display: flex; order: 0; flex: 1 0 auto; margin-left: -2px; }
+  .head-brand svg { width: 28px; height: 28px; }
+  span.head-nav { display: contents; }
   /* .page-head raises these above .btn's `all: unset`, which comes later and would reset order. */
   .page-head .page-actions > * { order: 2; }
-  .page-head .fresh-tools { order: 3; gap: 6px; }
-  .page-head::after { content: ''; order: 4; flex-basis: 100%; }
+  .page-head .fresh-tools { order: 3; gap: 2px; margin-right: -10px; }
+  /* .root: the views reset their own headings' margins (.sj h1, .ex h1) with the same specificity. */
+  .root .page-head h1 { order: 4; flex: 1 0 100%; max-width: 100%; margin-top: 16px; font-size: var(--fs-2xl); }
   /* The subtitle shares its line with the age; when both do not fit, the age moves to a line of its own
      rather than squeezing the subtitle into a narrow column. */
-  .page-head .page-sub { order: 5; flex: 0 1 auto; min-width: 0; margin: 0; min-height: 0; font-size: 13px; }
+  .page-head .page-sub { order: 5; flex: 0 1 auto; min-width: 0; margin: 4px 0 0; min-height: 0; font-size: var(--fs-md); }
   .page-head .page-sub:empty { display: none; }
-  /* The age sits at the line's end, under the refresh button; data under an hour old says nothing (data-quiet). */
-  .page-actions > .fresh > .fresh-text { order: 6; flex: none; margin-left: auto; font-size: 12px; }
+  /* The age sits at the line's end; data under an hour old says nothing (data-quiet). */
+  .page-actions > .fresh > .fresh-text { order: 6; flex: none; margin: 4px 0 0 auto; font-size: var(--fs-xs); }
   .page-actions > .fresh > .fresh-text:is([data-quiet], :empty) { display: none; }
-  .page-middle { order: 7; flex-basis: 100%; display: block; margin-top: 8px; }
-  /* Five boxed icons would outweigh the title on a phone: soft tiles without an edge. */
-  .page-head .btn { padding: 0 10px; border-color: transparent; background: var(--surface-2); }
-  /* Icon buttons keep no padding, or the icon gets squeezed into what is left of 34 px. */
-  .page-head .btn-icon { padding: 0; }
-  .page-head .fresh-btn { width: 34px; padding: 0; }
+  .page-middle { order: 7; flex-basis: 100%; display: block; margin-top: 16px; }
+  /* Icons on the bar, no tiles: the title under them is what the eye meets first. */
+  .page-head .btn { padding: 0 10px; border-color: transparent; background: transparent; }
+  .page-head .btn-icon, .page-head .fresh-btn { width: 44px; height: 44px; padding: 0; }
+  .root .page-head .btn svg { width: 22px; height: 22px; }
+  .page-head .bell-badge { top: 2px; right: 2px; }
   /* Labels stay the accessible name (aria-label on each button), only their text goes. */
   .page-head .btn-label {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
 }
+@media (min-width: 761px) { .head-brand { display: none; } }
 
 /* "Klasický IS" on one line in a 360 px tab bar. */
 @media (max-width: 380px) {
-  .nav-item { font-size: 10.5px; white-space: nowrap; }
+  .nav-item { font-size: 11px; white-space: nowrap; }
+  .nav-item svg { padding-inline: 12px; }
 }
 
 /* Touch: every button at least 40 px, the header's (the most tapped) included. */
 @media (pointer: coarse) {
-  .page-head .btn { height: 40px; }
-  .page-head .btn-icon, .page-head .fresh-btn { width: 40px; }
+  .page-head .btn { height: 44px; }
+  .page-head .btn-icon, .page-head .fresh-btn { width: 44px; }
   .root .btn { min-height: 40px; }
   .root .btn-sm { height: 40px; }
   .root .btn-icon { width: 40px; height: 40px; }
@@ -330,8 +378,8 @@
 /* Search (src/app/Search.tsx): a native modal <dialog> over the view, full screen on a phone. */
 .ps {
   position: fixed; inset: 8vh auto auto 50%; transform: translateX(-50%); margin: 0; padding: 0;
-  width: min(560px, calc(100% - 32px)); max-width: none; max-height: 80vh; box-sizing: border-box; overflow: hidden;
-  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg);
+  width: min(640px, calc(100% - 32px)); max-width: none; max-height: 80vh; box-sizing: border-box; overflow: hidden;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow-lg);
   font: inherit; animation: ps-in 0.18s ease-out;
 }
 .ps[open] { display: flex; }
@@ -340,7 +388,7 @@
 /* Swipe down to close on a phone (sheet-drag.ts): the backdrop fades with the drag. It reads the dialog's
    properties only where ::backdrop inherits (Chrome 122, Safari 17.4); elsewhere it just stays. */
 .ps::backdrop { opacity: var(--sheet-fade, 1); transition: var(--sheet-fade-t, none); }
-.ps-in { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.ps-in { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 @keyframes ps-fade { from { opacity: 0; } }
 @keyframes ps-in { from { opacity: 0; margin-top: 12px; } }
 .ps-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
@@ -348,36 +396,36 @@
   margin-left: 8px; padding: 0 5px; border: 1px solid var(--border-strong); border-radius: 5px;
   font: 500 11px/16px ui-sans-serif, system-ui, sans-serif; color: var(--muted); vertical-align: 1px;
 }
-.ps-head { display: flex; align-items: center; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
+.ps-head { display: flex; align-items: center; gap: 8px; padding: 16px; }
 .ps-field {
-  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px;
-  border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); color: var(--muted);
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px;
+  border: 1px solid transparent; border-radius: 14px; background: var(--surface-2); color: var(--muted);
 }
 .ps-field:focus-within { border-color: var(--focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 25%, transparent); }
 .ps-field input {
-  all: unset; flex: 1 1 auto; min-width: 0; height: 100%; color: var(--text); font-size: 16px;
+  all: unset; flex: 1 1 auto; min-width: 0; height: 100%; color: var(--text); font-size: var(--fs-lg);
 }
 .ps-field input::placeholder { color: var(--faint); }
 /* The field shows focus itself (:focus-within above). */
 .ps-field input:focus-visible { outline: none; }
 .ps-field input::-webkit-search-cancel-button { display: none; }
-.ps-close { height: 44px; }
-.ps-body { overflow-y: auto; padding: 6px; }
-.ps-note { margin: 0; padding: 14px 10px; color: var(--muted); }
-.ps-section { margin: 10px 10px 2px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.ps-close { height: 52px; }
+.ps-body { overflow-y: auto; padding: 0 8px 12px; }
+.ps-note { margin: 0; padding: 14px 12px; color: var(--muted); }
+.ps-section { margin: 16px 12px 4px; font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
 .ps-section:first-child { margin-top: 6px; }
 .ps-error { color: var(--danger); }
 .ps-error a { color: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
 .ps-list { list-style: none; margin: 0; padding: 0; }
 .ps-row {
-  display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 52px; box-sizing: border-box;
-  padding: 7px 10px; border-radius: 8px; color: var(--text); text-decoration: none;
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; box-sizing: border-box;
+  padding: 8px 12px; border-radius: 12px; color: var(--text); text-decoration: none;
 }
 @media (hover: hover) { .ps-row:hover { background: var(--surface-2); } }
 .ps-row:active { background: var(--surface-2); }
 .ps-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.ps-name { font-weight: 500; }
-.ps-info { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.ps-name { font-size: var(--fs-md); font-weight: 500; }
+.ps-info { color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .ps, .ps::backdrop { animation: none; } }
 @media (max-width: 760px) {
   .ps {
@@ -395,21 +443,21 @@
   .ps .sheet-handle { margin: 8px auto -4px; }
 }
 
-/* Buttons shared by views */
+/* Buttons shared by views: a soft fill, no outline (the label says it is a button); the primary is the solid green. */
 .btn {
   all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--edge);
-  background: var(--surface); color: var(--text); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer;
+  height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid transparent;
+  background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer;
 }
 /* Hover only where there is one: a tap leaves it stuck on (the search sheet's Zavřít looked filled). */
-@media (hover: hover) { .btn:hover:not(:disabled) { background: var(--surface-2); } }
+@media (hover: hover) { .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 9%, var(--surface-2)); } }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.btn-icon { width: 34px; padding: 0; }
+.btn-icon { width: 36px; padding: 0; }
 .btn-ghost { border-color: transparent; background: transparent; }
-.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 @media (hover: hover) { .btn-primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); } }
-.btn-sm { height: 28px; padding: 0 10px; border-radius: 6px; }
+.btn-sm { height: 30px; padding: 0 10px; border-radius: 8px; font-size: 13px; }
 /* A link styled as a button keeps the button's colour against the `a { color: inherit }` resets. */
 .root a.btn { color: var(--text); text-decoration: none; }
 .root a.btn-primary { color: var(--on-accent); }
@@ -703,33 +751,33 @@ h2 + .pl, h3 + .pl { border-top: 0; }
 @keyframes sp-in { from { transform: translateX(24px); opacity: 0; } }
 @keyframes sp-up { from { transform: translateY(32px); opacity: 0; } }
 .sp-in { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.sp-head { display: flex; align-items: center; gap: 10px; padding: 16px 12px 8px 20px; }
+.sp-head { display: flex; align-items: center; gap: 10px; padding: 24px 16px 12px 28px; }
 .sp-head-back { gap: 4px; padding-left: 8px; }
-.sp .sp-title { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 600; }
+.sp .sp-title { margin: 0; font-size: var(--fs-2xl); line-height: 1.15; font-weight: 600; letter-spacing: -0.015em; }
 .sp-close { margin-left: auto; }
-.sp-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 20px 28px; }
+.sp-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 28px 32px; }
 @media (prefers-reduced-motion: reduce) { .sp { animation: none; } }
 @media (max-width: 760px) {
   .sp {
     inset: auto 0 0 0; width: 100%; height: auto; max-height: 90vh; border-left: 0; border-top: 1px solid var(--border);
-    border-radius: 18px 18px 0 0; padding: 14px 0 env(safe-area-inset-bottom); animation-name: sp-up;
+    border-radius: 24px 24px 0 0; padding: 14px 0 env(safe-area-inset-bottom); animation-name: sp-up;
   }
-  .sp-head { padding: 8px 12px 4px 16px; }
-  .sp-body { padding: 4px 16px 24px; }
+  .sp-head { padding: 12px 12px 8px 20px; }
+  .sp-body { padding: 4px 20px 24px; }
 }
 
 /* A value copied with a tap (CopyRow): label over value, "Zkopírováno" at the end. */
 .pf-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .cp {
   all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px;
-  min-height: 52px; padding: 7px 10px; margin: 0 -10px; width: calc(100% + 20px); border-radius: 8px; cursor: pointer;
+  min-height: 56px; padding: 8px 12px; margin: 0 -12px; width: calc(100% + 24px); border-radius: 12px; cursor: pointer;
 }
 .cp:disabled { cursor: default; }
 @media (hover: hover) { .cp:hover:not(:disabled) { background: var(--surface-2); } }
 .cp:active:not(:disabled) { background: var(--surface-2); }
 .cp:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .cp-label { grid-column: 1; color: var(--muted); font-size: 13px; }
-.cp-value { grid-column: 1; font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cp-value { grid-column: 1; font-size: var(--fs-md); font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .cp-note { color: var(--faint); font-weight: 400; }
 .cp-act { grid-column: 2; grid-row: 1 / span 2; display: flex; color: var(--muted); font-size: 13px; font-weight: 500; }
 .cp-act:not(:has(svg)) { color: var(--accent); }
@@ -738,7 +786,7 @@ h2 + .pl, h3 + .pl { border-top: 0; }
 .pf-note { margin: 8px 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .pf-unofficial { margin: 28px 0 4px; color: var(--faint); font-size: 12px; line-height: 1.45; }
 .pf-err { margin: 8px 0; color: var(--danger); font-size: 13px; line-height: 1.45; }
-.sp .pf-section { margin: 22px 0 6px; font-size: 15px; font-weight: 600; }
+.sp .pf-section { margin: 32px 0 8px; font-size: var(--fs-lg); font-weight: 600; }
 .pf-docs { display: flex; flex-wrap: wrap; gap: 8px; }
 .pf-link { all: unset; color: var(--accent); font-weight: 500; cursor: pointer; }
 .root a.pf-link { color: var(--accent); }
@@ -755,8 +803,9 @@ h2 + .pl, h3 + .pl { border-top: 0; }
 /* The ISIC balance from WebISKAM (Isic.tsx): a strip above the Menza overview, a list of accounts in Profil. */
 .isic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-variant-numeric: tabular-nums; }
 .isic[data-variant=strip] {
-  margin: 0 0 16px; padding: 10px 12px 10px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+  margin: 0 0 24px; padding: 12px 12px 12px 20px; border-radius: var(--radius); background: var(--surface-2);
 }
+.isic[data-variant=strip] .btn { background: var(--surface); }
 .isic[data-variant=strip] > .isic-label { margin-right: auto; color: var(--muted); font-size: 13px; }
 .isic-label strong { color: var(--text); font-weight: 500; }
 .isic[data-variant=strip] .isic-amount { font-size: 17px; font-weight: 600; }
@@ -813,18 +862,18 @@ h2 + .pl, h3 + .pl { border-top: 0; }
 
 /* "Vývěska" and the hidden IS notices in the Upozornění panel (Bell.tsx): quiet, read-only. */
 .board { margin-top: 4px; }
-.board h2 { font-size: 15px; font-weight: 600; margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; }
+.board h2 { font-size: var(--fs-lg); font-weight: 600; margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; }
 .board h3 { font-size: 13px; font-weight: 500; color: var(--muted); margin: 16px 0 6px; display: flex; gap: 8px; align-items: baseline; }
 .board-count { font-weight: 500; font-size: 13px; color: var(--muted); }
 .board-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.board-notice { display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; border-radius: var(--radius); font-size: 13px; line-height: 1.45; }
+.board-notice { display: flex; gap: 10px; align-items: baseline; padding: 12px 16px; border-radius: var(--radius-sm); font-size: 14px; line-height: 1.45; }
 .board-notice a { color: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
 .board-crit { background: var(--crit-bg); color: var(--crit-fg); }
 .board-warning { background: var(--warn-bg); color: var(--warn-fg); }
 .board-tag { flex: none; font-size: 12px; font-weight: 600; }
-.board-post { display: grid; gap: 1px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.board-post { display: grid; gap: 2px; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .board-post:last-child { border-bottom: 0; }
-.board-post a { color: var(--text); font-size: 14px; font-weight: 500; text-decoration: none; line-height: 1.4; }
+.board-post a { color: var(--text); font-size: var(--fs-md); font-weight: 500; text-decoration: none; line-height: 1.4; }
 .board-post a:hover { text-decoration: underline; }
 .board-post .board-tag { margin-right: 6px; padding: 1px 6px; border-radius: 6px; vertical-align: 1px; }
 .board-imp-zasadni { background: var(--crit-bg); color: var(--crit-fg); }

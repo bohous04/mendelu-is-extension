@@ -16,7 +16,7 @@
   --sj-info-bg: color-mix(in oklab, var(--sj-info-h) 15%, var(--surface));
   --sj-soft: color-mix(in oklab, var(--border) 55%, var(--surface));
   --sj-faint: color-mix(in oklab, var(--muted) 70%, var(--surface));
-  --sj-radius: 10px;
+  --sj-radius: 14px;
   --sj-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   container-type: inline-size;
@@ -31,24 +31,25 @@
 .sj h1, .sj h2, .sj h3, .sj p { margin: 0; }
 
 /* ---------- cards */
-.sj-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--sj-radius); padding: 20px; }
-.sj-card h2 { font-size: 15px; font-weight: 650; margin-bottom: 12px; display: flex; align-items: baseline; gap: 8px; }
-.sj-card h2 .sj-count { color: var(--muted); font-weight: 500; font-size: 13px; }
+/* A "card" is a section on the page itself: its heading and the space around it set it apart, no box. */
+.sj-card { padding: 0; }
+.sj-card h2 { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.01em; margin-bottom: 12px; display: flex; align-items: baseline; gap: 8px; }
+.sj-card h2 .sj-count { color: var(--muted); font-weight: 500; font-size: 14px; letter-spacing: 0; }
 .sj-muted { color: var(--muted); }
 .sj-small { font-size: 12.5px; }
 .sj-code { font-family: var(--sj-mono); font-size: 12px; color: var(--muted); letter-spacing: .01em; }
 
 /* ---------- credits */
-.sj-credits { display: grid; grid-template-columns: minmax(0, 1fr) 250px; padding: 0; margin-bottom: 16px; }
-.sj-credits > div { padding: 14px 20px; }
-.sj-credits > div + div { border-left: 1px solid var(--border); }
-.sj-cr-sem { display: flex; gap: 28px; align-items: center; }
+.sj-credits { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 0 32px; padding: 0; margin-bottom: var(--gap-section); }
+.sj-credits > div { padding: 0; }
+.sj-credits > div + div { padding-left: 32px; border-left: 1px solid var(--border); }
+.sj-cr-sem { display: flex; gap: 40px; align-items: center; }
 .sj-cr-detail { flex: 1; min-width: 0; }
 .sj-big { display: grid; gap: 2px; flex: none; }
-.sj-big strong { font-size: 30px; line-height: 1.05; font-weight: 600; letter-spacing: -0.01em; }
-.sj-big strong span { font-size: 17px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
-.sj-big > span:last-child:not(.sj-label) { font-size: 12.5px; color: var(--muted); }
-.sj-meter { display: flex; height: 10px; border-radius: 5px; background: var(--sj-soft); overflow: hidden; }
+.sj-big strong { font-size: 52px; line-height: 1; font-weight: 600; letter-spacing: -0.03em; }
+.sj-big strong span { font-size: var(--fs-xl); font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.sj-big > span:last-child:not(.sj-label) { font-size: var(--fs-sm); color: var(--muted); }
+.sj-meter { display: flex; height: 12px; border-radius: 6px; background: var(--sj-soft); overflow: hidden; }
 .sj-meter i { display: block; height: 100%; }
 .sj-meter i[data-k=obtained] { background: var(--sj-ok-h); }
 .sj-meter i[data-k=granted] {
@@ -57,28 +58,28 @@
 .sj-meter-thin { height: 6px; margin: 8px 0 8px; }
 .sj-key { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--sj-soft); margin-right: 6px; vertical-align: -0.5px; }
 .sj-key[data-k=granted] { background: color-mix(in oklab, var(--sj-ok-h) 60%, var(--surface)); }
-.sj-legend { display: grid; gap: 3px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.sj-legend { display: grid; gap: 4px; margin-top: 12px; font-size: 14px; color: var(--muted); }
 .sj-legend b { color: var(--text); font-weight: 500; }
-.sj-label { font-size: 12.5px; color: var(--muted); }
+.sj-label { font-size: var(--fs-sm); color: var(--muted); }
 
 /* ---------- subject table: fits its card; narrower main areas drop columns, then stack each subject */
 .sj-table { width: 100%; border-collapse: separate; border-spacing: 0; }
 /* Only a backstop for unforeseen content: the columns below are sized to fit without it. */
-.sj-tcard { padding: 10px 8px 4px; overflow-x: auto; }
-.sj-table th { text-align: left; font-size: 13px; font-weight: 500; color: var(--muted); padding: 0 10px 6px; white-space: nowrap; }
-.sj-table td { padding: 8px 10px; border-top: 1px solid var(--border); vertical-align: middle; line-height: 1.35; }
-.sj-table tr.sj-group td { border-top: none; padding: 12px 12px 4px; font-size: 13px; color: var(--muted); }
+.sj-tcard { padding: 0; overflow-x: auto; }
+.sj-table th { text-align: left; font-size: var(--fs-sm); font-weight: 500; color: var(--muted); padding: 0 10px 8px; white-space: nowrap; }
+.sj-table td { padding: 14px 10px; border-top: 1px solid var(--border); vertical-align: middle; line-height: 1.35; }
+.sj-table tr.sj-group td { border-top: none; padding: 24px 10px 8px; font-size: 14px; color: var(--muted); }
 .sj-table tr.sj-group:first-child td { padding-top: 2px; }
 .sj-table tr.sj-group b { color: var(--text); font-weight: 600; }
 .sj-row { cursor: pointer; }
-.sj-row:hover td { background: color-mix(in oklab, var(--border) 35%, transparent); }
+.sj-row:hover td { background: var(--surface-2); }
 .sj-row td:first-child { border-radius: 0; }
 .sj-name {
-  font-weight: 600; font-size: 15px; text-decoration: none; max-width: 260px; overflow: hidden;
+  font-weight: 600; font-size: var(--fs-lg); text-decoration: none; max-width: 260px; overflow: hidden;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
 .sj-name:hover { text-decoration: underline; text-underline-offset: 3px; }
-.sj-cr { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.sj-cr { font-size: var(--fs-lg); font-weight: 600; white-space: nowrap; }
 .sj-cr small { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 2px; }
 .sj-done { color: var(--muted); }
 .sj-fact { display: flex; gap: 6px; font-size: 13px; line-height: 1.5; white-space: nowrap; }
@@ -115,20 +116,19 @@
 .sj-att { font-size: 13px; margin-top: 4px; }
 
 /* ---------- lower cards on the list */
-.sj-below { display: grid; gap: 16px; margin-top: 16px; }
+.sj-below { display: grid; gap: var(--gap-section); margin-top: var(--gap-section); }
 .sj-list { list-style: none; margin: 0; padding: 0; }
-.sj-list li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--border); }
-.sj-list li:first-child { border-top: none; padding-top: 0; }
+.sj-list li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
 .sj-list a { text-decoration: none; }
 .sj-list a:hover { text-decoration: underline; }
 .sj-empty { color: var(--muted); font-size: 13.5px; }
 .sj-sub-st { flex: none; text-align: right; }
 .sj-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .sj-link {
-  display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px;
-  text-decoration: none; font: inherit; font-size: 13.5px; color: inherit; background: var(--surface); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 10px;
+  text-decoration: none; font: inherit; font-size: 14px; font-weight: 500; color: inherit; background: var(--surface-2); cursor: pointer;
 }
-.sj-link:hover { border-color: var(--muted); }
+@media (hover: hover) { .sj-link:hover { background: color-mix(in srgb, var(--text) 9%, var(--surface-2)); } }
 .sj-link svg { width: 15px; height: 15px; color: var(--muted); }
 @media (pointer: coarse) { .sj-link { min-height: 40px; box-sizing: border-box; } }
 
@@ -143,18 +143,19 @@
 @media (prefers-reduced-motion: reduce) { .sj-skel { animation: none; } }
 
 /* ---------- detail */
-.sj-back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-size: 13.5px; margin-bottom: 14px; }
+.sj-back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; margin-bottom: 20px; }
 .sj-back:hover { color: var(--text); }
 /* Title, chips, then the links as one left-aligned row: beside a long title they wrapped right-aligned and ragged. */
-.sj-dhead { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.sj-dhead { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
 /* Facts about the subject as one quiet line, not a row of pills competing with the tabs below. */
-.sj-meta { display: flex; flex-wrap: wrap; column-gap: 8px; margin-top: 8px; font-size: 13.5px; color: var(--muted); }
+.sj-meta { display: flex; flex-wrap: wrap; column-gap: 8px; margin-top: 12px; font-size: var(--fs-md); color: var(--muted); }
 .sj-meta b { color: var(--text); font-weight: 600; }
 /* The dot ends a fact rather than starting the next, so a wrapped line never begins with one. */
 .sj-meta > span:not(:last-child)::after { content: "·"; margin-left: 8px; }
 /* The header's links into IS and Matroš: text with an icon, so the tabs stay the one row of controls here. */
 .sj-dhead .sj-links { gap: 4px 20px; }
-.sj-dhead .sj-link { border: 0; padding: 0; background: none; color: var(--muted); font-size: 13.5px; min-height: 28px; gap: 6px; }
+.sj-dhead .sj-link { border: 0; padding: 0; background: none; color: var(--text); font-size: 14px; min-height: 28px; gap: 6px; }
+.sj-dhead .sj-link svg { color: var(--accent); }
 @media (hover: hover) { .sj-dhead .sj-link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; } }
 .sj-dhead .sj-link svg { width: 16px; height: 16px; }
 @media (pointer: coarse) {
@@ -163,21 +164,21 @@
 }
 /* The detail's sub-tabs: one underlined row over the panel; on a narrow screen it scrolls sideways rather than wrapping. */
 .sj-tabs {
-  display: flex; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--border);
+  display: flex; gap: 8px; margin: 0 0 32px; border-bottom: 1px solid var(--border);
   overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
 }
 .sj-tabs::-webkit-scrollbar { display: none; }
 .sj-tabs [role=tab] {
   all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; flex: none; position: relative;
-  min-height: 44px; padding: 0 12px; font-size: 14px; font-weight: 550; color: var(--muted); cursor: pointer; white-space: nowrap;
+  min-height: 52px; padding: 0 14px; font-size: var(--fs-md); font-weight: 500; color: var(--muted); cursor: pointer; white-space: nowrap;
   transition: color .15s ease;
 }
 .sj-tabs [role=tab] svg { width: 16px; height: 16px; flex: none; }
 @media (hover: hover) { .sj-tabs [role=tab]:hover, .sj-seg button:hover { color: var(--text); } }
-.sj-tabs [role=tab][aria-selected=true] { color: var(--text); }
+.sj-tabs [role=tab][aria-selected=true] { color: var(--text); font-weight: 600; }
 .sj-tabs [role=tab][aria-selected=true] svg { color: var(--accent); }
 .sj-tabs [role=tab][aria-selected=true]::after {
-  content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent);
+  content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent-fill);
 }
 .sj-tabs [role=tab]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (pointer: coarse) { .sj-tabs [role=tab] { min-height: 48px; } }
@@ -193,19 +194,19 @@
 .sj-seg button[aria-pressed=true] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
 @media (pointer: coarse) { .sj-seg button { min-height: 40px; } }
 .sj-seg-note { margin: -4px 0 12px; }
-.sj-dhead h1 { font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; margin-top: 4px; }
-.sj-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.sj-col { display: grid; gap: 16px; }
+.sj-dhead h1 { font-size: var(--fs-3xl); line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; margin-top: 4px; }
+.sj-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--gap-section) 56px; align-items: start; }
+.sj-col { display: grid; gap: var(--gap-section); }
 .sj-hero { display: flex; gap: 16px; align-items: center; }
 .sj-grade {
-  width: 64px; height: 64px; border-radius: 14px; display: grid; place-items: center; font-size: 30px; font-weight: 700;
+  width: 72px; height: 72px; border-radius: 18px; display: grid; place-items: center; font-size: 36px; font-weight: 600;
   background: var(--sj-soft); color: var(--muted); flex: none;
 }
 .sj-grade[data-tone=ok] { background: var(--sj-ok-bg); color: var(--sj-ok); }
 .sj-grade[data-tone=bad] { background: var(--sj-bad-bg); color: var(--sj-bad); }
 .sj-grade[data-tone=warn] { background: var(--sj-warn-bg); color: var(--sj-warn); }
 .sj-grade svg { width: 28px; height: 28px; }
-.sj-hero h3 { font-size: 17px; font-weight: 650; }
+.sj-hero h3 { font-size: var(--fs-xl); font-weight: 600; }
 .sj-hero p { color: var(--muted); margin-top: 2px; }
 .sj-terms { margin-top: 16px; }
 .sj-term { display: grid; grid-template-columns: 150px 1fr auto; gap: 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); }
@@ -245,8 +246,8 @@
 /* The baseline: one line under all the bars (the items have no gap, so it runs through). */
 .sj-rate-grade > b { justify-self: stretch; text-align: center; border-top: 1px solid var(--border); padding-top: 4px; }
 /* One series: neutral bars, the student's own grade in the accent (data-mine). */
-.sj-rate-grade > i { width: 100%; max-width: 44px; background: color-mix(in oklab, var(--text) 22%, var(--surface)); border-radius: 4px 4px 0 0; }
-.root[data-theme="dark"] .sj .sj-rate-grade > i { background: color-mix(in oklab, var(--text) 35%, var(--surface)); }
+.sj-rate-grade > i { width: 100%; max-width: 44px; background: color-mix(in oklab, var(--text) 40%, var(--surface)); border-radius: 4px 4px 0 0; }
+.root[data-theme="dark"] .sj .sj-rate-grade > i { background: color-mix(in oklab, var(--text) 45%, var(--surface)); }
 .sj-rate-grade[data-mine] > i, .root[data-theme="dark"] .sj .sj-rate-grade[data-mine] > i { background: var(--accent); }
 .sj-rate-grade[data-mine] > b, .sj-rate-grade[data-mine] > span { color: var(--accent); }
 .sj-subh { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 4px; }
@@ -292,11 +293,12 @@
   .sj-syl-grid > .sj-col { display: contents; }
   .sj-syl-grid .sj-syl { order: 1; }
   .sj-credits { grid-template-columns: 1fr; }
-  .sj-credits > div + div { border-left: none; border-top: 1px solid var(--border); }
+  .sj-credits { gap: 24px; }
+  .sj-credits > div + div { padding: 24px 0 0; border-left: none; border-top: 1px solid var(--border); }
 }
 @media (max-width: 760px) {
   .sj-sub-long { display: none; }
-  .sj-dhead h1 { font-size: 22px; }
+  .sj-dhead h1 { font-size: var(--fs-2xl); }
 }
 @media (max-width: 640px) {
   .sj-term { grid-template-columns: 1fr; gap: 4px; }
@@ -308,13 +310,11 @@
   .sj-tabs [role=tab] svg { width: 20px; height: 20px; }
   .sj-tabs [role=tab][aria-selected=true]::after { left: 4px; right: 4px; }
   /* 20 px sides left the file names and syllabus text a narrow column on a 360 px phone. */
-  .sj-card { padding: 14px 12px; }
-  .sj-credits { padding: 0; }
-  .sj-credits > div { padding: 14px 12px; }
+  .sj-credits > div + div { padding: 24px 0 0; }
   /* The legend under the big number, at full width, instead of a narrow column beside it. */
   .sj-cr-sem { flex-wrap: wrap; gap: 10px; }
   .sj-cr-detail { flex: 1 1 100%; }
-  .sj-tcard { padding: 4px 4px 2px; }
+  .sj-tcard { padding: 0; }
   /* The status goes under the title: side by side, long assignment names broke into four lines. */
   .sj-list li.sj-sub { flex-direction: column; gap: 2px; }
   .sj-sub-st { text-align: left; }
@@ -337,13 +337,14 @@
   .sj-table .sj-row {
     display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: "name name cr" "code comp comp" "status status status";
-    align-items: baseline; gap: 2px 0; padding: 10px 8px; border-top: 1px solid var(--border);
+    align-items: baseline; gap: 4px 0; padding: 16px 0; border-top: 1px solid var(--border);
   }
   .sj-table .sj-row td { padding: 0; border-top: 0; }
+  .sj-table tr.sj-group td { padding-left: 0; }
   .sj-table .sj-row td.c-name { display: contents; }
   .sj-row:hover td { background: none; }
-  .sj-row:hover { background: color-mix(in oklab, var(--border) 35%, transparent); }
-  .sj-row .sj-name { grid-area: name; min-width: 0; max-width: none; font-size: 15px; }
+  .sj-row:hover { background: none; }
+  .sj-row .sj-name { grid-area: name; min-width: 0; max-width: none; font-size: var(--fs-lg); }
   .sj-row .sj-code { grid-area: code; }
   .sj-row .c-cr { grid-area: cr; padding-left: 12px; text-align: right; }
   .sj-row .c-comp { grid-area: comp; min-width: 0; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

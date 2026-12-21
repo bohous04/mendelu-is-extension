@@ -5,12 +5,12 @@ import { UNOFFICIAL, UNOFFICIAL_SHORT } from '../lib/unofficial';
 import type { Notice } from './home';
 import { IsLinks } from './IsLinks';
 import { Notices } from './NoticeCard';
-import { AlertsPanel } from './Bell';
+import { AlertsPanel, BellButton } from './Bell';
 import { AutoRegister } from './AutoRegister';
-import { ProfilePanel } from './Profile';
-import { Search } from './Search';
+import { PROFILE_HASH, ProfilePanel } from './Profile';
+import { Search, SEARCH_HASH, SearchIcon } from './Search';
 import { SignInGate } from './SignInGate';
-import { BrandMark, ClassicIcon, NAV_ICONS } from './icons';
+import { BrandMark, ClassicIcon, NAV_ICONS, ProfileIcon } from './icons';
 import { startPrefetch } from './prefetch';
 import { FROM_STATE, hashOf, navigationStep, parseHash, withoutFrom, type NavigateOptions, type Route } from './route';
 import { ThemeSwitch } from './ThemeSwitch';
@@ -119,6 +119,12 @@ function Dashboard({ notices }: { notices?: Notice[] }) {
             IS<span class="brand-plus">+</span>
           </span>
         </div>
+        {/* Computer only (the tab bar hides them): the page header shows these three as icons on a phone. */}
+        <a class="nav-search" href={SEARCH_HASH} title="Hledat v IS (Ctrl+K)">
+          <SearchIcon />
+          <span>Hledat v IS</span>
+          <kbd class="nav-kbd">Ctrl K</kbd>
+        </a>
         {FEATURES.map((f) => {
           const Icon = NAV_ICONS[f.id];
           return (
@@ -128,6 +134,13 @@ function Dashboard({ notices }: { notices?: Notice[] }) {
             </button>
           );
         })}
+        <div class="nav-group">
+          <BellButton nav />
+          <a class="nav-item nav-profile" href={PROFILE_HASH}>
+            <ProfileIcon />
+            <span>Profil</span>
+          </a>
+        </div>
         {/* On a phone the nav is the bottom tab bar and hides this row: Vzhled is in Profil's Nastavení there. */}
         <ThemeSwitch />
         <a class="nav-item nav-classic" href={CLASSIC_HOME_URL} title="Původní úvodní stránka IS">

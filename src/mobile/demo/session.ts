@@ -186,9 +186,9 @@ function guardIsLinks(w: Window & typeof globalThis, call: Call): void {
 
 // A strip in the page's flow at the very top, sticky, so it never covers the dashboard's own header.
 const BANNER_CSS = `:host{all:initial;display:block;position:sticky;top:0;z-index:2147483646}
-div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 8px 5px 16px;background:#1f2a12;color:#fff;
-font:500 14px/1.25 ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
-button{all:unset;cursor:pointer;padding:6px 14px;border-radius:999px;background:#79be15;color:#000;font-weight:650}
+div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 6px 4px 20px;background:#1f2a12;color:#fff;
+font:600 14px/1.25 ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;background:#79be15;color:#0f1a06;font-weight:600}
 button:focus-visible{outline:2px solid #fff;outline-offset:2px}`;
 
 /** The always visible "Ukázka s vymyšlenými daty · Ukončit" strip; Ukončit hands over to the native side (demo.stop). */
