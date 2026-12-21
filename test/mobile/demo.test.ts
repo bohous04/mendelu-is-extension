@@ -146,6 +146,10 @@ describe.skipIf(typeof browser === 'string')('demo mode in the app (Chromium, An
       await visit(page, '#zkousky', 'Mikroekonomie I');
       await visit(page, '#predmety', 'Algoritmizace');
       await visit(page, '#predmety:610001', 'Průběžné úkoly');
+      // The detail's tabs: the pass rate from the demo's hodnoceni.pl pages, the seminar group's list.
+      await visit(page, '#predmety:610001-uspesnost', 'Předmět udělalo');
+      await visit(page, '#predmety:610005-uspesnost', 'Zápočet získalo');
+      await visit(page, '#predmety:610001-spoluzaci', 'Dvořák Adam');
       await visit(page, '#menza', 'Hovězí vývar s nudlemi');
       await visit(page, '#mapa', 'OpenStreetMap');
       await visit(page, '#mapa:446', 'Q11');
