@@ -70,6 +70,7 @@ final class WebViewController: UIViewController {
             testMode = mode
         }
         #endif
+        config.websiteDataStore.httpCookieStore.add(self)
         let bridge = Bridge(files: files, setTheme: { [weak self] style in
             self?.view.window?.overrideUserInterfaceStyle = style
         }) { [weak self] text in self?.banner.show(text, in: self?.view) }
@@ -396,6 +397,18 @@ extension WebViewController: WKNavigationDelegate {
         let noNetwork: Set<Int> = [NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff]
         let offline = network.currentPath.status != .satisfied || (ns.domain == NSURLErrorDomain && noNetwork.contains(ns.code))
         showFailure(offline ? .offline(error) : .load(error))
+    }
+}
+
+// MARK: - the IS login across launches
+
+extension WebViewController: WKHTTPCookieStoreObserver {
+    func cookiesDidChange(in cookieStore: WKHTTPCookieStore) {
+        cookieStore.getAllCookies { cookies in
+            for cookie in cookies {
+                if let kept = SessionCookie.persistent(cookie) { cookieStore.setCookie(kept) }
+            }
+        }
     }
 }
 

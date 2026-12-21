@@ -8,7 +8,9 @@ on the web side goes through `src/mobile/` or `src/lib/platform.ts`.
 
 ## What the shell must do
 
-- Start at `https://is.mendelu.cz/auth/`. Cookies persist across launches (the IS login stays).
+- Start at `https://is.mendelu.cz/auth/`. Cookies persist across launches (the IS login stays). IS's login
+  cookie `UISAuth` is a session cookie: Android's WebView keeps those on disk, WKWebView only in memory, so the iOS
+  app gives it an expiry whenever it changes (`ISPlus/SessionCookie.swift`); IS still ends the session itself.
 - Send a user agent IS takes for a supported browser, or IS serves an "unsupported browser" home without
   `#menitko` and the dashboard steps aside. iOS: WKWebView's own agent has no `Version/… Safari/…`, so the
   app appends `Version/<iOS major.minor> Mobile/15E148 Safari/604.1` (`applicationNameForUserAgent`).
