@@ -10,19 +10,28 @@ final class Storage {
     private var items: [String: Any]
     private let writer = DispatchQueue(label: "cz.bohous04.isplus.storage")
 
-    /// Throws `LoadError.corrupt` when the file exists but is not a JSON object; the caller asks the user what to do.
-    init(file: URL) throws {
+    private init(file: URL, items: [String: Any]) {
         self.file = file
-        guard FileManager.default.fileExists(atPath: file.path) else {
-            items = [:]
-            return
+        self.items = items
+    }
+
+    /// Reads the file off the main thread, so the first IS request does not wait for it (the bridge waits instead).
+    /// Throws `LoadError.corrupt` when the file exists but is not a JSON object; the caller asks the user what to do.
+    static func load(file: URL) async throws -> Storage {
+        let items = try await withCheckedThrowingContinuation { (done: CheckedContinuation<[String: Any], Error>) in
+            DispatchQueue.global(qos: .userInitiated).async { done.resume(with: Result { try Storage.read(file) }) }
         }
+        return Storage(file: file, items: items)
+    }
+
+    private nonisolated static func read(_ file: URL) throws -> [String: Any] {
+        guard FileManager.default.fileExists(atPath: file.path) else { return [:] }
         do {
             let data = try Data(contentsOf: file)
             guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 throw CocoaError(.fileReadCorruptFile)
             }
-            items = object
+            return object
         } catch {
             throw LoadError.corrupt(file, error)
         }
@@ -54,19 +63,14 @@ final class Storage {
             done(BridgeFailure("hodnota není JSON"))
             return
         }
-        let data: Data
-        do {
-            data = try JSONSerialization.data(withJSONObject: next)
-        } catch {
-            done(error)
-            return
-        }
         items = next
         let file = self.file
-        // A serial queue keeps the writes in order; each one carries the whole state, so the last one wins.
+        // A serial queue keeps the writes in order; each one carries the whole state, so the last one wins. The
+        // encoding runs there too: the whole store is large enough to hold up the main thread.
         writer.async {
             let result: Error?
             do {
+                let data = try JSONSerialization.data(withJSONObject: next)
                 try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
                 result = nil
             } catch {

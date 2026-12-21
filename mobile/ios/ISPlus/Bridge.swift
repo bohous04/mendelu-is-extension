@@ -9,7 +9,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     /// Same list as src/background.ts.
     nonisolated static let fetchOrigins: Set<String> = ["https://sklubpixie.cz", "https://skm.mendelu.cz"]
 
-    private let storage: Storage
+    /// Read off the main thread while IS loads (WebViewController); storage ops wait for it, in the order they came.
+    let storage = Pending<Storage>()
     private let files: Files
     private let toast: (String) -> Void
     private let setTheme: (UIUserInterfaceStyle) -> Void
@@ -29,8 +30,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         return URLSession(configuration: config)
     }()
 
-    init(storage: Storage, files: Files, setTheme: @escaping (UIUserInterfaceStyle) -> Void, toast: @escaping (String) -> Void) {
-        self.storage = storage
+    init(files: Files, setTheme: @escaping (UIUserInterfaceStyle) -> Void, toast: @escaping (String) -> Void) {
         self.files = files
         self.setTheme = setTheme
         self.toast = toast
@@ -82,19 +82,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             guard let html = args["html"] as? String else { throw BridgeFailure("demo.start: chybí html.") }
             demo.start(html)
             return nil
-        case "storage.get":
-            // null asks for everything; a missing or malformed keys must not hand out the whole store.
-            if args["keys"] is NSNull { return storage.get(nil) }
-            guard let keys = args["keys"] as? [String] else { throw BridgeFailure("storage.get: keys musí být seznam nebo null.") }
-            return storage.get(keys)
-        case "storage.set":
-            guard let items = args["items"] as? [String: Any] else { throw BridgeFailure("storage.set: chybí items.") }
-            try await withStorage { self.storage.set(items, done: $0) }
-            return nil
-        case "storage.remove":
-            guard let keys = args["keys"] as? [String] else { throw BridgeFailure("storage.remove: chybí keys.") }
-            try await withStorage { self.storage.remove(keys, done: $0) }
-            return nil
+        case "storage.get", "storage.set", "storage.remove":
+            return try await storageOp(op, args)
         case "fetchText":
             guard let raw = args["url"] as? String else { throw BridgeFailure("fetchText: chybí url.") }
             return ["text": try await fetchText(raw)]
@@ -161,9 +150,44 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         }
     }
 
-    private func withStorage(_ start: (@escaping (Error?) -> Void) -> Void) async throws {
-        let error: Error? = await withCheckedContinuation { done in start { done.resume(returning: $0) } }
-        if let error { throw BridgeFailure("Data se nepodařilo uložit: \(error.localizedDescription)") }
+    /// A storage op, started synchronously once the storage is read (Pending.when): in the order the page sent them,
+    /// as before the storage was read off the main thread. A file that cannot be read is the failure screen's; the
+    /// page gets a refusal.
+    private func storageOp(_ op: String, _ args: [String: Any]) async throws -> Any? {
+        let result: Result<Any?, Error> = await withCheckedContinuation { done in
+            storage.when { loaded in
+                guard case .success(let storage) = loaded else {
+                    return done.resume(returning: .failure(BridgeFailure("Data aplikace nejde přečíst.")))
+                }
+                let written: (Error?) -> Void = { error in
+                    if let error {
+                        done.resume(returning: .failure(BridgeFailure("Data se nepodařilo uložit: \(error.localizedDescription)")))
+                    } else {
+                        done.resume(returning: .success(nil))
+                    }
+                }
+                switch op {
+                case "storage.get":
+                    // null asks for everything; a missing or malformed keys must not hand out the whole store.
+                    if args["keys"] is NSNull { return done.resume(returning: .success(storage.get(nil))) }
+                    guard let keys = args["keys"] as? [String] else {
+                        return done.resume(returning: .failure(BridgeFailure("storage.get: keys musí být seznam nebo null.")))
+                    }
+                    done.resume(returning: .success(storage.get(keys)))
+                case "storage.set":
+                    guard let items = args["items"] as? [String: Any] else {
+                        return done.resume(returning: .failure(BridgeFailure("storage.set: chybí items.")))
+                    }
+                    storage.set(items, done: written)
+                default:
+                    guard let keys = args["keys"] as? [String] else {
+                        return done.resume(returning: .failure(BridgeFailure("storage.remove: chybí keys.")))
+                    }
+                    storage.remove(keys, done: written)
+                }
+            }
+        }
+        return try result.get()
     }
 
     /// scheme://host[:port] as the web's URL.origin spells it: lowercase, default port left out.

@@ -25,7 +25,7 @@ on its own, and the Debug test mode blocks them.
 | `ISPlus/SessionCookie.swift` | `session.hash`: the SHA-256 of the IS session cookie, pure; unit-tested in `ISPlusTests` |
 | `ISPlus/Webiskam.swift` | `webiskam.konta` (one GET of `/Konta` with the web view's cookies) and the `webiskam.login` window |
 | `ISPlus/WebiskamRules.swift` | the login window's navigation rules (done detection) and cookie matching, pure; unit-tested in `ISPlusTests` |
-| `ISPlus/Storage.swift` | `chrome.storage.local`: one JSON file in Application Support, written atomically |
+| `ISPlus/Storage.swift` | `chrome.storage.local`: one JSON file in Application Support, read and written off the main thread (atomically), so IS starts loading at once; the bridge waits for it (`ISPlus/Pending.swift`, unit-tested in `ISPlusTests`) |
 | `ISPlus/Files.swift` | files from the page or from a download: share sheet (`save`) or QuickLook (`open`) |
 | `ISPlus/TestMode.swift` | Debug only: the guard for runs against live IS |
 | `ISPlus/Mutating.swift` | the MUTATING pattern: what must never be sent again without the user |
