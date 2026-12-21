@@ -32,6 +32,20 @@ describe.skipIf(typeof b === 'string')('parseTermList in Chromium', () => {
     return r;
   };
 
+  it('reports a section whose table it cannot read, instead of an empty list of terms', async () => {
+    const renamed = terminy.replace(/Datum termínu/g, 'Termín dne');
+    expect(renamed).not.toBe(terminy);
+    expect(await parse(renamed)).toMatchObject({ name: 'IsPageError', error: expect.stringMatching(/sekc/) });
+    // One section changed, the others fine: still an error, the whole list is not trusted.
+    const one = terminy.replace(/Datum termínu/, 'Termín dne');
+    expect(await parse(one)).toMatchObject({ name: 'IsPageError' });
+  });
+
+  it('still reads IS’s own message in place of an empty section', async () => {
+    const l = await list(terminyPrazdne);
+    expect([l.registered.length, l.available.length, l.blocked.length]).toEqual([0, 0, 0]);
+  });
+
   it('splits the three sections and reads every column by header', async () => {
     const l = await list(terminy);
     expect(l.registered.map((t) => t.id)).toEqual(['1001', '1002']);

@@ -220,10 +220,12 @@ function parseRow(row: HTMLTableRowElement, table: IsTable): Term {
 export function parseTermList(doc: Document): TermList {
   const out: TermList = { registered: [], available: [], blocked: [], studium: undefined, obdobi: undefined };
   const seen = new Set<TermSection>();
+  // A section is understood when its term table was read, or IS said in a message that it has no terms.
+  const understood = new Set<TermSection>();
   let current: TermSection | undefined;
 
   // Document order: each heading <b> claims the term tables that follow it until the next heading.
-  for (const el of doc.querySelectorAll('b, table')) {
+  for (const el of doc.querySelectorAll('b, table, .uis_msg')) {
     if (el.tagName === 'B') {
       const section = HEADINGS[norm(el.textContent)];
       if (section) {
@@ -232,8 +234,18 @@ export function parseTermList(doc: Document): TermList {
       }
       continue;
     }
+    if (el.tagName !== 'TABLE') {
+      if (current) understood.add(current);
+      continue;
+    }
     const table = current && readTable(el as HTMLTableElement);
-    if (!current || !table || table.col('Datum termínu') < 0 || table.col('Předmět') < 0) continue;
+    if (!current || !table) continue;
+    if (table.col('Datum termínu') < 0 || table.col('Předmět') < 0) {
+      // A table of other columns with no rows has nothing to lose; with rows it is the terms in a layout we do not know.
+      if (!table.rows.length) understood.add(current);
+      continue;
+    }
+    understood.add(current);
     for (const row of table.rows) {
       const t = parseRow(row, table);
       // A registered term can only be left, any other only joined: a link for the other action is not used.
@@ -246,6 +258,10 @@ export function parseTermList(doc: Document): TermList {
     }
   }
   if (seen.size === 0) throw new IsPageError('Stránka se zkouškami nemá očekávané sekce.');
+  // A heading with neither a table we know nor IS's "no terms" message: IS changed the table, and showing
+  // the section as empty would hide the student's exams.
+  const unread = [...seen].find((s) => !understood.has(s));
+  if (unread) throw new IsPageError(`Termíny: sekci „${Object.keys(HEADINGS).find((h) => HEADINGS[h] === unread)}“ se nepodařilo přečíst.`);
 
   const info = doc.querySelector('a[href*="terminy_info.pl"]')?.getAttribute('href');
   out.studium = param(info, 'studium');
