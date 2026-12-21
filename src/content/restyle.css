@@ -673,12 +673,15 @@
     border-radius: var(--isp-radius-sm);
   }
   /* Attendance sheet (list.pl): one narrow column per teaching week. IS separates them with white
-     gutters; without column lines a tick cannot be matched to its week number by eye. */
-  :root table:has(> tbody > tr > td[id][title][style*="padding: 0.5em"]) > tbody > tr > td:not(:first-child),
-  :root table:has(> tbody > tr > td[id][title][style*="padding: 0.5em"]) > tbody > tr:not(:first-child):not(:has(> td > a[href*="syllabus.pl"])) > td:first-child {
+     gutters; without column lines a tick cannot be matched to its week number by eye.
+     The descendant :has() in front only filters: Chromium caches its answer per table, but not that of the
+     exact child-path :has(), which it re-runs over every cell of the table for every cell (a 150-row exam
+     list spent ~100 ms per style recalc in it, again on each parser chunk). */
+  :root table:has(td[id][title][style*="padding: 0.5em"]):has(> tbody > tr > td[id][title][style*="padding: 0.5em"]) > tbody > tr > td:not(:first-child),
+  :root table:has(td[id][title][style*="padding: 0.5em"]):has(> tbody > tr > td[id][title][style*="padding: 0.5em"]) > tbody > tr:not(:first-child):not(:has(> td > a[href*="syllabus.pl"])) > td:first-child {
     border-left: 1px solid var(--isp-border);
   }
-  :root table:has(> tbody > tr > td[id][title][style*="padding: 0.5em"]) > tbody > tr.zahlavi + tr.zahlavi > td {
+  :root table:has(td[id][title][style*="padding: 0.5em"]):has(> tbody > tr > td[id][title][style*="padding: 0.5em"]) > tbody > tr.zahlavi + tr.zahlavi > td {
     border-bottom: 1px solid var(--isp-border-strong);
   }
   /* jstm sortable/filterable tables */
