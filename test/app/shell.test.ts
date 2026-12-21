@@ -10,6 +10,15 @@ afterAll(() => (typeof b === 'string' ? undefined : b.close()));
 describe.skipIf(typeof b === 'string')('IS home in Chromium', () => {
   const bundle = () => b as Exclude<typeof b, string>;
 
+  it('takes the dashboard away once the storage no longer belongs to its student', async () => {
+    expect(await bundle().call('signInGate')).toMatchObject({
+      signedIn: 'osobní data',
+      afterSignOut: expect.stringMatching(/Přihlášení do IS se změnilo/),
+      hasReload: true,
+      log: ['mounted', 'stopped'],
+    });
+  });
+
   it('recognises only the normal home of a signed-in student', async () => {
     expect(await bundle().parse('isNormalHome', home)).toBe(true);
     expect(await bundle().parse('isNormalHome', login)).toBe(false);

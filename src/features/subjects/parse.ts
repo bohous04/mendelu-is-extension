@@ -118,7 +118,8 @@ export function parseEindex(doc: Document): Eindex {
     credits: col('Kredity'),
   };
   const rows: EindexRow[] = [];
-  for (const tr of bodyRows(table, Math.max(...Object.values(c)) + 1)) {
+  const candidates = bodyRows(table, Math.max(...Object.values(c)) + 1);
+  for (const tr of candidates) {
     const link = tr.cells[c.name].querySelector<HTMLAnchorElement>('a[href*="syllabus.pl"]');
     const id = idFrom(link?.getAttribute('href'), 'predmet');
     if (!link || !id) continue;
@@ -139,6 +140,9 @@ export function parseEindex(doc: Document): Eindex {
       creditsObtained: c.credits >= 0 ? num(tr.cells[c.credits].textContent) : null,
     });
   }
+
+  // IS lists "Nenalezena žádná vyhovující data." in a row of its own, which is not a candidate; rows we cannot read are a changed page.
+  if (candidates.length && !rows.length) throw new IsPageError('E-index: řádky předmětů se nepodařilo přečíst, IS asi změnil stránku');
 
   const stat = (label: string) => {
     for (const tr of doc.querySelectorAll('tr')) {
@@ -183,6 +187,8 @@ export function parseStudyInfo(doc: Document): StudyInfo {
     if (label.endsWith(':') && !values.has(label)) values.set(label, tds[1]);
   }
   const text = (l: string) => norm(values.get(l)?.textContent);
+  const LABELS = ['Program:', 'Nutný počet kreditů k odstudování:', 'Počet zapsaných kreditů za celé studium:', 'Počet získaných kreditů za celé studium:'];
+  if (!LABELS.some((l) => values.has(l))) throw new IsPageError('Informace o studiu: stránka nerozpoznána, IS asi změnil stránku');
   // IS writes "neuveden" (not stated) instead of 0 before the first obtained credit.
   const credits = (l: string) => (text(l) === 'neuveden' ? 0 : num(text(l)));
   return {
@@ -207,9 +213,14 @@ export type Submission = {
 
 export function parseSubmissions(doc: Document): Submission[] {
   const out: Submission[] = [];
-  for (const { table, col } of findTables(doc, ['Název předmětu', 'Název', 'Dokdy'])) {
+  const tables = findTables(doc, ['Název předmětu', 'Název', 'Dokdy']);
+  // IS shows its three tables even with no box ("Nenalezena žádná vyhovující data."): none is a changed page.
+  if (!tables.length) throw new IsPageError('Odevzdávárny: tabulky nenalezeny, IS asi změnil stránku');
+  let candidates = 0;
+  for (const { table, col } of tables) {
     const state: Submission['state'] = col('Vkládat soubory') >= 0 ? 'open' : col('Body') >= 0 ? 'submitted' : 'closed';
     for (const tr of bodyRows(table, 5)) {
+      candidates++;
       const subjectId = idFrom(tr.cells[col('Název předmětu')].querySelector('a')?.getAttribute('href'), 'predmet');
       if (!subjectId) continue;
       out.push({
@@ -223,6 +234,7 @@ export function parseSubmissions(doc: Document): Submission[] {
       });
     }
   }
+  if (candidates && !out.length) throw new IsPageError('Odevzdávárny: řádky se nepodařilo přečíst, IS asi změnil stránku');
   return out;
 }
 

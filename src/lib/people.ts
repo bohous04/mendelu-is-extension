@@ -67,6 +67,8 @@ export function parsePeopleList(doc: Document): { people: Person[]; pages: numbe
   }
   const indexes = [...doc.querySelectorAll('a[href*="spoluzaci"][href*=";on="]')].map((a) => Number(a.getAttribute('href')!.match(/;on=(\d+)/)?.[1] ?? 0));
   const stated = text(doc.body).match(/\d+ až \d+ z (\d+)/)?.[1];
+  // IS counts people but no row has a name link: a changed page, not an empty class.
+  if (!people.length && Number(stated) > 0) throw new IsPageError('IS na stránce nemá čitelné řádky se jmény lidí');
   return { people, pages: Math.max(0, ...indexes) + 1, total: stated ? Number(stated) : people.length };
 }
 

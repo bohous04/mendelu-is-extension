@@ -2,7 +2,7 @@
 // data instantly and refreshes in the background.
 import { useEffect, useState } from 'preact/hooks';
 import { markBackground, promoteToForeground } from './is';
-import { UID_KEY } from './personal';
+import { storeForStudent } from './personal';
 import { confirmedFor } from './uid';
 
 type Entry<T> = { data: T; fetchedAt: number };
@@ -23,7 +23,16 @@ export { personalKey } from './personal';
 
 /** What useCached last stored under `key` and when it was fetched, without fetching; undefined when nothing is stored. */
 export async function readCached<T>(key: string): Promise<Entry<T> | undefined> {
-  return (await chrome.storage.local.get(key))[key] as Entry<T> | undefined;
+  return asEntry<T>((await chrome.storage.local.get(key))[key]);
+}
+
+/**
+ * The stored value as an entry, or undefined when it is not one (a half-written value, one an older version
+ * stored in another shape): it is fetched again like a missing one, never shown.
+ */
+function asEntry<T>(v: unknown): Entry<T> | undefined {
+  const e = v as Partial<Entry<T>> | null | undefined;
+  return e && typeof e === 'object' && 'data' in e && typeof e.fetchedAt === 'number' && Number.isFinite(e.fetchedAt) ? (e as Entry<T>) : undefined;
 }
 
 type State<T> = { key: string; entry?: Entry<T>; error?: Error; loading: boolean };
@@ -36,8 +45,12 @@ const asError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
  */
 export type Freshness = number | ((fetchedAt: number, now: number, data: any) => boolean);
 
+/** An entry stamped later than this ahead of now was stored while the clock was wrong. */
+const CLOCK_SKEW_MS = 60_000;
+
 export const isFresh = <T,>(fresh: Freshness, entry: Entry<T>, now = Date.now()) =>
-  typeof fresh === 'number' ? now - entry.fetchedAt < fresh : fresh(entry.fetchedAt, now, entry.data);
+  // Never fresh until its time comes: the age of an entry stamped in the future would count as negative.
+  entry.fetchedAt - now <= CLOCK_SKEW_MS && (typeof fresh === 'number' ? now - entry.fetchedAt < fresh : fresh(entry.fetchedAt, now, entry.data));
 
 type Loaded<T> = { entry: Entry<T>; error?: StorageError };
 
@@ -60,21 +73,16 @@ async function fetchAndStore<T>(key: string, fetcher: (signal: AbortSignal) => P
   const startedAt = Date.now();
   const fresh: Entry<T> = { data: await fetcher(signal), fetchedAt: Date.now() };
   let stored: Entry<T> | undefined;
-  let storageUid: unknown;
   try {
-    const got = await chrome.storage.local.get([key, UID_KEY]);
-    stored = got[key] as Entry<T> | undefined;
-    storageUid = got[UID_KEY];
+    stored = asEntry<T>((await chrome.storage.local.get(key))[key]);
   } catch (e) {
     return { entry: fresh, error: new StorageError(`Úložiště rozšíření nejde přečíst (${asError(e).message}). Obnov stránku.`) };
   }
-  if (stored && stored.fetchedAt > startedAt) return { entry: stored };
-  if (owner !== undefined && storageUid !== owner) {
-    console.warn('IS+: úložiště už patří jinému přihlášení, načtená data se neukládají');
-    return { entry: fresh };
-  }
+  // An entry stamped in the future is not a newer write but one stored while the clock was wrong: it is replaced.
+  if (stored && stored.fetchedAt > startedAt && stored.fetchedAt - Date.now() <= CLOCK_SKEW_MS) return { entry: stored };
   try {
-    await chrome.storage.local.set({ [key]: fresh });
+    if (owner === undefined) await chrome.storage.local.set({ [key]: fresh });
+    else if (!(await storeForStudent(owner, { [key]: fresh }))) console.warn('IS+: úložiště už patří jinému přihlášení, načtená data se neukládají');
   } catch (e) {
     // The fresh data is on screen already; only the next visit has to fetch it again.
     console.warn(`IS+: data se nepodařilo uložit do úložiště rozšíření (${asError(e).message})`);
@@ -152,7 +160,7 @@ export function prefetch<T>(key: string, fetcher: (signal: AbortSignal) => Promi
 }
 
 async function load<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, fresh: Freshness, signal: AbortSignal, background: boolean): Promise<T | undefined> {
-  const cached = (await chrome.storage.local.get(key))[key] as Entry<T> | undefined;
+  const cached = asEntry<T>((await chrome.storage.local.get(key))[key]);
   if (cached && isFresh(fresh, cached)) return cached.data;
   if (signal.aborted) throw signal.reason;
   const flight = join(key, fetcher, background);
@@ -211,13 +219,19 @@ export function useCached<T>(key: string, fetcher: (signal: AbortSignal) => Prom
     (async () => {
       let cached: Entry<T> | undefined;
       try {
-        cached = (await chrome.storage.local.get(key))[key] as Entry<T> | undefined;
+        cached = asEntry<T>((await chrome.storage.local.get(key))[key]);
       } catch (e) {
         update({ error: new StorageError(`Úložiště rozšíření nejde přečíst (${asError(e).message}). Obnov stránku.`), loading: false });
         return;
       }
-      if (cached && tick === 0 && isFresh(fresh, cached)) {
-        update({ entry: cached, loading: false });
+      try {
+        if (cached && tick === 0 && isFresh(fresh, cached)) {
+          update({ entry: cached, loading: false });
+          return;
+        }
+      } catch (e) {
+        // The freshness test could not read what is stored (an older layout of the data): reported, not an endless "loading".
+        update({ error: asError(e), loading: false });
         return;
       }
       update({ entry: cached, loading: true });
@@ -243,7 +257,7 @@ export function useCached<T>(key: string, fetcher: (signal: AbortSignal) => Prom
   // A newer entry stored by someone else (a confirmed registration re-reads the term list) shows at once.
   useEffect(() => {
     const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-      const next = changes[key]?.newValue as Entry<T> | undefined;
+      const next = asEntry<T>(changes[key]?.newValue);
       if (area !== 'local' || !next) return;
       setState((s) => (s.key === key && (!s.entry || next.fetchedAt > s.entry.fetchedAt) ? { ...s, entry: next, error: undefined } : s));
     };

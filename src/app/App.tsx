@@ -9,6 +9,7 @@ import { AlertsPanel } from './Bell';
 import { AutoRegister } from './AutoRegister';
 import { ProfilePanel } from './Profile';
 import { Search } from './Search';
+import { SignInGate } from './SignInGate';
 import { BrandMark, ClassicIcon, NAV_ICONS } from './icons';
 import { startPrefetch } from './prefetch';
 import { FROM_STATE, hashOf, navigationStep, parseHash, withoutFrom, type NavigateOptions, type Route } from './route';
@@ -54,6 +55,14 @@ function writeHash(route: Route<FeatureId>) {
 
 /** notices: the IS home's critical and warning notices; undefined until the IS page has been parsed. */
 export function App({ notices }: { notices?: Notice[] }) {
+  return (
+    <SignInGate>
+      <Dashboard notices={notices} />
+    </SignInGate>
+  );
+}
+
+function Dashboard({ notices }: { notices?: Notice[] }) {
   const [route, setRoute] = useState<Route<FeatureId>>(initialRoute);
   const phone = usePhone();
   // Once per open, from the tab it opened on.

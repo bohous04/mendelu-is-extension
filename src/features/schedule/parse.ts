@@ -106,10 +106,13 @@ export function parseTeachingWeeks(doc: Document): TeachingWeek[] {
   if (!table) throw new UnrecognisedPageError('týdny: chybí tabulka');
   const t = readTable(table);
   const c = { week: column(t, 'Číslo týdne'), from: column(t, 'Od'), to: column(t, 'Do') };
-  return t.rows.flatMap((cells) => {
+  const weeks = t.rows.flatMap((cells) => {
     const week = parseInt(norm(cells[c.week].textContent), 10);
     const from = parseIsDate(norm(cells[c.from].textContent));
     const to = parseIsDate(norm(cells[c.to].textContent));
     return Number.isFinite(week) && from && to ? [{ week, from, to }] : [];
   });
+  // Rows IS shows but we cannot read (another date format, a column more) must not look like a term without weeks.
+  if (!weeks.length && [...table.rows].some((tr) => tr.querySelector('td'))) throw new UnrecognisedPageError('týdny: řádky se nepodařilo přečíst');
+  return weeks;
 }

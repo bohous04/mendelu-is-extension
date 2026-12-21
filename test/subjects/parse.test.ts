@@ -42,6 +42,17 @@ describe('parseEindex', () => {
   it('refuses a page without the subjects table', async () => {
     expect(await parseError('parseEindex', '<html><body><p>nic</p></body></html>')).toMatch(/nenalezena/);
   });
+
+  it('refuses a table whose rows it cannot read instead of showing no subjects', async () => {
+    const noLinks = eindexPending.replace(/<a [^>]*syllabus\.pl[^>]*>/g, '<a href="/x">');
+    expect(noLinks).not.toBe(eindexPending);
+    expect(await parseError('parseEindex', noLinks)).toMatch(/řádky/);
+  });
+
+  it('still reads a semester with no subjects enrolled', async () => {
+    const e = await parseFixture('parseEindex', eindexPending.replace(/<tr(?![^>]*zahlavi)[^>]*>(?:(?!<\/tr>)[\s\S])*syllabus\.pl[\s\S]*?<\/tr>/g, ''));
+    expect(e.rows).toEqual([]);
+  });
 });
 
 describe('resultState', () => {
@@ -78,6 +89,10 @@ describe('parseStudyInfo', () => {
     const s = await parseFixture('parseStudyInfo', '<table><tr><td>Program:</td><td>X</td></tr></table>');
     expect(s).toEqual({ programme: 'X', requiredCredits: null, enrolledTotal: null, obtainedTotal: null });
   });
+  it('refuses a page with none of its labels instead of reporting an empty study', async () => {
+    expect(await parseError('parseStudyInfo', '<html><body><p>Jiná stránka</p></body></html>')).toMatch(/studi/i);
+    expect(await parseError('parseStudyInfo', studium.replace(/<td class="odsazena">/g, '<td class="odsazena"><b></b></td><td class="odsazena">'))).toMatch(/studi/i);
+  });
 });
 
 describe('parseSubmissions', () => {
@@ -87,6 +102,17 @@ describe('parseSubmissions', () => {
       { subjectId: '500001', name: 'Semestrální projekt', forWhom: 'Čt 13.00-14.50 Q98 (cv.)', deadline: '10.01.2031 23:59', state: 'open', files: 0, points: '' },
       { subjectId: '500002', name: 'Esej', forWhom: 'Út 9.00-10.50 Q97 (cv., lichý)', deadline: '08.11.2030 23:59', state: 'submitted', files: 1, points: '8' },
     ]);
+  });
+});
+
+describe('parseSubmissions: a changed page', () => {
+  it('refuses a page without the submission tables instead of listing no boxes', async () => {
+    expect(await parseError('parseSubmissions', '<html><body><p>Jiná stránka</p></body></html>')).toMatch(/odevzdáv/i);
+    expect(await parseError('parseSubmissions', submissions.replace(/<th class="zahlavi" >Dokdy<\/th>/g, '<th class="zahlavi" >Do kdy</th>'))).toMatch(/odevzdáv/i);
+  });
+  it('still reads the page where IS lists no box at all', async () => {
+    const empty = submissions.replace(/<tr[^>]*>(?:(?!<\/tr>)[\s\S])*syllabus\.pl[\s\S]*?<\/tr>/g, '');
+    expect(await parseFixture('parseSubmissions', empty)).toEqual([]);
   });
 });
 

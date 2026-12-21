@@ -233,7 +233,12 @@ export function parseTermList(doc: Document): TermList {
       continue;
     }
     const table = current && readTable(el as HTMLTableElement);
-    if (!current || !table || table.col('Datum termínu') < 0 || table.col('Předmět') < 0) continue;
+    if (!current || !table || table.col('Datum termínu') < 0 || table.col('Předmět') < 0) {
+      // Every term row links to its info page: a table in a section with such links that we cannot read is the
+      // terms in a layout we do not know, and skipping it would show the section (the student's exams) as empty.
+      if (current && el.querySelector('a[href*="terminy_info.pl"]')) throw new IsPageError(`Termíny: tabulku sekce „${Object.keys(HEADINGS).find((h) => HEADINGS[h] === current)}“ se nepodařilo přečíst.`);
+      continue;
+    }
     for (const row of table.rows) {
       const t = parseRow(row, table);
       // A registered term can only be left, any other only joined: a link for the other action is not used.

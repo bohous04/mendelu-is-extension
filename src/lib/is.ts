@@ -24,6 +24,13 @@ export class IsHttpError extends Error {
   }
 }
 
+/** IS did not answer in time (it accepted the connection and then said nothing, as an overloaded server does). */
+export class IsTimeoutError extends Error {}
+
+/** How long a page may take, from the request to its last byte; a download gets DOWNLOAD_TIMEOUT_MS. */
+export const IS_TIMEOUT_MS = 60_000;
+const DOWNLOAD_TIMEOUT_MS = 5 * IS_TIMEOUT_MS;
+
 /** An IS page is not what the parser expects (IS changed its layout): shown as an error, never as empty data. */
 export class IsPageError extends Error {}
 
@@ -123,6 +130,31 @@ export function assertOpenableIsPage(url: URL): void {
 /** `cache: 'no-store'` for a read that must show IS as it is now, past the HTTP cache. */
 export type IsFetchOptions = { cache?: RequestCache };
 
+/**
+ * Runs `run` with a signal that aborts when `signal` does or after `ms`; a timeout rejects with IsTimeoutError even
+ * when `run` ignores its signal. Without it a hung request never ends: the tab loads forever with its refresh
+ * button disabled, and holds a request slot that the prefetch waits for.
+ */
+async function withTimeout<T>(ms: number, signal: AbortSignal | undefined, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  signal?.throwIfAborted();
+  const ctrl = new AbortController();
+  const onAbort = () => ctrl.abort(signal!.reason);
+  signal?.addEventListener('abort', onAbort);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new IsTimeoutError('IS neodpovídá'));
+      ctrl.abort();
+    }, ms);
+  });
+  try {
+    return await Promise.race([run(ctrl.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+
 async function fetchIs(pathAndQuery: string, signal?: AbortSignal, opts: IsFetchOptions = {}): Promise<Response> {
   const url = new URL(pathAndQuery, 'https://is.mendelu.cz/');
   assertSafeIsUrl(url);
@@ -186,19 +218,21 @@ async function inSlot<T>(signal: AbortSignal | undefined, fn: () => Promise<T>):
 }
 
 export async function fetchIsText(pathAndQuery: string, signal?: AbortSignal, opts?: IsFetchOptions): Promise<string> {
-  return inSlot(signal, async () => (await fetchIs(pathAndQuery, signal, opts)).text());
+  return inSlot(signal, () => withTimeout(IS_TIMEOUT_MS, signal, async (s) => (await fetchIs(pathAndQuery, s, opts)).text()));
 }
 
 /** A file IS serves for download (dok_server/slozka.pl?download=), e.g. a PDF to preview. */
 export async function fetchIsBlob(pathAndQuery: string, signal?: AbortSignal, opts?: IsFetchOptions): Promise<Blob> {
-  return inSlot(signal, async () => {
-    const res = await fetchIs(pathAndQuery, signal, opts);
-    // IS answers a missing or forbidden file with an HTML page. An uploaded HTML file is text/html too, but IS
-    // sends every real file with `Content-Disposition: attachment`, and its own pages never.
-    const page = res.headers.get('content-type')?.startsWith('text/html') && !/^\s*attachment/i.test(res.headers.get('content-disposition') ?? '');
-    if (page) throw new IsPageError('IS místo souboru vrátil stránku');
-    return res.blob();
-  });
+  return inSlot(signal, () =>
+    withTimeout(DOWNLOAD_TIMEOUT_MS, signal, async (s) => {
+      const res = await fetchIs(pathAndQuery, s, opts);
+      // IS answers a missing or forbidden file with an HTML page. An uploaded HTML file is text/html too, but IS
+      // sends every real file with `Content-Disposition: attachment`, and its own pages never.
+      const page = res.headers.get('content-type')?.startsWith('text/html') && !/^\s*attachment/i.test(res.headers.get('content-disposition') ?? '');
+      if (page) throw new IsPageError('IS místo souboru vrátil stránku');
+      return res.blob();
+    }),
+  );
 }
 
 /**

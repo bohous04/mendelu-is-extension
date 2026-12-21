@@ -117,7 +117,7 @@ describe('fetchIsBlob', () => {
     expect(await blob.text()).toBe('%PDF-1.4');
     expect(fetch).toHaveBeenCalledWith('https://is.mendelu.cz/auth/dok_server/slozka.pl?download=1;id=2;z=1;lang=cz', {
       credentials: 'include',
-      signal: undefined,
+      signal: expect.any(AbortSignal),
     });
   });
 

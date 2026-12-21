@@ -46,6 +46,11 @@ describe('background refresh', () => {
     expect(refreshDue(fresh, undefined, now)).toBe(false);
   });
 
+  it('rebuilds an index stamped in the future (stored while the clock was wrong), not for a year', () => {
+    expect(refreshDue({ pages: [], fetchedAt: now + 365 * day }, undefined, now)).toBe(true);
+    expect(refreshDue({ pages: [], fetchedAt: now + 1000 }, undefined, now)).toBe(false);
+  });
+
   it('waits an hour after a failed rebuild before asking IS again', () => {
     expect(refreshDue(old, now - RETRY_AFTER_MS + 1, now)).toBe(false);
     expect(refreshDue(undefined, now - 1000, now)).toBe(false);
@@ -146,6 +151,12 @@ describe.skipIf(typeof b === 'string')('menu parsers in Chromium', () => {
       { title: 'Moje operace', path: ['Systém'], url: 'https://is.mendelu.cz/auth/system/zobraz_wlog.pl?current=1' },
       { title: 'Moje operace', path: ['Nápověda'], url: 'https://is.mendelu.cz/auth/system/zobraz_wlog.pl?current=1' },
     ]);
+  });
+
+  it('writes nothing of the first student once the second one has claimed the storage during a rebuild', async () => {
+    const run = (fail: boolean) => (b as Exclude<typeof b, string>).call<{ outcome: string; keys: string[] }>('rebuildAcrossStudentSwitch', home, portal, fail);
+    expect(await run(false)).toEqual({ outcome: 'built true', keys: ['isplus:uid'] });
+    expect(await run(true)).toEqual({ outcome: 'failed Failed to fetch', keys: ['isplus:uid'] });
   });
 
   it('refuses a home page without the menu', async () => {

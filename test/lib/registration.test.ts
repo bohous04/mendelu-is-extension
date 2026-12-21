@@ -119,6 +119,14 @@ describe.skipIf(typeof b === 'string')('changeRegistration in Chromium', () => {
     expect(server.outcome).toMatchObject({ kind: 'done' });
   });
 
+  it('gives up on a link IS never answers: no second request, the list decides, and the next change is not held up', async () => {
+    const hung = await call('run', terminy, '1003', 'register', { wait: 60_000 }, { body: terminy });
+    expect(mutations(hung.sent)).toHaveLength(1);
+    expect(hung.outcome).toMatchObject({ kind: 'failed', answered: false });
+    // inFlight was let go: another change goes through instead of "Právě probíhá jiné přihlášení".
+    expect((await call('run', terminy, '1003', 'register', ok, { body: poPrihlaseni })).outcome).toMatchObject({ kind: 'done' });
+  });
+
   it('maps a 403 or the login form answering the link to an expired session, without re-reading', async () => {
     const r = await call('run', terminy, '1003', 'register', { status: 403 }, { body: poPrihlaseni });
     expect(r.outcome).toEqual({ kind: 'expired' });
@@ -254,6 +262,16 @@ describe.skipIf(typeof b === 'string')('swapRegistration in Chromium', () => {
     const server = await swap({ post: { status: 500 } });
     expect(server.posts).toHaveLength(1);
     expect(server.outcome).toMatchObject({ kind: 'done' });
+  });
+
+  it('gives up on a form page or a POST IS never answers, before or after sending, and the next swap is not held up', async () => {
+    const early = await swap({ form: { wait: 60_000 } });
+    expect(early.outcome).toMatchObject({ thrown: expect.stringMatching(/nepodařilo načíst/) });
+    expect(early.posts).toEqual([]);
+    const late = await swap({ post: { wait: 60_000 }, after: { body: holding } });
+    expect(late.posts).toHaveLength(1);
+    expect(late.outcome).toMatchObject({ kind: 'failed', answered: false });
+    expect((await swap()).outcome).toMatchObject({ kind: 'done' });
   });
 
   it('maps a 403 or the login form to an expired session, on the form page before anything is sent or on the POST', async () => {

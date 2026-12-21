@@ -20,8 +20,28 @@ const isPublicKey = (key: string) => key.startsWith('menza:') || key.startsWith(
 
 /** Deletes everything stored about a student (all entries but the public menza menus and the campus list). */
 export async function purgePersonalData(): Promise<void> {
-  const keys = Object.keys(await chrome.storage.local.get(null)).filter((k) => !isPublicKey(k));
-  if (keys.length) await chrome.storage.local.remove(keys);
+  // A second pass catches an entry a slow writer put on disk between the listing and the removal.
+  for (let pass = 0; pass < 2; pass++) {
+    const keys = Object.keys(await chrome.storage.local.get(null)).filter((k) => !isPublicKey(k));
+    if (!keys.length) return;
+    await chrome.storage.local.remove(keys);
+  }
+}
+
+/**
+ * Stores entries about student `uid` only while the storage still belongs to them: a response that arrives
+ * after a logout purge (another tab showed the IS login) or after another student claimed the storage would
+ * otherwise put the first student's data back on disk. chrome.storage has no compare-and-set, so the
+ * claim is checked again after the write and a write that lost the race is taken back. Resolves to
+ * whether the entries stayed.
+ */
+export async function storeForStudent(uid: string, items: Record<string, unknown>): Promise<boolean> {
+  const owned = async () => (await chrome.storage.local.get(UID_KEY))[UID_KEY] === uid;
+  if (!(await owned())) return false;
+  await chrome.storage.local.set(items);
+  if (await owned()) return true;
+  await chrome.storage.local.remove(Object.keys(items));
+  return false;
 }
 
 /**
@@ -33,4 +53,28 @@ export async function claimStorageFor(uid: string): Promise<void> {
   if (stored === uid) return;
   await purgePersonalData();
   await chrome.storage.local.set({ [UID_KEY]: uid });
+}
+
+/**
+ * Calls `onLost` once (also when it had happened already) when the storage stops belonging to `uid`: a logout
+ * purge or another student's claim in another tab. A page that stays open then still holds the first student's
+ * data on its screen. Returns the function that stops watching.
+ */
+export function watchStorageOwner(uid: string, onLost: () => void): () => void {
+  let done = false;
+  const lost = () => {
+    if (done) return;
+    done = true;
+    onLost();
+  };
+  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    if (area === 'local' && UID_KEY in changes && changes[UID_KEY].newValue !== uid) lost();
+  };
+  chrome.storage.onChanged.addListener(onChanged);
+  // Before the listener could hear it.
+  chrome.storage.local.get(UID_KEY).then((got) => got[UID_KEY] !== uid && lost(), (e) => console.error('IS+: úložiště nejde přečíst, hlídání přihlášení neběží.', e));
+  return () => {
+    done = true;
+    chrome.storage.onChanged.removeListener(onChanged);
+  };
 }

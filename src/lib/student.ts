@@ -1,5 +1,6 @@
 // The signed-in student's IS person id as a hook (the id itself: src/lib/uid.ts).
 import { useEffect, useState } from 'preact/hooks';
+import { watchStorageOwner } from './personal';
 import { currentUid, provisionalUid } from './uid';
 
 export { uidFromPage } from './uid';
@@ -31,4 +32,20 @@ export function useStudentUid({ waitForHeader = false } = {}): { uid: string | u
     );
   }, []);
   return { uid: state.uid, error: state.error };
+}
+
+/** True once the storage stopped belonging to this page's student (see watchStorageOwner). */
+export function useSignInChanged(): boolean {
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    let live = true;
+    let stop: (() => void) | undefined;
+    // A missing student id is shown by the views themselves (useStudentUid).
+    currentUid().then((uid) => live && (stop = watchStorageOwner(uid, () => setChanged(true))), () => undefined);
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, []);
+  return changed;
 }

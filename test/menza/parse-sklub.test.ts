@@ -51,6 +51,15 @@ describe('parseWeekRange', () => {
     expect(parseWeekRange('Menu 2.3.2026-6.3.2026', now)).toEqual({ from: '2026-03-02', to: '2026-03-06' });
   });
 
+  it('puts a week without any year in the year it is nearest to now, also across New Year', () => {
+    const at = (iso: string) => new Date(`${iso}T12:00:00`);
+    expect(parseWeekRange('Menu 29.12.-2.1.', at('2026-12-29'))).toEqual({ from: '2026-12-29', to: '2027-01-02' });
+    expect(parseWeekRange('Menu 29.12.-2.1.', at('2027-01-01'))).toEqual({ from: '2026-12-29', to: '2027-01-02' });
+    expect(parseWeekRange('Menu 29.12.-2.1.', at('2026-12-21'))).toEqual({ from: '2026-12-29', to: '2027-01-02' });
+    expect(parseWeekRange('Menu 7.12.-11.12.', at('2026-12-07'))).toEqual({ from: '2026-12-07', to: '2026-12-11' });
+    expect(parseWeekRange('Menu 4.1.-8.1.', at('2026-12-30'))).toEqual({ from: '2027-01-04', to: '2027-01-08' });
+  });
+
   it('rejects other lines', () => {
     expect(parseWeekRange('Menu na tento týden', now)).toBeUndefined();
   });
