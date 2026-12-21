@@ -63,8 +63,12 @@ used only as a behavioural reference — we write our own code, never copy their
   the statistics); shown as a card in the Předměty detail and as "úspěšnost N %" on Zkoušky rows. reIS's own data CDN is gone.
 - "Kdo jde se mnou" (`src/app/PeopleList.tsx`, parsers in `src/lib/people.ts`): people on an exam term
   (`terminy_info.pl?…;spoluzaci=1`, which leaves the student out), everyone in a subject and the student's seminar groups
-  (`spoluzaci.pl`; never its `email=1` form, which `is.ts` refuses). Loaded only when opened, 40 per IS page, the rest
-  on request; names live in component state only and are fetched with `cache: 'no-store'`.
+  (`spoluzaci.pl`; never its `email=1` form, which `is.ts` refuses). Loaded only when opened (in the Předměty detail's
+  Spolužáci tab, the list picked there loads when the tab is shown), 40 per IS page, the rest on request; names live in
+  component state only and are fetched with `cache: 'no-store'`. No photos: IS's `lide/foto.pl` is not allow-listed.
+- Předměty detail (`src/features/subjects/Detail.tsx`): sub-tabs Přehled, Sylabus, Soubory, Spolužáci, Úspěšnost
+  (`tabs.ts`); only the shown tab is rendered, so its IS pages load when it is opened. Route: `#predmety:<id>` (Přehled),
+  `#predmety:<id>-<tab>` for the others; switching tabs replaces the history entry.
 - "Materiály (Matroš)" (`src/lib/matros.ts`): a link to the student site mendelu.matros.cz, which has only a PEF
   section and keeps everything behind its own login. `src/lib/matros-subjects.json` ([tp, abbreviation, name]) is a
   one-off snapshot of its subject list; a PEF subject links to its own page (`?t=freema&tp=<id>`) only when the

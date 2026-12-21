@@ -33,6 +33,16 @@ describe.skipIf(typeof b === 'string')('PeopleList in Chromium', () => {
     expect(r.bodyB).toBe(false);
   });
 
+  it('inline: loads its first page without being opened, with no fold and an initials avatar per person', async () => {
+    const r = await call('inlineLoadsAtOnce');
+    expect(r.error).toBeUndefined();
+    expect(r.calls).toEqual([0]);
+    expect(r.toggle).toBe(false);
+    expect(r.region).toBe('Cvičení');
+    expect(r.avatar).toBe('O0');
+    expect(r.search).toBe(true);
+  });
+
   it('shows a known count before loading, and closing the list stops loading the rest', async () => {
     const r = await call('closeStops');
     expect(r.error).toBeUndefined();

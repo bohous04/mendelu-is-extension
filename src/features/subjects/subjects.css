@@ -154,7 +154,38 @@
 .sj-back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-size: 13.5px; margin-bottom: 14px; }
 .sj-back:hover { color: var(--text); }
 /* Title, chips, then the links as one left-aligned row: beside a long title they wrapped right-aligned and ragged. */
-.sj-dhead { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-bottom: 20px; }
+.sj-dhead { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-bottom: 18px; }
+/* The detail's sub-tabs: one underlined row over the panel; on a narrow screen it scrolls sideways rather than wrapping. */
+.sj-tabs {
+  display: flex; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--border);
+  overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+}
+.sj-tabs::-webkit-scrollbar { display: none; }
+.sj-tabs [role=tab] {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; flex: none; position: relative;
+  min-height: 42px; padding: 0 12px; font-size: 14px; font-weight: 550; color: var(--muted); cursor: pointer; white-space: nowrap;
+}
+.sj-tabs [role=tab] svg { width: 17px; height: 17px; flex: none; }
+@media (hover: hover) { .sj-tabs [role=tab]:hover, .sj-seg button:hover { color: var(--text); } }
+.sj-tabs [role=tab][aria-selected=true] { color: var(--text); }
+.sj-tabs [role=tab][aria-selected=true] svg { color: var(--accent); }
+.sj-tabs [role=tab][aria-selected=true]::after {
+  content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2.5px; border-radius: 2px 2px 0 0; background: var(--accent);
+}
+.sj-tabs [role=tab]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (pointer: coarse) { .sj-tabs [role=tab] { min-height: 46px; } }
+.sj-panel:focus-visible { outline-offset: 4px; }
+/* One-card tabs (Spolužáci, Úspěšnost) at a readable width instead of stretched across a wide window. */
+.sj-narrow { max-width: 760px; }
+/* Segmented switch between the seminar group and the whole subject. */
+.sj-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px; background: var(--sj-soft); margin-bottom: 12px; }
+.sj-seg button {
+  all: unset; box-sizing: border-box; min-height: 34px; padding: 0 14px; border-radius: 8px; font-size: 13.5px; font-weight: 550;
+  color: var(--muted); cursor: pointer; display: inline-flex; align-items: center;
+}
+.sj-seg button[aria-pressed=true] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+@media (pointer: coarse) { .sj-seg button { min-height: 40px; } }
+.sj-seg-note { margin: -4px 0 8px; }
 .sj-dhead h1 { font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; margin-top: 4px; }
 .sj-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .sj-chip { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
@@ -256,6 +287,9 @@
 
 @media (max-width: 980px) {
   .sj-grid { grid-template-columns: 1fr; }
+  /* Stacked, the teachers go between the completion rules and the long syllabus text, not after it. */
+  .sj-syl-grid > .sj-col { display: contents; }
+  .sj-syl-grid .sj-syl { order: 1; }
   .sj-credits { grid-template-columns: 1fr; }
   .sj-credits > div + div { border-left: none; border-top: 1px solid var(--border); }
 }
@@ -267,6 +301,11 @@
   .sj-term { grid-template-columns: 1fr; gap: 4px; }
 }
 @media (max-width: 520px) {
+  /* Five tabs in a row of a 360 px phone: the icon over the label, each tab an equal share, as in the app's own nav. */
+  .sj-tabs { gap: 0; }
+  .sj-tabs [role=tab] { flex: 1 0 auto; flex-direction: column; justify-content: center; gap: 3px; min-height: 54px; padding: 6px 4px; font-size: 12px; }
+  .sj-tabs [role=tab] svg { width: 20px; height: 20px; }
+  .sj-tabs [role=tab][aria-selected=true]::after { left: 4px; right: 4px; }
   /* 20 px sides left the file names and syllabus text a narrow column on a 360 px phone. */
   .sj-card { padding: 14px 12px; }
   .sj-credits { padding: 0; }
@@ -331,8 +370,7 @@
   .sj-status[data-urgency=later] { --sj-dot: var(--accent); }
 }
 
-/* Syllabus text: full width below the detail grid, set for reading. */
-.sj-syl { margin-top: 16px; }
+/* Syllabus text, set for reading. */
 .sj-syl h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 4px; }
 .sj-syl h2 + h3 { margin-top: 0; }
 .sj-syl h4 { font-size: 13px; font-weight: 600; margin: 10px 0 4px; }

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks';
+import { useId, useRef, useState } from 'preact/hooks';
 import { FolderFiles } from '../../app/Files';
 import type { Data } from './index';
 import { termInfoUrl, type Term } from '../../lib/terms';
@@ -8,6 +8,8 @@ import { assessmentOf, creditsOf } from './List';
 import { PassRateCard } from './PassRate';
 import { useMatrosLink } from '../../lib/matros';
 import { ClassmatesCard } from './Classmates';
+import { DETAIL_TABS, tabAfterKey, type DetailTab } from './tabs';
+import { initials } from '../../lib/people';
 import {
   AttendanceDots,
   AttendanceLine,
@@ -17,8 +19,10 @@ import {
   IconChart,
   IconClock,
   IconExternal,
+  IconFolder,
   IconInbox,
-  initials,
+  IconOverview,
+  IconPeople,
   plural,
 } from './ui';
 
@@ -29,8 +33,10 @@ const OBLIGATION_CHIP: Record<Subject['obligation'], string> = {
   unknown: '',
 };
 
-export function SubjectDetail({ data, subject, id, back }: { data: Data; subject: Subject | undefined; id: string; back: () => void }) {
-  const sylRef = useRef<HTMLDivElement>(null);
+type DetailProps = { data: Data; subject: Subject | undefined; id: string; tab: DetailTab; setTab: (tab: DetailTab) => void; back: () => void };
+
+export function SubjectDetail({ data, subject, id, tab, setTab, back }: DetailProps) {
+  const ids = useId();
   if (!subject)
     return (
       <>
@@ -67,10 +73,6 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
           </div>
         </div>
         <div class="sj-links">
-          {/* The syllabus is on this page now (below the cards); the button takes you there. */}
-          <button type="button" class="sj-link" onClick={() => goToSyllabus(sylRef.current)}>
-            <IconBook /> Sylabus
-          </button>
           {subject.assessmentHref && (
             <a class="sj-link" href={subject.assessmentHref} target="_blank">
               <IconChart /> Hodnoticí archy
@@ -84,24 +86,43 @@ export function SubjectDetail({ data, subject, id, back }: { data: Data; subject
           <MatrosLink uid={data.uid} subject={subject} />
         </div>
       </header>
-      <div class="sj-grid">
-        <div class="sj-col">
-          <ResultCard data={data} subject={subject} />
-          <TermsCard data={data} subject={subject} />
-          {/* Right under the terms, on a phone too: the student looks for who else is going. */}
-          <ClassmatesCard data={data} subject={subject} />
-          <PassRateCard key={subject.id} uid={data.uid} subject={subject} />
-          <FilesCard uid={data.uid} subject={subject} />
-        </div>
-        <div class="sj-col">
-          <AttendanceCard data={data} subject={subject} />
-          <SubmissionsCard data={data} subject={subject} />
-          <TeachersCard syllabus={syllabus} loading={data.syllabi.loading} error={!!syl && 'error' in syl} />
-          <RequirementsCard syllabus={syllabus} />
-        </div>
-      </div>
-      <div ref={sylRef}>
-        <SyllabusCard subject={subject} syllabus={syllabus} loading={data.syllabi.loading} error={syl && 'error' in syl ? syl.error : undefined} />
+      <DetailTabs ids={ids} tab={tab} setTab={setTab} />
+      {/* Only the shown tab is rendered, so Soubory, Spolužáci and Úspěšnost ask IS for nothing until opened. */}
+      <div class="sj-panel" role="tabpanel" id={`${ids}-panel`} aria-labelledby={`${ids}-${tab}`} tabIndex={0}>
+        {tab === 'prehled' && (
+          <div class="sj-grid">
+            <div class="sj-col">
+              <ResultCard data={data} subject={subject} />
+              <TermsCard data={data} subject={subject} />
+            </div>
+            <div class="sj-col">
+              <AttendanceCard data={data} subject={subject} />
+              <SubmissionsCard data={data} subject={subject} />
+            </div>
+          </div>
+        )}
+        {tab === 'sylabus' && (
+          <div class="sj-grid sj-syl-grid">
+            <div class="sj-col">
+              <RequirementsCard syllabus={syllabus} />
+              <SyllabusCard subject={subject} syllabus={syllabus} loading={data.syllabi.loading} error={syl && 'error' in syl ? syl.error : undefined} />
+            </div>
+            <div class="sj-col">
+              <TeachersCard syllabus={syllabus} loading={data.syllabi.loading} error={!!syl && 'error' in syl} />
+            </div>
+          </div>
+        )}
+        {tab === 'soubory' && <FilesCard uid={data.uid} subject={subject} />}
+        {tab === 'spoluzaci' && (
+          <div class="sj-col sj-narrow">
+            <ClassmatesCard data={data} subject={subject} />
+          </div>
+        )}
+        {tab === 'uspesnost' && (
+          <div class="sj-narrow">
+            <PassRateCard key={subject.id} uid={data.uid} subject={subject} />
+          </div>
+        )}
       </div>
     </>
   );
@@ -115,6 +136,52 @@ function MatrosLink({ uid, subject }: { uid: string; subject: Subject }) {
       <IconExternal /> {link.exact ? 'Materiály (Matroš)' : 'Materiály PEF (Matroš)'}
     </a>
   ) : null;
+}
+
+const TAB_ICONS: Record<DetailTab, () => preact.JSX.Element> = {
+  prehled: IconOverview,
+  sylabus: IconBook,
+  soubory: IconFolder,
+  spoluzaci: IconPeople,
+  uspesnost: IconChart,
+};
+
+/** The detail's sub-tabs. Arrows, Home and End move the focus; Enter or Space opens the tab (manual activation: each
+ * tab may load IS pages, which arrowing past it should not start). */
+function DetailTabs({ ids, tab, setTab }: { ids: string; tab: DetailTab; setTab: (tab: DetailTab) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  const onKeyDown = (e: KeyboardEvent) => {
+    const focused = (e.target as HTMLElement).dataset.tab as DetailTab | undefined;
+    const to = focused && tabAfterKey(focused, e.key);
+    if (!to) return;
+    e.preventDefault();
+    const el = row.current?.querySelector<HTMLElement>(`[data-tab="${to}"]`);
+    el?.focus();
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+  return (
+    <div class="sj-tabs" role="tablist" aria-label="Části předmětu" ref={row} onKeyDown={onKeyDown}>
+      {DETAIL_TABS.map((t) => {
+        const Icon = TAB_ICONS[t.id];
+        const on = t.id === tab;
+        return (
+          <button
+            type="button"
+            role="tab"
+            id={`${ids}-${t.id}`}
+            data-tab={t.id}
+            aria-selected={on}
+            aria-controls={on ? `${ids}-panel` : undefined}
+            tabIndex={on ? 0 : -1}
+            onClick={() => setTab(t.id)}
+          >
+            <Icon />
+            {t.label}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 function BackLink({ back }: { back: () => void }) {
@@ -382,7 +449,7 @@ function FilesCard({ uid, subject }: { uid: string; subject: Subject }) {
   return (
     <section class="sj-card">
       {subject.folderHref ? (
-        <FolderFiles key={subject.folderHref} uid={uid} href={subject.folderHref} heading="h2" code={subject.code} collapsible />
+        <FolderFiles key={subject.folderHref} uid={uid} href={subject.folderHref} heading="h2" code={subject.code} />
       ) : (
         <>
           <h2>Soubory</h2>
@@ -552,7 +619,7 @@ function RequirementsCard({ syllabus }: { syllabus: Syllabus | undefined }) {
         </table>
       )}
       {syllabus.requirements && (
-        <details>
+        <details open>
           <summary>Podmínky ze sylabu</summary>
           <p class="sj-pre">{syllabus.requirements}</p>
         </details>
@@ -568,16 +635,6 @@ function RequirementsCard({ syllabus }: { syllabus: Syllabus | undefined }) {
 }
 
 /** The syllabus as readable text (reIS had it the same way), so nobody has to open the IS catalogue page. */
-/** The header's Sylabus button: scroll to the card (no animation when the user asked for reduced motion) and move
- * focus to its heading, so keyboard and screen-reader users land there too. */
-function goToSyllabus(wrap: HTMLElement | null) {
-  const h = wrap?.querySelector<HTMLElement>('h2');
-  if (!wrap || !h) return;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  wrap.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-  h.focus({ preventScroll: true });
-}
-
 function SyllabusCard({ subject, syllabus, loading, error }: { subject: Subject; syllabus: Syllabus | undefined; loading: boolean; error: string | undefined }) {
   const link = (
     <a href={syllabusHref(subject.id)} target="_blank">
@@ -603,7 +660,7 @@ function SyllabusCard({ subject, syllabus, loading, error }: { subject: Subject;
   const empty = !goal && !content && !literature.length && !hasActivities && !prerequisites && !unreadable.length;
   return (
     <section class="sj-card sj-syl">
-      <h2 tabIndex={-1}>Sylabus</h2>
+      <h2>Sylabus</h2>
       {empty && <p class="sj-muted">Sylabus předmětu v IS neobsahuje žádný text. {link}</p>}
       {unreadable.length > 0 && (
         <p class="sj-inline-err">

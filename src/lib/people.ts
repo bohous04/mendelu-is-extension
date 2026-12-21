@@ -9,6 +9,15 @@ export type Person = { id: string; name: string; info: string };
 /** The same suggest endpoint IS's own "Vyhledávání osob" field asks as one types (GET answers like its POST). */
 export const searchUrl = (query: string) => `/auth/system/uissuggest.pl?_suggestKey=${encodeURIComponent(query)}&_suggestHandler=lide&_suggestMaxItems=25&lang=cz`;
 
+/** Up to two letters for a person's avatar: first and last word of the name, degrees ("Ing.") and anything after a comma left out. */
+export function initials(name: string): string {
+  const parts = name
+    .replace(/,.*$/, '')
+    .split(' ')
+    .filter((p) => p && !p.endsWith('.'));
+  return ((parts[0]?.[0] ?? '') + (parts[parts.length - 1]?.[0] ?? '')).toUpperCase();
+}
+
 export const personUrl = (id: string) => `/auth/lide/clovek.pl?id=${id};lang=cz`;
 
 /** IS answers fewer than 3 characters with nobody, as its own field does. */

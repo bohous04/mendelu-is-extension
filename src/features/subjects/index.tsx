@@ -14,6 +14,7 @@ import type { Submission, Syllabus } from './parse';
 import { ErrorNote } from './ui';
 import { ListHeader, ListSkeleton, SubjectList } from './List';
 import { SubjectDetail } from './Detail';
+import { detailParam, parseDetailParam } from './tabs';
 
 export type Data = {
   uid: string;
@@ -80,7 +81,8 @@ function Loaded(props: LoadedProps) {
   const { rows, ...rest } = props.coreState.data!;
   const notebook = props.notebookState.data!;
   const core = useMemo<Semester>(() => ({ ...rest, subjects: joinSubjects(rows, notebook) }), [props.coreState.data, notebook]);
-  const syllabi = useQuery(syllabiQuery(props.uid, core.subjects, props.param));
+  const route = props.param ? parseDetailParam(props.param) : undefined;
+  const syllabi = useQuery(syllabiQuery(props.uid, core.subjects, route?.id));
   const assessments = useQuery(assessmentsQuery(props.uid, core.subjects));
   const now = useNow();
   const sources: Cached<unknown>[] = [props.coreState, props.notebookState, props.terms, props.submissions, assessments];
@@ -97,9 +99,17 @@ function Loaded(props: LoadedProps) {
     sources,
     refreshAll: () => sources.forEach((c) => c.refresh()),
   };
-  const subject = props.param ? core.subjects.find((s) => s.id === props.param) : undefined;
-  if (props.param)
-    return <SubjectDetail data={data} subject={subject} id={props.param} back={() => props.navigate('predmety')} />;
+  if (route)
+    return (
+      <SubjectDetail
+        data={data}
+        subject={core.subjects.find((s) => s.id === route.id)}
+        id={route.id}
+        tab={route.tab}
+        setTab={(tab) => props.navigate('predmety', detailParam(route.id, tab))}
+        back={() => props.navigate('predmety')}
+      />
+    );
   return <SubjectList data={data} open={(id) => props.navigate('predmety', id)} />;
 }
 
