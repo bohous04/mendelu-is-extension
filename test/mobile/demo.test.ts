@@ -169,8 +169,7 @@ describe.skipIf(typeof browser === 'string')('demo mode in the app (Chromium, An
       // Registration: the confirm step shows, its button stays off.
       await page.evaluate(() => (location.hash = '#zkousky'));
       await visit(page, '#zkousky', 'Mikroekonomie I');
-      // Angličtina I has a free term open for registration; its row folds out to the term's buttons.
-      await page.locator('#isplus-root', { hasText: 'Angličtina I' }).locator('text=Angličtina I').first().click();
+      // Angličtina I has a free term open for registration; its card shows the button.
       const register = page.locator('#isplus-root button', { hasText: /^Přihlásit/ }).first();
       await register.click();
       await page.locator('#isplus-root dialog.ex-dlg').waitFor();

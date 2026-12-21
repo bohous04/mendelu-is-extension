@@ -1,9 +1,9 @@
 // Exams view (#zkousky): my registered terms as a compact strip on top, then one row per subject and
-// kind of term (Algoritmizace · Průběžný test 1) with a chip for each of its terms. A row unfolds into
-// one calm line per term. Where IS offers a one-click link, registering and unregistering happen here
+// kind of term (Algoritmizace · Průběžný test 1) with a card for each of its terms side by side, scrolling
+// sideways when they do not fit, so the page stays short and every term's state and button is in view. Where IS offers a one-click link, registering and unregistering happen here
 // after a confirm step (src/lib/registration.ts); a term whose registration has not opened yet can be armed
 // to be registered at the opening ("Přihlásit automaticky", src/lib/autoreg.ts); everything else links to IS.
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Freshness, SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
@@ -26,7 +26,7 @@ import css from './exams.css';
 import { ConfirmDialog, type ConfirmRequest } from './Confirm';
 import { appUrl, extrasBasis, extrasQuery, termDetailQuery } from './data';
 import { addMinutes, buildIcs } from './ics';
-import { attemptIcon, canArm, chipRows, closesSoon, examGroups, heldLine, holdsTerm, isFull, isOpenNow, kindLabel, kindText, needsTerm, swapSource, termState, termTitle, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
+import { attemptIcon, canArm, closesSoon, examGroups, heldLine, holdsTerm, isFull, isOpenNow, kindLabel, kindText, needsTerm, swapSource, termState, termStrip, termTitle, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
 import type { TermDetail } from './parse';
 import { OTHER_ATTEMPT, reasonItems } from './reasons';
 import { navParam } from '../map/nav/param';
@@ -59,11 +59,6 @@ const Icon = {
       <path d="M3 4.5h10v8.5H3zM3 7.5h10M5.5 3v3M10.5 3v3" />
     </svg>
   ),
-  chevron: (
-    <svg viewBox="0 0 16 16" aria-hidden="true" class="ex-chev">
-      <path d="m4.5 6 3.5 3.5L11.5 6" />
-    </svg>
-  ),
   check: (
     <svg viewBox="0 0 16 16" aria-hidden="true">
       <path d="m3.5 8.5 3 3 6-6.5" />
@@ -72,11 +67,6 @@ const Icon = {
   close: (
     <svg viewBox="0 0 16 16" aria-hidden="true">
       <path d="m4 4 8 8M12 4l-8 8" />
-    </svg>
-  ),
-  swap: (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M3 5.5h9.5M10 3l2.5 2.5L10 8M13 10.5H3.5M6 8l-2.5 2.5L6 13" />
     </svg>
   ),
 };
@@ -127,9 +117,7 @@ function Attempts({ attempts }: { attempts: string[] }) {
   );
 }
 
-const STATE: Record<TermState, string> = { registered: 'zapsáno', open: 'volno', held: 'volno, máš jiný', full: 'plno', closed: 'nelze' };
-
-/** What the chips and icons mean; on phones it opens from a small "?" button. */
+/** What the attempt icons mean (a term card says its own state in words); on phones it opens from a small "?" button. */
 function Legend() {
   const [open, setOpen] = useState(false);
   return (
@@ -139,14 +127,6 @@ function Legend() {
       </button>
       <p class={`ex-legend${open ? ' is-open' : ''}`} id="ex-legend">
         <span class="ex-sr">Vysvětlivky: </span>
-        {(['registered', 'open', 'held', 'full', 'closed'] as TermState[]).map((k) => (
-          <span key={k} class={`ex-chip is-${k} ex-legend-chip`}>
-            {k === 'registered' && Icon.check}
-            {k === 'held' && Icon.swap}
-            {STATE[k]}
-          </span>
-        ))}
-        <span class="ex-legend-sep" aria-hidden="true" />
         {(Object.keys(ATTEMPT) as AttemptIcon[]).map((k) => (
           <span key={k} class={`ex-legend-item ex-att-${k}`}>
             {ATTEMPT[k].svg}
@@ -288,7 +268,6 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
   const { list, now } = props;
   const basis = extrasBasis(list);
   const extras = useQuery(extrasQuery(props.uid, list));
-  const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [selected, setSelected] = useState<string>();
   const [confirm, setConfirm] = useState<ConfirmRequest & { groupKey: string }>();
   const armed = useAutoreg(props.uid)?.filter(isActive) ?? [];
@@ -318,13 +297,6 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
   const groups = examGroups(list, now);
   const groupOf = (t: Term) => groups.find((g) => g.entries.some((e) => e.t === t))!;
   const chosen = list.registered.find((t) => t.id === selected);
-
-  const toggle = (key: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
 
   const ask = (t: Term, action: Action) => {
     const g = groupOf(t);
@@ -420,8 +392,6 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
                 details={ex?.details}
                 status={extrasStatus}
                 armed={armed.find((a) => a.group === g.key)}
-                open={open.has(g.key)}
-                onToggle={() => toggle(g.key)}
                 onAct={ask}
               />
             ))}
@@ -438,7 +408,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
           req={confirm}
           arm={confirm.action === 'arm' ? arm(confirm.term) : undefined}
           onClose={() => setConfirm(undefined)}
-          // The button that opened the dialog is gone when the term moved (Přihlásit became Odhlásit).
+          // The button that opened the dialog is gone when the term moved (Přihlásit became Odhlásit): back to its row's heading.
           refocus={() => focusId(domId('ex-g', confirm.groupKey))}
         />
       )}
@@ -594,18 +564,6 @@ function MatrosLink({ uid, id, t }: { uid: string; id: string; t: Term }) {
   ) : null;
 }
 
-function Chip({ e, state, now }: { e: SubjectEntry; state: TermState; now: Date }) {
-  const d = toDate(e.t.start);
-  return (
-    <span class={`ex-chip is-${state}${d < now ? ' is-past' : ''}`}>
-      {state === 'registered' && Icon.check}
-      {state === 'held' && Icon.swap}
-      {d.getDate()}. {d.getMonth() + 1}. {hm(d)}
-      <span class="ex-sr">, {STATE[state]};</span>
-    </span>
-  );
-}
-
 function GroupRow(props: {
   uid: string;
   g: ExamGroup;
@@ -616,8 +574,6 @@ function GroupRow(props: {
   status: ExtrasStatus;
   /** The group's armed term ("Přihlásit automaticky"), if any: one per subject and kind. */
   armed: ArmedTerm | undefined;
-  open: boolean;
-  onToggle: () => void;
   onAct: (t: Term, action: Action) => void;
 }) {
   const { g, now } = props;
@@ -626,66 +582,57 @@ function GroupRow(props: {
   const swappable = !!swapSource(g, now);
   const need = needsTerm(g, now);
   const soonest = firstSoon(g, now);
-  const chips = chipRows(g, now);
+  const strip = termStrip(g, now);
+  const card = (e: SubjectEntry) => (
+    <TermCard
+      key={`${e.section}-${e.t.id}`}
+      uid={props.uid}
+      e={e}
+      state={termState(e, now, holds)}
+      holds={holds}
+      swappable={swappable}
+      mixedForms={!g.form && g.entries.some((x) => x.t.form)}
+      list={props.list}
+      now={now}
+      reason={props.reasons?.[e.t.id]}
+      detail={props.details?.[e.t.id]}
+      status={props.status}
+      armed={props.armed?.termId === e.t.id ? props.armed : undefined}
+      groupArmed={!!props.armed}
+      // One armed term per subject and kind, as IS allows one registered term per kind.
+      armable={!props.armed && !isDemo() && canArm(e, g, now, props.reasons?.[e.t.id])}
+      onAct={props.onAct}
+    />
+  );
   return (
-    <li class={`ex-g${props.open ? ' is-open' : ''}`}>
-      <button id={id} class="ex-g-toggle" aria-expanded={props.open} aria-controls={props.open ? `${id}-terms` : undefined} onClick={props.onToggle}>
-        {Icon.chevron}
-        <span class="ex-g-title">
-          <span class="ex-g-subj">{g.subject}</span>
-          <span class="ex-g-kind">
-            {kindLabel(g)}
-            <PassBadge uid={props.uid} g={g} />
-            {props.armed ? (
-              <span class="ex-pill ex-pill-auto">přihlásím automaticky</span>
-            ) : (
-              need && <span class="ex-pill">{soonest ? `nemáš zapsáno · končí ${soonest}` : 'nemáš zapsáno'}</span>
-            )}
-          </span>
+    <li class="ex-g">
+      <div class="ex-g-title">
+        {/* Focus comes back here after the confirm dialog, when the button that opened it is gone. */}
+        <h3 id={id} class="ex-g-subj" tabIndex={-1}>
+          {g.subject}
+        </h3>
+        <span class="ex-g-kind">
+          {kindLabel(g)}
+          <PassBadge uid={props.uid} g={g} />
         </span>
-        {!props.open && (
-          <span class="ex-chips">
-            <span class="ex-sr">Termíny: </span>
-            {chips.groups.map((cg) => (
-              <span key={cg.label ?? ''} class="ex-chip-group">
-                {cg.label && <span class="ex-chip-label">{cg.label}</span>}
-                {cg.chips.map((e) => (
-                  <Chip key={`${e.section}-${e.t.id}`} e={e} state={termState(e, now, holds)} now={now} />
-                ))}
-              </span>
-            ))}
-            {chips.more > 0 && <span class="ex-chip is-more">+{chips.more} {plural(chips.more, 'další', 'další', 'dalších')}</span>}
-          </span>
+        {props.armed ? (
+          <span class="ex-pill ex-pill-auto">přihlásím automaticky</span>
+        ) : (
+          need && <span class="ex-pill">{soonest ? `nemáš zapsáno · končí ${soonest}` : 'nemáš zapsáno'}</span>
         )}
-      </button>
-      {props.open && (
-        <div class="ex-g-body" id={`${id}-terms`}>
-          {holds && <HeldLine g={g} now={now} soonest={soonest} />}
-          <ul class="ex-lines">
-            {g.entries.map((e) => (
-              <TermLine
-                key={`${e.section}-${e.t.id}`}
-                uid={props.uid}
-                e={e}
-                state={termState(e, now, holds)}
-                holds={holds}
-                swappable={swappable}
-                mixedForms={!g.form && g.entries.some((x) => x.t.form)}
-                list={props.list}
-                now={now}
-                reason={props.reasons?.[e.t.id]}
-                detail={props.details?.[e.t.id]}
-                status={props.status}
-                armed={props.armed?.termId === e.t.id ? props.armed : undefined}
-                groupArmed={!!props.armed}
-                // One armed term per subject and kind, as IS allows one registered term per kind.
-                armable={!props.armed && !isDemo() && canArm(e, g, now, props.reasons?.[e.t.id])}
-                onAct={props.onAct}
-              />
-            ))}
-          </ul>
-        </div>
-      )}
+      </div>
+      <div class="ex-g-body">
+        {holds && <HeldLine g={g} now={now} soonest={soonest} />}
+        <ul class="ex-tstrip" aria-label={`Termíny: ${termTitle(g)}`}>
+          {strip.ahead.map(card)}
+          {strip.over.length > 0 && (
+            <li class="ex-tstrip-sep">
+              proběhlo
+            </li>
+          )}
+          {strip.over.map(card)}
+        </ul>
+      </div>
     </li>
   );
 }
@@ -777,7 +724,7 @@ function Seats({ e, state }: { e: SubjectEntry; state: TermState }) {
   );
 }
 
-function TermLine(props: {
+function TermCard(props: {
   uid: string;
   e: SubjectEntry;
   state: TermState;
@@ -855,25 +802,41 @@ function TermLine(props: {
       </ExternalLink>
     );
 
-  const cls = ['ex-line', `is-${state}`, past && 'is-past', props.armed && 'is-armed'].filter(Boolean).join(' ');
+  const card = useRef<HTMLLIElement>(null);
+  const seen = useSeen(card);
+  const cls = ['ex-tc', `is-${state}`, past && 'is-past', props.armed && 'is-armed'].filter(Boolean).join(' ');
   return (
-    <li class={cls}>
-      <span class="ex-line-att">
+    <li class={cls} ref={card}>
+      <span class="ex-tc-top">
+        <span class="ex-tc-when">
+          <b>{dayLabel(start)}</b> {hm(start)}
+        </span>
         <Attempts attempts={t.attempts} />
       </span>
-      <span class="ex-line-when">
-        <b>{dayLabel(start)}</b> {hm(start)}
-        {section === 'registered' ? <Duration detail={props.detail} /> : !past && <FetchedDuration uid={props.uid} list={list} id={t.id} />}
-      </span>
-      <span class="ex-line-where">
+      <span class="ex-tc-where">
         <RoomLink t={t} />
+        {section === 'registered' ? <Duration detail={props.detail} /> : !past && seen && <FetchedDuration uid={props.uid} list={list} id={t.id} />}
         {props.mixedForms && t.form && <span class="ex-muted"> · {t.form}</span>}
       </span>
-      <Seats e={e} state={state} />
-      <span class="ex-line-act">{action}</span>
       {props.armed ? <ArmedNote armed={props.armed} /> : <LineNote {...props} past={past} canJoin={canJoin} unreg={unreg} />}
+      <span class="ex-tc-foot">
+        <Seats e={e} state={state} />
+        {action}
+      </span>
     </li>
   );
+}
+
+/** Turns true once the element has been on screen (inside its strip's scroll too), and stays true. */
+function useSeen(el: RefObject<Element | null>): boolean {
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (seen || !el.current) return;
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setSeen(true));
+    io.observe(el.current);
+    return () => io.disconnect();
+  }, [seen]);
+  return seen;
 }
 
 /** '90 min', when IS states how long the term lasts; nothing while its detail loads, failed or IS does not say. */
@@ -884,7 +847,7 @@ function Duration({ detail }: { detail: TermDetail | null | undefined }) {
   return text ? <span class="ex-dur"> · {text}</span> : null;
 }
 
-/** A free or closed term's duration: its detail is read in the background once its row is open. */
+/** A free or closed term's duration: its detail is read in the background once its card has been in view. */
 function FetchedDuration({ uid, list, id }: { uid: string; list: TermList; id: string }) {
   return <Duration detail={useQuery(termDetailQuery(uid, list, id), { background: true }).data} />;
 }
@@ -900,7 +863,7 @@ function ArmedNote({ armed }: { armed: ArmedTerm }) {
   const left = openingOf(armed) - now;
   const text =
     armed.state === 'firing' ? 'Přihlašuji…' : left > 0 ? `Přihlásím automaticky · otevírá se ${countdownLabel(left)}` : 'Přihlásím automaticky · čekám, až IS termín otevře';
-  return <span class="ex-line-note ex-armed-note">{text}</span>;
+  return <span class="ex-tc-note ex-armed-note">{text}</span>;
 }
 
 /** The one quiet line under a term: why it is closed, when registration opens or ends, or until when to leave. */
@@ -947,7 +910,7 @@ function LineNote(props: {
   }
   if (!text) return null;
   return (
-    <span class={`ex-line-note${warn ? ' ex-warn-text' : ''}`} title={props.reason?.join(' ')}>
+    <span class={`ex-tc-note${warn ? ' ex-warn-text' : ''}`} title={props.reason?.join(' ')}>
       {text.charAt(0).toUpperCase() + text.slice(1)}
     </span>
   );

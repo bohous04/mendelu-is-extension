@@ -87,12 +87,11 @@
   .ex-detail-acts .btn { margin-left: auto; }
 }
 
-/* Rows: one per subject and kind; subject on line 1, kind on line 2, chips top-aligned with the subject */
+/* Rows: one per subject and kind; the title on the left, its terms as cards side by side on the right,
+   scrolling sideways when they do not fit. */
 .ex-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 0 auto; font-size: 12px; color: var(--muted); }
 .ex-legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .ex-legend-item svg { color: var(--text); }
-.ex-legend-sep { width: 1px; height: 14px; background: var(--border); }
-.ex .ex-legend-chip { height: 20px; font-size: 12px; padding: 0 7px; }
 .ex-legend-toggle {
   all: unset; box-sizing: border-box; display: none; place-items: center; width: 28px; height: 28px; margin-left: auto; border-radius: 50%;
   border: 1px solid var(--edge); color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
@@ -103,20 +102,11 @@
 .ex-legend-toggle::after { content: ""; position: absolute; inset: -8px; }
 .ex-legend-toggle[aria-expanded=true] { color: var(--text); background: var(--ex-raise); }
 .ex-glist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--ex-radius); background: var(--surface); overflow: hidden; }
+.ex-g { display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); column-gap: 16px; padding: 12px 0 12px 16px; }
 .ex-g + .ex-g { border-top: 1px solid var(--ex-line); }
-.ex-g-toggle {
-  all: unset; box-sizing: border-box; display: grid; grid-template-columns: 16px minmax(180px, 280px) minmax(0, 1fr); align-items: start; column-gap: 12px;
-  width: 100%; min-height: 52px; padding: 10px 16px 10px 12px; cursor: pointer;
-}
-.ex-g-toggle > .ex-chev { margin-top: 2px; }
-.ex-g-toggle:hover { background: var(--ex-raise); }
-.ex-g-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ex-g.is-open .ex-g-toggle { background: var(--ex-raise); border-bottom: 1px solid var(--ex-line); }
-.ex-chev { color: var(--muted); transform: rotate(-90deg); transition: transform .15s ease; }
-.ex-g.is-open .ex-chev { transform: none; }
-@media (prefers-reduced-motion: reduce) { .ex-chev { transition: none; } }
-.ex-g-title { min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.3; overflow-wrap: anywhere; }
-.ex-g-subj { font-size: 14px; font-weight: 600; }
+.ex-g-title { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; line-height: 1.3; overflow-wrap: anywhere; }
+.ex .ex-g-subj { font-size: 14px; font-weight: 600; }
+.ex-g-subj:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .ex-g-kind { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .ex-rate { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .ex-rate::before { content: '·'; margin-right: 8px; }
@@ -125,24 +115,49 @@
   color: var(--warn-fg); background: var(--warn-bg); border: 1px solid var(--warn-edge);
 }
 .ex-pill-auto { color: var(--ex-ok); background: var(--accent-bg); border-color: color-mix(in oklab, var(--accent) 55%, transparent); }
-.ex-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; min-width: 0; }
-.ex-chip-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.ex-chip-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.ex-g-body { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ex-held { margin: 0; padding-right: 16px; font-size: 13px; color: var(--muted); }
+.ex-held .ex-link { font-size: inherit; }
 
-/* A chip: date and time of one term. Only zapsáno is loud; volno a plain outline; a free term of a kind
-   you already hold a muted fill with a swap mark (a dashed border alone was invisible on a phone screen);
-   plno and nelze grey. */
-.ex-chip {
-  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 7px; font-size: 12px; font-weight: 500; white-space: nowrap;
-  border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+/* The strip: cards of one width, the next one peeking in at the edge when they do not all fit. */
+.ex-tstrip {
+  list-style: none; margin: 0; padding: 0 16px 4px 0; display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity; scroll-padding-inline: 0 16px; scrollbar-width: thin;
 }
-.ex .ex-chip > svg { width: 12px; height: 12px; stroke-width: 2.4; }
-.ex-chip.is-registered { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; padding-left: 6px; }
-.ex-chip.is-held { background: var(--ex-raise); border-color: transparent; color: var(--muted); padding-left: 6px; }
-.ex-chip.is-full { color: var(--muted); border-color: var(--border); }
-.ex-chip.is-closed { color: var(--faint); border-color: transparent; background: transparent; }
-.ex-chip.is-more { color: var(--muted); border-color: transparent; background: transparent; padding-inline: 2px; }
-.ex-chip.is-past { opacity: .55; }
+.ex-tstrip-sep {
+  flex: none; align-self: center; writing-mode: vertical-rl; transform: rotate(180deg);
+  padding: 0 2px; font-size: 11px; font-weight: 500; color: var(--muted); border-right: 1px solid var(--border);
+}
+/* A term: when and the attempt on top, where and how long under it, any note, then the seats and the button at the foot. */
+.ex-tc {
+  flex: 0 0 212px; box-sizing: border-box; scroll-snap-align: start; display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--ex-radius); background: var(--surface); font-size: 13px;
+}
+.ex-tc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ex-tc-when { white-space: nowrap; font-size: 14px; }
+.ex-tc-when b { font-weight: 600; }
+.ex-tc-top .ex-atts { flex-wrap: wrap; justify-content: flex-end; }
+.ex-tc-where { min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
+/* How long the term lasts, after its room: as quiet as the room. */
+.ex-dur { color: var(--muted); }
+.ex-tc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; margin-top: auto; padding-top: 4px; min-height: 28px; }
+.ex-seats { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-weight: 500; }
+.ex-seats.is-mine { color: var(--ex-ok); font-weight: 600; }
+.ex .ex-seats.is-mine svg { stroke-width: 2.2; }
+.ex-seats.is-few { color: var(--ex-warn); font-weight: 600; }
+.ex-seats.is-full { color: var(--muted); font-weight: 600; }
+.ex-tc-foot .btn { margin-left: auto; }
+.ex-tc-note { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.ex-armed-note { color: var(--ex-ok); font-weight: 600; }
+.ex-tc.is-registered { border-color: color-mix(in oklab, var(--accent) 60%, var(--border)); box-shadow: inset 0 3px 0 var(--accent); background: color-mix(in oklab, var(--accent-bg) 45%, var(--surface)); }
+.ex-tc.is-armed { border-color: color-mix(in oklab, var(--accent) 60%, var(--border)); box-shadow: inset 0 3px 0 var(--accent); }
+.ex-tc.is-full, .ex-tc.is-closed { background: var(--ex-raise); border-color: var(--ex-line); }
+.ex-tc.is-closed .ex-tc-when, .ex-tc.is-closed .ex-atts { color: var(--muted); }
+.ex-tc.is-past { opacity: .6; }
+.ex-room { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
+.ex-room:hover { color: var(--accent); text-decoration-color: currentColor; }
+/* "Dovést do Q01": the same small button with the arrow as in Rozvrh and on the map. */
+.ex-nav { margin: 2px 0 2px 10px; vertical-align: middle; }
 
 
 /* Attempt icons, one tint step each: řádný = open ring with a centre, 1. opravný = light badge with 1,
@@ -157,41 +172,6 @@
 .ex-att-opravny2 .ex-att-badge { fill: currentColor; stroke: none; }
 .ex-att-opravny2 text { fill: var(--surface); }
 .ex-att-text { font-size: 11px; line-height: 16px; padding: 0 5px; border: 1px solid var(--border); border-radius: 999px; white-space: nowrap; }
-
-/* Terms of an unfolded row: one calm line each, ~40px */
-.ex-held { margin: 0; padding: 8px 16px 8px 40px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--ex-line); }
-.ex-held .ex-link { font-size: inherit; }
-.ex-lines { list-style: none; margin: 0; padding: 2px 0; }
-.ex-line {
-  display: grid; grid-template-columns: 44px 184px 160px 100px minmax(0, 1fr); grid-template-areas: "att when where seats act" ". note note note note";
-  column-gap: 12px; align-items: center; min-height: 40px; padding: 5px 16px 5px 40px; font-size: 13px;
-}
-.ex-line + .ex-line { border-top: 1px solid color-mix(in oklab, var(--ex-line) 60%, transparent); }
-.ex-line-att { grid-area: att; display: flex; }
-.ex-line-when { grid-area: when; white-space: nowrap; }
-.ex-line-when b { font-weight: 600; }
-/* How long the term lasts, after its time: quieter than the time itself. */
-.ex-dur { color: var(--muted); }
-.ex-line-where { grid-area: where; min-width: 0; overflow-wrap: anywhere; }
-.ex-seats { grid-area: seats; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-weight: 500; }
-.ex-seats.is-mine { color: var(--ex-ok); font-weight: 600; }
-.ex .ex-seats.is-mine svg { stroke-width: 2.2; }
-.ex-seats.is-few { color: var(--ex-warn); font-weight: 600; }
-.ex-seats.is-full { color: var(--muted); font-weight: 600; }
-.ex-line-act { grid-area: act; display: flex; justify-content: flex-end; }
-.ex-line-note { grid-area: note; font-size: 12px; color: var(--muted); line-height: 1.35; margin: -2px 0 2px; }
-.ex-armed-note { color: var(--ex-ok); font-weight: 600; }
-.ex-line.is-armed { box-shadow: inset 3px 0 0 var(--accent); }
-.ex-line.is-registered { box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in oklab, var(--accent-bg) 45%, var(--surface)); }
-.ex-line.is-closed .ex-line-when, .ex-line.is-closed .ex-line-where { color: var(--muted); }
-.ex-line.is-closed .ex-atts { color: var(--muted); }
-.ex-line.is-past { opacity: .6; }
-.ex-room { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
-.ex-room:hover { color: var(--accent); text-decoration-color: currentColor; }
-/* "Dovést" next to the room in a term's detail: opens the map's navigation to it. */
-/* "Dovést do Q01": the same small button with the arrow as in Rozvrh and on the map. */
-.ex-nav { margin: 2px 0 2px 10px; vertical-align: middle; }
-
 
 /* Confirm dialog (top layer, so it sits above the shell and the IS page) */
 .ex-dlg {
@@ -215,12 +195,10 @@
 .ex-dlg-result.is-ok .ex-dlg-mark { background: var(--accent-bg); color: var(--ex-ok); }
 .ex-dlg-result.is-bad .ex-dlg-mark { background: var(--crit-bg); color: var(--danger); }
 
-/* Middle widths: the chips go under the row's title */
-@container (max-width: 860px) {
-  .ex-g-toggle { grid-template-columns: 16px minmax(0, 1fr); row-gap: 8px; }
-  .ex-chips { grid-column: 2; }
-  .ex-line { grid-template-columns: 40px 172px minmax(0, 1fr) 96px auto; padding-left: 32px; }
-  .ex-held { padding-left: 32px; }
+/* Middle widths: the title above its terms, so the strip gets the whole width */
+@container (max-width: 760px) {
+  .ex-g { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
+  .ex-g-title { padding-right: 16px; }
 }
 
 /* Phone widths: the strip scrolls sideways (the next card peeks in), header actions on one row,
@@ -236,19 +214,11 @@
   .ex-legend-toggle { display: grid; }
   .ex-legend { display: none; margin: 0; flex-basis: 100%; }
   .ex-legend.is-open { display: flex; }
-  .ex-g-toggle { padding: 10px 12px 10px 10px; column-gap: 10px; }
-  .ex-chips { gap: 4px 10px; }
-  .ex-chip-group { gap: 4px; }
-  .ex-chip { height: 22px; padding: 0 6px; gap: 3px; font-size: 12px; }
-  .ex-held { padding: 8px 12px; }
-  .ex-line {
-    grid-template-columns: 30px auto minmax(0, 1fr) auto; grid-template-areas: "att when when act" "att where seats act" "att note note note";
-    row-gap: 2px; padding: 8px 12px;
-  }
-  .ex-seats { justify-self: end; font-size: 13px; }
-  .ex-line-where { font-size: 13px; color: var(--muted); }
-  .ex-line-act { padding-left: 8px; }
-  .ex-line-note { margin: 0; }
+  .ex-g { padding: 12px 0 12px 12px; }
+  .ex-g-title, .ex-held { padding-right: 12px; }
+  .ex-tstrip { padding-right: 12px; scroll-padding-inline: 0 12px; scroll-snap-type: x mandatory; }
+  /* Two cards would not fit side by side: the second peeks in, so the row says it scrolls. */
+  .ex-tc { flex-basis: 76%; max-width: 236px; }
   .ex-detail { padding: 12px; }
   .ex-facts { gap: 6px 20px; }
 }

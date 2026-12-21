@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attemptIcon, attemptLabel, canArm, chipRows, examGroups, firstMatch, groupClosesSoon, heldLine, holdsTerm, kindLabel, needsTerm, termTitle, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize, swapSource } from '../../src/features/exams/overview';
+import { attemptIcon, attemptLabel, canArm, chipRows, examGroups, firstMatch, groupClosesSoon, heldLine, holdsTerm, kindLabel, needsTerm, termTitle, termState, shortCode, subjectClosesSoon, subjectEnding, subjectsWithTerms, summarize, swapSource, termStrip } from '../../src/features/exams/overview';
 import type { Term, TermList } from '../../src/lib/terms';
 
 const now = new Date(2030, 11, 15, 21, 0); // 15. 12. 2030 21:00 local
@@ -325,5 +325,28 @@ describe('canArm (Přihlásit automaticky)', () => {
 
   it('not when IS gives another reason too', () => {
     expect(arm(blocked(), 'b', ['Na tento termín se ještě nelze přihlašovat. Nemáte udělen zápočet.'])).toBe(false);
+  });
+});
+
+describe('termStrip', () => {
+  const list: TermList = {
+    registered: [term({ id: 'r-past', start: '2030-12-10T09:00' }), term({ id: 'r-next', start: '2030-12-18T09:00' })],
+    available: [term({ id: 'a-later', start: '2030-12-22T09:00' }), term({ id: 'a-past', start: '2030-12-12T09:00' }), term({ id: 'a-full', start: '2030-12-19T09:00', taken: 10 })],
+    blocked: [term({ id: 'b-today', start: '2030-12-15T22:00' })],
+    studium: undefined,
+    obdobi: undefined,
+  };
+
+  it('lists the terms still ahead by date first, whatever their state, and the ones that are over after them, latest first', () => {
+    const [g] = examGroups(list, now);
+    const strip = termStrip(g, now);
+    expect(strip.ahead.map((e) => e.t.id)).toEqual(['b-today', 'r-next', 'a-full', 'a-later']);
+    expect(strip.over.map((e) => e.t.id)).toEqual(['a-past', 'r-past']);
+  });
+
+  it('keeps every term of the row, once', () => {
+    const [g] = examGroups(list, now);
+    const strip = termStrip(g, now);
+    expect([...strip.ahead, ...strip.over].length).toBe(g.entries.length);
   });
 });

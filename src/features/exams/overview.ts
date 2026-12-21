@@ -144,7 +144,7 @@ export function heldLine(g: ExamGroup, now: Date): { text: string; link?: string
 const isRetake = (attempt: string) => /opravný/.test(attempt);
 
 /**
- * zapsáno / volno / plno / nelze as each term chip shows it, and 'held': free, but the student holds
+ * zapsáno / volno / plno / nelze as each term card shows it, and 'held': free, but the student holds
  * another term of the kind, so moving there is a swap.
  */
 export type TermState = 'registered' | 'open' | 'held' | 'full' | 'closed';
@@ -183,6 +183,16 @@ export function chipRows(g: ExamGroup, now: Date): ChipRows {
   }
   const groups = [...byAttempt].map(([label, chips]) => ({ label: byAttempt.size > 1 ? label : undefined, chips }));
   return { groups, more };
+}
+
+/**
+ * A row's terms as its strip of cards shows them: those still ahead by date (what the student acts on comes into
+ * view first), then those that are over, latest first.
+ */
+export function termStrip(g: ExamGroup, now: Date): { ahead: SubjectEntry[]; over: SubjectEntry[] } {
+  const ahead = g.entries.filter((e) => wallStart(e) > now);
+  const over = g.entries.filter((e) => wallStart(e) <= now).reverse();
+  return { ahead, over };
 }
 
 /** Registration for a term of the row ends within 24 hours, and the student holds no term of it yet. */
