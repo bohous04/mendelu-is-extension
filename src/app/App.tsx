@@ -75,7 +75,12 @@ export function App({ notices }: { notices?: Notice[] }) {
     const next = { tab, param };
     const step = navigationStep(route, next, opts);
     // popstate then sets the route.
-    if (step === 'back') return history.back();
+    if (step === 'back') {
+      // The step back is asynchronous: with the entry still marked, a second tap before popstate would step back
+      // again, out of the dashboard. Unmarked, that tap is a plain tab switch that the step back then settles.
+      history.replaceState(withoutFrom(history.state), '');
+      return history.back();
+    }
     // The entry remembers where it came from, so going back there steps back instead of adding one.
     // The effect above replaces the entry otherwise.
     if (step === 'push') history.pushState({ [FROM_STATE]: hashOf(route) }, '', hashOf(next));
