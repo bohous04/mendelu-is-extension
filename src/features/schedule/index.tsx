@@ -177,10 +177,11 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
             <span>{isoWeek(monday) % 2 ? 'lichý' : 'sudý'} týden</span>
           </span>
         }
-        middle={monday === thisMonday && all && <NextUp events={events} now={now} onOpen={(e) => setSelected(eventKey(e))} />}
         actions={weekNav}
         freshness={<SourcesFreshness sources={[lessons, terms]} />}
       />
+
+      {monday === thisMonday && all && <NextUp events={events} now={now} onOpen={(e) => setSelected(eventKey(e))} />}
 
       <Notices lessonsError={all ? lessons.error : undefined} examsError={terms.error} />
 
