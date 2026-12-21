@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { markBackground, promoteToForeground } from './is';
 import { UID_KEY } from './personal';
+import { confirmedFor } from './uid';
 
 type Entry<T> = { data: T; fetchedAt: number };
 
@@ -53,6 +54,9 @@ const keyOwner = (key: string) => /^isplus:(\d+):/.exec(key)?.[1];
  * would otherwise put the first student's data back on disk.
  */
 async function fetchAndStore<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, signal: AbortSignal): Promise<Loaded<T>> {
+  const owner = keyOwner(key);
+  // Under a provisional id (shown early, src/lib/uid.ts) the load goes to IS only once the header confirms it.
+  if (owner !== undefined) await confirmedFor(owner);
   const startedAt = Date.now();
   const fresh: Entry<T> = { data: await fetcher(signal), fetchedAt: Date.now() };
   let stored: Entry<T> | undefined;
@@ -65,7 +69,6 @@ async function fetchAndStore<T>(key: string, fetcher: (signal: AbortSignal) => P
     return { entry: fresh, error: new StorageError(`Úložiště rozšíření nejde přečíst (${asError(e).message}). Obnov stránku.`) };
   }
   if (stored && stored.fetchedAt > startedAt) return { entry: stored };
-  const owner = keyOwner(key);
   if (owner !== undefined && storageUid !== owner) {
     console.warn('IS+: úložiště už patří jinému přihlášení, načtená data se neukládají');
     return { entry: fresh };
@@ -163,13 +166,22 @@ async function load<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>
   }
 }
 
-/** What a tab loads through useCached: its key, fetcher and freshness, so the prefetch loads exactly the same. */
-export type Query<T> = { key: string; fetch: (signal: AbortSignal) => Promise<T>; fresh: Freshness };
+/**
+ * What a tab loads through useCached: its key, fetcher and freshness, so the prefetch loads exactly the same.
+ * staleInBackground: see UseOptions.
+ */
+export type Query<T> = { key: string; fetch: (signal: AbortSignal) => Promise<T>; fresh: Freshness; staleInBackground?: boolean };
 
-/** background: an extra on a view (a badge on many rows), loaded like a prefetch so it never holds up the view's own data. */
-export type UseOptions = { background?: boolean };
+/**
+ * background: an extra on a view (a badge on many rows), loaded like a prefetch so it never holds up the view's own data.
+ * staleInBackground: a stored entry that is no longer fresh is refreshed like a prefetch (the stored data stays on
+ * screen meanwhile), for data kept fresh only briefly that would otherwise be fetched ahead of the view on almost
+ * every visit. A first load with nothing stored, and the refresh button, stay the tab's own.
+ */
+export type UseOptions = { background?: boolean; staleInBackground?: boolean };
 
-export const useQuery = <T,>(q: Query<T>, opts: UseOptions = {}): Cached<T> => useCached(q.key, q.fetch, q.fresh, opts);
+export const useQuery = <T,>(q: Query<T>, opts: UseOptions = {}): Cached<T> =>
+  useCached(q.key, q.fetch, q.fresh, { staleInBackground: q.staleInBackground, ...opts });
 
 export const prefetchQuery = <T,>(q: Query<T>, signal: AbortSignal): Promise<T | undefined> => prefetch(q.key, q.fetch, q.fresh, signal);
 
@@ -210,7 +222,8 @@ export function useCached<T>(key: string, fetcher: (signal: AbortSignal) => Prom
       }
       update({ entry: cached, loading: true });
       if (ctrl.signal.aborted) return;
-      const flight = join(key, fetcher, !!opts.background, tick > 0);
+      const background = !!opts.background || (!!opts.staleInBackground && cached !== undefined && tick === 0);
+      const flight = join(key, fetcher, background, tick > 0);
       release = flight.release;
       let loaded: Loaded<T>;
       try {

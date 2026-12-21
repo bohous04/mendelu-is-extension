@@ -80,6 +80,14 @@ describe.skipIf(typeof b === 'string')('useCached in Chromium', () => {
     });
   });
 
+  it('refreshes a stale entry of a staleInBackground query in the background, a first load and refresh() in the foreground', async () => {
+    const r = await call('staleInBackground');
+    expect(r.stale).toEqual({ data: 'w-stale', loading: true, flight: { key: 'W', fg: 0, bg: 1, background: true } });
+    // The refresh button starts the tab's own load; the background one it replaced is released.
+    expect(r.refreshed).toEqual([{ key: 'W', fg: 1, bg: 0, background: false }]);
+    expect(r.empty).toEqual({ key: 'W-empty', fg: 1, bg: 0, background: false });
+  });
+
   it('starts a new load on refresh instead of joining one in flight', async () => {
     expect(await call('refreshRenews')).toMatchObject({
       joined: { data: 'v-old', loading: true },

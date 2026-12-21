@@ -17,6 +17,14 @@ used only as a behavioural reference — we write our own code, never copy their
 - Personal data in `chrome.storage.local` is keyed by the student's IS id (`personalKey`) and read
   only once the live page header confirms that id (`src/lib/uid.ts`; `useStudentUid` in `src/lib/student.ts`); another student's id, or
   the IS login form on any page, deletes everything but the public menza menus and the map's campus/room lists (`src/lib/personal.ts`).
+  One exception, so cached data shows at document start: under the same IS login (`src/lib/session.ts`: the SHA-256 of the
+  `UISAuth` cookie, kept next to the id each time the header confirms it, equals the current one, and the page came with 200)
+  the views get the stored id at once (`provisionalUid`); the header still confirms it and its answer wins. No cached load
+  goes to IS or into storage and no registration is sent before it does (`confirmedFor` in `cache.ts` and `registration.ts`;
+  "Přihlásit automaticky" starts only on the header's id). Other reads a view makes in those ~1 s (e.g. Rozvrh's quick week
+  with nothing stored) go out under the same session cookie. The cookie is read only by the background script
+  (`chrome.cookies`, `src/lib/session-bg.ts`, the tab's own cookie store) or natively in the apps (`session.hash`); only its hash
+  reaches the page. A missing hash, another cookie or a failed read means waiting for the header, as before.
 - The Vzhled setting (`isplus:theme`, `src/lib/theme.ts`) is not in `chrome.storage` but in the IS origin's
   `localStorage`, so `restyle.ts` can read it synchronously at `document_start`; it is a viewer preference
   and survives the purge. In the apps it also drives the native chrome (bridge op `theme.set`). "Rozvrh na telefonu"

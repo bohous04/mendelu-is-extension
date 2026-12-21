@@ -94,6 +94,8 @@ targets:
     sources:
       - path: ISPlusTests
       - path: ISPlus/WebiskamRules.swift
+      - path: ISPlus/SessionCookie.swift
+      - path: ISPlus/Pending.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cz.bohous04.isplus.tests

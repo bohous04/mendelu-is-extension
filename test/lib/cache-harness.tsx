@@ -1,6 +1,6 @@
 // Scenarios for useCached, run in Chromium with an in-memory chrome.storage (see cache.test.ts).
 import { render } from 'preact';
-import { flightsForTest, prefetch, useCached, type Cached } from '../../src/lib/cache';
+import { flightsForTest, prefetch, useCached, useQuery, type Cached } from '../../src/lib/cache';
 
 const store: Record<string, unknown> = {};
 const fail = { get: false, set: false };
@@ -262,4 +262,31 @@ export async function uidGuard() {
   const result = { same: await run('111'), other: await run('222'), purged: await run(undefined) };
   console.warn = warn;
   return result;
+}
+
+/**
+ * A query whose stale entry is refreshed in the background (the exam terms): the stored data shows while the refresh
+ * yields to the visible tab's requests; with nothing stored, or on the refresh button, the load is the tab's own.
+ */
+export async function staleInBackground() {
+  const hang = () => new Promise<string>(() => undefined);
+  const root = document.createElement('div');
+  let probe!: Cached<string>;
+  function Q({ k }: { k: string }) {
+    probe = useQuery({ key: k, fetch: hang, fresh: 60_000, staleInBackground: true });
+    return null;
+  }
+  store.W = { data: 'w-stale', fetchedAt: 0 };
+  render(<Q k="W" />, root);
+  await settle();
+  const stale = { data: probe.data, loading: probe.loading, flight: flightsForTest().find((f) => f.key === 'W') };
+  probe.refresh();
+  await settle();
+  const refreshed = flightsForTest().filter((f) => f.key === 'W');
+  render(<Q k="W-empty" />, root);
+  await settle();
+  const empty = flightsForTest().find((f) => f.key === 'W-empty');
+  render(null, root);
+  await settle();
+  return { stale, refreshed, empty };
 }

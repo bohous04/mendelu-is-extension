@@ -1,6 +1,7 @@
 // Who the stored data belongs to, against an in-memory chrome.storage.local.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { claimStorageFor, purgePersonalData, UID_KEY } from '../../src/lib/personal';
+import { SESSION_KEY } from '../../src/lib/session';
 
 let store: Record<string, unknown>;
 (globalThis as any).chrome = {
@@ -18,6 +19,8 @@ const entry = { data: 'x', fetchedAt: 1 };
 beforeEach(() => {
   store = {
     [UID_KEY]: '111111',
+    // The hash of the IS session cookie the student was confirmed under (src/lib/session.ts).
+    [SESSION_KEY]: { uid: '111111', hash: 'a'.repeat(64) },
     'isplus:111111:terms:v1': entry,
     'isplus:111111:subjects:core:v2': entry,
     // Written by older versions without the student id.

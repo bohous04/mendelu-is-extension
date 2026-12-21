@@ -256,9 +256,11 @@ export function parseTermList(doc: Document): TermList {
 
 export const fetchTermList = (signal: AbortSignal, opts?: IsFetchOptions): Promise<TermList> => fetchIsDocument(TERMS_PAGE, signal, opts).then(parseTermList);
 
-// Short: a registration made in IS should show up in all three tabs on the next visit.
+// Short: a registration made in IS should show up in all three tabs on the next visit. So the list is stale on
+// almost every visit; its refresh then goes in the background, behind the visible tab's own requests, while the
+// stored list shows (a registration through IS+ reads the list fresh itself, src/lib/registration.ts).
 const MAX_AGE = 5 * 60_000;
 
 export const termsKey = (uid: string) => personalKey(uid, 'terms:v1');
-export const termsQuery = (uid: string): Query<TermList> => ({ key: termsKey(uid), fetch: fetchTermList, fresh: MAX_AGE });
+export const termsQuery = (uid: string): Query<TermList> => ({ key: termsKey(uid), fetch: fetchTermList, fresh: MAX_AGE, staleInBackground: true });
 export const useTerms = (uid: string) => useQuery(termsQuery(uid));

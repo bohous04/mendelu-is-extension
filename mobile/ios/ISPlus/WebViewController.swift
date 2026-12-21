@@ -57,16 +57,6 @@ final class WebViewController: UIViewController {
             return
         }
         self.mutating = mutating
-        let storage: Storage
-        do {
-            storage = try Storage(file: try Storage.defaultFile())
-        } catch Storage.LoadError.corrupt(let file, let error) {
-            showFailure(.corruptStorage(file, error))
-            return
-        } catch {
-            showFailure(.storage(error))
-            return
-        }
 
         let config = WKWebViewConfiguration()
         #if DEBUG
@@ -80,11 +70,14 @@ final class WebViewController: UIViewController {
             testMode = mode
         }
         #endif
-        let bridge = Bridge(storage: storage, files: files, setTheme: { [weak self] style in
+        config.websiteDataStore.httpCookieStore.add(self)
+        let bridge = Bridge(files: files, setTheme: { [weak self] style in
             self?.view.window?.overrideUserInterfaceStyle = style
         }) { [weak self] text in self?.banner.show(text, in: self?.view) }
         bridge.demo = (start: { [weak self] in self?.startDemo($0) }, stop: { [weak self] in self?.stopDemo() }, isActive: { [weak self] in self?.demoHTML != nil })
         self.bridge = bridge
+        // Read while IS loads; the page's first storage op waits for it in the bridge.
+        loadStorage()
         config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: Bridge.name)
         config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         // WKWebView's own user agent lacks "Version/… Safari/…"; IS then serves an "unsupported browser" home
@@ -116,6 +109,7 @@ final class WebViewController: UIViewController {
         webiskam.testMode = testMode
         #endif
         bridge.webiskam = webiskam
+        bridge.cookies = web.configuration.websiteDataStore.httpCookieStore
         // The status bar keeps its own strip (IS pages do not pad for it); the bottom runs under the home
         // indicator, where src/mobile/viewport.ts lets the dashboard's tab bar pad itself like a native one.
         web.translatesAutoresizingMaskIntoConstraints = false
@@ -169,16 +163,44 @@ final class WebViewController: UIViewController {
         webView?.isHidden = true
     }
 
+    /// Reads the storage off the main thread into the bridge; a file that cannot be read gets the failure screen.
+    private func loadStorage() {
+        guard let bridge else { return }
+        Task {
+            do {
+                let storage = try await Storage.load(file: Storage.defaultFile())
+                bridge.storage.resolve(.success(storage))
+            } catch {
+                bridge.storage.resolve(.failure(error))
+                if case Storage.LoadError.corrupt(let file, let cause) = error {
+                    showFailure(.corruptStorage(file, cause))
+                } else {
+                    showFailure(.storage(error))
+                }
+            }
+        }
+    }
+
     private func retry() {
         switch failure.kind {
-        case .corruptStorage(let file, _):
-            // The user chose to drop the unreadable data; IS will fill it again.
-            try? FileManager.default.removeItem(at: file)
+        case .corruptStorage, .storage:
+            // The user chose to drop the unreadable data (IS will fill it again), or to try reading it once more.
+            if case .corruptStorage(let file, _) = failure.kind { try? FileManager.default.removeItem(at: file) }
             failure.isHidden = true
-            Task { await start() }
+            webView?.isHidden = false
+            bridge?.storage.reset()
+            loadStorage()
+            // The page shown meanwhile had no storage.
+            webView?.load(URLRequest(url: Self.home))
         default:
             failure.isHidden = true
             webView?.isHidden = false
+            // A load failure shown after the storage failure replaced its screen: read the storage again, so an
+            // unreadable file is offered for deletion once more instead of every storage op being refused.
+            if bridge?.storage.failed == true {
+                bridge?.storage.reset()
+                loadStorage()
+            }
             // Only a GET that changes nothing is sent again; a failed form or IS action link goes back home.
             let again = failedRequest.flatMap { request in mutating?.safeToRepeat(request) == true ? request.url : nil }
             webView?.load(URLRequest(url: again ?? Self.home))
@@ -317,6 +339,7 @@ extension WebViewController: WKNavigationDelegate {
         if disposition.lowercased().hasPrefix("attachment") || !response.canShowMIMEType {
             decisionHandler(.download)
         } else {
+            if response.isForMainFrame { bridge?.pageStatus = (response.response as? HTTPURLResponse)?.statusCode }
             decisionHandler(.allow)
         }
     }
@@ -374,6 +397,18 @@ extension WebViewController: WKNavigationDelegate {
         let noNetwork: Set<Int> = [NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff]
         let offline = network.currentPath.status != .satisfied || (ns.domain == NSURLErrorDomain && noNetwork.contains(ns.code))
         showFailure(offline ? .offline(error) : .load(error))
+    }
+}
+
+// MARK: - the IS login across launches
+
+extension WebViewController: WKHTTPCookieStoreObserver {
+    func cookiesDidChange(in cookieStore: WKHTTPCookieStore) {
+        cookieStore.getAllCookies { cookies in
+            for cookie in cookies {
+                if let kept = SessionCookie.persistent(cookie) { cookieStore.setCookie(kept) }
+            }
+        }
     }
 }
 

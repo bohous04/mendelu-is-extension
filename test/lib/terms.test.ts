@@ -1,6 +1,6 @@
 // The one parser of terminy_seznam.pl, against synthetic IS pages (exams, subjects and schedule fixtures).
 import { afterAll, describe, expect, it } from 'vitest';
-import { termInfoUrl, type TermList } from '../../src/lib/terms';
+import { termInfoUrl, termsQuery, type TermList } from '../../src/lib/terms';
 import { assertSafeIsUrl } from '../../src/lib/is';
 import { openBundle } from './browser';
 import duvod from '../exams/fixtures/duvod.html?raw';
@@ -126,5 +126,13 @@ describe.skipIf(typeof b === 'string')('parseTermList in Chromium', () => {
     const broken = rozvrhTerms.replace('05.01.2027 13:00', 'brzy');
     expect(broken).not.toBe(rozvrhTerms);
     expect(await parse(broken)).toMatchObject({ name: 'IsPageError', error: expect.stringMatching(/brzy/) });
+  });
+});
+
+describe('termsQuery', () => {
+  it('stays fresh for 5 minutes and refreshes a stale list in the background, never ahead of the visible tab', () => {
+    const q = termsQuery('111111');
+    expect(q.fresh).toBe(5 * 60_000);
+    expect(q.staleInBackground).toBe(true);
   });
 });
