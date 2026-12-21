@@ -59,7 +59,8 @@ function useWakeLock(on: boolean) {
 }
 
 export function AutoRegister() {
-  const { uid } = useStudentUid();
+  // Polls IS and may register on its own: never under an id the header has not confirmed yet.
+  const { uid } = useStudentUid({ waitForHeader: true });
   // The apps' demo mode never sends anything to IS: nothing can be armed there.
   return uid && !isDemo() ? <AutoRegisterFor uid={uid} /> : null;
 }

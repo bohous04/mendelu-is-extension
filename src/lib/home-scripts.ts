@@ -13,7 +13,7 @@ const BLOCKED_TYPE = 'text/x-isplus-blocked';
 const UNSILENCED_FLAG = 'isplus-unsilenced';
 
 /** The HTTP status of this document's navigation, or undefined where the browser does not report it (Safari). */
-function navigationStatus(): number | undefined {
+export function navigationStatus(): number | undefined {
   const nav = performance.getEntriesByType('navigation')[0] as (PerformanceNavigationTiming & { responseStatus?: number }) | undefined;
   return nav?.responseStatus || undefined;
 }

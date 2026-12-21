@@ -126,12 +126,20 @@ export function installShim(call: Call, w: Window & typeof globalThis = window, 
 
   const runtime = {
     // background.ts's messages: a text fetch from an allow-listed origin (the native side checks the list), the
-    // "Přihlásit automaticky" list's changes, applied here in order: the app is the one page that has the list, and
-    // the WebISKAM balance's.
+    // "Přihlásit automaticky" list's changes, applied here in order: the app is the one page that has the list, the
+    // WebISKAM balance's, and the IS session cookie's hash.
     async sendMessage(msg: { type?: string; url?: string }) {
       if (isAutoregMessage(msg)) return runAutoregOp(msg).catch((e: Error) => ({ error: e.message }));
       if (WEBISKAM_TYPES.has(msg?.type ?? '')) {
         return webiskamMessage(call, msg.type!).catch((e: Error) => (msg.type === 'webiskam.konta' ? { ok: false, error: e.message } : { error: e.message }));
+      }
+      // The hash of the IS session cookie, made natively: the cookie itself never reaches the page (src/lib/session.ts).
+      if (msg?.type === 'sessionHash') {
+        try {
+          return { ok: true, hash: (await call<{ hash: string | null }>('session.hash')).hash };
+        } catch (e) {
+          return { ok: false, error: (e as Error).message };
+        }
       }
       if (msg?.type !== 'fetchText') throw new Error(`unknown message: ${String(msg?.type)}`);
       try {

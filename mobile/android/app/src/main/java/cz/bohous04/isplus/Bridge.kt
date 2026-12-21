@@ -15,6 +15,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
@@ -56,7 +57,7 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
         val answer = { block: () -> Any? -> reply(runCatching(block)) }
         // The demo document answers these itself (src/mobile/demo/session.ts); any page that asks while the demo runs
         // gets no access to the student's stored data, the network, WebISKAM or the scheme (a recreate would end the demo).
-        if (activity.demoActive && (op.startsWith("storage.") || op.startsWith("webiskam.") || op == "fetchText" || op == "theme.set")) {
+        if (activity.demoActive && (op.startsWith("storage.") || op.startsWith("webiskam.") || op == "fetchText" || op == "theme.set" || op == "session.hash")) {
             reply(Result.failure(Refused("V ukázce nedostupné: $op")))
             return
         }
@@ -86,6 +87,7 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
                 activity.applyScheme(scheme)
                 null
             }
+            "session.hash" -> network.execute { answer { JSONObject().put("hash", sessionHash() ?: JSONObject.NULL) } }
             "webiskam.konta" -> network.execute { answer { webiskamKonta() } }
             // Answered when the window closes, not now.
             "webiskam.login" -> if (activity.webiskamLoginOpen) {
@@ -179,6 +181,20 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
         }
     }
 
+    /**
+     * session.hash: the SHA-256 (lowercase hex) of the IS session cookie the web view sends to IS, null without one.
+     * Only the hash leaves; the cookie is never handed to the page or logged.
+     */
+    private fun sessionHash(): String? {
+        val values = CookieManager.getInstance().getCookie(IsUrls.HOME).orEmpty().split(';')
+            .map { it.trim() }
+            .filter { it.startsWith("$SESSION_COOKIE=") }
+        if (values.size > 1) throw Refused("IS má ${values.size} cookies $SESSION_COOKIE.")
+        val value = values.singleOrNull()?.substringAfter('=') ?: return null
+        return MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
+
     private fun parse(url: String): URI = try {
         URI(url)
     } catch (_: URISyntaxException) {
@@ -197,6 +213,7 @@ class Bridge(private val activity: MainActivity) : WebViewCompat.WebMessageListe
             store ?: JsonStore(File(context.applicationContext.filesDir, "storage.json")).also { store = it }
 
         private const val TAG = "Isplus"
+        private const val SESSION_COOKIE = "UISAuth"
         private const val MAX_REDIRECTS = 5
         private const val TIMEOUT_MS = 20_000
     }

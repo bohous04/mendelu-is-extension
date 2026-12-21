@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { markBackground, promoteToForeground } from './is';
 import { UID_KEY } from './personal';
+import { confirmedFor } from './uid';
 
 type Entry<T> = { data: T; fetchedAt: number };
 
@@ -53,6 +54,9 @@ const keyOwner = (key: string) => /^isplus:(\d+):/.exec(key)?.[1];
  * would otherwise put the first student's data back on disk.
  */
 async function fetchAndStore<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>, signal: AbortSignal): Promise<Loaded<T>> {
+  const owner = keyOwner(key);
+  // Under a provisional id (shown early, src/lib/uid.ts) the load goes to IS only once the header confirms it.
+  if (owner !== undefined) await confirmedFor(owner);
   const startedAt = Date.now();
   const fresh: Entry<T> = { data: await fetcher(signal), fetchedAt: Date.now() };
   let stored: Entry<T> | undefined;
@@ -65,7 +69,6 @@ async function fetchAndStore<T>(key: string, fetcher: (signal: AbortSignal) => P
     return { entry: fresh, error: new StorageError(`Úložiště rozšíření nejde přečíst (${asError(e).message}). Obnov stránku.`) };
   }
   if (stored && stored.fetchedAt > startedAt) return { entry: stored };
-  const owner = keyOwner(key);
   if (owner !== undefined && storageUid !== owner) {
     console.warn('IS+: úložiště už patří jinému přihlášení, načtená data se neukládají');
     return { entry: fresh };

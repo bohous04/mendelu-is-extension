@@ -116,6 +116,7 @@ final class WebViewController: UIViewController {
         webiskam.testMode = testMode
         #endif
         bridge.webiskam = webiskam
+        bridge.cookies = web.configuration.websiteDataStore.httpCookieStore
         // The status bar keeps its own strip (IS pages do not pad for it); the bottom runs under the home
         // indicator, where src/mobile/viewport.ts lets the dashboard's tab bar pad itself like a native one.
         web.translatesAutoresizingMaskIntoConstraints = false
@@ -317,6 +318,7 @@ extension WebViewController: WKNavigationDelegate {
         if disposition.lowercased().hasPrefix("attachment") || !response.canShowMIMEType {
             decisionHandler(.download)
         } else {
+            if response.isForMainFrame { bridge?.pageStatus = (response.response as? HTTPURLResponse)?.statusCode }
             decisionHandler(.allow)
         }
     }

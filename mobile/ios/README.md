@@ -21,7 +21,8 @@ on its own, and the Debug test mode blocks them.
 | File | What it does |
 |---|---|
 | `ISPlus/WebViewController.swift` | the web view: injection, navigation policy (IS and the eID login through `/system/nia.pl` stay, other sites go to Safari), downloads, dialogs, pull to refresh, error screens |
-| `ISPlus/Bridge.swift` | the `isplus` message handler: storage, `fetchText`, files, toast, WebISKAM |
+| `ISPlus/Bridge.swift` | the `isplus` message handler: storage, `fetchText`, files, toast, WebISKAM, `session.hash` |
+| `ISPlus/SessionCookie.swift` | `session.hash`: the SHA-256 of the IS session cookie, pure; unit-tested in `ISPlusTests` |
 | `ISPlus/Webiskam.swift` | `webiskam.konta` (one GET of `/Konta` with the web view's cookies) and the `webiskam.login` window |
 | `ISPlus/WebiskamRules.swift` | the login window's navigation rules (done detection) and cookie matching, pure; unit-tested in `ISPlusTests` |
 | `ISPlus/Storage.swift` | `chrome.storage.local`: one JSON file in Application Support, written atomically |

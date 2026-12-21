@@ -18,6 +18,7 @@
 // not a row's link: IS's own form on terminy_prihlaseni.pl, which unregisters the held term and registers
 // the new one in one step. The form is read fresh and sent as IS gave it, under the same rules.
 import { SessionExpiredError } from './is';
+import { confirmedFor } from './uid';
 import { fetchTermList, oneClickLink, termQuery, termsKey, type OneClick, type Term, type TermList, type TermSection } from './terms';
 import { pragueNow, wallDate } from './time';
 
@@ -162,6 +163,8 @@ export async function changeRegistration(uid: string, term: Term, action: Regist
   if (inFlight) throw new RegistrationBusyError();
   inFlight = true;
   try {
+    // A view shown early under the same login (src/lib/uid.ts): nothing is sent before the header confirms the student.
+    await confirmedFor(uid);
     const now = await listBeforeSending();
     if (!now) return { kind: 'expired' };
     const stale = staleReason(now, term, link);
@@ -252,6 +255,7 @@ export async function swapRegistration(uid: string, term: Term, held: Term): Pro
   if (inFlight) throw new RegistrationBusyError();
   inFlight = true;
   try {
+    await confirmedFor(uid);
     const now = await listBeforeSending();
     if (!now) return { kind: 'expired' };
     const stale = swapStaleReason(now, term, held);

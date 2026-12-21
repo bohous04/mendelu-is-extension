@@ -1,14 +1,34 @@
 // The signed-in student's IS person id as a hook (the id itself: src/lib/uid.ts).
 import { useEffect, useState } from 'preact/hooks';
-import { currentUid } from './uid';
+import { currentUid, provisionalUid } from './uid';
 
 export { uidFromPage } from './uid';
 
-export function useStudentUid(): { uid: string | undefined; error: Error | undefined } {
-  const [uid, setUid] = useState<string>();
-  const [error, setError] = useState<Error>();
+/**
+ * The student, at once when this page has the same IS login as when the header last confirmed them
+ * (provisionalUid), else once the header confirms them. The header's answer always replaces the early one: another
+ * student is a new id (the views remount on it), no student is the error. `waitForHeader`: only the header's answer,
+ * for what acts in IS on its own ("Přihlásit automaticky").
+ */
+export function useStudentUid({ waitForHeader = false } = {}): { uid: string | undefined; error: Error | undefined } {
+  const [state, setState] = useState<{ uid?: string; error?: Error }>({});
   useEffect(() => {
-    currentUid().then(setUid, (e) => setError(e instanceof Error ? e : new Error(String(e))));
+    let confirmed = false;
+    if (!waitForHeader) {
+      provisionalUid().then((uid) => {
+        if (uid && !confirmed) setState({ uid });
+      });
+    }
+    currentUid().then(
+      (uid) => {
+        confirmed = true;
+        setState({ uid });
+      },
+      (e) => {
+        confirmed = true;
+        setState({ error: e instanceof Error ? e : new Error(String(e)) });
+      },
+    );
   }, []);
-  return { uid, error };
+  return { uid: state.uid, error: state.error };
 }

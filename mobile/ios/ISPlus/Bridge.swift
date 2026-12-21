@@ -17,6 +17,10 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     var demo: (start: (String) -> Void, stop: () -> Void, isActive: () -> Bool)?
     /// The WebISKAM ops, set by the web view controller once its web view (and so its cookie store) exists.
     var webiskam: Webiskam?
+    /// The main web view's cookie store, for session.hash; set with webiskam.
+    var cookies: WKHTTPCookieStore?
+    /// The HTTP status of the page shown in the main frame (WebKit does not tell the page itself), for session.hash.
+    var pageStatus: Int?
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieAcceptPolicy = .never
@@ -67,7 +71,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     private func handle(_ op: String, _ args: [String: Any]) async throws -> Any? {
         // The demo document answers these itself (src/mobile/demo/session.ts); any page that asks while the demo runs
         // gets no access to the student's stored data or the network.
-        if demo?.isActive() == true, op.hasPrefix("storage.") || op.hasPrefix("webiskam.") || op == "fetchText" || op == "theme.set" {
+        if demo?.isActive() == true, op.hasPrefix("storage.") || op.hasPrefix("webiskam.") || op == "fetchText" || op == "theme.set" || op == "session.hash" {
             throw BridgeFailure("V ukázce nedostupné: \(op)")
         }
         switch op {
@@ -126,6 +130,14 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             guard let text = args["text"] as? String else { throw BridgeFailure("toast: chybí text.") }
             toast(text)
             return nil
+        case "session.hash":
+            // Only the hash leaves: the cookie is never handed to the page or logged.
+            guard let cookies else { throw BridgeFailure("Cookies tu nejsou k dispozici.") }
+            // IS serves its expired-session login form at /auth/ with 403: that page is no signed-in student's.
+            guard pageStatus == 200 else { return ["hash": NSNull()] }
+            let all = await cookies.allCookies()
+            let hash = try SessionCookie.hash(of: all)
+            return ["hash": hash.map { $0 as Any } ?? NSNull()]
         case "webiskam.konta":
             guard let webiskam else { throw BridgeFailure("WebISKAM tu není k dispozici.") }
             return try await webiskam.konta()

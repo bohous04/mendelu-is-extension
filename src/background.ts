@@ -1,7 +1,9 @@
 // Cross-origin fetches (outside is.mendelu.cz) go through the service worker,
 // which has host_permissions; content scripts would be blocked by CORS.
-// It also applies the "Přihlásit automaticky" list's changes, one at a time for all tabs (src/lib/autoreg.ts).
+// It also applies the "Přihlásit automaticky" list's changes, one at a time for all tabs (src/lib/autoreg.ts),
+// and hashes the IS session cookie for "the same login as last time" (src/lib/session.ts).
 import { isAutoregMessage, runAutoregOp } from './lib/autoreg';
+import { onSessionMessage } from './lib/session-bg';
 import { onWebiskamMessage } from './lib/webiskam-bg';
 
 const ALLOWED_ORIGINS = new Set(['https://sklubpixie.cz', 'https://skm.mendelu.cz']);
@@ -37,3 +39,6 @@ chrome.runtime.onMessage.addListener((msg: FetchTextRequest, _sender, sendRespon
 
 // The WebISKAM balance: its own messages, a fixed GET of /Konta only (src/lib/webiskam-bg.ts).
 chrome.runtime.onMessage.addListener(onWebiskamMessage);
+
+// The hash of the tab's IS session cookie, never the cookie (src/lib/session-bg.ts).
+chrome.runtime.onMessage.addListener(onSessionMessage);

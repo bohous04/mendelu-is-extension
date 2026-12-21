@@ -16,7 +16,8 @@
     "type": "module"
   },
   "permissions": [
-    "storage"
+    "storage",
+    "cookies"
   ],
   "host_permissions": [
     "https://is.mendelu.cz/*",

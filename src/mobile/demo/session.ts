@@ -62,6 +62,9 @@ function demoTransport(native: Transport, fixtures: Fixtures): Transport {
       }
       case 'theme.set':
         return ok();
+      // No IS login in the demo: the dashboard waits for the demo document's header, as without a stored one.
+      case 'session.hash':
+        return ok({ hash: null });
       // The balance is hidden in the demo (src/app/Isic.tsx); should anything still ask, WebISKAM is not the demo's.
       case 'webiskam.konta':
       case 'webiskam.login':
