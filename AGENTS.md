@@ -74,6 +74,12 @@ used only as a behavioural reference — we write our own code, never copy their
   (`spoluzaci.pl`; never its `email=1` form, which `is.ts` refuses). Loaded only when opened (in the Předměty detail's
   Spolužáci tab, the list picked there loads when the tab is shown), 40 per IS page, the rest on request; names live in
   component state only and are fetched with `cache: 'no-store'`. No photos: IS's `lide/foto.pl` is not allow-listed.
+- "Testy a zkoušení" (`src/features/exams/TestingView.tsx`, merge in `testing.ts`): the Zkoušky tab's second view
+  (`#zkousky:testy`; the switch sits in the page header, Termíny stays the default). One list by date, Nadcházející /
+  Proběhlé, from the cached terms, e-index, notebook, submissions and e-test results plus the e-osnovy
+  (`eosnovy.ts`: `elis/student/seznam_osnov.pl`, only the list, `zobrazit=` and `statistiky=`; `osnova=`/`provest` are
+  refused in `is.ts`, never fetched or linked). Icons there mean what the page's own legend says. Term durations only
+  from details the Termíny view stored; a failed source is named above the list.
 - Předměty detail (`src/features/subjects/Detail.tsx`): sub-tabs Přehled, Sylabus, Soubory, Spolužáci, Úspěšnost
   (`tabs.ts`); only the shown tab is rendered, so its IS pages load when it is opened. Route: `#predmety:<id>` (Přehled),
   `#predmety:<id>-<tab>` for the others; switching tabs replaces the history entry.
