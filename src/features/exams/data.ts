@@ -43,6 +43,16 @@ export const extrasQuery = (uid: string, list: TermList): Query<Extras> => ({
   fresh: 60 * 60_000,
 });
 
+/**
+ * One term's detail, for a term the student does not hold (registered terms come with the extras): read only
+ * when its subject row is opened, one request per term, so a full term list never costs a request per term.
+ */
+export const termDetailQuery = (uid: string, list: TermList, id: string): Query<TermDetail> => ({
+  key: personalKey(uid, `exams:term:v1:${id}`),
+  fetch: (signal) => fetchIsDocument(termInfoUrl(list, id), signal).then(parseTermDetail),
+  fresh: 60 * 60_000,
+});
+
 async function fetchExtras(list: TermList, signal: AbortSignal): Promise<Extras> {
   const out: Extras = { basis: extrasBasis(list), details: {}, reasons: {} };
   const jobs = [

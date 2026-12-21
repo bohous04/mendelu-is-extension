@@ -24,7 +24,7 @@ import { fetchPeoplePage } from '../../lib/people';
 import { isImminent, useWallClock } from '../../lib/time';
 import css from './exams.css';
 import { ConfirmDialog, type ConfirmRequest } from './Confirm';
-import { appUrl, extrasBasis, extrasQuery } from './data';
+import { appUrl, extrasBasis, extrasQuery, termDetailQuery } from './data';
 import { addMinutes, buildIcs } from './ics';
 import { attemptIcon, canArm, chipRows, closesSoon, examGroups, heldLine, holdsTerm, isFull, isOpenNow, kindLabel, kindText, needsTerm, swapSource, termState, termTitle, type AttemptIcon, type ExamGroup, type SubjectEntry, type TermState } from './overview';
 import type { TermDetail } from './parse';
@@ -377,7 +377,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
           <>
             <ul class="ex-strip">
               {list.registered.map((t) => (
-                <MyCard key={t.id} t={t} now={now} selected={t.id === selected} onSelect={() => setSelected(t.id === selected ? undefined : t.id)} />
+                <MyCard key={t.id} t={t} now={now} detail={ex?.details[t.id]} selected={t.id === selected} onSelect={() => setSelected(t.id === selected ? undefined : t.id)} />
               ))}
             </ul>
             {chosen && (
@@ -417,6 +417,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
                 list={list}
                 now={now}
                 reasons={ex?.reasons}
+                details={ex?.details}
                 status={extrasStatus}
                 armed={armed.find((a) => a.group === g.key)}
                 open={open.has(g.key)}
@@ -446,13 +447,13 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
 }
 
 /** One registered term in the strip, all cards one height; it opens its details below the strip. */
-function MyCard(props: { t: Term; now: Date; selected: boolean; onSelect: () => void }) {
+function MyCard(props: { t: Term; now: Date; detail: TermDetail | null | undefined; selected: boolean; onSelect: () => void }) {
   const { t, now } = props;
   const start = toDate(t.start);
   const past = start < now;
   const unreg = t.unregTo ? toDate(t.unregTo) : undefined;
   const unregSoon = !past && unreg ? soonLabel(unreg, now) : undefined;
-  const meta = [kindText(t.kind), t.room].filter(Boolean).join(' · ');
+  const meta = [kindText(t.kind), t.room, durationText(props.detail)].filter(Boolean).join(' · ');
   const cls = ['ex-card', props.selected && 'is-selected', past && 'is-past', isImminent(start, now) && 'is-soon', unregSoon && 'is-unreg-soon'].filter(Boolean).join(' ');
   return (
     <li class="ex-card-li">
@@ -479,6 +480,7 @@ function MyDetail(props: { uid: string; t: Term; list: TermList; now: Date; deta
   const start = toDate(t.start);
   const past = start < now;
   const end = detail?.durationMin ? toDate(addMinutes(t.start, detail.durationMin)) : undefined;
+  const duration = durationText(detail);
   const unreg = t.unregTo ? toDate(t.unregTo) : undefined;
   const canLeave = !past && (!unreg || unreg > now);
   const oneClick = canLeave && oneClickAction(t) === 'unregister';
@@ -500,6 +502,12 @@ function MyDetail(props: { uid: string; t: Term; list: TermList; now: Date; deta
             {end && `–${hm(end)}`} <span class="ex-muted">({untilLabel(start, now)})</span>
           </dd>
         </div>
+        {duration && (
+          <div>
+            <dt>Délka</dt>
+            <dd>{duration}</dd>
+          </div>
+        )}
         <div>
           <dt>Kde</dt>
           <dd>
@@ -604,6 +612,7 @@ function GroupRow(props: {
   list: TermList;
   now: Date;
   reasons: Record<string, string[] | null> | undefined;
+  details: Record<string, TermDetail | null> | undefined;
   status: ExtrasStatus;
   /** The group's armed term ("Přihlásit automaticky"), if any: one per subject and kind. */
   armed: ArmedTerm | undefined;
@@ -665,6 +674,7 @@ function GroupRow(props: {
                 list={props.list}
                 now={now}
                 reason={props.reasons?.[e.t.id]}
+                detail={props.details?.[e.t.id]}
                 status={props.status}
                 armed={props.armed?.termId === e.t.id ? props.armed : undefined}
                 groupArmed={!!props.armed}
@@ -778,6 +788,8 @@ function TermLine(props: {
   list: TermList;
   now: Date;
   reason: string[] | null | undefined;
+  /** The extras' detail of a registered term; the line reads any other term's detail itself. */
+  detail: TermDetail | null | undefined;
   status: ExtrasStatus;
   armed: ArmedTerm | undefined;
   /** A term of the row is armed: no one-click register for the others meanwhile, which could race the automatic one. */
@@ -851,6 +863,7 @@ function TermLine(props: {
       </span>
       <span class="ex-line-when">
         <b>{dayLabel(start)}</b> {hm(start)}
+        {section === 'registered' ? <Duration detail={props.detail} /> : !past && <FetchedDuration uid={props.uid} list={list} id={t.id} />}
       </span>
       <span class="ex-line-where">
         <RoomLink t={t} />
@@ -861,6 +874,19 @@ function TermLine(props: {
       {props.armed ? <ArmedNote armed={props.armed} /> : <LineNote {...props} past={past} canJoin={canJoin} unreg={unreg} />}
     </li>
   );
+}
+
+/** '90 min', when IS states how long the term lasts; nothing while its detail loads, failed or IS does not say. */
+const durationText = (d: TermDetail | null | undefined) => (d?.durationMin ? `${d.durationMin} min` : undefined);
+
+function Duration({ detail }: { detail: TermDetail | null | undefined }) {
+  const text = durationText(detail);
+  return text ? <span class="ex-dur"> · {text}</span> : null;
+}
+
+/** A free or closed term's duration: its detail is read in the background once its row is open. */
+function FetchedDuration({ uid, list, id }: { uid: string; list: TermList; id: string }) {
+  return <Duration detail={useQuery(termDetailQuery(uid, list, id), { background: true }).data} />;
 }
 
 /** An armed term's line: the live countdown to the opening, then what the dashboard is doing. */

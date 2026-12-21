@@ -163,13 +163,15 @@
 .ex-held .ex-link { font-size: inherit; }
 .ex-lines { list-style: none; margin: 0; padding: 2px 0; }
 .ex-line {
-  display: grid; grid-template-columns: 44px 140px 160px 100px minmax(0, 1fr); grid-template-areas: "att when where seats act" ". note note note note";
+  display: grid; grid-template-columns: 44px 184px 160px 100px minmax(0, 1fr); grid-template-areas: "att when where seats act" ". note note note note";
   column-gap: 12px; align-items: center; min-height: 40px; padding: 5px 16px 5px 40px; font-size: 13.5px;
 }
 .ex-line + .ex-line { border-top: 1px solid color-mix(in oklab, var(--ex-line) 60%, transparent); }
 .ex-line-att { grid-area: att; display: flex; }
 .ex-line-when { grid-area: when; white-space: nowrap; }
 .ex-line-when b { font-weight: 650; }
+/* How long the term lasts, after its time: quieter than the time itself. */
+.ex-dur { color: var(--muted); }
 .ex-line-where { grid-area: where; min-width: 0; overflow-wrap: anywhere; }
 .ex-seats { grid-area: seats; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-weight: 550; }
 .ex-seats.is-mine { color: var(--ex-ok); font-weight: 650; }
@@ -217,7 +219,7 @@
 @container (max-width: 860px) {
   .ex-g-toggle { grid-template-columns: 16px minmax(0, 1fr); row-gap: 8px; }
   .ex-chips { grid-column: 2; }
-  .ex-line { grid-template-columns: 40px 132px minmax(0, 1fr) 96px auto; padding-left: 32px; }
+  .ex-line { grid-template-columns: 40px 172px minmax(0, 1fr) 96px auto; padding-left: 32px; }
   .ex-held { padding-left: 32px; }
 }
 

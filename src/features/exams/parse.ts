@@ -13,12 +13,14 @@ export class ExamsPageError extends IsPageError {}
 
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
-/** '70 minut', '1 hodina 30 minut', '2 hodiny' → minutes. */
+/**
+ * '70 minut', '1 hodina 30 minut', '2 hodiny' → minutes. Only that shape, as IS writes it: anything else
+ * (or 0) is undefined, so the view shows no duration instead of a guessed one.
+ */
 export function parseDuration(text: string): number | undefined {
-  const h = text.match(/(\d+)\s*hod/);
-  const m = text.match(/(\d+)\s*min/);
-  if (!h && !m) return undefined;
-  return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0);
+  const m = clean(text).match(/^(?:(\d+) hodin[ay]?)? ?(?:(\d+) minut[ay]?)?$/);
+  const min = m && (m[1] || m[2]) ? Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0) : 0;
+  return min > 0 ? min : undefined;
 }
 
 /** Key/value table of terminy_info.pl ("Informace o termínu"). */

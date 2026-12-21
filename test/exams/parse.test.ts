@@ -11,7 +11,21 @@ describe('parseDuration', () => {
     ['70 minut', 70],
     ['1 hodina 30 minut', 90],
     ['2 hodiny', 120],
+    ['3 hodiny', 180],
+    ['5 hodin', 300],
+    ['1 hodina', 60],
+    ['1 minuta', 1],
+    ['2 minuty', 2],
+    ['1\u00a0hodina 30\u00a0minut', 90],
+    ['5 hodin 1 minuta', 301],
+    ['2 hodiny 5 minut', 125],
     ['-- nezadáno --', undefined],
+    ['', undefined],
+    // Anything but IS's own "N hodin M minut" shows nothing rather than a guess.
+    ['0 minut', undefined],
+    ['1,5 hodiny', undefined],
+    ['asi 90 minut', undefined],
+    ['90 min.', undefined],
   ])('%s', (text, want) => expect(parseDuration(text)).toBe(want));
 });
 
