@@ -1,7 +1,7 @@
 // Chaos: resize the window and leave Mapa within 200 ms. Leaflet's window-resize handler schedules a debounced
 // 'moveend' that map.remove() does not cancel; it then fires on the removed map (leaflet-map.ts's onView reads getCenter).
 import { afterAll, describe, expect, it } from 'vitest';
-import { launchChaos } from './harness';
+import { launchChaos } from './harness-desktop';
 
 const chaos = await launchChaos();
 afterAll(() => (typeof chaos === 'string' ? undefined : chaos.close()));

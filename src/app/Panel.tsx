@@ -31,7 +31,12 @@ export function usePanelHash(hash: string): [boolean, () => void] {
   }, [hash]);
   const close = () => {
     if (location.hash !== hash) return;
-    if (marked() === hash) return history.back();
+    if (marked() === hash) {
+      // The step back is asynchronous: unmarked, a second close before it has happened only drops the hash
+      // (below) instead of stepping back over one entry too many, out of the dashboard.
+      history.replaceState({ ...(history.state as object | null), [MARK]: undefined }, '');
+      return history.back();
+    }
     history.replaceState(history.state, '', location.pathname + location.search);
     dispatchEvent(new HashChangeEvent('hashchange'));
   };

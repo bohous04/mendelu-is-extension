@@ -1,5 +1,5 @@
 // The mobile app's stand-in for the extension API and its bridge to native code.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import manifest from '../../src/static/manifest.json';
 import { findTransport, makeCall, transportPlatform, BridgeError, type Reply } from '../../src/mobile/bridge';
 import { matchPattern, scriptsFor } from '../../src/mobile/match';
@@ -211,5 +211,33 @@ describe('transport', () => {
     expect(transportPlatform({ webkit: { messageHandlers: { isplus: {} } } })).toBe('ios');
     expect(transportPlatform({ isplusAndroid: {} })).toBe('android');
     expect(transportPlatform({})).toBeUndefined();
+  });
+});
+
+describe('a native side that never answers', () => {
+  it('fails a storage request after a while instead of leaving every tab loading forever', async () => {
+    vi.useFakeTimers();
+    try {
+      const call = makeCall(() => new Promise<Reply>(() => {}));
+      const got = call('storage.get', { keys: null });
+      const failed = expect(got).rejects.toThrow(BridgeError);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await failed;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps waiting for what is slow on purpose (a share sheet, a login window)', async () => {
+    vi.useFakeTimers();
+    try {
+      let settled = false;
+      const call = makeCall(() => new Promise<Reply>(() => {}));
+      call('webiskam.login').then(() => (settled = true), () => (settled = true));
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(settled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,6 +1,6 @@
 // Chaos: the IS origin's localStorage is full. Dismissing the IS notice (notice-ui.tsx) must still hide it for the visit.
 import { afterAll, describe, expect, it } from 'vitest';
-import { fillStorage, launchChaos } from './harness';
+import { fillStorage, launchChaos } from './harness-desktop';
 
 const chaos = await launchChaos();
 afterAll(() => (typeof chaos === 'string' ? undefined : chaos.close()));

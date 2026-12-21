@@ -29,7 +29,12 @@ function deepActive(): HTMLElement | null {
 /** Closes the search: steps back over the #hledat entry this page opened, else just drops the hash. */
 export function closeSearch(): void {
   if (location.hash !== SEARCH_HASH) return;
-  if (ours()) return history.back();
+  if (ours()) {
+    // The step back is asynchronous: unmarked, a second close before it has happened only drops the hash
+    // (below) instead of stepping back over one entry too many, out of the dashboard.
+    history.replaceState({ ...(history.state as object | null), [MARK]: false }, '');
+    return history.back();
+  }
   history.replaceState(history.state, '', withoutHash());
   dispatchEvent(new HashChangeEvent('hashchange'));
 }

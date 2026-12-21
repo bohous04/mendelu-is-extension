@@ -122,7 +122,8 @@ export function SearchSheet({ close }: { close: () => void }) {
     e.preventDefault();
     if (!found[0]) return;
     assertOpenableIsPage(new URL(found[0].url));
-    location.href = found[0].url;
+    // Followed as the row's own link, so whatever stops a tap on it (the apps' demo does) stops Enter too.
+    dialog.current?.querySelector<HTMLAnchorElement>('.ps-row')?.click();
   };
 
   // Read out once per change instead of the whole result lists on every keystroke.

@@ -1,7 +1,7 @@
 // Chaos: the IS origin's localStorage is full. Remembering the last tab (App.tsx) must then cost only that, never the
 // dashboard, as theme.ts and allergens.ts already treat their own preferences.
 import { afterAll, describe, expect, it } from 'vitest';
-import { fillStorage, launchChaos } from './harness';
+import { fillStorage, launchChaos } from './harness-desktop';
 
 const chaos = await launchChaos();
 afterAll(() => (typeof chaos === 'string' ? undefined : chaos.close()));
