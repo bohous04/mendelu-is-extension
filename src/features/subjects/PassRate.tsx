@@ -53,7 +53,7 @@ export function PassRateCard({ uid, subject }: { uid: string; subject: Subject }
       ) : (
         <>
           {r.rates.map((s) => (
-            <Summary s={s} titled={r.rates.length > 1} />
+            <Summary s={s} titled={r.rates.length > 1} mine={subject.grade ?? undefined} />
           ))}
           <div class="sj-links" style="margin-top:14px">
             <a class="sj-link" href={r.href} target="_blank">
@@ -83,7 +83,8 @@ function Skeleton() {
   );
 }
 
-function Summary({ s, titled }: { s: PassSummary; titled: boolean }) {
+/** mine: the student's own grade, marked in the histogram ("tvoje") when it is one of its bars. */
+function Summary({ s, titled, mine }: { s: PassSummary; titled: boolean; mine?: string }) {
   const rate = percent(s.passed, s.students);
   const most = Math.max(...s.grades.map((g) => g.count), 1);
   return (
@@ -107,7 +108,7 @@ function Summary({ s, titled }: { s: PassSummary; titled: boolean }) {
             <div class="sj-rate-row">
               <span>{a.label[0].toUpperCase() + a.label.slice(1)}</span>
               <span class="sj-rate-bar" aria-hidden="true">
-                <i data-tone={rateTone(p)} style={`width:${p}%`} />
+                <i style={`width:${p}%`} />
               </span>
               <b>{p} %</b>
               <span class="sj-small sj-muted">
@@ -122,10 +123,10 @@ function Summary({ s, titled }: { s: PassSummary; titled: boolean }) {
           <figcaption class="sj-small sj-muted">Známky úspěšných · F a neúčast tu nejsou</figcaption>
           <div class="sj-rate-grades">
             {s.grades.map((g) => (
-              <span class="sj-rate-grade" title={`${g.label}: ${g.count}`}>
-                <i data-grade={g.label} style={`height:${Math.max(2, Math.round((56 * g.count) / most))}px`} />
+              <span class="sj-rate-grade" data-mine={g.label === mine || undefined} title={`${g.label}: ${g.count}${g.label === mine ? ' (tvoje známka)' : ''}`}>
+                <i style={`height:${Math.max(2, Math.round((56 * g.count) / most))}px`} />
                 <b>{g.label}</b>
-                <span class="sj-small sj-muted">{g.count}</span>
+                <span class="sj-small sj-muted">{g.label === mine ? `${g.count} · tvoje` : g.count}</span>
               </span>
             ))}
           </div>

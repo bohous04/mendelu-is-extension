@@ -23,6 +23,7 @@ import {
   IconInbox,
   IconOverview,
   IconPeople,
+  IconSheet,
   plural,
 } from './ui';
 
@@ -60,27 +61,27 @@ export function SubjectDetail({ data, subject, id, tab, setTab, back }: DetailPr
         <div>
           <span class="sj-code">{subject.code}</span>
           <h1>{subject.name}</h1>
-          <div class="sj-chips">
-            {OBLIGATION_CHIP[subject.obligation] && <span class="sj-chip">{OBLIGATION_CHIP[subject.obligation]}</span>}
-            <span class="sj-chip">
+          <p class="sj-meta">
+            {OBLIGATION_CHIP[subject.obligation] && <span>{OBLIGATION_CHIP[subject.obligation]}</span>}
+            <span>
               <b>{comp.label}</b>
-              {comp.hint ? ` · ${comp.hint}` : ''}
+              {comp.hint ? `, ${comp.hint}` : ''}
             </span>
-            <span class="sj-chip">
+            <span>
               <b>{credits ?? '–'}</b> {credits === null ? 'kr.' : plural(credits, 'kredit', 'kredity', 'kreditů')}
             </span>
-            {syllabus?.language && <span class="sj-chip">{syllabus.language}</span>}
-          </div>
+            {syllabus?.language && <span>{syllabus.language}</span>}
+          </p>
         </div>
         <div class="sj-links">
           {subject.assessmentHref && (
             <a class="sj-link" href={subject.assessmentHref} target="_blank">
-              <IconChart /> Hodnoticí archy
+              <IconSheet /> Hodnoticí archy
             </a>
           )}
           {subject.autoHref && (
             <a class="sj-link" href={subject.autoHref} target="_blank">
-              <IconChart /> Celkové hodnocení
+              <IconSheet /> Celkové hodnocení
             </a>
           )}
           <MatrosLink uid={data.uid} subject={subject} />

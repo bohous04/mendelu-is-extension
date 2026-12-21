@@ -674,7 +674,9 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 .pl-inline { border-top: 0; }
 .pl-inline .pl-body { padding: 0; }
 .pl-inline .pl-total { margin: 0 0 6px; }
-.pl-inline .pl-list { max-height: none; overflow: visible; }
+/* On a wide card the names flow down one column, then the next, so the list still reads in IS's order. */
+.pl-inline .pl-list { max-height: none; overflow: visible; columns: 280px; column-gap: 8px; }
+.pl-inline .pl-list li { break-inside: avoid; }
 .pl-inline .pl-list a { flex-direction: row; align-items: center; gap: 12px; padding: 8px; }
 .pl-ava {
   width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none;
