@@ -41,9 +41,12 @@ describe.skipIf(typeof b === 'string')('parseTermList in Chromium', () => {
     expect(await parse(one)).toMatchObject({ name: 'IsPageError' });
   });
 
-  it('still reads IS’s own message in place of an empty section', async () => {
+  it('still reads an empty section: IS’s own message, a bare heading, or a table of other columns with no rows', async () => {
     const l = await list(terminyPrazdne);
     expect([l.registered.length, l.available.length, l.blocked.length]).toEqual([0, 0, 0]);
+    // The shape of the app's demo list, whose last section has a heading and nothing else.
+    const bare = await list(terminy.replace(/(<b>Kam se přihlásit nemohu\?<\/b>)[\s\S]*?<\/table>/, '$1'));
+    expect([bare.registered.length, bare.available.length, bare.blocked.length]).toEqual([2, 2, 0]);
   });
 
   it('splits the three sections and reads every column by header', async () => {
