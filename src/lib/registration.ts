@@ -22,6 +22,12 @@ import { storeForStudent } from './personal';
 import { fetchTermList, oneClickLink, termQuery, termsKey, type OneClick, type Term, type TermList, type TermSection } from './terms';
 import { pragueNow, wallDate } from './time';
 
+/**
+ * How long a request to IS may take before it is given up on (tests shorten it). Without it a request IS never
+ * answers keeps `inFlight` set, and every later change is refused until the page is reloaded.
+ */
+export const TIMEOUTS = { sendMs: 30_000 };
+
 export type RegistrationAction = OneClick['action'];
 
 export type RegistrationOutcome =
@@ -122,8 +128,10 @@ type Sent = { isMessage: string | undefined; answered: boolean };
 /** Sends the one request that changes IS. 'expired': IS asked for a new sign-in and did nothing. */
 async function sendOnce(url: string, init?: RequestInit): Promise<Sent | 'expired'> {
   let answered = false;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUTS.sendMs);
   try {
-    const res = await fetch(url, { ...init, credentials: 'include', cache: 'no-store' });
+    const res = await fetch(url, { ...init, credentials: 'include', cache: 'no-store', signal: ctrl.signal });
     answered = true;
     // An expired session answers 403 with the login form: IS did nothing.
     if (res.status === 403) return 'expired';
@@ -131,8 +139,10 @@ async function sendOnce(url: string, init?: RequestInit): Promise<Sent | 'expire
     if (isLoginPage(html)) return 'expired';
     return { isMessage: isMessage(html), answered };
   } catch {
-    // No answer (network, blocked): the request may still have reached IS, so the list decides.
+    // No answer (network, blocked, too slow): the request may still have reached IS, so the list decides.
     return { isMessage: undefined, answered };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -263,14 +273,18 @@ export async function swapRegistration(uid: string, term: Term, held: Term): Pro
     }
 
     let html: string;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), TIMEOUTS.sendMs);
     try {
       // IS's own link of the row to its registration page; a GET of it only shows the form.
-      const res = await fetch(`${SWAP_APP}?${termQuery(now, term.id)}`, { credentials: 'include', cache: 'no-store' });
+      const res = await fetch(`${SWAP_APP}?${termQuery(now, term.id)}`, { credentials: 'include', cache: 'no-store', signal: ctrl.signal });
       if (res.status === 403) return { kind: 'expired' };
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       html = await res.text();
     } catch (e) {
-      throw new Error(`Stránku přehlášení v IS se nepodařilo načíst (${(e as Error).message}).`);
+      throw new Error(`Stránku přehlášení v IS se nepodařilo načíst (${ctrl.signal.aborted ? 'IS neodpovídá' : (e as Error).message}).`);
+    } finally {
+      clearTimeout(timer);
     }
     if (isLoginPage(html)) return { kind: 'expired' };
     const form = swapFormBody(new DOMParser().parseFromString(html, 'text/html'), now, term, held);

@@ -1,8 +1,10 @@
 // Scenarios for src/lib/registration.ts, run in Chromium (see registration.test.ts) with a recording
 // fetch stub and an in-memory chrome.storage: nothing here can reach IS.
-import { changeRegistration, RegistrationBusyError, swapRegistration, TermListChangedError, type RegistrationAction, type RegistrationOutcome } from '../../src/lib/registration';
+import { changeRegistration, RegistrationBusyError, swapRegistration, TermListChangedError, TIMEOUTS, type RegistrationAction, type RegistrationOutcome } from '../../src/lib/registration';
 import { parseTermList, termsKey, type Term } from '../../src/lib/terms';
 
+// A request IS never answers is given up on after this long (the real wait is TIMEOUTS.sendMs).
+TIMEOUTS.sendMs = 250;
 const UID = '123';
 // The storage belongs to the student, as it does once the dashboard has claimed it.
 const store: Record<string, unknown> = { 'isplus:uid': UID };
@@ -38,7 +40,12 @@ function stub(mutation: Reply, ...lists: Reply[]) {
     const post = init?.method === 'POST';
     if (post) posts.push({ url, body: String(init.body), type: new Headers(init.headers).get('content-type') });
     const r = post || /_ihned=1/.test(url) ? mutation : /terminy_prihlaseni\.pl/.test(url) ? formReply : lists.length > 1 ? lists.shift()! : lists[0];
-    if (r.wait) await new Promise((ok) => setTimeout(ok, r.wait));
+    if (r.wait)
+      await new Promise((ok, no) => {
+        const t = setTimeout(ok, r.wait);
+        // Like the real fetch: an aborted request ends at once.
+        init?.signal?.addEventListener('abort', () => (clearTimeout(t), no(init.signal!.reason)));
+      });
     if (r.throws) throw new TypeError('Failed to fetch');
     return new Response(r.body ?? '', { status: r.status ?? 200 });
   }) as typeof fetch;
