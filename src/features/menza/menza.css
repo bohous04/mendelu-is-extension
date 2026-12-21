@@ -7,7 +7,7 @@
   --mz-accent-text: color-mix(in srgb, var(--accent) 72%, var(--text));
   --mz-warn-text: color-mix(in srgb, var(--mz-warn) 55%, var(--text));
   --mz-soft: color-mix(in srgb, var(--border) 45%, var(--surface));
-  --mz-radius: 12px;
+  --mz-radius: 14px;
   font-variant-numeric: tabular-nums;
   container: mz / inline-size;
 }
@@ -31,16 +31,16 @@
 .mz-back .mz-chevron { transform: rotate(180deg); }
 
 /* Day picker + allergen toggle */
-.mz-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-bottom: 16px; }
+.mz-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-bottom: 32px; }
 /* One row of equal columns, however many days the menus cover. */
 .mz-days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr); gap: 6px; }
 /* The day buttons: .day-tile in app.css, the same tiles as Rozvrh's week strip. */
 .mz-day-note { color: var(--muted); margin: -4px 0 12px; font-weight: 500; }
 .mz-alg-toggle {
-  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px 8px 16px;
-  border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-size: 13px; max-width: 100%;
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px 0 16px;
+  border-radius: 12px; background: var(--surface-2); font-size: 14px; max-width: 100%;
 }
-.mz-alg-toggle:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+@media (hover: hover) { .mz-alg-toggle:hover { background: color-mix(in srgb, var(--text) 9%, var(--surface-2)); } }
 .mz-alg-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mz-alg-toggle-label { font-weight: 500; }
 .mz-alg-toggle-state { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -48,18 +48,18 @@
 .mz-alg-toggle .mz-chevron { transform: rotate(90deg); }
 .mz-alg-toggle[aria-expanded=true] .mz-chevron { transform: rotate(-90deg); }
 .mz-alg-panel {
-  display: grid; gap: 10px; margin: -4px 0 16px; padding: 14px 16px; border-radius: var(--mz-radius);
-  background: var(--surface); border: 1px solid var(--border);
+  display: grid; gap: 10px; margin: -16px 0 32px; padding: 16px 20px; border-radius: var(--mz-radius);
+  background: var(--surface-2);
 }
 
 /* Overview: three packed columns; on narrow widths the columns dissolve and order restores the sequence. */
-.mz-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.mz-col { display: grid; gap: 16px; min-width: 0; }
+.mz-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-section) 40px; align-items: start; }
+.mz-col { display: grid; gap: var(--gap-section); min-width: 0; }
 @container mz (max-width: 1000px) {
   .mz-cols { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
   .mz-col { display: contents; }
 }
-.mz-foot { color: var(--muted); font-size: 13px; margin-top: 16px; }
+.mz-foot { color: var(--muted); font-size: 13px; margin-top: var(--gap-section); }
 .mz-card-note { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); color: var(--muted); font-size: 13px; line-height: 1.45; }
 .mz-card-more { margin-top: 10px; }
 .mz-same { display: grid; gap: 12px; justify-items: start; }
@@ -68,23 +68,21 @@
 .mz-same .mz-cat { justify-self: stretch; }
 
 /* Card grid */
-.mz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+.mz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: var(--gap-section) 40px; align-items: start; }
 .mz-grid-wide { grid-template-columns: minmax(0, 640px) minmax(280px, 420px); }
-.mz-card {
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--mz-radius);
-  padding: 16px; min-width: 0;
-}
-.mz-card[data-today] { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+/* An outlet is a section under a rule, not a box: the name big, its menu as rows. */
+.mz-card { padding: 16px 0 0; border-top: 2px solid var(--text); min-width: 0; }
+.mz-card[data-today] { border-top-color: var(--accent-fill); }
 .mz-card[data-muted] .mz-dishes { opacity: .72; }
-.mz-card-head { margin-bottom: 10px; }
-.mz-card h2 { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.mz-card-head { margin-bottom: 16px; }
+.mz-card h2 { font-size: var(--fs-xl); font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; }
 .mz-title-link { all: unset; cursor: pointer; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px; }
 .mz-chevron { color: var(--muted); transition: transform .15s ease; }
 .mz-title-link:hover { color: var(--mz-accent-text); }
 .mz-title-link:hover .mz-chevron { color: inherit; transform: translateX(2px); }
 .mz-title-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.mz-meta { display: grid; justify-items: start; gap: 1px; margin-top: 3px; font-size: 13px; }
-.mz-place { color: var(--muted); font-size: 13px; }
+.mz-meta { display: grid; justify-items: start; gap: 2px; margin-top: 4px; font-size: 14px; }
+.mz-place { color: var(--muted); font-size: 14px; }
 .mz-status { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 500; }
 .mz-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .8; }
 .mz-status[data-state=open] { color: var(--mz-accent-text); }
@@ -93,11 +91,11 @@
 @media (prefers-reduced-motion: reduce) { .mz-chevron { transition: none; } }
 
 /* Dishes */
-.mz-dishes { display: grid; gap: 12px; }
-.mz-cat h3 { font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 2px; }
+.mz-dishes { display: grid; gap: 16px; }
+.mz-cat h3 { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); margin-bottom: 4px; }
 .mz-dish {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: start;
-  padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  padding: 8px 0; border-top: 1px solid var(--border);
 }
 .mz-cat li:first-child { border-top: 0; }
 .mz-dish:has(.mz-letter) { grid-template-columns: 22px minmax(0, 1fr) auto; }
@@ -119,7 +117,7 @@
 .mz-alg span[data-avoid] { background: var(--mz-danger); color: var(--mz-on-danger); }
 .mz-avoid-note { color: var(--mz-danger); font-size: 12px; }
 .mz-dish[data-avoid] .mz-dish-name, .mz-dish[data-avoid] .mz-price { opacity: .5; }
-.mz-price { font-weight: 500; white-space: nowrap; text-align: right; line-height: 1.4; }
+.mz-price { font-weight: 600; white-space: nowrap; text-align: right; line-height: 1.4; }
 .mz-menu-price { font-size: 13px; color: var(--mz-accent-text); font-weight: 600; margin: -2px 0 10px; }
 .mz-dishes > .mz-menu-price { margin: 0; }
 
@@ -138,7 +136,7 @@
 .mz-price-alt { color: var(--muted); font-weight: 500; }
 
 /* Notices */
-.mz-notice { display: grid; gap: 6px; justify-items: start; padding: 12px 14px; border-radius: 10px; background: var(--mz-soft); color: var(--muted); }
+.mz-notice { display: grid; gap: 6px; justify-items: start; padding: 14px 16px; border-radius: var(--mz-radius); background: var(--surface-2); color: var(--muted); }
 .mz-notice[data-tone=warn], .mz-banner[data-tone=warn] {
   background: color-mix(in srgb, var(--mz-warn) 12%, var(--surface)); color: var(--text);
   border: 1px solid color-mix(in srgb, var(--mz-warn) 35%, transparent);
@@ -158,8 +156,8 @@
 .mz-button:hover { border-color: var(--mz-warn); }
 .mz-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mz-week-label { color: var(--muted); margin-bottom: 12px; }
-.mz-nearby { margin-top: 24px; }
-.mz-section-title { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+.mz-nearby { margin-top: var(--gap-section); }
+.mz-section-title { font-size: var(--fs-xl); font-weight: 600; margin-bottom: 16px; }
 .mz-nearby-grid { display: grid; grid-template-columns: minmax(0, 560px); }
 
 .mz-skeleton { display: grid; gap: 10px; padding: 6px 0; }
@@ -183,9 +181,9 @@
 /* Outlet detail header */
 .mz-outlet-info {
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; margin-bottom: 20px;
-  padding: 16px 18px; border-radius: var(--mz-radius); background: var(--surface); border: 1px solid var(--border);
+  padding: 20px 24px; border-radius: var(--mz-radius); background: var(--surface-2);
 }
-.mz-outlet-info h2 { font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+.mz-outlet-info h2 { font-size: var(--fs-2xl); font-weight: 600; display: flex; align-items: center; gap: 10px; }
 .mz-code { font-size: 12px; font-weight: 500; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; }
 .mz-facts { display: flex; flex-wrap: wrap; gap: 10px 28px; }
 .mz-facts dt { color: var(--muted); font-size: 12px; margin-bottom: 3px; }
