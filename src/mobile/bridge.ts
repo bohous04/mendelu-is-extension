@@ -51,9 +51,24 @@ export function transportPlatform(w: any = globalThis): Platform | undefined {
   return undefined;
 }
 
+/** Ops that only read or write the app's own store: the native side answers at once, so no answer is a fault.
+ * The others wait on the network, a share sheet or a login window, as long as the student takes. */
+const PROMPT_OPS = new Set(['storage.get', 'storage.set', 'storage.remove', 'demo.active']);
+const PROMPT_MS = 30_000;
+
 export function makeCall(transport: Transport) {
   return async <T>(op: string, args: Record<string, unknown> = {}): Promise<T> => {
-    const r = await transport(op, args);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const answer = transport(op, args);
+    // Without this a native side that drops a request leaves every tab on "Načítám…" for good.
+    const r = PROMPT_OPS.has(op)
+      ? await Promise.race([
+          answer,
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new BridgeError(`Aplikace neodpověděla na ${op}.`)), PROMPT_MS);
+          }),
+        ]).finally(() => clearTimeout(timer))
+      : await answer;
     if (!r.ok) throw new BridgeError(r.error);
     return r.value as T;
   };

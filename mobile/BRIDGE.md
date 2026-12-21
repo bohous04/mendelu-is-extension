@@ -51,6 +51,8 @@ A request is `{ op, args }` (Android: `{ id, op, args }` as a JSON string; reply
 as a JSON string through the `JavaScriptReplyProxy`). A reply is `{ ok: true, value? }` or
 `{ ok: false, error: "<Czech message for the user>" }`. Never throw across the bridge, never drop a
 request without a reply.
+The page gives up on `storage.*` and `demo.active` after 30 s without a reply (an error in the tab, not a tab loading
+forever), so a native side must answer those at once; the other ops may take as long as the user does.
 
 | op | args | value | notes |
 |---|---|---|---|
