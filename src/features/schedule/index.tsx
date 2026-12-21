@@ -20,7 +20,9 @@ import { isPast, upcomingExams } from './labels';
 import { UpcomingExams } from './UpcomingExams';
 import css from './schedule.css';
 import { useTimetableSwipe } from './timetable-swipe';
-import { usePhoneSchedule } from '../../lib/phone-schedule';
+import { usePhone, useScheduleLayout } from '../../lib/phone-schedule';
+import { WeekRows } from './WeekRows';
+import { LayoutToggle } from './LayoutToggle';
 
 
 export type Now = { today: DateKey; min: number };
@@ -28,17 +30,6 @@ export type Now = { today: DateKey; min: number };
 function useNow(): Now {
   const wall = useWallClock(30_000);
   return { today: wall.date, min: wall.min };
-}
-
-function useMedia(query: string): boolean {
-  const [match, setMatch] = useState(() => matchMedia(query).matches);
-  useEffect(() => {
-    const mq = matchMedia(query);
-    const on = () => setMatch(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, [query]);
-  return match;
 }
 
 export function ScheduleView(props: ViewProps) {
@@ -53,10 +44,10 @@ export function ScheduleView(props: ViewProps) {
 
 function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
   const now = useNow();
-  const mobile = useMedia('(max-width: 760px)');
-  // A phone shows one day unless the student chose the whole week (Rozvrh na telefonu).
-  const phoneSchedule = usePhoneSchedule();
-  const oneDay = mobile && phoneSchedule === 'day';
+  const mobile = usePhone();
+  // One day (a phone's default), or the week with days in columns or rows (the toggle under the timetable).
+  const layout = useScheduleLayout(mobile);
+  const oneDay = layout === 'day';
   const thisMonday = mondayOf(now.today);
   const monday = isValidKey(param) ? mondayOf(param) : thisMonday;
   // Lessons are loaded per academic year, the one of the week on screen: navigating into another
@@ -211,10 +202,14 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
           </div>
         ) : oneDay ? (
           <Agenda days={days} day={day} setDay={setDay} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} nav={weekNav} />
+        ) : layout === 'rows' ? (
+          <WeekRows days={days} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
         ) : (
           <WeekGrid days={days} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
         )}
       </div>
+
+      {loaded && <LayoutToggle value={layout} phone={mobile} />}
 
       {loaded && (
         <UpcomingExams

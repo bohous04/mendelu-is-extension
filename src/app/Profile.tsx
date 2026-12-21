@@ -1,5 +1,5 @@
 // Profil (#profil): the student's own data to copy with a tap, "Potvrzení o studiu" as a PDF, the way
-// to the eduroam setup (#eduroam), the viewer's Nastavení (Vzhled; Rozvrh na telefonu on a phone), and last the
+// to the eduroam setup (#eduroam), the viewer's Nastavení (Vzhled, the timetable's layout), and last the
 // unaffiliated note.
 // What IS shows in its page header is there at once; login, programme and card number come from two IS pages
 // read while the panel is open and kept only in its state.
@@ -14,7 +14,7 @@ import { EDUROAM_HASH, Eduroam } from './Eduroam';
 import { Isic, isicAvailable } from './Isic';
 import { save } from './Files';
 import { CopyRow, errorText, Panel, usePanelHash } from './Panel';
-import { PhoneScheduleSwitch } from './PhoneScheduleSwitch';
+import { ScheduleLayoutSwitch } from './ScheduleLayoutSwitch';
 import { ThemeSwitch } from './ThemeSwitch';
 
 export const PROFILE_HASH = '#profil';
@@ -97,7 +97,7 @@ function ProfileBody() {
       <h3 class="pf-section">Nastavení</h3>
       <div class="pf-settings">
         <ThemeSwitch />
-        <PhoneScheduleSwitch />
+        <ScheduleLayoutSwitch />
       </div>
       <p class="pf-unofficial">{UNOFFICIAL}</p>
     </>

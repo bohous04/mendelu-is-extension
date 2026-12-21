@@ -1,8 +1,9 @@
 // What a sideways swipe on the phone's timetable goes to: the next or previous day in the one-day view
-// (stepDay), and the "Rozvrh na telefonu" setting that chooses between that view and the whole week.
+// (stepDay), the "Rozvrh na telefonu" setting that chooses between that view and the whole week, and the
+// timetable's layout built on it (one day, days in columns, days in rows).
 import { describe, expect, it } from 'vitest';
 import { stepDay } from '../../src/features/schedule/time';
-import { PHONE_SCHEDULE_KEY, readPhoneSchedule, setPhoneSchedule } from '../../src/lib/phone-schedule';
+import { PHONE_SCHEDULE_KEY, readPhoneSchedule, readScheduleLayout, scheduleLayoutChoices, setPhoneSchedule, setScheduleLayout, WEEK_LAYOUT_KEY } from '../../src/lib/phone-schedule';
 
 const none = () => false;
 
@@ -60,5 +61,71 @@ describe('Rozvrh na telefonu', () => {
     setPhoneSchedule('day', f.w);
     expect(f.store).toEqual({});
     expect(f.events).toEqual([PHONE_SCHEDULE_KEY, PHONE_SCHEDULE_KEY]);
+  });
+});
+
+describe('Rozvrh layout (the toggle under the timetable and Nastavení)', () => {
+  const fake = (stored: Record<string, string> = {}) => {
+    const store = { ...stored };
+    const events: string[] = [];
+    const w = {
+      localStorage: {
+        getItem: (k: string) => store[k] ?? null,
+        setItem: (k: string, v: string) => void (store[k] = v),
+        removeItem: (k: string) => void delete store[k],
+      },
+      dispatchEvent: (e: Event) => (events.push(e.type), true),
+    } as unknown as Window;
+    return { w, store, events };
+  };
+
+  it('defaults to one day on a phone and days in columns on a computer', () => {
+    expect(readScheduleLayout(true, fake().w)).toBe('day');
+    expect(readScheduleLayout(false, fake().w)).toBe('columns');
+  });
+
+  it('keeps the existing phone setting: the whole week is days in columns unless rows were chosen', () => {
+    expect(readScheduleLayout(true, fake({ [PHONE_SCHEDULE_KEY]: 'week' }).w)).toBe('columns');
+    expect(readScheduleLayout(true, fake({ [PHONE_SCHEDULE_KEY]: 'week', [WEEK_LAYOUT_KEY]: 'rows' }).w)).toBe('rows');
+    // One day wins on a phone; a computer has no one-day view and shows the chosen week layout.
+    expect(readScheduleLayout(true, fake({ [WEEK_LAYOUT_KEY]: 'rows' }).w)).toBe('day');
+    expect(readScheduleLayout(false, fake({ [WEEK_LAYOUT_KEY]: 'rows' }).w)).toBe('rows');
+    expect(readScheduleLayout(false, fake({ [WEEK_LAYOUT_KEY]: 'diagonal' }).w)).toBe('columns');
+  });
+
+  it('reads blocked site data as the defaults', () => {
+    const blocked = {
+      get localStorage(): Storage {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    } as unknown as Window;
+    expect(readScheduleLayout(true, blocked)).toBe('day');
+    expect(readScheduleLayout(false, blocked)).toBe('columns');
+  });
+
+  it('on a phone stores both the week and its layout, so the choice reads back as made', () => {
+    const f = fake();
+    setScheduleLayout('rows', true, f.w);
+    expect(f.store).toEqual({ [PHONE_SCHEDULE_KEY]: 'week', [WEEK_LAYOUT_KEY]: 'rows' });
+    expect(readScheduleLayout(true, f.w)).toBe('rows');
+    setScheduleLayout('columns', true, f.w);
+    expect(f.store).toEqual({ [PHONE_SCHEDULE_KEY]: 'week' });
+    setScheduleLayout('day', true, f.w);
+    expect(f.store).toEqual({});
+    expect(f.events.every((e) => e === PHONE_SCHEDULE_KEY)).toBe(true);
+  });
+
+  it('on a computer leaves the phone setting alone', () => {
+    const f = fake();
+    setScheduleLayout('rows', false, f.w);
+    expect(f.store).toEqual({ [WEEK_LAYOUT_KEY]: 'rows' });
+    setScheduleLayout('columns', false, f.w);
+    expect(f.store).toEqual({});
+    expect(readScheduleLayout(true, f.w)).toBe('day');
+  });
+
+  it('offers one day only on a phone', () => {
+    expect(scheduleLayoutChoices(true).map((c) => c.value)).toEqual(['day', 'columns', 'rows']);
+    expect(scheduleLayoutChoices(false).map((c) => c.value)).toEqual(['columns', 'rows']);
   });
 });

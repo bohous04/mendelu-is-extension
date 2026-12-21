@@ -768,15 +768,13 @@ h2 + .pl, h3 + .pl { border-top: 0; }
 .isic-accounts li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 13px; }
 .isic-accounts li:first-child { color: var(--text); font-size: 15px; font-weight: 600; }
 .isic-accounts li:last-child { border-bottom: 0; }
-/* Nastavení, last in Profil: the setting rows (ThemeSwitch, PhoneScheduleSwitch) sized and inked like the panel's other rows. */
+/* Nastavení, last in Profil: the setting rows (ThemeSwitch, ScheduleLayoutSwitch) sized and inked like the panel's other rows. */
 .pf-settings { display: grid; }
 .sp .theme-switch {
   box-sizing: border-box; min-height: 52px; margin: 0 -10px; padding: 7px 10px; color: var(--text); font-size: 14px; font-weight: 500;
 }
 .sp .theme-switch svg { color: var(--muted); }
 .sp .theme-switch select { font-size: 14px; font-weight: 400; color: var(--muted); }
-/* Rozvrh na telefonu means nothing on a computer. */
-@media not all and (max-width: 760px) { .sp .phone-only { display: none; } }
 
 /* eduroam (Eduroam.tsx): the device picker and the numbered steps. */
 /* One row of five, so no device is left alone on a second line; three and two where even that is too narrow. */

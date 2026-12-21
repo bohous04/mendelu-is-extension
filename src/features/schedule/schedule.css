@@ -111,6 +111,49 @@
 .ev.kind--exam .ev-kind { white-space: normal; }
 .ev.kind--exam .ev-meta { margin-top: 3px; }
 
+/* Week with days in rows (WeekRows.tsx): time runs across, a day is a row as tall as its lanes need. Day labels
+   reuse the week grid's .wk-dow/.wk-date/.wk-badge. */
+.wr { --label: 112px; --lane: 76px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+.wr-head { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); height: 30px; border-bottom: 1px solid var(--border); }
+.wr-axis { grid-column: 2; position: relative; margin-right: 24px; }
+.wr-hour {
+  position: absolute; bottom: 7px; transform: translateX(-50%);
+  font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.wr-row { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); }
+.wr-row + .wr-row { border-top: 1px solid var(--border); }
+.wr-day { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 8px 12px; }
+.wr-day .wk-badge { align-self: flex-start; }
+.wr-row[data-today] { background: var(--today-bg); }
+.wr-row[data-today] .wr-day { box-shadow: inset 3px 0 0 var(--accent-fill); }
+.wr-row[data-today] .wk-dow { color: var(--accent); }
+.wr-track {
+  position: relative; margin-right: 24px; height: calc(var(--lanes) * var(--lane));
+  border-left: 1px solid var(--border);
+  background-image: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px calc(100% / var(--hours)));
+}
+.wr-row[data-holiday] .wr-track { background-color: var(--surface-2); }
+.wr-free { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); font-size: 12px; color: var(--faint); }
+.wr-now { position: absolute; top: 0; bottom: 0; z-index: 3; border-left: 2px solid var(--now); pointer-events: none; }
+.wr-now::before { content: ""; position: absolute; top: -5px; left: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--now); }
+/* Time and room on one line: a short card has no height for a second one. */
+.wr .ev-meta { flex-wrap: nowrap; }
+.wr .ev-time { white-space: nowrap; }
+.wr .ev-room { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Lessons sharing a row's lane are half as tall: the name on one line. */
+.wr .ev[data-narrow] .ev-kind { display: none; }
+.wr .ev[data-narrow] .ev-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The layout toggle under the timetable (LayoutToggle.tsx). */
+.sch-layout { align-self: flex-end; display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--surface-2); }
+.sch-layout button {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px;
+  border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; white-space: nowrap;
+}
+.sch-layout button:hover { color: var(--text); }
+.sch-layout button[aria-pressed=true] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--edge); }
+.sch-layout button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
 /* Mobile agenda */
 .ag { display: flex; flex-direction: column; gap: 12px; }
 .ag-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
@@ -213,7 +256,7 @@
   .nu { flex-direction: column; gap: 6px; }
   .nu-item { width: 100%; }
   .sk-grid { grid-template-columns: minmax(0, 1fr); height: 360px; }
-  /* The whole week on a phone (Rozvrh na telefonu: Celý týden): every day fits the width, so a sideways
+  /* The whole week on a phone (Sloupce): every day fits the width, so a sideways
      swipe is always the week's and never a scroll; names wrap, kind and time give way to the name and room. */
   .wk { --gutter: 30px; }
   /* Equal days: a day with overlapping lessons gets no wider here, its lessons share its column. */
@@ -236,6 +279,24 @@
   .ev[data-narrow] .ev-meta, .ev[data-narrow] .ev-name { display: none; }
   .ev[data-narrow] .ev-code { display: block; font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: clip; }
   .ev-meta { font-size: 10.5px; }
+  /* Days in rows on a phone: every hour fits the width (no sideways scroll, so a swipe stays the week's); a card
+     shows the short code and the room, the full name is in its label and the tap's detail. */
+  .wr { --label: 34px; --lane: 52px; }
+  .wr-head { height: 24px; }
+  .wr-axis, .wr-track { margin-right: 8px; }
+  .wr-hour { bottom: 5px; font-size: 10px; }
+  .wr-min { display: none; }
+  .wr-day { align-items: center; padding: 6px 2px; }
+  .wr-day .wk-badge { display: none; }
+  .wr-free { left: 8px; font-size: 10px; }
+  .wr .ev-name, .wr .ev[data-narrow] .ev-name { display: none; }
+  .wr .ev-code { display: block; font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .wr .ev-meta { display: flex; }
+  .wr .ev[data-narrow] { padding: 2px 2px 2px 4px; }
+  .wr .ev[data-narrow] .ev-meta { display: none; }
+  /* Full width, one equal segment each: a thumb's target. */
+  .sch-layout { align-self: stretch; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .sch-layout button { min-height: 40px; padding: 0 8px; }
   .sk-col:nth-child(n + 2) { display: none; }
   .dt {
     top: auto; width: 100%; max-height: 90vh; padding: 14px 18px calc(28px + env(safe-area-inset-bottom));

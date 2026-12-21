@@ -81,7 +81,8 @@ function teacherLine(ev: CalEvent): string | undefined {
   return `${first.short ?? first.name}${rest.length ? ` +${rest.length}` : ''}`;
 }
 
-function EventCard({ ev, past, style, narrow, onOpen }: { ev: CalEvent; past: boolean; style: Record<string, string>; narrow: boolean; onOpen: (e: CalEvent) => void }) {
+/** One lesson or exam term, in the week's columns (WeekGrid) or rows (WeekRows); `style` places it. */
+export function EventCard({ ev, past, style, narrow, onOpen }: { ev: CalEvent; past: boolean; style: Record<string, string>; narrow: boolean; onOpen: (e: CalEvent) => void }) {
   const teacher = teacherLine(ev);
   return (
     <button
@@ -95,11 +96,10 @@ function EventCard({ ev, past, style, narrow, onOpen }: { ev: CalEvent; past: bo
     >
       <span class="ev-kind">{kindLabel(ev)}</span>
       <span class="ev-name">{ev.name}</span>
-      {narrow && (
-        <span class="ev-code" aria-hidden="true">
-          {shortCode(ev)}
-        </span>
-      )}
+      {/* Shown instead of the name where that does not fit (schedule.css). */}
+      <span class="ev-code" aria-hidden="true">
+        {shortCode(ev)}
+      </span>
       {teacher && <span class="ev-teacher">{teacher}</span>}
       <span class="ev-meta">
         <span class="ev-time">{timeLabel(ev)}</span>
