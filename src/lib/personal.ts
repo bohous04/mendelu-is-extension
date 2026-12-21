@@ -54,3 +54,27 @@ export async function claimStorageFor(uid: string): Promise<void> {
   await purgePersonalData();
   await chrome.storage.local.set({ [UID_KEY]: uid });
 }
+
+/**
+ * Calls `onLost` once (also when it had happened already) when the storage stops belonging to `uid`: a logout
+ * purge or another student's claim in another tab. A page that stays open then still holds the first student's
+ * data on its screen. Returns the function that stops watching.
+ */
+export function watchStorageOwner(uid: string, onLost: () => void): () => void {
+  let done = false;
+  const lost = () => {
+    if (done) return;
+    done = true;
+    onLost();
+  };
+  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    if (area === 'local' && UID_KEY in changes && changes[UID_KEY].newValue !== uid) lost();
+  };
+  chrome.storage.onChanged.addListener(onChanged);
+  // Before the listener could hear it.
+  chrome.storage.local.get(UID_KEY).then((got) => got[UID_KEY] !== uid && lost(), (e) => console.error('IS+: úložiště nejde přečíst, hlídání přihlášení neběží.', e));
+  return () => {
+    done = true;
+    chrome.storage.onChanged.removeListener(onChanged);
+  };
+}

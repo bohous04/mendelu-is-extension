@@ -1,5 +1,6 @@
 // Home page parsing and the root error boundary, run in Chromium (see shell.test.ts).
 import { render } from 'preact';
+import { useEffect } from 'preact/hooks';
 import { Boundary } from '../../src/app/Boundary';
 import { isNormalHome, parseHomeNotices } from '../../src/app/home';
 
@@ -96,4 +97,53 @@ export async function headerSearchLinks() {
   const fresh = <Freshness loading={false} fetchedAt={Date.now()} onRefresh={() => {}} />;
   render(<PageHeader title="T" actions={fresh} freshness={fresh} />, root);
   return root.querySelectorAll('a[href="#hledat"]').length;
+}
+
+/**
+ * The dashboard behind SignInGate: its content goes away, and its loads stop, once the storage stops belonging to the
+ * student whose page it is (a logout purge or another student's sign-in in another tab).
+ */
+export async function signInGate() {
+  const store: Record<string, unknown> = {};
+  const listeners = new Set<(c: Record<string, { newValue?: unknown }>, a: string) => void>();
+  const emit = (c: Record<string, { newValue?: unknown }>) => listeners.forEach((l) => l(c, 'local'));
+  (globalThis as any).chrome = {
+    storage: {
+      onChanged: { addListener: (l: never) => listeners.add(l), removeListener: (l: never) => listeners.delete(l) },
+      local: {
+        get: async (k: string | string[] | null) => Object.fromEntries((k === null ? Object.keys(store) : Array.isArray(k) ? k : [k]).filter((x) => x in store).map((x) => [x, store[x]])),
+        set: async (o: Record<string, unknown>) => {
+          Object.assign(store, o);
+          emit(Object.fromEntries(Object.entries(o).map(([x, v]) => [x, { newValue: v }])));
+        },
+        remove: async (keys: string[]) => {
+          keys.forEach((x) => delete store[x]);
+          emit(Object.fromEntries(keys.map((x) => [x, {}])));
+        },
+      },
+    },
+  };
+  document.body.innerHTML = '<div class="user-info"><a href="/auth/lide/clovek.pl?id=111">Student</a></div>';
+  const { SignInGate } = await import('../../src/app/SignInGate');
+  const log: string[] = [];
+  function Dashboard() {
+    useEffect(() => {
+      log.push('mounted');
+      return () => void log.push('stopped');
+    }, []);
+    return <p>osobní data</p>;
+  }
+  const root = document.createElement('div');
+  const settle = () => new Promise((r) => setTimeout(r, 30));
+  render(
+    <SignInGate>
+      <Dashboard />
+    </SignInGate>,
+    root,
+  );
+  await settle();
+  const signedIn = root.textContent;
+  await chrome.storage.local.remove(['isplus:uid']);
+  await settle();
+  return { signedIn, afterSignOut: root.textContent, hasReload: !!root.querySelector('button'), log };
 }
