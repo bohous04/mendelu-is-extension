@@ -4,18 +4,18 @@
 .root[data-theme="dark"] .mp { --nv-route: #5ea2ff; }
 .nv { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .nv-head { display: flex; align-items: center; gap: 8px; }
-.nv-title { flex: 1; font-size: 17px; font-weight: 650; }
+.nv-title { flex: 1; font-size: 17px; font-weight: 600; }
 .nv-title:focus { outline: none; }
 .nv-close { font-size: 22px; line-height: 1; }
 .nv-muted { color: var(--muted); font-size: 13px; }
 .nv-error { color: var(--danger); }
-.nv-note { color: var(--muted); font-size: 12.5px; }
-.nv-label { font-weight: 600; font-size: 13.5px; }
+.nv-note { color: var(--muted); font-size: 13px; }
+.nv-label { font-weight: 600; font-size: 13px; }
 .nv-pick { display: grid; gap: 8px; }
 /* The second question of the start picker, apart from the first one's options. */
 .nv-label--gap { margin-top: 12px; }
 .nv-fail { display: grid; gap: 10px; }
-.nv-chip--plain { font-weight: 550; color: var(--muted); }
+.nv-chip--plain { font-weight: 500; color: var(--muted); }
 .nv-input {
   box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border-strong);
   border-radius: 10px; background: var(--surface); color: var(--text); font: inherit;
@@ -41,11 +41,11 @@
 .nv-check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .nv-sum { font-size: 15px; }
 .nv-steps { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
-.nv-step { font-size: 14.5px; line-height: 1.4; }
+.nv-step { font-size: 15px; line-height: 1.4; }
 .nv-step--on { background: var(--accent-bg); }
 .nv-ic {
   flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
-  background: var(--surface-2); color: var(--accent); font-size: 14px; font-weight: 700; line-height: 1;
+  background: var(--surface-2); color: var(--accent); font-size: 14px; font-weight: 600; line-height: 1;
 }
 .nv-step--on .nv-ic { background: var(--accent); color: var(--on-accent); }
 .nv-ic--arrive { color: var(--danger); }
@@ -57,7 +57,7 @@
 .nv-line--on { stroke-width: 7px; opacity: 1; }
 .nv-mark span {
   position: absolute; transform: translate(-50%, -50%); padding: 2px 7px; border-radius: 999px; white-space: nowrap;
-  background: var(--nv-route); color: #fff; font-size: 12px; font-weight: 700; box-shadow: var(--shadow);
+  background: var(--nv-route); color: #fff; font-size: 12px; font-weight: 600; box-shadow: var(--shadow);
 }
 .root[data-theme="dark"] .nv-mark span { color: #0b1a2e; }
 /* A light casing, so the line stays apart from the outlines and the rooms under it. */
