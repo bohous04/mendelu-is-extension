@@ -260,6 +260,8 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
       // Leaflet 1.9 ends a zoom animation from a 250 ms timer that remove() does not cancel; firing after the
       // map is gone, it throws on the removed pane (leaving Mapa mid-zoom). Not animating, that timer does nothing.
       (map as unknown as { _animatingZoom: boolean })._animatingZoom = false;
+      // Likewise the 200 ms timer a window resize starts to fire 'moveend' (invalidateSize's debounceMoveend).
+      clearTimeout((map as unknown as { _sizeTimer?: number })._sizeTimer);
       map.remove();
     },
   };

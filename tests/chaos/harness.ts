@@ -99,7 +99,7 @@ export async function launchChaos(extra?: (url: string) => string | undefined): 
     await p.close().catch(() => undefined);
   });
   const watch = (p: Page) => {
-    p.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+    p.on('pageerror', (e) => errors.push(`pageerror: ${e.message}\n${(e.stack ?? "").split("\n").slice(1, 8).join("\n")}`));
     p.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(`console: ${m.text()}`));
   };
   const first = ctx.pages()[0] ?? (await ctx.newPage());
