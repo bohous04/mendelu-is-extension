@@ -6,6 +6,8 @@ import { onWebiskamMessage } from './lib/webiskam-bg';
 
 const ALLOWED_ORIGINS = new Set(['https://sklubpixie.cz', 'https://skm.mendelu.cz']);
 
+const FETCH_TIMEOUT_MS = 20_000;
+
 type FetchTextRequest = { type: 'fetchText'; url: string };
 type FetchTextResponse = { ok: true; text: string } | { ok: false; error: string };
 
@@ -29,9 +31,13 @@ chrome.runtime.onMessage.addListener((msg: FetchTextRequest, _sender, sendRespon
     sendResponse({ ok: false, error: `origin not allowed: ${url.origin}` });
     return false;
   }
-  fetch(url.href)
+  // A site that accepts the connection and never answers would keep the menu loading until the worker is killed.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+  fetch(url.href, { signal: ctrl.signal })
     .then(async (r) => (r.ok ? sendResponse({ ok: true, text: await r.text() }) : sendResponse({ ok: false, error: `HTTP ${r.status}` })))
-    .catch((e) => sendResponse({ ok: false, error: String(e) }));
+    .catch((e) => sendResponse({ ok: false, error: ctrl.signal.aborted ? 'server menzy neodpovídá' : String(e) }))
+    .finally(() => clearTimeout(timer));
   return true; // async response
 });
 
