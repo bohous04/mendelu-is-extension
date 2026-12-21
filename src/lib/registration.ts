@@ -18,6 +18,7 @@
 // not a row's link: IS's own form on terminy_prihlaseni.pl, which unregisters the held term and registers
 // the new one in one step. The form is read fresh and sent as IS gave it, under the same rules.
 import { SessionExpiredError } from './is';
+import { storeForStudent } from './personal';
 import { fetchTermList, oneClickLink, termQuery, termsKey, type OneClick, type Term, type TermList, type TermSection } from './terms';
 import { pragueNow, wallDate } from './time';
 
@@ -98,7 +99,8 @@ function staleReason(now: TermList, term: Term, link: OneClick): string | undefi
 /** Puts a list just read from IS into the shared terms cache, so every tab shows it (also used by autoreg-scheduler.ts). */
 export async function storeTermList(uid: string, list: TermList) {
   try {
-    await chrome.storage.local.set({ [termsKey(uid)]: { data: list, fetchedAt: Date.now() } });
+    // Not after a logout purge or another student's claim: the list would put the first student's data back.
+    await storeForStudent(uid, { [termsKey(uid)]: { data: list, fetchedAt: Date.now() } });
   } catch (e) {
     // What was found stands; the other tabs fetch the list themselves on their next visit.
     console.warn(`IS+: seznam termínů se nepodařilo uložit (${(e as Error).message})`);

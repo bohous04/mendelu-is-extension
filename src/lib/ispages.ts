@@ -3,7 +3,7 @@
 // one level down. Built from the student's IS at runtime (their menu differs by role and faculty) and
 // kept for a day under the student's own key; it is their own menu, nothing about other people.
 import { assertOpenableIsPage, fetchIsDocument, IsPageError } from './is';
-import { personalKey } from './personal';
+import { personalKey, storeForStudent } from './personal';
 
 export type IsPage = { title: string; path: string[]; url: string };
 export type PageIndex = { pages: IsPage[]; fetchedAt: number };
@@ -189,11 +189,11 @@ export function refreshIndex(uid: string): Refresh {
     r = (async () => {
       try {
         const entry = { pages: await buildIndex(), fetchedAt: Date.now() };
-        await chrome.storage.local.set({ [pagesKey(uid)]: entry });
-        await chrome.storage.local.remove([failedKey(uid), LEGACY_KEY]);
+        // Not once the storage belongs to someone else: the index is the first student's own menu.
+        if (await storeForStudent(uid, { [pagesKey(uid)]: entry })) await chrome.storage.local.remove([failedKey(uid), LEGACY_KEY]);
         return entry;
       } catch (e) {
-        await chrome.storage.local.set({ [failedKey(uid)]: Date.now() });
+        await storeForStudent(uid, { [failedKey(uid)]: Date.now() });
         throw e;
       }
     })().finally(() => running.delete(uid));

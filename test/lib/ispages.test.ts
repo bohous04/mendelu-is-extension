@@ -148,6 +148,12 @@ describe.skipIf(typeof b === 'string')('menu parsers in Chromium', () => {
     ]);
   });
 
+  it('writes nothing of the first student once the second one has claimed the storage during a rebuild', async () => {
+    const run = (fail: boolean) => (b as Exclude<typeof b, string>).call<{ outcome: string; keys: string[] }>('rebuildAcrossStudentSwitch', home, portal, fail);
+    expect(await run(false)).toEqual({ outcome: 'built true', keys: ['isplus:uid'] });
+    expect(await run(true)).toEqual({ outcome: 'failed Failed to fetch', keys: ['isplus:uid'] });
+  });
+
   it('refuses a home page without the menu', async () => {
     expect(await parse('parseHomeMenu', '<p>jiná stránka</p>')).toMatchObject({ error: expect.stringMatching(/menu/), name: 'IsPageError' });
   });

@@ -2,7 +2,7 @@
 // data instantly and refreshes in the background.
 import { useEffect, useState } from 'preact/hooks';
 import { markBackground, promoteToForeground } from './is';
-import { UID_KEY } from './personal';
+import { storeForStudent } from './personal';
 
 type Entry<T> = { data: T; fetchedAt: number };
 
@@ -56,22 +56,16 @@ async function fetchAndStore<T>(key: string, fetcher: (signal: AbortSignal) => P
   const startedAt = Date.now();
   const fresh: Entry<T> = { data: await fetcher(signal), fetchedAt: Date.now() };
   let stored: Entry<T> | undefined;
-  let storageUid: unknown;
   try {
-    const got = await chrome.storage.local.get([key, UID_KEY]);
-    stored = got[key] as Entry<T> | undefined;
-    storageUid = got[UID_KEY];
+    stored = (await chrome.storage.local.get(key))[key] as Entry<T> | undefined;
   } catch (e) {
     return { entry: fresh, error: new StorageError(`Úložiště rozšíření nejde přečíst (${asError(e).message}). Obnov stránku.`) };
   }
   if (stored && stored.fetchedAt > startedAt) return { entry: stored };
   const owner = keyOwner(key);
-  if (owner !== undefined && storageUid !== owner) {
-    console.warn('IS+: úložiště už patří jinému přihlášení, načtená data se neukládají');
-    return { entry: fresh };
-  }
   try {
-    await chrome.storage.local.set({ [key]: fresh });
+    if (owner === undefined) await chrome.storage.local.set({ [key]: fresh });
+    else if (!(await storeForStudent(owner, { [key]: fresh }))) console.warn('IS+: úložiště už patří jinému přihlášení, načtená data se neukládají');
   } catch (e) {
     // The fresh data is on screen already; only the next visit has to fetch it again.
     console.warn(`IS+: data se nepodařilo uložit do úložiště rozšíření (${asError(e).message})`);
