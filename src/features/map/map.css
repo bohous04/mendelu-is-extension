@@ -116,7 +116,7 @@
 .mp-floor h4 { font-size: 13px; font-weight: 500; color: var(--muted); }
 .mp-rooms { display: flex; flex-wrap: wrap; gap: 6px; }
 .mp-room {
-  all: unset; box-sizing: border-box; padding: 4px 9px; border-radius: 7px; border: 1px solid var(--border-strong);
+  all: unset; box-sizing: border-box; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--edge);
   font-size: 13px; font-weight: 500; cursor: pointer;
 }
 .mp-room:hover { background: var(--surface-2); }
