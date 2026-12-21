@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { buildEapConfig, buildMobileconfig, CERT_FILES, CERT_PAGE, certState, DOMAIN, fetchCertFiles, fetchCertPage, identity, nativeEduroam, VALID_DAYS, type CertPage, type NativeResult } from '../lib/eduroam';
 import { isIosApp, nativeWifi, type NativeWifi } from '../lib/platform';
+import { pragueNow } from '../lib/time';
 import { save } from './Files';
 import { CopyRow, errorText } from './Panel';
 
@@ -49,7 +50,6 @@ const czDate = (iso: string) => {
 /** macOS System Settings opened at Profiles, with the downloaded profiles waiting for install. */
 const MAC_PROFILES = 'x-apple.systempreferences:com.apple.Profiles-Settings.extension?action=showPurgatory';
 
-const localToday = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
 /**
  * The app's own setup on this phone once the native side said it can (iOS, Android 10+); null without it,
@@ -113,7 +113,7 @@ export function Eduroam() {
         </a>
       </>
     );
-  const { until, daysLeft, state } = certState(cert.made, localToday());
+  const { until, daysLeft, state } = certState(cert.made, pragueNow().date);
   const renew = (
     <a class="pf-link" href={CERT_PAGE} target="_blank" rel="noopener">
       Vytvořit nový v IS ↗
