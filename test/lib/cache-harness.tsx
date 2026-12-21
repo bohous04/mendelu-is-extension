@@ -263,3 +263,49 @@ export async function uidGuard() {
   console.warn = warn;
   return result;
 }
+
+function Custom({ k, fetcher, fresh }: { k: string; fetcher: (signal: AbortSignal) => Promise<string>; fresh: Parameters<typeof useCached>[2] }) {
+  last = useCached(k, fetcher, fresh);
+  return null;
+}
+
+/** An entry stored while the clock was wrong (fetched "a year from now") must not count as fresh until then. */
+export async function futureEntry() {
+  store.H = { data: 'h-skewed', fetchedAt: Date.now() + 365 * 86_400_000 };
+  let fetches = 0;
+  render(<Custom k="H" fetcher={async () => (++fetches, 'h-fresh')} fresh={60_000} />, document.createElement('div'));
+  await settle();
+  return { ...snap(), fetches };
+}
+
+/** Stored values that are not entries (an older version, a half-written value) are fetched again, not shown as data. */
+export async function corruptEntries() {
+  const out: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries({ text: 'garbage', nothing: null, noTime: { data: 'x' }, badTime: { data: 'x', fetchedAt: 'yesterday' }, noData: { fetchedAt: Date.now() } })) {
+    store.I = value;
+    let fetches = 0;
+    const root = document.createElement('div');
+    render(<Custom k="I" fetcher={async () => (++fetches, 'i-fresh')} fresh={60_000} />, root);
+    await settle();
+    out[name] = { ...snap(), fetches };
+    render(null, root);
+  }
+  return out;
+}
+
+/** A freshness test that cannot read the stored data (an older layout) is an error on screen, not an endless "loading". */
+export async function freshnessThrows() {
+  store.J = { data: 'j-old', fetchedAt: Date.now() };
+  render(
+    <Custom
+      k="J"
+      fetcher={async () => 'j-fresh'}
+      fresh={() => {
+        throw new TypeError("Cannot read properties of undefined (reading 'days')");
+      }}
+    />,
+    document.createElement('div'),
+  );
+  await settle();
+  return snap();
+}

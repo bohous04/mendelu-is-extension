@@ -46,6 +46,11 @@ describe('background refresh', () => {
     expect(refreshDue(fresh, undefined, now)).toBe(false);
   });
 
+  it('rebuilds an index stamped in the future (stored while the clock was wrong), not for a year', () => {
+    expect(refreshDue({ pages: [], fetchedAt: now + 365 * day }, undefined, now)).toBe(true);
+    expect(refreshDue({ pages: [], fetchedAt: now + 1000 }, undefined, now)).toBe(false);
+  });
+
   it('waits an hour after a failed rebuild before asking IS again', () => {
     expect(refreshDue(old, now - RETRY_AFTER_MS + 1, now)).toBe(false);
     expect(refreshDue(undefined, now - 1000, now)).toBe(false);

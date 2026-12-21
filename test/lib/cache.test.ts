@@ -93,6 +93,19 @@ describe.skipIf(typeof b === 'string')('useCached in Chromium', () => {
     expect(await call('errorReachesJoiner')).toMatchObject({ tab: { loading: false, error: { message: 'IS down' } }, pre: 'rejected: IS down' });
   });
 
+  it('fetches again an entry stamped in the future (the clock was wrong when it was stored)', async () => {
+    expect(await call('futureEntry')).toMatchObject({ data: 'h-fresh', loading: false, fetches: 1 });
+  });
+
+  it('fetches again a stored value that is not an entry instead of showing it', async () => {
+    const fresh = { data: 'i-fresh', loading: false, fetches: 1 };
+    expect(await call('corruptEntries')).toMatchObject({ text: fresh, nothing: fresh, noTime: fresh, badTime: fresh, noData: fresh });
+  });
+
+  it('shows an error when the freshness test cannot read the stored data, instead of loading forever', async () => {
+    expect(await call('freshnessThrows')).toMatchObject({ loading: false, error: { message: expect.stringMatching(/reading 'days'/) } });
+  });
+
   it('stores a student’s data only while the storage still belongs to that student', async () => {
     expect(await call('uidGuard')).toEqual({
       same: { shown: 'x-111', stored: true },

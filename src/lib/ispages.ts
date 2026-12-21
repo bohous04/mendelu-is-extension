@@ -202,7 +202,8 @@ export function refreshIndex(uid: string): Refresh {
   return r;
 }
 
-export const isStale = (index: PageIndex | undefined, now = Date.now()) => !index || now - index.fetchedAt >= PAGES_MAX_AGE_MS;
+// An index stamped well ahead of now was stored while the clock was wrong; its age would count as negative for that long.
+export const isStale = (index: PageIndex | undefined, now = Date.now()) => !index || now - index.fetchedAt >= PAGES_MAX_AGE_MS || index.fetchedAt - now > 60_000;
 
 /** Whether the background refresh should ask IS now: the index is stale and the last failure is old enough. */
 export const refreshDue = (index: PageIndex | undefined, failedAt: number | undefined, now = Date.now()) =>
