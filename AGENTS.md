@@ -17,6 +17,10 @@ used only as a behavioural reference — we write our own code, never copy their
 - Personal data in `chrome.storage.local` is keyed by the student's IS id (`personalKey`) and read
   only once the live page header confirms that id (`src/lib/uid.ts`; `useStudentUid` in `src/lib/student.ts`); another student's id, or
   the IS login form on any page, deletes everything but the public menza menus and the map's campus/room lists (`src/lib/personal.ts`).
+  Every write of a personal entry goes through `storeForStudent` (`personal.ts`: checks the storage owner before and after the
+  write and takes a lost write back), so a response that arrives after a purge or another student's sign-in never puts the first
+  student's data back; a dashboard left open watches the owner (`SignInGate`, `watchStorageOwner`) and is replaced by a notice
+  once it is no longer its student's.
 - The Vzhled setting (`isplus:theme`, `src/lib/theme.ts`) is not in `chrome.storage` but in the IS origin's
   `localStorage`, so `restyle.ts` can read it synchronously at `document_start`; it is a viewer preference
   and survives the purge. In the apps it also drives the native chrome (bridge op `theme.set`). "Rozvrh na telefonu"
@@ -90,7 +94,9 @@ used only as a behavioural reference — we write our own code, never copy their
   and the results and holds a Screen Wake Lock) and calls `changeRegistration`. It works only while a dashboard stays
   open and awake: a hidden tab's timers may be throttled, so the banner asks the student to keep the page open.
 - `src/lib/is.ts`: same-origin fetch of IS pages (the browser sends the session cookie itself) with
-  session-expiry detection.
+  session-expiry detection and a timeout (`IS_TIMEOUT_MS`, `IsTimeoutError`): a request IS never answers must not keep a
+  tab loading or hold a slot the prefetch waits for. A parser never turns a page it does not recognise (or rows it cannot read)
+  into an empty list: it throws `IsPageError`.
 - `src/background.ts`: service worker, proxies cross-origin text fetches for an origin allowlist (menza).
 - `src/mobile/` + `mobile/`: the iOS and Android apps. They are native WebView shells that inject one bundle
   (`node scripts/build.mjs --mobile` → `mobile/www/isplus.js`) built from the same code; `src/mobile/shim.ts`
@@ -114,6 +120,8 @@ used only as a behavioural reference — we write our own code, never copy their
 
 - `npm run build` (→ `dist/`), `node scripts/build.mjs --outdir <dir>` for a separate output, `--mobile` for the apps' bundle,
   `npm run typecheck`, `npm test`.
+- Data-layer chaos run of the built extension against a synthetic IS (every IS answer from fixtures, no other host resolvable):
+  `npm run build && node test/chaos/e2e.mjs` (`CHAOS_SLOW=1` adds the 75 s hung-IS scenario); HOME/XDG_* must be writable.
 - Firefox: `node scripts/build.mjs --firefox` (→ `dist-firefox/`). Same code; its manifest is generated from
   `src/static/manifest.json` (`firefoxManifest` in `build.mjs`: `background.scripts` instead of the service worker, the
   gecko settings, no `minimum_chrome_version`), never kept as a second copy. The add-on id `isplus@bohous04.github.io`
