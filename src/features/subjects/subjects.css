@@ -246,8 +246,8 @@
 /* The baseline: one line under all the bars (the items have no gap, so it runs through). */
 .sj-rate-grade > b { justify-self: stretch; text-align: center; border-top: 1px solid var(--border); padding-top: 4px; }
 /* One series: neutral bars, the student's own grade in the accent (data-mine). */
-.sj-rate-grade > i { width: 100%; max-width: 44px; background: color-mix(in oklab, var(--text) 22%, var(--surface)); border-radius: 4px 4px 0 0; }
-.root[data-theme="dark"] .sj .sj-rate-grade > i { background: color-mix(in oklab, var(--text) 35%, var(--surface)); }
+.sj-rate-grade > i { width: 100%; max-width: 44px; background: color-mix(in oklab, var(--text) 40%, var(--surface)); border-radius: 4px 4px 0 0; }
+.root[data-theme="dark"] .sj .sj-rate-grade > i { background: color-mix(in oklab, var(--text) 45%, var(--surface)); }
 .sj-rate-grade[data-mine] > i, .root[data-theme="dark"] .sj .sj-rate-grade[data-mine] > i { background: var(--accent); }
 .sj-rate-grade[data-mine] > b, .sj-rate-grade[data-mine] > span { color: var(--accent); }
 .sj-subh { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 4px; }
@@ -340,6 +340,7 @@
     align-items: baseline; gap: 4px 0; padding: 16px 0; border-top: 1px solid var(--border);
   }
   .sj-table .sj-row td { padding: 0; border-top: 0; }
+  .sj-table tr.sj-group td { padding-left: 0; }
   .sj-table .sj-row td.c-name { display: contents; }
   .sj-row:hover td { background: none; }
   .sj-row:hover { background: none; }

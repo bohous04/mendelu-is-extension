@@ -46,7 +46,7 @@
 .nu-room { grid-area: room; font-size: var(--fs-2xl); font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Week grid */
-.wk { --gutter: 56px; --wk-line: color-mix(in srgb, var(--border) 75%, transparent); }
+.wk { --gutter: 56px; --wk-line: var(--border); }
 .wk-head, .wk-body { display: grid; grid-template-columns: var(--cols); }
 /* Day heads: the date as a big number, the weekday beside it; today's column tinted from its head down. */
 .wk-dayhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; padding: 10px 12px 12px; border-radius: 14px 14px 0 0; }
@@ -261,7 +261,7 @@
 /* Registered terms still ahead, under the timetable of every week: a section of its own, rows not boxes. */
 .up { margin-top: 16px; }
 .up-title { margin: 0 0 8px; font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.01em; }
-.up-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 32px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.up-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 32px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .up-list > li { border-top: 1px solid var(--border); }
 .up-item {
   all: unset; box-sizing: border-box; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 16px; align-items: center; width: 100%; height: 100%;

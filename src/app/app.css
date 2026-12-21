@@ -45,9 +45,8 @@
   --fs-xl: 21px;
   --fs-2xl: 28px;
   --fs-3xl: 36px;
-  /* One gap between the sections of a view, one inside them. */
+  /* One gap between the sections of a view. */
   --gap-section: 40px;
-  --gap-block: 16px;
 
   /* Event kinds: lecture, seminar (cvičení), consultation, exam term. */
   --lec-bg: #e6f2d6; --lec-fg: #1d3a04; --lec-edge: #6aa80f;
@@ -144,7 +143,6 @@
 .nav-search:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .nav-kbd { margin-left: auto; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--muted); font-size: var(--fs-xs); font-weight: 500; }
 .nav-group { margin-top: 16px; }
-.nav-item.bell { position: relative; }
 .nav-item .bell-badge { position: static; margin-left: auto; }
 /* The unaffiliated note (src/lib/unofficial.ts) under the last row; on a phone Profil carries it instead. */
 .nav-note { margin: 8px 12px 0; color: var(--faint); font-size: 11px; line-height: 1.35; text-wrap: balance; }
@@ -186,7 +184,7 @@
   .is-link { display: flex; justify-content: space-between; min-height: 48px; padding: 0; border-radius: 0; background: none; font-size: var(--fs-md); }
   .is-link-arrow { font-size: 14px; }
 }
-.main { padding: 40px 48px 64px; min-width: 0; max-width: 1432px; }
+.main { padding: 40px 40px 64px; min-width: 0; max-width: 1432px; }
 .placeholder { color: var(--muted); }
 
 /* Day tiles of Rozvrh's week strip (Agenda.tsx) and Menza's days: one look for the selected day
@@ -311,7 +309,7 @@
   .nav-item svg { box-sizing: content-box; width: 22px; height: 22px; padding: 4px 14px; border-radius: 999px; }
   .nav-item[aria-current=page], .nav-item[aria-current=page]:hover { background: none; color: var(--text); }
   .nav-item[aria-current=page] svg { background: var(--accent-fill); color: var(--on-accent-fill); }
-  .root a.nav-classic { font-size: 11px; }
+  .root a.nav-classic { font-size: 11px; color: var(--text); }
   .nav .theme-switch { display: none; }
   .main { padding: 8px 20px 112px; }
   .toast {
@@ -334,7 +332,8 @@
   /* .page-head raises these above .btn's `all: unset`, which comes later and would reset order. */
   .page-head .page-actions > * { order: 2; }
   .page-head .fresh-tools { order: 3; gap: 2px; margin-right: -10px; }
-  .page-head h1 { order: 4; flex: 1 0 100%; max-width: 100%; margin-top: 16px; font-size: var(--fs-2xl); }
+  /* .root: the views reset their own headings' margins (.sj h1, .ex h1) with the same specificity. */
+  .root .page-head h1 { order: 4; flex: 1 0 100%; max-width: 100%; margin-top: 16px; font-size: var(--fs-2xl); }
   /* The subtitle shares its line with the age; when both do not fit, the age moves to a line of its own
      rather than squeezing the subtitle into a narrow column. */
   .page-head .page-sub { order: 5; flex: 0 1 auto; min-width: 0; margin: 4px 0 0; min-height: 0; font-size: var(--fs-md); }
@@ -389,7 +388,7 @@
 /* Swipe down to close on a phone (sheet-drag.ts): the backdrop fades with the drag. It reads the dialog's
    properties only where ::backdrop inherits (Chrome 122, Safari 17.4); elsewhere it just stays. */
 .ps::backdrop { opacity: var(--sheet-fade, 1); transition: var(--sheet-fade-t, none); }
-.ps-in { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.ps-in { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 @keyframes ps-fade { from { opacity: 0; } }
 @keyframes ps-in { from { opacity: 0; margin-top: 12px; } }
 .ps-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }

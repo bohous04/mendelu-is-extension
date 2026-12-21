@@ -43,7 +43,7 @@
 .mp-search { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .mp-input {
   all: unset; box-sizing: border-box; width: 100%; height: 48px; padding: 0 16px; border-radius: 14px;
-  border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: var(--fs-md); box-shadow: var(--shadow);
+  border: 1px solid var(--edge); background: var(--surface); color: var(--text); font-size: var(--fs-md); box-shadow: var(--shadow);
 }
 .mp-input::placeholder { color: var(--faint); }
 /* The browser's own clear button ignores the theme; .mp-clear replaces it. */
