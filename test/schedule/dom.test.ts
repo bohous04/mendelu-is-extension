@@ -27,6 +27,12 @@ describe('parseTeachingWeeks', () => {
     ]);
   });
 
+  it('throws when the table has weeks it cannot read, instead of returning none', async (ctx) => {
+    await expect(run('parseTeachingWeeks', tydny.replace(/(\d+)\.(\d+)\.(\d{4})/g, '$3-$2-$1'), ctx)).rejects.toThrow(/týdny/);
+    // A column more in every row.
+    await expect(run('parseTeachingWeeks', tydny.replace(/<\/td><\/tr>/g, '</td><td>x</td></tr>'), ctx)).rejects.toThrow(/týdny/);
+  });
+
   it('throws when IS shows no weeks table', async (ctx) => {
     await expect(run('parseTeachingWeeks', '<p>Nebylo nalezeno žádné období, ve kterém běží výuková část.</p>', ctx)).rejects.toThrow(/týdny/);
   });

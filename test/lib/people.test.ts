@@ -77,6 +77,12 @@ describe.skipIf(typeof b === 'string')('parsePeopleList in Chromium', () => {
     });
   });
 
+  it('says the page changed when IS counts people but no row can be read', async () => {
+    const rowsGone = classmates.replace(/<a [^>]*clovek\.pl\?id=[^>]*>/g, '<a href="/x">');
+    expect(rowsGone).not.toBe(classmates);
+    expect(await parse(rowsGone)).toMatchObject({ name: 'IsPageError', error: expect.stringMatching(/lid/) });
+  });
+
   it('says the page changed when there is no list of people on it', async () => {
     expect(await parse(noTable)).toMatchObject({ name: 'IsPageError' });
   });
