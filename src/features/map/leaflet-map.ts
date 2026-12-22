@@ -21,6 +21,8 @@ export type Padding = { paddingTopLeft: L.PointTuple; paddingBottomRight: L.Poin
 export type CampusMap = {
   /** Highlights a building (undefined: none) and, with `fly`, moves the map to it. */
   select: (code: string | undefined, fly: boolean) => void;
+  /** Marks the building of the next lesson in the accent (undefined: none). */
+  setNext: (code: string | undefined) => void;
   /** Draws one floor of a building inside its outline (undefined: none); `fit` brings the selected room, or the building, into view. */
   showIndoor: (view: IndoorView | undefined) => void;
   /** `base` px of air around what is brought into view, plus the panels' cover (CampusMapEvents.obscured). */
@@ -77,10 +79,11 @@ const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};
 
 export function createCampusMap(el: HTMLElement, footprints: Footprint[], events: CampusMapEvents): CampusMap {
   const { onPick } = events;
-  // Whole zoom levels only: OSM tiles scaled to a fractional zoom show hairline seams between them. Past 19 (OSM's
-  // last level) the tiles are scaled up, so the rooms of a floor can be read.
+  // Quarter zoom levels, so the campus fills whatever box the map gets; the tiles then overlap by a pixel (map.css),
+  // else their seams show as hairlines. Past 19 (OSM's last level) the tiles are scaled up, so the rooms of a floor
+  // can be read.
   // The zoom buttons bottom right: the search floats over the top of the map, the cards over its left side.
-  const map = L.map(el, { minZoom: 14, maxZoom: 21, attributionControl: false, zoomControl: false });
+  const map = L.map(el, { minZoom: 14, maxZoom: 21, zoomSnap: 0.25, attributionControl: false, zoomControl: false });
   L.control.attribution({ prefix: false }).addAttribution(ATTRIBUTION).addTo(map);
   // Added after the credits, so it sits above them (Leaflet stacks a bottom corner's controls upwards).
   L.control.zoom({ position: 'bottomright', zoomInTitle: 'Přiblížit', zoomOutTitle: 'Oddálit' }).addTo(map);
@@ -113,7 +116,7 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
 
   const shapes = new Map<string, { polygon: L.Polygon; label: L.Marker }>();
   for (const f of footprints) {
-    const polygon = L.polygon(f.ring.map(latLng), { className: 'mp-b', weight: 1.5 }).addTo(map);
+    const polygon = L.polygon(f.ring.map(latLng), { className: 'mp-b', weight: 2 }).addTo(map);
     // An SVG path has no title attribute; a <title> child is its tooltip.
     const tip = document.createElementNS('http://www.w3.org/2000/svg', 'title');
     tip.textContent = f.title;
@@ -128,11 +131,6 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
     shapes.set(f.code, { polygon, label });
   }
   const all = L.featureGroup([...shapes.values()].map((s) => s.polygon));
-  map.fitBounds(all.getBounds(), { padding: [16, 16] });
-
-  // The map's box changes with the panel and the window; Leaflet only watches the window.
-  const resize = new ResizeObserver(() => map.invalidateSize());
-  resize.observe(el);
 
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   let selected: string | undefined;
@@ -143,6 +141,14 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
     return { paddingTopLeft: [base + o.left, base + o.top], paddingBottomRight: [base, base + bottom] };
   };
 
+  // The whole campus in what the panels leave free, under the zoom where a building's plan opens by itself (AUTO_ZOOM).
+  map.fitBounds(all.getBounds(), { maxZoom: 17.75, ...padding(12), animate: false });
+
+  // The map's box changes with the panel and the window; Leaflet only watches the window.
+  const resize = new ResizeObserver(() => map.invalidateSize());
+  resize.observe(el);
+
+  let next: string | undefined;
   let indoor: L.LayerGroup | undefined;
   let indoorBuilding: string | undefined;
   const showIndoor = (view: IndoorView | undefined) => {
@@ -227,6 +233,16 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
     showIndoor,
     padding,
     leaflet: map,
+    setNext(code) {
+      const mark = (c: string | undefined, on: boolean) => {
+        const s = c ? shapes.get(c) : undefined;
+        s?.polygon.getElement()?.classList.toggle('mp-b--next', on);
+        s?.label.getElement()?.classList.toggle('mp-label--next', on);
+      };
+      mark(next, false);
+      next = code;
+      mark(next, true);
+    },
     select(code, fly) {
       if (selected) {
         const old = shapes.get(selected);
