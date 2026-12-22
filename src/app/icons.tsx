@@ -78,11 +78,24 @@ export const NavIcon = () => (
   </svg>
 );
 
-/** Profil in the page header. */
+/** Profil and Upozornění: rows of the side nav, icon buttons in a phone's header. */
 export const ProfileIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <Svg>
     <circle cx="12" cy="8.5" r="3.5" />
     <path d="M5 20a7 7 0 0 1 14 0" />
+  </Svg>
+);
+export const BellIcon = () => (
+  <Svg>
+    <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z" />
+    <path d="M10 20.5a2 2 0 0 0 4 0" />
+  </Svg>
+);
+
+/** A link that leaves for a page of the classic IS. */
+export const OutIcon = () => (
+  <svg class="out-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M8 6h10v10M18 6L6 18" />
   </svg>
 );
 

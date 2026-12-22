@@ -329,7 +329,7 @@ export function prettyEvent(label: string): string {
 
 /** "08.11.2026 23:59" → "2026-11-08T23:59"; a deadline without a time stays a bare date. */
 export function isoDeadline(s: string): string {
-  const m = s.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  const m = s.match(/(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
   if (!m) return s;
   const date = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   return m[4] ? `${date}T${m[4].padStart(2, '0')}:${m[5]}` : date;

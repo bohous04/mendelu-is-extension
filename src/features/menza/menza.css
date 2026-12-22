@@ -70,12 +70,12 @@
 /* Card grid */
 .mz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: var(--gap-section) 40px; align-items: start; }
 .mz-grid-wide { grid-template-columns: minmax(0, 640px) minmax(280px, 420px); }
-/* An outlet is a section under a rule, not a box: the name big, its menu as rows. */
-.mz-card { padding: 16px 0 0; border-top: 2px solid var(--text); min-width: 0; }
-.mz-card[data-today] { border-top-color: var(--accent-fill); }
+/* An outlet is its name and its menu as rows; the space around it is its edge. */
+.mz-card { min-width: 0; }
+.mz-card[data-today] h2 { color: var(--accent); }
 .mz-card[data-muted] .mz-dishes { opacity: .72; }
-.mz-card-head { margin-bottom: 16px; }
-.mz-card h2 { font-size: var(--fs-xl); font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; }
+.mz-card-head { margin-bottom: 12px; }
+.mz-card h2 { font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
 .mz-title-link { all: unset; cursor: pointer; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px; }
 .mz-chevron { color: var(--muted); transition: transform .15s ease; }
 .mz-title-link:hover { color: var(--mz-accent-text); }
@@ -117,7 +117,7 @@
 .mz-alg span[data-avoid] { background: var(--mz-danger); color: var(--mz-on-danger); }
 .mz-avoid-note { color: var(--mz-danger); font-size: 12px; }
 .mz-dish[data-avoid] .mz-dish-name, .mz-dish[data-avoid] .mz-price { opacity: .5; }
-.mz-price { font-weight: 600; white-space: nowrap; text-align: right; line-height: 1.4; }
+.mz-price { font-size: var(--fs-lg); font-weight: 600; white-space: nowrap; text-align: right; line-height: 1.4; }
 .mz-menu-price { font-size: 13px; color: var(--mz-accent-text); font-weight: 600; margin: -2px 0 10px; }
 .mz-dishes > .mz-menu-price { margin: 0; }
 
@@ -136,7 +136,8 @@
 .mz-price-alt { color: var(--muted); font-weight: 500; }
 
 /* Notices */
-.mz-notice { display: grid; gap: 6px; justify-items: start; padding: 14px 16px; border-radius: var(--mz-radius); background: var(--surface-2); color: var(--muted); }
+.mz-notice { display: grid; gap: 6px; justify-items: start; color: var(--muted); }
+.mz-notice:is([data-tone=warn], [data-tone=error]) { padding: 14px 16px; border-radius: var(--mz-radius); }
 .mz-notice[data-tone=warn], .mz-banner[data-tone=warn] {
   background: color-mix(in srgb, var(--mz-warn) 12%, var(--surface)); color: var(--text);
   border: 1px solid color-mix(in srgb, var(--mz-warn) 35%, transparent);

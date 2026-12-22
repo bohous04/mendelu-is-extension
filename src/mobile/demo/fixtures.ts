@@ -318,8 +318,8 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
         table(
           ['Poř.', 'Název předmětu', 'Název', 'Vypsáno pro', 'Dokdy', 'Vkládat soubory'],
           [
-            ['1.', syllabus(S.alg), 'Semestrální projekt – řazení', 'cvičení St 13:00', `${dmy(day(2026, 12, 18))} 23:59`, ''],
-            ['2.', syllabus(S.dbs), 'Návrh databáze (ER diagram)', 'cvičení Út 11:00', `${dmy(day(2026, 12, 13))} 23:59`, ''],
+            ['1.', syllabus(S.alg), 'Semestrální projekt – řazení', 'cvičení St 13:00', windowDate(day(2026, 12, 18), '23:59'), ''],
+            ['2.', syllabus(S.dbs), 'Návrh databáze (ER diagram)', 'cvičení Út 11:00', windowDate(day(2026, 12, 13), '23:59'), ''],
           ],
         ),
     );
@@ -432,7 +432,8 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
           [0, 1, 2, 3, 4 + k, 21, 2],
         ]
       : [
-          [168 + 3 * k, 24 - k, 5],
+          // Everyone sits the first attempt, so the later ones can only pass those who failed it.
+          [140 + 3 * k, 38 - k, 5],
           [11 + k, 7, 1],
         ];
     return page(

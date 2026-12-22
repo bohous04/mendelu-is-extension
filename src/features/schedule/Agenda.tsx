@@ -1,16 +1,26 @@
 // Mobile layout: one day at a time with a week strip on top, instead of a squeezed 5-column grid.
 import type { ComponentChildren } from 'preact';
-import type { CalEvent } from './model';
+import type { CalEvent, Lesson } from './model';
 import { eventKey } from './model';
 import { dayContents, isPast, kindLabel } from './labels';
 import { czechHoliday, dayMonth, dayNum, durationLabel, hm, weekday, weekdayShort, type DateKey } from './time';
-import { PinIcon } from './icons';
 import type { Now } from '.';
 
 /** `nav`: the week arrows, beside the strip so the page header keeps its title and icons on one row. */
-type Props = { days: DateKey[]; day: DateKey; setDay: (d: DateKey) => void; events: CalEvent[]; now: Now; onOpen: (e: CalEvent) => void; nav?: ComponentChildren };
+type Props = {
+  days: DateKey[];
+  day: DateKey;
+  setDay: (d: DateKey) => void;
+  events: CalEvent[];
+  now: Now;
+  /** The running and the next lesson, marked in the list (nowAndNext). */
+  current?: Lesson;
+  next?: CalEvent;
+  onOpen: (e: CalEvent) => void;
+  nav?: ComponentChildren;
+};
 
-export function Agenda({ days, day, setDay, events, now, onOpen, nav }: Props) {
+export function Agenda({ days, day, setDay, events, now, current, next, onOpen, nav }: Props) {
   const list = events.filter((e) => e.date === day).sort((a, b) => a.start - b.start);
   const holiday = czechHoliday(day);
   return (
@@ -66,6 +76,7 @@ export function Agenda({ days, day, setDay, events, now, onOpen, nav }: Props) {
                   class={`ag-item kind--${ev.kind}`}
                   data-event={eventKey(ev)}
                   data-past={isPast(ev, now.today, now.min) || undefined}
+                  data-now={ev === current || undefined}
                   onClick={() => onOpen(ev)}
                 >
                   <span class="ag-time">
@@ -82,16 +93,19 @@ export function Agenda({ days, day, setDay, events, now, onOpen, nav }: Props) {
                     )}
                   </span>
                   <span class="ag-body">
-                    <span class="ev-kind">{kindLabel(ev)}</span>
+                    <span class="ev-kind">
+                      {current && ev === current ? (
+                        <b>Teď do {hm(current.end)}</b>
+                      ) : (
+                        // Within a day only: a lesson of another day says its hour, not how long it is until it.
+                        ev === next && ev.date === now.today && <b>Další za {durationLabel(ev.start - now.min)}</b>
+                      )}
+                      <span>{kindLabel(ev)}</span>
+                    </span>
                     <span class="ag-name">{ev.name}</span>
-                    {ev.room && (
-                      <span class="ag-room">
-                        <PinIcon />
-                        {ev.room}
-                        {ev.kind !== 'exam' && ev.campus ? ` · ${ev.campus}` : ''}
-                      </span>
-                    )}
+                    {ev.kind !== 'exam' && ev.room && ev.campus && <span class="ag-campus">{ev.campus}</span>}
                   </span>
+                  {ev.room && <span class="ag-room">{ev.room}</span>}
                 </button>
               </li>
             );

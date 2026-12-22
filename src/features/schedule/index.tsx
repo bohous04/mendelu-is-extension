@@ -14,7 +14,7 @@ import { addDays, lessonYear, czechHoliday, isoWeek, isValidKey, mondayOf, stepD
 import { WeekGrid } from './WeekGrid';
 import { Agenda } from './Agenda';
 import { Detail } from './Detail';
-import { NextUp } from './NextUp';
+import { NextUp, nowAndNext } from './NextUp';
 import { ChevronLeft, ChevronRight } from './icons';
 import { isPast, upcomingExams } from './labels';
 import { UpcomingExams } from './UpcomingExams';
@@ -98,6 +98,10 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
   }, [days, weekEvents, now.today]);
   const day = pickedDay && days.includes(pickedDay) ? pickedDay : defaultDay;
 
+  // A phone's list of today marks the running and the next lesson itself, so the row above it would say it twice.
+  const { current, next } = useMemo(() => nowAndNext(events, now), [events, now.today, now.min]);
+  const inList = oneDay && day === now.today && !!(current ?? (next?.date === now.today));
+
   const goWeek = (key: DateKey) => navigate('rozvrh', key === thisMonday ? undefined : key);
   // A sideways swipe on the timetable: the next or previous day in the one-day view, as the day strip and,
   // past the week's end, the arrows would; the week in the week grid, as the arrows do.
@@ -139,6 +143,7 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
     return later ? mondayOf(later.date) : undefined;
   }, [loaded, weekEvents, events, weekEnd]);
 
+  const strip = oneDay && loaded && weekEvents.length > 0;
   const weekNav = (
     <div class="sch-nav" role="group" aria-label="Týden">
       <button class="btn btn-icon" onClick={() => goWeek(addDays(monday, -7))} aria-label="Předchozí týden" title="Předchozí týden (←)">
@@ -168,11 +173,12 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
             <span>{isoWeek(monday) % 2 ? 'lichý' : 'sudý'} týden</span>
           </span>
         }
-        actions={weekNav}
+        // On a phone's one-day view the same buttons stand beside the day strip (Agenda), never in both places.
+        actions={strip ? undefined : weekNav}
         freshness={<SourcesFreshness sources={[lessons, terms]} />}
       />
 
-      {monday === thisMonday && all && <NextUp events={events} now={now} onOpen={(e) => setSelected(eventKey(e))} />}
+      {monday === thisMonday && all && !inList && <NextUp events={events} now={now} compact={mobile} onOpen={(e) => setSelected(eventKey(e))} />}
 
       <Notices lessonsError={all ? lessons.error : undefined} examsError={terms.error} />
 
@@ -202,7 +208,7 @@ function Schedule({ uid, param, navigate }: ViewProps & { uid: string }) {
             )}
           </div>
         ) : oneDay ? (
-          <Agenda days={days} day={day} setDay={setDay} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} nav={weekNav} />
+          <Agenda days={days} day={day} setDay={setDay} events={weekEvents} now={now} current={current} next={next} onOpen={(e) => setSelected(eventKey(e))} nav={weekNav} />
         ) : layout === 'rows' ? (
           <WeekRows days={days} events={weekEvents} now={now} onOpen={(e) => setSelected(eventKey(e))} />
         ) : (

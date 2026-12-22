@@ -2,11 +2,10 @@
    so the view follows whichever theme the shell sets. Status hues are mixed with --text: that keeps them
    readable on a dark and on a light background without a separate palette. */
 .ex {
-  --ex-warn: color-mix(in oklab, #e0a100 72%, var(--text));
+  --ex-warn: color-mix(in oklab, #e0a100 58%, var(--text));
   --ex-danger: color-mix(in oklab, #e5484d 72%, var(--text));
   --ex-ok: color-mix(in oklab, var(--accent) 78%, var(--text));
   --ex-raise: color-mix(in oklab, var(--text) 4%, var(--surface));
-  --ex-line: color-mix(in oklab, var(--border) 70%, var(--surface));
   --ex-radius: 14px;
   container-type: inline-size;
   font-variant-numeric: tabular-nums;
@@ -23,7 +22,7 @@
 
 /* Loading skeleton: the shape of the strip and the rows */
 .ex-skel { display: block; border-radius: var(--ex-radius); background: var(--surface-2); animation: ex-pulse 1.4s ease-in-out infinite; }
-.ex-skel-card { height: 120px; list-style: none; }
+.ex-skel-card { height: 136px; list-style: none; }
 .ex-skel-list { display: flex; flex-direction: column; gap: 6px; margin-top: 24px; }
 .ex-skel-row { height: 52px; }
 @keyframes ex-pulse { 50% { opacity: .55; } }
@@ -36,39 +35,41 @@
 .ex-empty { color: var(--muted); padding: 16px 20px; border-radius: var(--ex-radius); background: var(--surface-2); font-size: var(--fs-md); }
 
 .ex h2 { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.ex-count { font-size: var(--fs-sm); font-weight: 500; color: var(--muted); background: var(--surface-2); border-radius: 999px; padding: 0 8px; line-height: 22px; letter-spacing: 0; }
+.ex-count { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .ex-sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 12px; }
 .ex-sec-head h2 { margin-bottom: 0; }
 
-/* My terms: a compact strip. Desktop: every card visible, wrapped into rows, one height, names clamped
-   to two lines (the full name is the tooltip). Narrow: one swipeable row where the next card peeks in. */
+/* My terms: the nearest one leads, on the exam's own colour from the timetable, with the time left as the figure;
+   the others are lines under it, one column of dates. */
 .ex-mine { margin-bottom: var(--gap-section); }
-.ex-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
-.ex-card-li { display: flex; min-width: 0; }
+.ex-strip { list-style: none; margin: 0; padding: 0; }
+.ex-card-li + .ex-card-li { border-top: 1px solid var(--border); }
+.ex-card-li:has(> .is-lead) + .ex-card-li { border-top: 0; margin-top: 8px; }
 .ex-card {
-  all: unset; box-sizing: border-box; flex: 1; min-width: 0; min-height: 128px; display: flex; flex-direction: column; gap: 4px;
-  padding: 16px 18px; border-radius: 16px; background: var(--surface-2); cursor: pointer;
+  all: unset; box-sizing: border-box; width: 100%; display: grid; align-items: baseline; gap: 2px 24px;
+  grid-template: "when subj meta until" auto / 136px minmax(0, 1.2fr) minmax(0, 1fr) auto; padding: 14px 0; cursor: pointer;
 }
-@media (hover: hover) { .ex-card:hover { background: color-mix(in srgb, var(--text) 7%, var(--surface-2)); } }
-.ex-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ex-card.is-selected, .ex-card.is-selected:hover { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-bg); }
+.ex-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+@media (hover: hover) { .ex-card:hover .ex-card-subj { text-decoration: underline; text-underline-offset: 3px; } }
 .ex-card.is-past { opacity: .6; }
-/* The date and what is left ('zítra', 'odhlásit za 5 h') share a line while both fit; in a narrow card the
-   second goes under the date instead of running out of the card, which then grows by that line. */
-.ex-card-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; font-size: 14px; }
-.ex-card-when { white-space: nowrap; color: var(--muted); }
-.ex-card-when b { color: var(--text); }
-.ex-card-when b { font-weight: 600; }
-.ex-until { font-size: var(--fs-sm); font-weight: 500; color: var(--muted); white-space: nowrap; }
-.ex-card.is-soon .ex-until, .ex-card.is-unreg-soon .ex-until { color: var(--ex-warn); font-weight: 600; }
-.ex-card-subj {
-  margin-top: 4px; font-size: var(--fs-lg); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+.ex-card-when { grid-area: when; font-size: var(--fs-md); color: var(--muted); }
+.ex-card-when b { font-weight: 600; color: var(--text); }
+.ex-card-unreg { color: var(--ex-warn); font-weight: 600; }
+.ex-card-subj { grid-area: subj; font-size: var(--fs-lg); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.ex-card-meta { grid-area: meta; font-size: 14px; color: var(--muted); }
+.ex-until { grid-area: until; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.ex-card.is-soon .ex-until { color: var(--ex-warn); font-weight: 600; }
+.ex-card.is-lead {
+  grid-template: "until subj" auto "until when" auto "until meta" auto / minmax(200px, auto) minmax(0, 1fr); align-items: center; gap: 4px 40px;
+  padding: 24px 28px; border-radius: 16px; background: var(--exam-bg); color: var(--exam-fg);
 }
-.ex-card-meta { margin-top: auto; font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.is-lead :is(.ex-card-when, .ex-card-when b, .ex-card-meta, .ex-card-unreg), .ex-card.is-lead.is-soon .ex-until { color: inherit; }
+.is-lead .ex-until { font-size: 56px; font-weight: 600; line-height: 1; letter-spacing: -0.035em; color: inherit; }
+.is-lead .ex-card-subj { font-size: var(--fs-2xl); letter-spacing: -0.02em; line-height: 1.15; }
+.is-lead .ex-card-when { font-size: var(--fs-lg); }
 
-/* Details of the selected card, right under the strip */
-.ex-detail { margin-top: 12px; padding: 20px 24px; border-radius: 16px; background: var(--accent-bg); }
+/* Details of the selected term, right under it */
+.ex-detail { margin: 8px 0 16px; padding: 20px 28px; border-radius: 16px; background: var(--surface-2); }
 .ex-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .ex-detail-head .btn { flex: none; }
 .ex-detail h3 { font-size: var(--fs-xl); font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; }
@@ -79,7 +80,7 @@
 .ex-facts dd { margin: 0; font-weight: 500; }
 .ex-dd-atts { display: flex; align-items: center; gap: 6px; }
 .ex-note { font-size: 13px; color: var(--muted); border-left: 2px solid var(--border); padding-left: 8px; margin: 10px 0 0; overflow-wrap: anywhere; }
-.ex-detail-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 16px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); font-size: 14px; }
+.ex-detail-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; }
 .ex-detail-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 /* A link wraps as a whole: at 360 px "Detail v IS" broke mid-label and left its icon alone on the right. */
 .ex-detail-acts .ex-link { white-space: nowrap; }
@@ -102,20 +103,19 @@
 .ex-legend-toggle { position: relative; }
 .ex-legend-toggle::after { content: ""; position: absolute; inset: -8px; }
 .ex-legend-toggle[aria-expanded=true] { color: var(--text); background: var(--ex-raise); }
-.ex-glist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--ex-radius); background: var(--surface); overflow: hidden; }
-.ex-g { display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); column-gap: 16px; padding: 12px 0 12px 16px; }
-.ex-g + .ex-g { border-top: 1px solid var(--ex-line); }
+.ex-glist { list-style: none; margin: 0; padding: 0; }
+.ex-g { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); column-gap: 32px; padding: 20px 0; }
+.ex-g + .ex-g { border-top: 1px solid var(--border); }
 .ex-g-title { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; line-height: 1.3; overflow-wrap: anywhere; }
-.ex .ex-g-subj { font-size: 14px; font-weight: 600; }
+.ex .ex-g-subj { font-size: var(--fs-lg); font-weight: 600; }
 .ex-g-subj:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .ex-g-kind { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .ex-rate { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .ex-rate::before { content: '·'; margin-right: 8px; }
 .ex-pill {
-  padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 19px; white-space: nowrap;
-  color: var(--warn-fg); background: var(--warn-bg); border: 1px solid var(--warn-edge);
+  font-size: 13px; font-weight: 600; color: var(--warn-fg);
 }
-.ex-pill-auto { color: var(--ex-ok); background: var(--accent-bg); border-color: color-mix(in oklab, var(--accent) 55%, transparent); }
+.ex-pill-auto { color: var(--ex-ok); }
 .ex-g-body { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .ex-held { margin: 0; padding-right: 16px; font-size: 13px; color: var(--muted); }
 .ex-held .ex-link { font-size: inherit; }
@@ -131,8 +131,8 @@
 }
 /* A term: when and the attempt on top, where and how long under it, any note, then the seats and the button at the foot. */
 .ex-tc {
-  flex: 0 0 212px; box-sizing: border-box; scroll-snap-align: start; display: flex; flex-direction: column; gap: 3px; min-width: 0;
-  padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--ex-radius); background: var(--surface); font-size: 13px;
+  flex: 0 0 224px; box-sizing: border-box; scroll-snap-align: start; display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font-size: 13px;
 }
 .ex-tc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .ex-tc-when { white-space: nowrap; font-size: 14px; }
@@ -150,9 +150,10 @@
 .ex-tc-foot .btn { margin-left: auto; }
 .ex-tc-note { font-size: 12px; color: var(--muted); line-height: 1.35; }
 .ex-armed-note { color: var(--ex-ok); font-weight: 600; }
-.ex-tc.is-registered { border-color: color-mix(in oklab, var(--accent) 60%, var(--border)); box-shadow: inset 0 3px 0 var(--accent); background: color-mix(in oklab, var(--accent-bg) 45%, var(--surface)); }
-.ex-tc.is-armed { border-color: color-mix(in oklab, var(--accent) 60%, var(--border)); box-shadow: inset 0 3px 0 var(--accent); }
-.ex-tc.is-full, .ex-tc.is-closed { background: var(--ex-raise); border-color: var(--ex-line); }
+/* The student's own term is the filled one, a free one is outlined, one that cannot be taken has neither. */
+.ex-tc.is-registered { border-color: transparent; background: var(--accent-bg); }
+.ex-tc.is-armed { border-color: var(--accent); }
+.ex-tc.is-full, .ex-tc.is-closed { border-color: transparent; background: var(--ex-raise); }
 .ex-tc.is-closed .ex-tc-when, .ex-tc.is-closed .ex-atts { color: var(--muted); }
 .ex-tc.is-past { opacity: .6; }
 .ex-room { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
@@ -206,18 +207,18 @@
    the legend behind "?", lines stack */
 @container (max-width: 620px) {
   .ex-mine { margin-bottom: 32px; }
-  .ex-strip {
-    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 78%; overflow-x: auto; overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory; scroll-padding: 0 20px; margin: 0 -20px; padding: 0 20px 6px; scrollbar-width: none;
-  }
-  .ex-strip::-webkit-scrollbar { display: none; }
-  .ex-card-li { scroll-snap-align: start; }
+  .ex-card { grid-template: "subj subj until" auto "when meta meta" auto / auto minmax(0, 1fr) auto; gap: 2px 12px; }
+  .ex-card:not(.is-lead) .ex-card-when { font-size: 14px; }
+  .ex-card.is-lead { grid-template: "until" auto "subj" auto "when" auto "meta" auto / minmax(0, 1fr); padding: 20px; }
+  .is-lead .ex-until { margin-bottom: 12px; }
+  .is-lead .ex-card-subj { font-size: 24px; }
   .ex-legend-toggle { display: grid; }
   .ex-legend { display: none; margin: 0; flex-basis: 100%; }
   .ex-legend.is-open { display: flex; }
-  .ex-g { padding: 12px 0 12px 12px; }
-  .ex-g-title, .ex-held { padding-right: 12px; }
-  .ex-tstrip { padding-right: 12px; scroll-padding-inline: 0 12px; scroll-snap-type: x mandatory; }
+  /* The terms run to the screen's edge, so a cut card says the row scrolls. */
+  .ex-g-title, .ex-held { padding-right: 0; }
+  .ex-tstrip { margin-right: -20px; padding-right: 20px; scroll-padding-inline: 0 20px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .ex-tstrip::-webkit-scrollbar { display: none; }
   /* Two cards would not fit side by side: the second peeks in, so the row says it scrolls. */
   .ex-tc { flex-basis: 76%; max-width: 236px; }
   .ex-detail { padding: 16px; }

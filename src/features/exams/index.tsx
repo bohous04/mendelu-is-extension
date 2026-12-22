@@ -237,9 +237,7 @@ function Loading() {
   return (
     <div aria-busy="true" aria-label="Načítám termíny z IS">
       <div class="ex-strip">
-        {[0, 1, 2, 3].map((i) => (
-          <span key={i} class="ex-skel ex-skel-card" />
-        ))}
+        <span class="ex-skel ex-skel-card" />
       </div>
       <div class="ex-skel-list">
         {[0, 1, 2, 3, 4].map((i) => (
@@ -304,6 +302,10 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
   const groups = examGroups(list, now);
   const groupOf = (t: Term) => groups.find((g) => g.entries.some((e) => e.t === t))!;
   const chosen = list.registered.find((t) => t.id === selected);
+  // The nearest term still ahead leads; the rest follow in IS's order.
+  const ahead = list.registered.filter((t) => toDate(t.start) >= now);
+  const lead = ahead.length ? ahead.reduce((a, b) => (b.start < a.start ? b : a)) : undefined;
+  const mine = lead ? [lead, ...list.registered.filter((t) => t !== lead)] : list.registered;
 
   const ask = (t: Term, action: Action) => {
     const g = groupOf(t);
@@ -349,30 +351,37 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
       />
 
       <section class="ex-mine" aria-labelledby="ex-mine-h">
-        <h2 id="ex-mine-h">
-          Moje termíny <span class="ex-count">{list.registered.length}</span>
-        </h2>
+        <h2 id="ex-mine-h">Moje termíny</h2>
         {list.registered.length ? (
           <>
             <ul class="ex-strip">
-              {list.registered.map((t) => (
-                <MyCard key={t.id} t={t} now={now} detail={ex?.details[t.id]} selected={t.id === selected} onSelect={() => setSelected(t.id === selected ? undefined : t.id)} />
+              {mine.map((t) => (
+                <MyCard
+                  key={t.id}
+                  t={t}
+                  now={now}
+                  lead={t === lead}
+                  detail={ex?.details[t.id]}
+                  selected={t.id === selected}
+                  onSelect={() => setSelected(t.id === selected ? undefined : t.id)}
+                >
+                  {t === chosen && (
+                    <MyDetail
+                      uid={props.uid}
+                      t={t}
+                      list={list}
+                      now={now}
+                      detail={ex?.details[t.id]}
+                      onClose={() => {
+                        setSelected(undefined);
+                        focusId(domId('ex-card', t.id));
+                      }}
+                      onUnregister={() => ask(t, 'unregister')}
+                    />
+                  )}
+                </MyCard>
               ))}
             </ul>
-            {chosen && (
-              <MyDetail
-                uid={props.uid}
-                t={chosen}
-                list={list}
-                now={now}
-                detail={ex?.details[chosen.id]}
-                onClose={() => {
-                  setSelected(undefined);
-                  focusId(domId('ex-card', chosen.id));
-                }}
-                onUnregister={() => ask(chosen, 'unregister')}
-              />
-            )}
           </>
         ) : (
           <p class="ex-empty">Zatím nemáš zapsaný žádný termín.</p>
@@ -382,7 +391,7 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
       <section class="ex-subjects" aria-labelledby="ex-subj-h">
         <div class="ex-sec-head">
           <h2 id="ex-subj-h">
-            Termíny podle předmětu <span class="ex-count">{groups.length}</span>
+            Termíny podle předmětu
           </h2>
           {groups.length > 0 && <Legend />}
         </div>
@@ -423,23 +432,22 @@ function ExamsBody(props: { uid: string; list: TermList; listState: Cached<TermL
   );
 }
 
-/** One registered term in the strip, all cards one height; it opens its details below the strip. */
-function MyCard(props: { t: Term; now: Date; detail: TermDetail | null | undefined; selected: boolean; onSelect: () => void }) {
+/** One registered term: the nearest (`lead`) big with the time left as the figure, the others a line each. It opens its details (children) under itself. */
+function MyCard(props: { t: Term; now: Date; lead: boolean; detail: TermDetail | null | undefined; selected: boolean; onSelect: () => void; children: ComponentChildren }) {
   const { t, now } = props;
   const start = toDate(t.start);
   const past = start < now;
   const unreg = t.unregTo ? toDate(t.unregTo) : undefined;
   const unregSoon = !past && unreg ? soonLabel(unreg, now) : undefined;
   const meta = [kindText(t.kind), t.room, durationText(props.detail)].filter(Boolean).join(' · ');
-  const cls = ['ex-card', props.selected && 'is-selected', past && 'is-past', isImminent(start, now) && 'is-soon', unregSoon && 'is-unreg-soon'].filter(Boolean).join(' ');
+  const cls = ['ex-card', props.lead && 'is-lead', props.selected && 'is-selected', past && 'is-past', isImminent(start, now) && 'is-soon', unregSoon && 'is-unreg-soon'].filter(Boolean).join(' ');
   return (
     <li class="ex-card-li">
       <button id={domId('ex-card', t.id)} class={cls} aria-expanded={props.selected} aria-controls={props.selected ? 'ex-detail' : undefined} onClick={props.onSelect}>
-        <span class="ex-card-top">
-          <span class="ex-card-when">
-            {dayLabel(start)} <b>{hm(start)}</b>
-          </span>
-          <span class="ex-until">{unregSoon ? `odhlásit ${unregSoon}` : untilLabel(start, now)}</span>
+        <span class="ex-until">{untilLabel(start, now)}</span>
+        <span class="ex-card-when">
+          {dayLabel(start)} <b>{hm(start)}</b>
+          {unregSoon && <span class="ex-card-unreg"> · odhlásit {unregSoon}</span>}
         </span>
         <span class="ex-card-subj" title={t.subject}>
           {t.subject}
@@ -448,6 +456,7 @@ function MyCard(props: { t: Term; now: Date; detail: TermDetail | null | undefin
           {meta}
         </span>
       </button>
+      {props.children}
     </li>
   );
 }

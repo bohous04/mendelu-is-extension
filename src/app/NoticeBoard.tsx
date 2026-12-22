@@ -5,8 +5,9 @@ import { useState } from 'preact/hooks';
 import { useQuery } from '../lib/cache';
 import { SessionExpiredError } from '../lib/is';
 import { useStudentUid } from '../lib/student';
-import { boardQuery, NEW_POSTS_PAGE, type Post } from './board';
+import { boardQuery, byImportance, NEW_POSTS_PAGE, type Post } from './board';
 import type { Notice } from './home';
+import { OutIcon } from './icons';
 import { LEVEL_LABEL, NoticeText, useHiddenNotices } from './notice-ui';
 import { hiddenNotices } from './notices';
 
@@ -49,7 +50,8 @@ function Posts({ uid }: { uid: string }) {
   const board = useQuery(boardQuery(uid));
   const [all, setAll] = useState(false);
   const data = board.data;
-  const shown = data ? (all ? data.posts : data.posts.slice(0, FIRST)) : [];
+  const posts = data ? byImportance(data.posts) : [];
+  const shown = all ? posts : posts.slice(0, FIRST);
   return (
     <div class="board-posts">
       <h2>
@@ -61,7 +63,7 @@ function Posts({ uid }: { uid: string }) {
         <p class="board-err">
           {board.error instanceof SessionExpiredError ? 'Přihlášení do IS vypršelo.' : `Vývěsku se nepodařilo načíst (${board.error.message}).`}{' '}
           <a href={NEW_POSTS_PAGE} target="_blank" rel="noopener">
-            Vývěska v IS ↗
+            Vývěska v IS <OutIcon />
           </a>
         </p>
       )}
@@ -81,7 +83,7 @@ function Posts({ uid }: { uid: string }) {
           )}
           {/* The page holds only the newest posts; "Všech N" only when IS has more than all of them. */}
           <a class="board-link" href={NEW_POSTS_PAGE} target="_blank" rel="noopener">
-            {data.total > data.posts.length ? `Všech ${data.total} v IS ↗` : 'Vývěska v IS ↗'}
+            {data.total > data.posts.length ? `Všech ${data.total} v IS` : 'Vývěska v IS'} <OutIcon />
           </a>
         </div>
       )}
@@ -94,14 +96,15 @@ function PostRow({ p }: { p: Post }) {
   return (
     <li class="board-post">
       <a href={p.href} target="_blank" rel="noopener">
-        {tag && (
-          <>
-            <span class={`board-tag board-imp-${p.importance}`}>{tag}</span>{' '}
-          </>
-        )}
         {p.title}
       </a>
       <span class="board-meta">
+        {tag && (
+          <>
+            <span class={`board-imp board-imp-${p.importance}`}>{tag}</span>
+            {' · '}
+          </>
+        )}
         {p.path.join(' / ')}
         {p.path.length > 0 && ' · '}
         {shortDate(p.date)}

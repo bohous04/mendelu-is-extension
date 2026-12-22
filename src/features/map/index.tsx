@@ -7,6 +7,7 @@ import type { ViewProps } from '../registry';
 import { SourcesFreshness } from '../../app/Freshness';
 import { NavIcon } from '../../app/icons';
 import { PageHeader } from '../../app/PageHeader';
+import { SearchIcon } from '../../app/Search';
 import { SHEET_MEDIA, useSheetDrag } from '../../app/sheet-drag';
 import { BUILDINGS, FOOTPRINTS, footprintOf, labelOf, metaOf, titleOf } from './buildings';
 import { labelPoint } from './geometry';
@@ -239,6 +240,7 @@ export function MapView({ param, navigate }: ViewProps) {
         </div>
         <MapBox
           selected={selectedCode}
+          next={next && catalog.rooms?.find((r) => r.id === next.event.roomId)?.building}
           room={catalogRoom}
           route={planned}
           step={step}
@@ -317,10 +319,8 @@ export function NextClassLink(props: { event: CalEvent; running: boolean; today:
         props.onOpen(roomId);
       }}
     >
-      <svg class="mp-next-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="8.5" />
-        <path d="M12 7.5V12l3 2" />
-      </svg>
+      {/* The colour its building has on the map. */}
+      <span class="mp-next-key" aria-hidden="true" />
       <span class="mp-next-body">
         <span class="mp-next-label">{props.running ? 'Právě probíhá' : 'Příští hodina'}</span>
         <span class="mp-next-line">
@@ -448,6 +448,8 @@ const INDOOR_FOOTPRINTS = FOOTPRINTS.filter((f) => hasIndoor(f.code));
 
 function MapBox(props: {
   selected: string | undefined;
+  /** The building of the next lesson, marked in the accent. */
+  next: string | null | undefined;
   /** The room in the hash, as the catalogue has it: its building and code find it in the indoor plan. */
   room: CatalogRoom | undefined;
   fromMap: { current: boolean };
@@ -600,6 +602,9 @@ function MapBox(props: {
       map.current = undefined;
     };
   }, []);
+  useEffect(() => {
+    if (ready) map.current?.setNext(props.next ?? undefined);
+  }, [ready, props.next]);
   useEffect(() => {
     // A building clicked on the map is already in view; anything picked in the panel is flown to.
     map.current?.select(selected, !fromMap.current);
@@ -796,6 +801,7 @@ function Search(props: {
   return (
     <div class="mp-search">
       <div class="mp-field">
+        <SearchIcon />
         <input
           ref={input}
           type="search"

@@ -1,6 +1,7 @@
 /* Campus map view. Colours come from the shell tokens, so light and dark follow the shell. */
-.mp { --mp-b: var(--accent); --mp-b-on: #1f4a04; --mp-next-ink: var(--accent); --mp-sum-h: 40px; }
-.root[data-theme="dark"] .mp { --mp-b-on: #cdf28f; }
+/* --mp-b: the campus as a printed plan, solid buildings with their letter; the next lesson's in the accent. */
+.mp { --mp-b: #4a5644; --mp-b-ink: #ffffff; --mp-b-on: #1f4a04; --mp-ground: #e9ece3; --mp-sum-h: 40px; }
+.root[data-theme="dark"] .mp { --mp-b: #a3b098; --mp-b-ink: #11150e; --mp-b-on: #cdf28f; --mp-ground: #171a14; }
 .mp h2, .mp h3, .mp h4, .mp p, .mp dl, .mp ul { margin: 0; }
 
 .mp-body { position: relative; height: calc(100vh - var(--mp-top, 150px) - 24px); min-height: 460px; }
@@ -24,13 +25,13 @@
 .root a.mp-next {
   display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: 52px; padding: 8px 10px 8px 14px;
   border: 1px solid transparent; border-radius: 14px;
-  background: var(--accent-bg); color: var(--text); text-decoration: none; font-size: 14px; line-height: 1.35; box-shadow: var(--shadow);
+  background: var(--surface); color: var(--text); text-decoration: none; font-size: 14px; line-height: 1.35; box-shadow: var(--shadow);
 }
-.root a.mp-next:hover { background: color-mix(in srgb, var(--accent-bg), var(--accent) 8%); }
-.root a.mp-next:active, .root a.mp-next[aria-current] { background: color-mix(in srgb, var(--accent-bg), var(--accent) 14%); border-color: var(--accent); }
+.root a.mp-next:hover { background: var(--surface-2); }
+.root a.mp-next:active, .root a.mp-next[aria-current] { border-color: var(--accent); }
 .root a.mp-next:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.mp-next-icon, .mp-next-label { flex: none; color: var(--mp-next-ink); }
-.mp-next-label { font-weight: 500; font-size: 13px; }
+.mp-next-key { flex: none; width: 20px; height: 20px; border-radius: 5px; background: var(--accent-fill); }
+.mp-next-label { color: var(--muted); font-weight: 500; font-size: 13px; }
 /* Two lines: in the 340 px column one line would leave the subject a few letters. */
 .mp-next-body { flex: 1; min-width: 0; display: grid; }
 .mp-next-line { min-width: 0; display: flex; }
@@ -43,13 +44,14 @@
 .mp-search { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .mp-input {
   all: unset; box-sizing: border-box; width: 100%; height: 48px; padding: 0 16px; border-radius: 14px;
-  border: 1px solid var(--edge); background: var(--surface); color: var(--text); font-size: var(--fs-md); box-shadow: var(--shadow);
+  border: 1px solid transparent; background: var(--surface); color: var(--text); font-size: var(--fs-md); box-shadow: var(--shadow);
 }
 .mp-input::placeholder { color: var(--faint); }
 /* The browser's own clear button ignores the theme; .mp-clear replaces it. */
 .mp-input::-webkit-search-cancel-button { appearance: none; display: none; }
 .mp-field { position: relative; }
-.mp-field .mp-input { padding-right: 44px; }
+.mp-field > svg { position: absolute; top: 50%; left: 14px; width: 20px; height: 20px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.mp-field .mp-input { padding: 0 44px; }
 .mp-clear {
   all: unset; box-sizing: border-box; position: absolute; top: 0; right: 0;
   display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; cursor: pointer;
@@ -139,21 +141,25 @@
 
 /* Map */
 /* isolation: Leaflet's panes (z-index 400+) must stay under the phone's bottom tab bar. */
-.mp-map { position: relative; isolation: isolate; min-height: 0; border-radius: 20px; overflow: hidden; background: var(--surface-2); }
+.mp-map { position: relative; isolation: isolate; min-height: 0; border-radius: 20px; overflow: hidden; background: var(--mp-ground); }
 /* .mp-map in front: Leaflet's .leaflet-container { background: #ddd } comes later and would flash light grey in dark mode. */
-.mp-map .mp-leaflet { position: absolute; inset: 0; font: 12px/1.4 system-ui, sans-serif; background: var(--surface-2); }
+.mp-map .mp-leaflet { position: absolute; inset: 0; font: 12px/1.4 system-ui, sans-serif; background: var(--mp-ground); }
+/* A pixel of overlap: at a quarter zoom the browser's rounding leaves hairlines between the tiles. */
+.mp-map .leaflet-container .leaflet-tile { width: 257px !important; height: 257px !important; }
 .mp-map-error { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; color: var(--danger); text-align: center; }
-.mp-map .mp-b { fill: var(--mp-b); fill-opacity: 0.16; stroke: var(--mp-b); stroke-opacity: 0.7; cursor: pointer; }
-.mp-map .mp-b:hover { fill-opacity: 0.28; }
-/* A strong outline and a light fill: the OSM names and paths under the building stay readable. */
-.mp-map .mp-b--on, .mp-map .mp-b--on:hover { fill: var(--mp-b); fill-opacity: 0.3; stroke: var(--mp-b-on); stroke-opacity: 1; stroke-width: 3; }
+.mp-map .mp-b { fill: var(--mp-b); fill-opacity: 1; stroke: var(--mp-ground); stroke-opacity: 1; cursor: pointer; }
+.mp-map .mp-b:hover { fill: color-mix(in srgb, var(--mp-b), var(--mp-b-ink) 14%); }
+.mp-map .mp-b--next, .mp-map .mp-b--next:hover { fill: var(--accent-fill); }
+.mp-map .mp-b--on, .mp-map .mp-b--on:hover { stroke: var(--text); stroke-width: 4; }
 .mp-map .mp-label { cursor: pointer; }
 .mp-map .mp-label span {
   position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
-  padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border-strong);
-  background: var(--surface); color: var(--text); font: 600 13px/1.35 system-ui, sans-serif; box-shadow: var(--shadow);
+  /* In the building's own colour: on it only the letter shows, and past a small building's edge it stays readable. */
+  padding: 0 5px; border-radius: 5px;
+  background: var(--mp-b); color: var(--mp-b-ink); font: 600 16px/1.35 system-ui, sans-serif;
 }
-.mp-map .mp-label--on span { background: var(--surface); border-color: var(--mp-b-on); color: var(--text); box-shadow: 0 0 0 1.5px var(--mp-b-on); }
+@media (max-width: 760px) { .mp-map .mp-label:not(.mp-label--indoor) span { padding: 0 3px; font-size: 12px; line-height: 1.2; } }
+.mp-map .mp-label--next span { background: var(--accent-fill); color: var(--on-accent-fill); }
 /* Indoor floor (indoor/, leaflet-map.ts showIndoor). Our own palette: muted fills by what a room is for, corridors
    as the lightest surface, doors as gaps in the room outlines, the selected room in the accent. */
 .mp {
@@ -207,7 +213,7 @@
   font: 600 13px/1.35 system-ui, sans-serif; color: var(--text); text-shadow: none; box-shadow: var(--shadow);
 }
 /* Floor switcher, top right; the zoom buttons are bottom right, above the credits (--mp-floors-end keeps it clear of both). */
-.mp-map { --mp-floors-top: 10px; --mp-floors-end: 96px; }
+.mp-map { --mp-floors-top: 10px; --mp-floors-end: 124px; }
 .mp-floors {
   position: absolute; top: var(--mp-floors-top); right: 10px; z-index: 1000; display: flex; flex-direction: column; padding: 3px;
   max-height: calc(100% - var(--mp-floors-top) - var(--mp-floors-end)); box-sizing: border-box;
@@ -258,20 +264,33 @@
 .mp-step-btn[aria-disabled="true"] { color: var(--faint); cursor: default; }
 /* OSM has no dark tiles; inverting keeps streets and their names readable on a dark page. */
 .root[data-theme="dark"] .mp-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.6); }
-/* Leaflet's own stylesheet comes later in the shadow root, so these need one more class to win. */
-.root[data-theme="dark"] .mp-map .leaflet-container .leaflet-control-attribution { background: var(--surface); color: var(--muted); }
-.root[data-theme="dark"] .mp-map .leaflet-container .leaflet-bar a { background: var(--surface); color: var(--text); border-color: var(--border); }
-.root[data-theme="dark"] .mp-map .leaflet-container .leaflet-control-attribution a { color: var(--text); }
-.root[data-theme="dark"] .mp-map .leaflet-container .leaflet-bar a:hover { background: var(--surface-2); color: var(--text); }
-.root[data-theme="dark"] .mp-map .leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--surface); color: var(--faint); }
+/* Zoom and the credit (OpenStreetMap's, which its licence requires) in the shell's look. Leaflet's own stylesheet comes
+   later in the shadow root, so these need one more class to win. */
+.mp-map .leaflet-container .leaflet-control-attribution {
+  margin: 0; padding: 2px 8px; border-radius: 8px 0 0 0; background: var(--surface); color: var(--muted); font-size: 11px; line-height: 1.5;
+}
+.mp-map .leaflet-container .leaflet-control-attribution a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.mp-map .leaflet-container .leaflet-control-zoom { margin: 0 12px 12px 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
+.mp-map .leaflet-container .leaflet-bar a {
+  display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 0; background: var(--surface); color: var(--text);
+  font: 400 22px/1 system-ui, sans-serif; text-indent: 0;
+}
+@media (pointer: coarse) { .mp-map .leaflet-container .leaflet-bar a { width: 44px; height: 44px; } }
+.mp-map .leaflet-container .leaflet-bar a + a { border-top: 1px solid var(--border); }
+.mp-map .leaflet-container .leaflet-bar a:hover { background: var(--surface-2); }
+.mp-map .leaflet-container .leaflet-bar a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.mp-map .leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--surface); color: var(--faint); }
 
 @media (max-width: 760px) {
   /* Only the title line: the map takes the rest of the screen above the tab bar (--mp-end, index.tsx useFitToWindow). */
   .mp .page-head .page-sub, .mp .page-actions > .fresh > .fresh-text { display: none; }
-  .mp-body { height: calc(100vh - var(--mp-top, 64px) - var(--mp-end, 64px) - 12px); min-height: 360px; }
+  /* The map to the screen's edges and down to the tab bar. */
+  .mp-body { height: calc(100vh - var(--mp-top, 64px) - var(--mp-end, 64px)); min-height: 360px; margin: 0 -20px; }
+  .mp .mp-map { border-radius: 0; }
+  .mp .page-head { margin-bottom: 12px; }
   .mp-over { display: contents; }
   /* The search over the top of the map, with the keyboard open its results right under it. */
-  .mp-top { position: absolute; z-index: 2; top: 8px; left: 8px; right: 8px; }
+  .mp-top { position: absolute; z-index: 2; top: 12px; left: 12px; right: 12px; }
   /* The card as a sheet over the bottom of the map; a swipe down folds it into the summary line (index.tsx Sheet). */
   .mp-panel {
     position: absolute; z-index: 3; left: 0; right: 0; bottom: var(--mp-toast, 0px); max-height: calc(50% - var(--mp-toast, 0px)); padding-top: 14px;
@@ -286,7 +305,7 @@
   .mp-sum { bottom: calc(8px + var(--mp-toast, 0px)); }
   /* Under the search (index.tsx sets --mp-over to its bottom edge); above the zoom buttons and the credits (OSM's, which
      its licence requires), which wrap to two lines on a phone. */
-  .mp-map { --mp-floors-top: calc(var(--mp-over, 52px) + 8px); --mp-floors-end: calc(120px + var(--mp-sheet, 0px) + var(--mp-toast, 0px)); }
+  .mp-map { --mp-floors-top: calc(var(--mp-over, 52px) + 8px); --mp-floors-end: calc(128px + var(--mp-sheet, 0px) + var(--mp-toast, 0px)); }
 }
 /* Finger-sized hit area around the small building chips. */
 @media (max-width: 760px), (pointer: coarse) {

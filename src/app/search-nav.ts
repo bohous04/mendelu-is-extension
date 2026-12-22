@@ -12,6 +12,9 @@ const withoutHash = () => location.pathname + location.search;
 
 export const isShortcut = (e: KeyboardEvent) => e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
 
+/** The shortcut as this computer's keyboard names it. */
+export const SHORTCUT = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+
 /** The key went to a field the student types in (inside a shadow root too): Ctrl/Cmd+K is theirs there. */
 function typing(e: KeyboardEvent): boolean {
   const t = e.composedPath()[0];

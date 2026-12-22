@@ -4,17 +4,11 @@ import { useQuery } from '../lib/cache';
 import { useStudentUid } from '../lib/student';
 import { boardQuery } from './board';
 import type { Notice } from './home';
+import { BellIcon } from './icons';
 import { NoticeBoard } from './NoticeBoard';
 import { Panel, usePanelHash } from './Panel';
 
 export const ALERTS_HASH = '#upozorneni';
-
-const BellIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z" />
-    <path d="M10 20.5a2 2 0 0 0 4 0" />
-  </svg>
-);
 
 /** nav: the labelled row of the side nav on a computer, instead of the page header's icon button. */
 export function BellButton({ nav }: { nav?: boolean }) {

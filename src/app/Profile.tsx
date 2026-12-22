@@ -1,6 +1,6 @@
-// Profil (#profil): the student's own data to copy with a tap, "Potvrzení o studiu" as a PDF, the way
-// to the eduroam setup (#eduroam), the viewer's Nastavení (Vzhled, the timetable's layout), and last the
-// unaffiliated note.
+// Profil (#profil): the student's own data to copy with a tap, the name as its headline, the viewer's Nastavení
+// (Vzhled, the timetable's layout), "Potvrzení o studiu" as a PDF, the way to the eduroam setup (#eduroam), and
+// last the unaffiliated note.
 // What IS shows in its page header is there at once; login, programme and card number come from two IS pages
 // read while the panel is open and kept only in its state.
 import { useEffect, useState } from 'preact/hooks';
@@ -63,17 +63,23 @@ function ProfileBody() {
   const login = person.data?.login;
   return (
     <>
-      <p class="pf-hint">Klepnutím údaj zkopíruješ.</p>
       <ul class="pf-list">
-        <CopyRow label="Jméno" value={header.name || undefined} note="IS ho v hlavičce neukazuje" />
+        <CopyRow headline label="Jméno" value={header.name || undefined} note="IS ho v hlavičce neukazuje" />
+        <CopyRow label="Studium" value={header.study || undefined} note="IS ho v hlavičce neukazuje" />
+        <CopyRow label="Program" value={person.data?.programme || undefined} note={person.data ? 'IS ho neukazuje' : pending(person)} />
         <CopyRow label="E-mail" value={login && universityEmail(login)} note={pending(person)} />
         <CopyRow label="ID studenta" value={uid} note={uidError ? 'Nejde načíst' : 'Načítám…'} />
         <CopyRow label="Login" value={login} note={pending(person)} />
-        <CopyRow label="Studium" value={header.study || undefined} note="IS ho v hlavičce neukazuje" />
-        <CopyRow label="Program" value={person.data?.programme || undefined} note={person.data ? 'IS ho neukazuje' : pending(person)} />
         <CopyRow label="Číslo karty" value={study.data?.card ?? undefined} note={study.data ? 'IS žádnou kartu neeviduje' : pending(study)} />
       </ul>
+      <p class="pf-hint">Klepnutím údaj zkopíruješ.</p>
       {(person.error || study.error) && <p class="pf-err">Část údajů nejde načíst: {person.error ?? study.error}</p>}
+
+      <h3 class="pf-section">Nastavení</h3>
+      <div class="pf-settings">
+        <ThemeSwitch />
+        <ScheduleLayoutSwitch />
+      </div>
 
       {isicAvailable() && (
         <>
@@ -91,14 +97,11 @@ function ProfileBody() {
           <span class="pf-row-name">Nastavit eduroam</span>
           <span class="pf-row-info">Mac, Windows, iPhone, Android, Linux</span>
         </span>
-        <span aria-hidden="true">›</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 6l6 6-6 6" />
+        </svg>
       </a>
 
-      <h3 class="pf-section">Nastavení</h3>
-      <div class="pf-settings">
-        <ThemeSwitch />
-        <ScheduleLayoutSwitch />
-      </div>
       <p class="pf-unofficial">{UNOFFICIAL}</p>
     </>
   );
