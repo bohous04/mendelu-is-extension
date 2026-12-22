@@ -113,7 +113,7 @@ function Dashboard({ notices }: { notices?: Notice[] }) {
   const card = notices && notices.length > 0 && <Notices notices={notices} />;
   return (
     <div class="shell">
-      <nav class="nav" aria-label="Sekce">
+      <nav class="nav" aria-label="Sekce" style={{ '--tab': FEATURES.indexOf(active), '--tabs': FEATURES.length }}>
         <div class="brand">
           <BrandMark />
           <span class="brand-name">
@@ -142,7 +142,7 @@ function Dashboard({ notices }: { notices?: Notice[] }) {
             <span>Profil</span>
           </a>
         </div>
-        {/* On a phone the nav is the bottom tab bar and hides this row: Vzhled is in Profil's Nastavení there. */}
+        {/* On a phone the nav is the bottom tab bar, only the sections: Vzhled and the classic IS are in Profil there. */}
         <ThemeSwitch />
         <a class="nav-item nav-classic" href={CLASSIC_HOME_URL} title="Původní úvodní stránka IS">
           <ClassicIcon />

@@ -13,6 +13,7 @@ import { UNOFFICIAL } from '../lib/unofficial';
 import { EDUROAM_HASH, Eduroam } from './Eduroam';
 import { Isic, isicAvailable } from './Isic';
 import { save } from './Files';
+import { CLASSIC_HOME_URL } from '../lib/classic';
 import { CopyRow, errorText, Panel, usePanelHash } from './Panel';
 import { ScheduleLayoutSwitch } from './ScheduleLayoutSwitch';
 import { ThemeSwitch } from './ThemeSwitch';
@@ -96,6 +97,17 @@ function ProfileBody() {
         <span>
           <span class="pf-row-name">Nastavit eduroam</span>
           <span class="pf-row-info">Mac, Windows, iPhone, Android, Linux</span>
+        </span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+      </a>
+
+      <h3 class="pf-section">Klasický IS</h3>
+      <a class="pf-row" href={CLASSIC_HOME_URL}>
+        <span>
+          <span class="pf-row-name">Otevřít klasický IS</span>
+          <span class="pf-row-info">Původní úvodní stránka IS</span>
         </span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M9 6l6 6-6 6" />

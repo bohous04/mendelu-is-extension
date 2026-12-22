@@ -19,8 +19,12 @@ export type Obscured = { top: number; bottom: number; left: number };
 export type Padding = { paddingTopLeft: L.PointTuple; paddingBottomRight: L.PointTuple };
 
 export type CampusMap = {
-  /** Highlights a building (undefined: none) and, with `fly`, moves the map to it. */
-  select: (code: string | undefined, fly: boolean) => void;
+  /** Highlights a building (undefined: none) and zooms to it. */
+  select: (code: string | undefined) => void;
+  /** Zooms out to the whole campus. */
+  showAll: () => void;
+  /** The panels over the map changed: brings what was last zoomed to clear of them again, unless the student has moved the map since. */
+  refit: () => void;
   /** Marks the building of the next lesson in the accent (undefined: none). */
   setNext: (code: string | undefined) => void;
   /** Draws one floor of a building inside its outline (undefined: none); `fit` brings the selected room, or the building, into view. */
@@ -42,7 +46,7 @@ export type CampusMapEvents = {
   onIndoorPick?: (feature: IndoorFeature) => void;
   /** What of the map the view's panels cover now; nothing when absent. */
   obscured?: () => Obscured;
-  /** The view settled after a pan or zoom: the map's centre, zoom and south-west and north-east corners. */
+  /** The view settled after a pan or zoom: the zoom, and the centre and the south-west and north-east corners of what the panels leave free. */
   onView?: (centre: LonLat, zoom: number, bounds: [LonLat, LonLat]) => void;
 };
 
@@ -106,8 +110,11 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
     zoomClass();
   });
   map.on('moveend', () => {
-    const c = map.getCenter();
-    const b = map.getBounds();
+    // Not the whole map's: on a phone its centre lies under the open sheet.
+    const { paddingTopLeft, paddingBottomRight } = padding(0);
+    const free = L.bounds(L.point(paddingTopLeft), map.getSize().subtract(paddingBottomRight));
+    const c = map.containerPointToLatLng(free.getCenter());
+    const b = L.latLngBounds(map.containerPointToLatLng(free.getBottomLeft()), map.containerPointToLatLng(free.getTopRight()));
     events.onView?.([c.lng, c.lat], map.getZoom(), [
       [b.getWest(), b.getSouth()],
       [b.getEast(), b.getNorth()],
@@ -142,11 +149,32 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
   };
 
   // The whole campus in what the panels leave free, under the zoom where a building's plan opens by itself (AUTO_ZOOM).
-  map.fitBounds(all.getBounds(), { maxZoom: 17.75, ...padding(12), animate: false });
+  const fitAll = (animate: boolean) => map.fitBounds(all.getBounds(), { maxZoom: 17.75, ...padding(12), animate, duration: 0.6 });
+  fitAll(false);
 
   // The map's box changes with the panel and the window; Leaflet only watches the window.
   const resize = new ResizeObserver(() => map.invalidateSize());
   resize.observe(el);
+
+  // What refit() repeats, and the panels' cover it was fitted to. A touch, a click or the wheel on the map ends it.
+  let last: { fit: () => void; cover: string } | undefined;
+  const cover = () => JSON.stringify(padding(0));
+  const moved = () => (last = undefined);
+  el.addEventListener('pointerdown', moved);
+  el.addEventListener('wheel', moved, { passive: true });
+  // Leaflet 1.9 drops a zoom asked for during a zoom animation: the last one asked for runs after it.
+  let waiting: (() => void) | undefined;
+  const fitWhenStill = (fit: () => void) => {
+    last = { fit, cover: cover() };
+    if (!zooming) return fit();
+    if (!waiting)
+      map.once('zoomend', () => {
+        const run = waiting;
+        waiting = undefined;
+        run?.();
+      });
+    waiting = fit;
+  };
 
   let next: string | undefined;
   let indoor: L.LayerGroup | undefined;
@@ -222,9 +250,7 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
         map.invalidateSize({ pan: false });
         map.fitBounds(target, { maxZoom: chosen ? 20 : 19, ...padding(48), animate: !still(), duration: 0.6 });
       };
-      // Leaflet 1.9 drops a zoom asked for during a zoom animation (select() flying to the building, say): fit after it.
-      if (zooming) map.once('zoomend', fit);
-      else fit();
+      fitWhenStill(fit);
     }
   };
 
@@ -243,7 +269,7 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
       next = code;
       mark(next, true);
     },
-    select(code, fly) {
+    select(code) {
       if (selected) {
         const old = shapes.get(selected);
         old?.polygon.getElement()?.classList.remove('mp-b--on');
@@ -255,21 +281,15 @@ export function createCampusMap(el: HTMLElement, footprints: Footprint[], events
       s.polygon.getElement()?.classList.add('mp-b--on');
       s.label.getElement()?.classList.add('mp-label--on');
       s.polygon.bringToFront();
-      const bounds = s.polygon.getBounds();
-      if (fly) {
-        // Not flyToBounds: when its first animation frame comes after its whole duration (a page still busy
-        // loading), Leaflet 1.9 jumps to the end without a 'zoom' event, so the chips and the tiles keep the
-        // old view while the outlines move. An animated pan or zoom always ends with all layers in place.
-        map.fitBounds(bounds, { maxZoom: 17, ...padding(48), animate: !still(), duration: 0.6 });
-      } else {
-        // Clicked on the map, so in view, but maybe where the card that opens with it now covers: then into the middle
-        // of what the card leaves free.
-        const { paddingTopLeft, paddingBottomRight } = padding(16);
-        const free = L.bounds(L.point(paddingTopLeft), map.getSize().subtract(paddingBottomRight));
-        const corners = [bounds.getNorthWest(), bounds.getSouthEast()].map((c) => map.latLngToContainerPoint(c));
-        if (!corners.every((c) => free.contains(c)))
-          map.panBy(map.latLngToContainerPoint(bounds.getCenter()).subtract(free.getCenter()), { animate: !still() });
-      }
+      // Close enough for the building to fill what the panels leave free.
+      // Not flyToBounds: when its first animation frame comes after its whole duration (a page still busy
+      // loading), Leaflet 1.9 jumps to the end without a 'zoom' event, so the chips and the tiles keep the
+      // old view while the outlines move. An animated pan or zoom always ends with all layers in place.
+      fitWhenStill(() => map.fitBounds(s.polygon.getBounds(), { maxZoom: 19, ...padding(16), animate: !still(), duration: 0.6 }));
+    },
+    showAll: () => fitWhenStill(() => fitAll(!still())),
+    refit() {
+      if (last && last.cover !== cover()) fitWhenStill(last.fit);
     },
     destroy() {
       resize.disconnect();

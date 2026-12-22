@@ -20,7 +20,7 @@ export type RoomRow = {
   department: string | undefined;
 };
 
-export type BuildingInfo = { code: string; name: string; address: string | undefined; description: string | undefined; photo: string | undefined };
+export type BuildingInfo = { code: string; name: string; address: string | undefined; description: string | undefined };
 
 export type Equipment = { label: string; value: string };
 export type RoomInfo = {
@@ -118,14 +118,11 @@ export function parseBuilding(doc: Document): BuildingInfo {
   const code = norm(get('Označení')?.textContent);
   if (!code) throw new IsPageError('Podrobnosti budovy v IS neuvádějí označení.');
   const address = get('Adresa');
-  // The building photo is the catalogue's own image script; anything else in <main> is not the photo.
-  const photo = [...doc.querySelectorAll('main img')].map((i) => isPath(i.getAttribute('src'), PAGE)).find((p): p is string => !!p?.startsWith('/auth/mistnosti/obrazek.pl?'));
   return {
     code,
     name: norm(get('Název')?.textContent),
     address: filled(address ? cellLines(address).join(', ') : undefined),
     description: filled(norm(get('Popis')?.textContent)),
-    photo,
   };
 }
 

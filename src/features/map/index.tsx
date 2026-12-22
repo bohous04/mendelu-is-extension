@@ -98,9 +98,10 @@ export function MapView({ param, navigate }: ViewProps) {
   // The room in the hash, once its card has loaded it from IS: its building and its detail.
   const [roomBuilding, setRoomBuilding] = useState<{ roomId: string; buildingId: string | undefined; info?: RoomInfo }>();
   const [query, setQuery] = useState('');
-  const fromMap = useRef(false);
   const body = useFitToWindow();
   const top = useRef<HTMLDivElement>(null);
+  // The card grows as IS answers: the map then moves what it shows clear of it (MapBox sets this).
+  const sheetResized = useRef(() => {});
   useSearchEdge(body, top);
   const now = useWallClock(60_000);
   const events = useTodayEvents(now);
@@ -236,7 +237,7 @@ export function MapView({ param, navigate }: ViewProps) {
               onBuilding={openBuilding}
             />
           </div>
-          {card && sheetOpen && <Sheet onFold={() => setSheetOpen(false)}>{card}</Sheet>}
+          {card && sheetOpen && <Sheet onFold={() => setSheetOpen(false)} onResize={() => sheetResized.current()}>{card}</Sheet>}
         </div>
         <MapBox
           selected={selectedCode}
@@ -244,11 +245,9 @@ export function MapView({ param, navigate }: ViewProps) {
           room={catalogRoom}
           route={planned}
           step={step}
-          fromMap={fromMap}
-          onPick={(code) => {
-            fromMap.current = code !== selectedCode;
-            openBuilding(code);
-          }}
+          whole={!param}
+          sheetResized={sheetResized}
+          onPick={openBuilding}
           onRoom={(building, code) => {
             const r = catalog.rooms?.find((x) => x.building === building && x.code === code);
             if (r) openRoomId(r.id);
@@ -361,8 +360,8 @@ function summaryOf(room: RoomInfo | undefined | null, code: string | undefined, 
 }
 
 /**
- * Sets --mp-top on the map area to its distance from the page top, --mp-end to what a phone's tab bar covers and
- * --mp-toast to how far the notice card overlaps the map's bottom,
+ * Sets --mp-top on the map area to its distance from the page top and --mp-cover to how much of the map's bottom a phone's
+ * floating tab bar and the notice card above it cover,
  * so the map ends at the window's bottom (scrolling the page over a map would zoom the map instead). Content above the map can
  * change height after the first render, which changes the main column's size.
  */
@@ -373,23 +372,35 @@ function useFitToWindow() {
     if (!el) return;
     const fit = () => {
       el.style.setProperty('--mp-top', `${Math.round(el.getBoundingClientRect().top + scrollY)}px`);
-      // A phone's tab bar is fixed over the bottom of the window: the map ends above it, so nothing of the page shows
-      // under the map. The notice card floats over the map's bottom: --mp-toast lifts the map's controls and the sheet
-      // clear of it (map.css).
+      // On a phone the map runs on under the glass tab bar: --mp-cover lifts its controls and the sheet clear of the bar
+      // and of the notice card (map.css).
       const root = el.getRootNode() as ParentNode;
       const bar = root.querySelector('.nav')?.getBoundingClientRect().top ?? innerHeight;
-      el.style.setProperty('--mp-end', `${bar > innerHeight / 2 ? Math.round(innerHeight - bar) : 0}px`);
-      const toast = root.querySelector('.toast')?.getBoundingClientRect();
+      const toast = root.querySelector('.toast')?.getBoundingClientRect().top ?? innerHeight;
+      // A computer's side nav and its notice card start in the upper half and cover nothing of the map.
+      const covers = [bar, toast].filter((top) => top > innerHeight / 2 && top < innerHeight);
       const bottom = el.getBoundingClientRect().bottom;
-      el.style.setProperty('--mp-toast', `${toast && toast.top > innerHeight / 2 ? Math.max(0, Math.round(bottom - toast.top + 8)) : 0}px`);
+      el.style.setProperty('--mp-cover', `${covers.length ? Math.max(0, Math.round(bottom - Math.min(...covers) + 8)) : 0}px`);
     };
     fit();
     const ro = new ResizeObserver(fit);
-    // The border box: a notice coming or going changes only .main's padding, which the content box does not see.
-    if (el.closest('main')) ro.observe(el.closest('main')!, { box: 'border-box' });
+    const main = el.closest('main');
+    // The notice card floats on a phone, so its coming and going changes no size: watched as a child of the column.
+    const watchCard = () => {
+      const card = main?.querySelector(':scope > .toast');
+      if (card) ro.observe(card);
+      fit();
+    };
+    const cards = new MutationObserver(watchCard);
+    if (main) {
+      ro.observe(main);
+      cards.observe(main, { childList: true });
+      watchCard();
+    }
     addEventListener('resize', fit);
     return () => {
       ro.disconnect();
+      cards.disconnect();
       removeEventListener('resize', fit);
     };
   }, []);
@@ -397,16 +408,21 @@ function useFitToWindow() {
 }
 
 /** The card beside the map on a desktop; on a phone a sheet over the map's bottom that a swipe down folds away. */
-function Sheet({ onFold, children }: { onFold: () => void; children: ComponentChildren }) {
+function Sheet({ onFold, onResize, children }: { onFold: () => void; onResize: () => void; children: ComponentChildren }) {
   const ref = useRef<HTMLElement>(null);
   // Mounted with each unfolding: the hook leaves a dismissed sheet where the swipe took it.
   useSheetDrag(ref, onFold);
+  const resized = useRef(onResize);
+  resized.current = onResize;
   // Its height as --mp-sheet on the map area: a phone's map controls (floors, zoom, credits) stay above it (map.css).
   useLayoutEffect(() => {
     const el = ref.current;
     const body = el?.closest<HTMLElement>('.mp-body');
     if (!el || !body) return;
-    const ro = new ResizeObserver(() => body.style.setProperty('--mp-sheet', `${el.offsetHeight}px`));
+    const ro = new ResizeObserver(() => {
+      body.style.setProperty('--mp-sheet', `${el.offsetHeight}px`);
+      resized.current();
+    });
     ro.observe(el);
     return () => {
       ro.disconnect();
@@ -452,7 +468,10 @@ function MapBox(props: {
   next: string | null | undefined;
   /** The room in the hash, as the catalogue has it: its building and code find it in the indoor plan. */
   room: CatalogRoom | undefined;
-  fromMap: { current: boolean };
+  /** Nothing is open ("Celá mapa"): the whole campus in view. */
+  whole: boolean;
+  /** Set here, called when the card over the map changes its height. */
+  sheetResized: { current: () => void };
   onPick: (code: string) => void;
   /** A room of the shown floor that IS knows was clicked: its building and IS code. */
   onRoom: (building: string, code: string) => void;
@@ -464,7 +483,7 @@ function MapBox(props: {
   route?: Planned;
   step?: number;
 }) {
-  const { selected, fromMap, onPick, room, route, step } = props;
+  const { selected, whole, onPick, room, route, step } = props;
   // The indoor leg whose floor the map shows: the tapped step's leg (the next indoor one after a floor change or the
   // way outside), else the start's.
   const focusLeg = route ? indoorLegFrom(route, step === undefined ? 0 : route.steps[step].leg) : undefined;
@@ -561,8 +580,8 @@ function MapBox(props: {
     if (!matchMedia(SHEET_MEDIA).matches) return { top: 0, bottom: 0, left: panel ? panel.right - m.left : 0 };
     const field = rect('.mp-field');
     const below = panel ?? rect('.mp-sum');
-    const toast = parseFloat(getComputedStyle(over).getPropertyValue('--mp-toast')) || 0;
-    return { top: field ? field.bottom - m.top : 0, bottom: below ? m.bottom - below.top : toast, left: 0 };
+    const cover = parseFloat(getComputedStyle(over).getPropertyValue('--mp-cover')) || 0;
+    return { top: field ? field.bottom - m.top : 0, bottom: below ? m.bottom - below.top : cover, left: 0 };
   };
 
   const chunkRef = useRef<Chunk | undefined>(undefined);
@@ -588,7 +607,7 @@ function MapBox(props: {
             setView((v) => (v.zoom === zoom && v.inView === inView ? v : { zoom, inView }));
           },
         });
-        map.current.select(current.current, true);
+        map.current.select(current.current);
         setReady(true);
       },
       (e: unknown) => {
@@ -606,10 +625,20 @@ function MapBox(props: {
     if (ready) map.current?.setNext(props.next ?? undefined);
   }, [ready, props.next]);
   useEffect(() => {
-    // A building clicked on the map is already in view; anything picked in the panel is flown to.
-    map.current?.select(selected, !fromMap.current);
-    fromMap.current = false;
+    map.current?.select(selected);
+    // Its floor right away, also when the map was close to another building with a plan.
+    if (hasIndoor(selected)) setView((v) => ({ ...v, inView: selected }));
   }, [selected]);
+  // A route is fitted by the effect below.
+  props.sheetResized.current = () => {
+    if (!route) map.current?.refit();
+  };
+  // Closing a building or a room zooms back out; the map itself starts with the whole campus.
+  const wasWhole = useRef(whole);
+  useEffect(() => {
+    if (whole && !wasWhole.current) map.current?.showAll();
+    wasWhole.current = whole;
+  }, [whole]);
 
   useEffect(() => {
     if (!ready) return;
@@ -972,7 +1001,6 @@ function BuildingDetails({
     <>
       {i ? (
         <div class="mp-info">
-          {i.photo && <img class="mp-photo" src={`https://is.mendelu.cz${i.photo}`} alt={`Budova ${labelOf(i.code)}`} loading="lazy" />}
           <dl class="mp-facts">
             {i.address && (
               <>

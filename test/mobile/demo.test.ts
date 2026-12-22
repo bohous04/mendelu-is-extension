@@ -207,6 +207,18 @@ describe.skipIf(typeof browser === 'string')('demo mode in the app (Chromium, An
       await visit(page, '#menza', 'Hovězí vývar s nudlemi');
       await visit(page, '#mapa', 'OpenStreetMap');
       await visit(page, '#mapa:446', 'Q11');
+      // The map runs under the tab bar; its card stands above whatever floats there, the notice card included.
+      const gap = (over: string) =>
+        page.waitForFunction((sel) => {
+          const r = document.getElementById('isplus-root')!.shadowRoot!;
+          const card = r.querySelector('.mp-panel')?.getBoundingClientRect();
+          const top = r.querySelector(sel)?.getBoundingClientRect().top;
+          return card && top !== undefined && Math.abs(top - card.bottom - 8) <= 1;
+        }, over, { timeout: 5_000 });
+      await gap('.toast');
+      while (await page.locator('#isplus-root .toast').count()) await page.locator('#isplus-root .toast-close').click();
+      await gap('.nav');
+      expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 'the map page scrolls').toBeLessThanOrEqual(0);
       await visit(page, '#upozorneni', 'Vánoční turnaj');
       await visit(page, '#profil', 'xukazko@mendelu.cz');
       expect(await shadowText(page)).toContain('V ukázce se potvrzení nevytváří.');
@@ -239,7 +251,8 @@ describe.skipIf(typeof browser === 'string')('demo mode in the app (Chromium, An
 
       // A link into IS stays put and says why.
       const toasts = native.toasts.length;
-      await page.locator('#isplus-root a[href*="klasicky"]').first().click();
+      await visit(page, '#profil', 'Otevřít klasický IS');
+      await page.locator('#isplus-root dialog a[href*="klasicky"]').click();
       expect(page.url().startsWith(DEMO_URL)).toBe(true);
       expect(native.toasts.slice(toasts)).toEqual(['V ukázce se stránky IS neotevírají.']);
 

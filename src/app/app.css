@@ -34,8 +34,10 @@
   --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.18);
   --radius: 14px;
   --radius-sm: 10px;
-  /* The side nav, and the tab bar on a phone: a plane of its own instead of a line along the content. */
+  /* The side nav: a plane of its own instead of a line along the content. */
   --chrome: #f6f6f4;
+  /* The phone's tab bar: a tint thin enough to see the page through, its rim, the light along it and the open tab. */
+  --glass: rgb(250 250 248 / 0.66); --glass-edge: rgb(0 0 0 / 0.14); --glass-light: rgb(255 255 255 / 0.9); --glass-pill: rgb(0 0 0 / 0.08);
 
   /* Type scale: hierarchy comes from size. Page titles and the figure that matters are big, meta is small. */
   --fs-xs: 12px;
@@ -80,6 +82,7 @@
   --on-accent-fill: #0f1a06;
   --on-accent: #0f1a06;
   --chrome: #0c0c0c;
+  --glass: rgb(28 28 28 / 0.62); --glass-edge: rgb(255 255 255 / 0.16); --glass-light: rgb(255 255 255 / 0.14); --glass-pill: rgb(255 255 255 / 0.13);
   --focus: #96d33f;
   --danger: #ff8a7a;
   --warn-bg: #33290f;
@@ -293,33 +296,43 @@
 .main:focus { outline: none; }
 
 @media (max-width: 760px) {
-  .shell { grid-template-columns: minmax(0, 1fr); }
-  /* The tab bar: opaque (no backdrop blur, which costs every scrolled frame on a slow phone), the open tab's
-     icon green on a quiet pill, every tab a full-height target. */
+  /* --bar-end: from the window's bottom to the tab bar's top edge. The bar dips a little into the home indicator's
+     area, as iOS's own does. */
+  .shell {
+    --bar-gap: max(12px, env(safe-area-inset-bottom) - 10px); --bar-h: 64px; --bar-end: calc(var(--bar-gap) + var(--bar-h));
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The tab bar: a capsule of glass floating over the page, which shows through it blurred. The bright inner edge
+     is the light on the glass. Every tab is a full-height target. */
   .nav {
-    position: fixed; inset: auto 0 0 0; height: auto; z-index: 40;
-    flex-direction: row; gap: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--border); background: var(--chrome);
+    position: fixed; inset: auto 16px var(--bar-gap); z-index: 40; width: auto; max-width: 460px; height: var(--bar-h); margin: 0 auto;
+    flex-direction: row; gap: 0; padding: 4px; border-radius: 999px; overflow: visible;
+    background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.8); backdrop-filter: blur(18px) saturate(1.8);
+    box-shadow: inset 0 0 0 0.5px var(--glass-edge), inset 0 1px 1px var(--glass-light), inset 0 -1px 1px var(--glass-light), 0 8px 28px rgb(0 0 0 / 0.16);
   }
-  .brand, .nav-note, .root a.nav-search, .nav-group { display: none; }
+  /* The open tab's pill, which slides to the next one (--tab and --tabs: App.tsx). */
+  .nav::before {
+    content: ''; position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / var(--tabs)); border-radius: 999px;
+    background: var(--glass-pill); transform: translateX(calc(var(--tab) * 100%)); transition: transform 0.32s cubic-bezier(0.3, 0.9, 0.3, 1);
+  }
+  .brand, .nav-note, .root a.nav-search, .nav-group, .nav .nav-classic { display: none; }
   .nav-item {
-    flex: 1 1 0; flex-direction: column; justify-content: center; gap: 4px; min-height: 56px; padding: 2px;
-    border-radius: 12px; font-size: var(--fs-xs); font-weight: 500; text-align: center; white-space: nowrap;
+    position: relative; flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 2px;
+    border-radius: 999px; font-size: var(--fs-xs); font-weight: 500; text-align: center; white-space: nowrap;
   }
-  .nav-item svg { box-sizing: content-box; width: 22px; height: 22px; padding: 4px 14px; border-radius: 999px; }
-  .nav-item[aria-current=page], .nav-item[aria-current=page]:hover { background: none; }
-  .nav-item[aria-current=page] svg { background: color-mix(in srgb, var(--text) 9%, var(--chrome)); color: var(--accent); }
-  .root a.nav-classic { font-size: 11px; color: var(--text); }
+  .nav-item svg { width: 24px; height: 24px; color: var(--text); }
+  .nav-item:hover, .nav-item[aria-current=page], .nav-item[aria-current=page]:hover { background: none; }
+  .nav-item[aria-current=page], .nav-item[aria-current=page] svg { color: var(--accent); }
   .nav .theme-switch { display: none; }
-  .main { padding: 8px 20px calc(112px + env(safe-area-inset-bottom)); }
+  .main { padding: 8px 20px calc(var(--bar-end) + 32px); }
   .toast {
     /* Centred: left/right plus a max width and auto margins keep it in the middle on a wide phone or a tablet. */
-    position: fixed; z-index: 50; left: 12px; right: 12px; max-width: 560px; margin: 0 auto; bottom: calc(84px + env(safe-area-inset-bottom));
+    position: fixed; z-index: 50; left: 12px; right: 12px; max-width: 560px; margin: 0 auto; bottom: calc(var(--bar-end) + 8px);
     box-shadow: var(--shadow-lg);
   }
   .toast-next { min-height: 40px; margin-block: -10px; }
   /* Room to scroll the last item out from under the card: its offset, its measured height (--toast-h) and air. */
-  .shell:has(.toast) .main { padding-bottom: calc(84px + env(safe-area-inset-bottom) + var(--toast-h, 0px) + 16px); }
+  .shell:has(.toast) .main { padding-bottom: calc(var(--bar-end) + 8px + var(--toast-h, 0px) + 16px); }
   .toast-close { width: 40px; height: 40px; margin: -8px 0; }
   /* A large-title header: the mark and the icon buttons on a bar of their own, the title big on the line under
      them, then the subtitle and the data's age as one small line. The wrappers step aside (display: contents)
@@ -354,10 +367,10 @@
 }
 @media (min-width: 761px) { .head-brand { display: none; } }
 
-/* "Klasický IS" on one line in a 360 px tab bar. */
-@media (max-width: 380px) {
-  .nav-item { font-size: 11px; white-space: nowrap; }
-  .nav-item svg { padding-inline: 12px; }
+@media (prefers-reduced-motion: reduce) { .nav::before { transition: none; } }
+/* Glass off in the system's settings: a solid bar. */
+@media (max-width: 760px) and (prefers-reduced-transparency: reduce) {
+  .nav { background: var(--chrome); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* Touch: every button at least 40 px, the header's (the most tapped) included. */

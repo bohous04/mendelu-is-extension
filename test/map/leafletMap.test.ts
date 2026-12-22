@@ -9,8 +9,9 @@ const ENTRY = `
 import { createCampusMap, leafletCss } from './src/features/map/leaflet-map';
 import { FOOTPRINTS } from './src/features/map/buildings';
 import { decodePlan } from './src/features/map/indoor/plan';
-window.make = () => {
+window.make = (cover) => {
   window.map?.destroy();
+  window.map = undefined;
   document.body.innerHTML = '';
   const style = document.createElement('style');
   style.textContent = leafletCss;
@@ -18,9 +19,15 @@ window.make = () => {
   const el = document.createElement('div');
   el.style.cssText = 'width: 634px; height: 591px';
   document.body.append(el);
-  return (window.map = createCampusMap(el, FOOTPRINTS, { onPick: () => {}, onIndoorPick: (f) => (window.picked = f) }));
+  return (window.map = createCampusMap(el, FOOTPRINTS, { onPick: () => {}, onIndoorPick: (f) => (window.picked = f), obscured: cover && (() => cover), onView: (c) => (window.view = report(c)) }));
 };
 window.decodePlan = decodePlan;
+/** Whether the reported centre lies in the selected building's box. */
+const report = ([lon, lat]) => {
+  const p = window.map?.leaflet.latLngToContainerPoint([lat, lon]);
+  const b = document.querySelector('.mp-b--on')?.getBoundingClientRect();
+  return { centreInBox: !!p && !!b && p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom };
+};
 `;
 
 let browser: Browser;
@@ -52,7 +59,7 @@ async function selectQ(stallMs: number) {
   return page.evaluate(async (stall) => {
     const w = window as any;
     w.make();
-    w.map.select('Q', true);
+    w.map.select('Q');
     // A busy page (IS still loading) can hold the first animation frame past the whole animation.
     const until = performance.now() + stall;
     while (performance.now() < until);
@@ -80,6 +87,45 @@ describe('campus map', () => {
   it('keeps the outline on its chip when the first animation frame comes after the whole animation', async () => {
     const r = await selectQ(800);
     expect(r, JSON.stringify(r)).toMatchObject({ chipOnOutline: true, centred: true });
+  });
+});
+
+describe('opening a building', () => {
+  it('zooms until the building fills what the panels leave free, and back out to the campus', async () => {
+    const r = await page.evaluate(async () => {
+      const w = window as any;
+      // A phone's half-open sheet and the search field.
+      const map = w.make({ top: 60, bottom: 280, left: 0 });
+      const settle = async () => {
+        let last = '';
+        for (let t = 0; t < 100; t++) {
+          await new Promise((res) => setTimeout(res, 150));
+          const c = map.leaflet.getCenter();
+          const now = [map.leaflet.getZoom(), c.lat, c.lng, map.leaflet._animatingZoom].join();
+          if (now === last) return;
+          last = now;
+        }
+      };
+      const start = map.leaflet.getZoom();
+      map.select('B');
+      await settle();
+      const b = document.querySelector('.mp-b--on')!.getBoundingClientRect();
+      const zoom = map.leaflet.getZoom();
+      const view = w.view;
+      map.select(undefined);
+      map.showAll();
+      await settle();
+      return { start, zoom, box: [b.left, b.top, b.right, b.bottom], view, back: map.leaflet.getZoom() };
+    });
+    expect(r.zoom).toBeGreaterThan(r.start + 1);
+    const [left, top, right, bottom] = r.box;
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(634);
+    expect(top).toBeGreaterThanOrEqual(60);
+    expect(bottom).toBeLessThanOrEqual(591 - 280);
+    // The view it reports (whose floor shows is picked from it) is centred on the building, not under the sheet.
+    expect(r.view.centreInBox).toBe(true);
+    expect(r.back).toBe(r.start);
   });
 });
 

@@ -113,7 +113,6 @@
 .mp-unknown { color: var(--warn-fg); font-size: 13px; }
 .mp-row-meta .mp-unknown { font-size: inherit; }
 .mp-info { display: grid; gap: 12px; }
-.mp-photo { display: block; width: 100%; height: 180px; object-fit: cover; border-radius: 8px; background: var(--surface-2); }
 .mp-floor { display: grid; gap: 6px; }
 .mp-floor h4 { font-size: 13px; font-weight: 500; color: var(--muted); }
 .mp-rooms { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -172,7 +171,7 @@
   --ir-wc: #2f3f45; --ir-food: #4a3e2c; --ir-other: #393939; --ir-core: #525252; --ir-window: #6d97b5; --ir-ink: #eeeeee;
 }
 .mp-map .mp-leaflet:not(.isp-z17) .leaflet-isp-indoor-pane, .mp-map .mp-leaflet:not(.isp-z17) .leaflet-isp-indoor-labels-pane { display: none; }
-.mp-map .mp-label--indoor { display: none; }
+.mp-map .isp-z17 .mp-label--indoor { display: none; }
 .mp-map .ir { stroke: var(--ir-line); stroke-opacity: 1; fill-opacity: 1; }
 .mp-map .ir--corridor { fill: var(--ir-corridor); stroke: none; }
 .mp-map .ir--room { fill: var(--ir-room); cursor: pointer; }
@@ -189,7 +188,7 @@
 /* Window ticks are noise at the floor's overview zoom. */
 .mp-map .mp-leaflet:not(.isp-z19) .ir--window { display: none; }
 /* Under a drawn floor the building is an opaque base: OSM's name for it and its paths must not show through the rooms. */
-.mp-map .mp-b.mp-b--indoor, .mp-map .mp-b.mp-b--indoor:hover { fill: color-mix(in srgb, var(--ir-room), var(--ir-line) 30%); fill-opacity: 1; }
+.mp-map .isp-z17 .mp-b.mp-b--indoor, .mp-map .isp-z17 .mp-b.mp-b--indoor:hover { fill: color-mix(in srgb, var(--ir-room), var(--ir-line) 30%); fill-opacity: 1; }
 /* Past OSM's last zoom the tiles are only scaled up and blur: fainter, so the plan leads. */
 .mp-map .mp-leaflet.isp-z20 .leaflet-tile-pane { opacity: 0.6; }
 .mp-map .ir--on, .mp-map .ir--on:hover { fill: var(--accent); fill-opacity: 0.55; stroke: var(--mp-b-on); stroke-width: 2.5; }
@@ -283,10 +282,13 @@
 .mp-map .leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--surface); color: var(--faint); }
 
 @media (max-width: 760px) {
-  /* Only the title line: the map takes the rest of the screen above the tab bar (--mp-end, index.tsx useFitToWindow). */
+  /* Only the title line: the map takes the rest of the screen, on under the glass tab bar. */
   .mp .page-head .page-sub, .mp .page-actions > .fresh > .fresh-text { display: none; }
-  /* The map to the screen's edges and down to the tab bar. */
-  .mp-body { height: calc(100vh - var(--mp-top, 64px) - var(--mp-end, 64px)); min-height: 360px; margin: 0 -20px; }
+  .main:has(> .mp), .shell:has(.toast) .main:has(> .mp) { padding-bottom: 0; }
+  /* The page is the header and the map, nothing to scroll: not even under the demo's banner, which stands above the page. */
+  .root:has(.mp), .shell:has(> .main > .mp) { min-height: 0; }
+  /* The map to the screen's edges. */
+  .mp-body { height: calc(100vh - var(--mp-top, 64px)); min-height: 360px; margin: 0 -20px; }
   .mp .mp-map { border-radius: 0; }
   .mp .page-head { margin-bottom: 12px; }
   .mp-over { display: contents; }
@@ -294,19 +296,22 @@
   .mp-top { position: absolute; z-index: 2; top: 12px; left: 12px; right: 12px; }
   /* The card as a sheet over the bottom of the map; a swipe down folds it into the summary line (index.tsx Sheet). */
   .mp-panel {
-    position: absolute; z-index: 3; left: 0; right: 0; bottom: var(--mp-toast, 0px); max-height: calc(50% - var(--mp-toast, 0px)); padding-top: 14px;
+    position: absolute; z-index: 3; left: 0; right: 0; bottom: var(--mp-cover, 0px); max-height: calc((100% - var(--mp-cover, 0px)) / 2); padding-top: 14px;
     border-radius: 24px 24px var(--radius) var(--radius); overflow-anchor: none;
   }
   .mp-panel > .mp-card, .mp-panel > .nv { padding-top: 10px; }
   .mp-sum { display: flex; }
   /* Above the open sheet (--mp-sheet, index.tsx Sheet), or clear of the summary: its 8 px offset, its height and 8 px of air. */
-  .mp-map .leaflet-bottom { bottom: calc(var(--mp-toast, 0px) + var(--mp-sheet, 0px)); }
-  .mp-map--sum .leaflet-bottom { bottom: calc(var(--mp-toast, 0px) + 8px + var(--mp-sum-h) + 8px); }
-  /* All of the above also clear of the notice card floating over the map's bottom (--mp-toast, index.tsx useFitToWindow). */
-  .mp-sum { bottom: calc(8px + var(--mp-toast, 0px)); }
+  .mp-map .leaflet-bottom { bottom: calc(var(--mp-cover, 0px) + var(--mp-sheet, 0px)); }
+  .mp-map--sum .leaflet-bottom { bottom: calc(var(--mp-cover, 0px) + 8px + var(--mp-sum-h) + 8px); }
+  /* All of the above also clear of the tab bar and the notice card floating over the map's bottom (--mp-cover, index.tsx useFitToWindow). */
+  .mp-sum { bottom: calc(8px + var(--mp-cover, 0px)); }
   /* Under the search (index.tsx sets --mp-over to its bottom edge); above the zoom buttons and the credits (OSM's, which
      its licence requires), which wrap to two lines on a phone. */
-  .mp-map { --mp-floors-top: calc(var(--mp-over, 52px) + 8px); --mp-floors-end: calc(128px + var(--mp-sheet, 0px) + var(--mp-toast, 0px)); }
+  .mp-map { --mp-floors-top: calc(var(--mp-over, 52px) + 8px); --mp-floors-end: calc(128px + var(--mp-sheet, 0px) + var(--mp-cover, 0px)); }
+  /* Over an open card the floors get the zoom buttons' room: a finger zooms the map without them. */
+  .mp-body:has(.mp-panel) .leaflet-control-zoom { display: none; }
+  .mp-body:has(.mp-panel) .mp-map { --mp-floors-end: calc(36px + var(--mp-sheet, 0px) + var(--mp-cover, 0px)); }
 }
 /* Finger-sized hit area around the small building chips. */
 @media (max-width: 760px), (pointer: coarse) {

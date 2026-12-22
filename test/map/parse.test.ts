@@ -91,23 +91,17 @@ describe('parseRoomList', () => {
 });
 
 describe('parseBuilding', () => {
-  it('reads address lines, description and the photo', async () => {
+  it('reads address lines and the description', async () => {
     expect(await parse('parseBuilding', building)).toEqual({
       code: 'A',
       name: 'Budova A',
       address: 'Testovací 1, Testov 13, 99900',
       description: 'Rektorát testů, aula, posluchárny A.',
-      photo: '/auth/mistnosti/obrazek.pl?id=901;objekt=budova;nahled=1;hrana_nahledu=200;typ=pohled;lang=cz',
     });
   });
 
-  it('takes only the catalogue image script as the photo', async () => {
-    const other = building.replace('src="obrazek.pl?', 'src="/auth/jine/obrazek.pl?');
-    expect((await parse('parseBuilding', other)).photo).toBeUndefined();
-  });
-
   it('treats IS "nezadána" / "nezadán" as not filled in', async () => {
-    expect(await parse('parseBuilding', buildingEmpty)).toEqual({ code: 'F10', name: 'Budova F', address: undefined, description: undefined, photo: undefined });
+    expect(await parse('parseBuilding', buildingEmpty)).toEqual({ code: 'F10', name: 'Budova F', address: undefined, description: undefined });
   });
 
   it('fails loudly on a changed page', async () => {
