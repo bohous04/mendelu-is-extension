@@ -8,8 +8,6 @@ import {
   AttendanceDots,
   AttendanceLine,
   ErrorNote,
-  IconBook,
-  IconFolder,
   OBLIGATION,
   plural,
   StatusPill,
@@ -260,15 +258,11 @@ function Row({ data, s, open }: { data: Data; s: Subject; open: (id: string) => 
         <div class="sj-rlinks">
           {s.folderHref ? (
             <a href={s.folderHref} target="_blank" title={`Složka s dokumenty předmětu ${s.name} v IS`}>
-              <IconFolder /> Soubory
+              Soubory
             </a>
-          ) : (
-            <span class="sj-muted" title="Předmět nemá v IS složku s dokumenty">
-              <IconFolder /> –
-            </span>
-          )}
+          ) : null}
           <a href={syllabusHref(s.id)} target="_blank" title={`Sylabus předmětu ${s.name} v katalogu IS`}>
-            <IconBook /> Sylabus
+            Sylabus
           </a>
         </div>
       </td>
@@ -361,7 +355,10 @@ function Submissions({ data }: { data: Data }) {
 }
 
 function deadlineIn(deadline: string, now: string): string {
-  const d = daysUntil(isoDeadline(deadline), now);
+  const iso = isoDeadline(deadline);
+  // A deadline IS wrote in a form isoDeadline does not know stays as IS wrote it, without a wrong "po termínu".
+  if (!/^\d{4}-/.test(iso)) return '';
+  const d = daysUntil(iso, now);
   return d < 0 ? 'po termínu' : d === 0 ? 'dnes' : d === 1 ? 'zítra' : `za ${d} ${plural(d, 'den', 'dny', 'dní')}`;
 }
 
