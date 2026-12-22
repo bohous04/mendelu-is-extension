@@ -36,9 +36,13 @@ used only as a behavioural reference — we write our own code, never copy their
   week on a phone (a computer ignores it), and `isplus:rozvrh-dny`, the week with days in columns (default, `WeekGrid`) or
   in rows (time across, as IS draws it, `WeekRows`), on a computer and for the whole week on a phone. A sideways swipe on
   the timetable changes the day or the week. The layout is picked from the toggle under the timetable
-  (`LayoutToggle.tsx`: Den / Sloupce / Řádky on a phone) and from the Rozvrh row of the Profil panel's last section,
+  (`LayoutToggle.tsx`: Den / Sloupce / Řádky on a phone) and from the Rozvrh row of the Profil panel's section
   Nastavení, next to Vzhled; both go through `readScheduleLayout`/`setScheduleLayout`. Vzhled also stays at the foot of
-  the side nav on a computer.
+  the side nav on a computer. What runs now and next leads Rozvrh on a computer (`NextUp.tsx`); on a phone today's
+  list marks it in place (`Agenda.tsx`) and the other days and layouts show one line of it. The week arrows are one
+  element: beside the phone's day strip when there is one, else in the header.
+- Solid green (`--accent-fill`) is only for the primary action and what is on now or next (the current lesson, the next
+  lesson's building on the map); the selected tab, day or row is a step of the surface with a green icon at most.
 - `src/content/restyle.css` + `restyle.ts`: global restyle injected on every IS page at `document_start`.
 - `src/app/`: dashboard shell (nav, tabs, shared CSS tokens in `app.css`).
 - `src/features/<name>/`: one folder per feature (`schedule`, `exams`, `subjects`, `menza`, `map`), registered in

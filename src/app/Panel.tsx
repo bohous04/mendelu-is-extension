@@ -114,8 +114,8 @@ export function errorText(e: unknown): string {
 /** How long a row says "Zkopírováno". */
 const COPIED_MS = 1500;
 
-/** One value to copy with a tap: the label above, the value, and "Zkopírováno" for a moment after the tap. */
-export function CopyRow({ label, value, note }: { label: string; value: string | undefined; note?: string }) {
+/** One value to copy with a tap: the label, the value, and "Zkopírováno" for a moment after the tap. `headline`: the panel's subject, big and without its label. */
+export function CopyRow({ label, value, note, headline }: { label: string; value: string | undefined; note?: string; headline?: boolean }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   useEffect(() => {
     if (state === 'idle') return;
@@ -129,7 +129,7 @@ export function CopyRow({ label, value, note }: { label: string; value: string |
   };
   return (
     <li>
-      <button type="button" class="cp" onClick={copy} disabled={!value} aria-label={value ? `${label}: ${value}. Zkopírovat` : `${label}: ${note ?? ''}`}>
+      <button type="button" class={headline ? 'cp cp-headline' : 'cp'} onClick={copy} disabled={!value} aria-label={value ? `${label}: ${value}. Zkopírovat` : `${label}: ${note ?? ''}`}>
         <span class="cp-label">{label}</span>
         <span class="cp-value">{value ?? <span class="cp-note">{note}</span>}</span>
         {value && (

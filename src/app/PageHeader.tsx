@@ -6,6 +6,7 @@ import { FreshnessTail } from './Freshness';
 import { BrandMark, ProfileIcon } from './icons';
 import { PROFILE_HASH } from './Profile';
 import { SEARCH_HASH, SearchIcon } from './Search';
+import { SHORTCUT } from './search-nav';
 
 /**
  * title + subtitle on the left, then `middle` (fills the free space, e.g. Rozvrh's "next up"), then the
@@ -29,7 +30,7 @@ export function PageHeader(props: { title: ComponentChildren; sub?: ComponentChi
           value={
             <>
               {/* These three are the side nav's labelled rows on a computer (app.css hides .head-nav there). */}
-              <a class="btn btn-icon head-nav" href={SEARCH_HASH} aria-label="Hledat v IS" title="Hledat v IS (Ctrl+K)">
+              <a class="btn btn-icon head-nav" href={SEARCH_HASH} aria-label="Hledat v IS" title={`Hledat v IS (${SHORTCUT})`}>
                 <SearchIcon />
               </a>
               <span class="head-nav">

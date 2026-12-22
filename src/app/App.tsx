@@ -9,6 +9,7 @@ import { AlertsPanel, BellButton } from './Bell';
 import { AutoRegister } from './AutoRegister';
 import { PROFILE_HASH, ProfilePanel } from './Profile';
 import { Search, SEARCH_HASH, SearchIcon } from './Search';
+import { SHORTCUT } from './search-nav';
 import { SignInGate } from './SignInGate';
 import { BrandMark, ClassicIcon, NAV_ICONS, ProfileIcon } from './icons';
 import { startPrefetch } from './prefetch';
@@ -120,10 +121,10 @@ function Dashboard({ notices }: { notices?: Notice[] }) {
           </span>
         </div>
         {/* Computer only (the tab bar hides them): the page header shows these three as icons on a phone. */}
-        <a class="nav-search" href={SEARCH_HASH} title="Hledat v IS (Ctrl+K)">
+        <a class="nav-search" href={SEARCH_HASH} title={`Hledat v IS (${SHORTCUT})`}>
           <SearchIcon />
           <span>Hledat v IS</span>
-          <kbd class="nav-kbd">Ctrl K</kbd>
+          <kbd class="nav-kbd">{SHORTCUT}</kbd>
         </a>
         {FEATURES.map((f) => {
           const Icon = NAV_ICONS[f.id];

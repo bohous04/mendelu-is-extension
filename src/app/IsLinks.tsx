@@ -1,6 +1,7 @@
 // "V IS" at the end of a view: the classic IS pages behind what the view shows. One place for them on
 // every tab that has some (registry.ts), so the page header holds only icon buttons.
 import { useStudentUid } from '../lib/student';
+import { OutIcon } from './icons';
 
 export type IsLink = { href: string; label: string };
 
@@ -20,9 +21,7 @@ export function IsLinks({ links }: { links: IsLinksOf }) {
           <li key={l.href}>
             <a class="is-link" href={l.href}>
               {l.label}
-              <span class="is-link-arrow" aria-hidden="true">
-                ↗
-              </span>
+              <OutIcon />
             </a>
           </li>
         ))}

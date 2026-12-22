@@ -15,6 +15,11 @@ export type Post = { id: string; title: string; importance: Importance | null; p
 /** total: every new post; posts: the first page of them (IS shows ten), newest first. */
 export type Board = { total: number; posts: Post[] };
 
+/** What the university marks as essential first, then as important, then the rest; the newest first within each. */
+const RANK = ['zasadni', 'dulezita'];
+const rank = (p: Post) => (p.importance && RANK.includes(p.importance) ? RANK.indexOf(p.importance) : RANK.length);
+export const byImportance = (posts: Post[]) => [...posts].sort((a, b) => rank(a) - rank(b));
+
 const norm = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
 const unknown = (why: string) => new Error(`Vývěska: ${why}`);
