@@ -22,28 +22,39 @@
 .sch-empty strong { font-size: var(--fs-lg); font-weight: 600; }
 .sch-empty p { margin: 0; }
 
-/* Now / next: the first thing under the title, big, the room as the figure to remember. "Teď" in its kind's
-   colour, "Další" on the quiet fill with its kind as a dot. */
-.nu { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+/* Now / next. What runs now is the one solid green surface of the view, with the room as the figure to remember; what
+   comes next stands beside it on the page itself, its kind as a dot. */
+.nu { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px; align-items: center; }
 .nu-item {
   all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "label room" "name room" "meta room"; align-items: center; gap: 2px 20px; min-width: 0;
-  padding: 20px 24px; border-radius: var(--radius); background: var(--surface-2); color: var(--text); cursor: pointer;
+  grid-template-areas: "label room" "name room" "meta room"; align-items: center; gap: 4px 24px; min-width: 0;
+  padding: 16px 0; border-radius: 12px; color: var(--text); cursor: pointer;
 }
-.nu-now { background: var(--k-bg); color: var(--k-fg); }
-@media (hover: hover) { .nu-item:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); } }
+.nu-now { padding: 24px 28px; border-radius: 16px; background: var(--accent-fill); color: var(--on-accent-fill); }
+@media (hover: hover) { .nu-item:hover .nu-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; } }
 .nu-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.nu-label { grid-area: label; display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: 600; }
-.nu-label::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--k-edge, var(--accent)); }
-.nu-item[data-kind=lecture] { --k-bg: var(--lec-bg); --k-fg: var(--lec-fg); --k-edge: var(--lec-edge); }
-.nu-item[data-kind=seminar] { --k-bg: var(--sem-bg); --k-fg: var(--sem-fg); --k-edge: var(--sem-edge); }
-.nu-item[data-kind=consultation] { --k-bg: var(--con-bg); --k-fg: var(--con-fg); --k-edge: var(--con-edge); }
-.nu-item[data-kind=exam] { --k-bg: var(--exam-bg); --k-fg: var(--exam-fg); --k-edge: var(--exam-edge); }
+.nu-label { grid-area: label; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.nu-item:not(.nu-now) .nu-label::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--k-edge); }
+.nu-item[data-kind=lecture] { --k-edge: var(--lec-edge); }
+.nu-item[data-kind=seminar] { --k-edge: var(--sem-edge); }
+.nu-item[data-kind=consultation] { --k-edge: var(--con-edge); }
+.nu-item[data-kind=exam] { --k-edge: var(--exam-edge); }
 .nu-when { font-weight: 500; color: var(--muted); }
-.nu-now .nu-when, .nu-now .nu-meta { color: inherit; opacity: 0.8; }
-.nu-name { grid-area: name; min-width: 0; font-size: var(--fs-xl); font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.nu-now .nu-when, .nu-now .nu-meta { color: inherit; }
+.nu-name { grid-area: name; min-width: 0; font-size: var(--fs-lg); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .nu-meta { grid-area: meta; font-size: 14px; color: var(--muted); }
-.nu-room { grid-area: room; font-size: var(--fs-2xl); font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nu-room { grid-area: room; font-size: var(--fs-xl); font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nu-now .nu-name { font-size: var(--fs-2xl); line-height: 1.15; letter-spacing: -0.02em; }
+.nu-now .nu-room { font-size: 52px; letter-spacing: -0.03em; }
+/* Nothing runs: the next lesson has the row, and its size. */
+.nu-item:only-child:not(.nu-now) .nu-name { font-size: var(--fs-2xl); letter-spacing: -0.02em; }
+.nu-item:only-child:not(.nu-now) .nu-room { font-size: var(--fs-3xl); }
+.nu[data-compact] { grid-template-columns: minmax(0, 1fr); }
+.nu[data-compact] .nu-item { grid-template-areas: "label room" "name room"; gap: 0 16px; padding: 4px 0; }
+.nu[data-compact] .nu-now { padding: 12px 16px; }
+.nu[data-compact] .nu-meta { display: none; }
+.nu[data-compact] .nu-item .nu-name { font-size: var(--fs-lg); letter-spacing: 0; }
+.nu[data-compact] .nu-item .nu-room { font-size: var(--fs-xl); }
 
 /* Week grid */
 .wk { --gutter: 56px; --wk-line: var(--border); }
@@ -56,8 +67,7 @@
 .wk-dayhead[data-today] { background: var(--today-bg); }
 .wk-dayhead[data-today] :is(.wk-dow, .wk-date) { color: var(--accent); }
 .wk-badge {
-  align-self: center; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
-  background: var(--accent-fill); color: var(--on-accent-fill);
+  align-self: baseline; font-size: 14px; font-weight: 600; color: var(--accent);
 }
 .wk-holiday { flex-basis: 100%; font-size: 12px; color: var(--danger); }
 .wk-body {
@@ -91,7 +101,7 @@
 .ev:hover { z-index: 2; box-shadow: inset 0 0 0 1.5px var(--k-edge); }
 .ev:focus-visible { z-index: 2; outline: 2px solid var(--focus); outline-offset: 1px; }
 /* Past events stay readable: only the fill and edge fade, the text keeps its contrast. */
-.ev[data-past], .ag-item[data-past] {
+.ev[data-past] {
   background: color-mix(in srgb, var(--k-bg) 42%, var(--surface));
   border-color: color-mix(in srgb, var(--k-edge) 40%, var(--surface));
 }
@@ -112,13 +122,12 @@
 @container (max-height: 52px) {
   .ev-kind { display: none; }
 }
-.ev.kind--exam { box-shadow: inset 0 3px 0 var(--k-edge); }
 .ev.kind--exam .ev-kind { white-space: normal; }
 .ev.kind--exam .ev-meta { margin-top: 3px; }
 
 /* Week with days in rows (WeekRows.tsx): time runs across, a day is a row as tall as its lanes need. Day labels
    reuse the week grid's .wk-dow/.wk-date/.wk-badge. */
-.wr { --label: 112px; --lane: 76px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+.wr { --label: 112px; --lane: 76px; overflow: hidden; }
 .wr-head { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); height: 30px; border-bottom: 1px solid var(--border); }
 .wr-axis { grid-column: 2; position: relative; margin-right: 24px; }
 .wr-hour {
@@ -129,11 +138,10 @@
 .wr-row + .wr-row { border-top: 1px solid var(--border); }
 .wr-day { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 8px 12px; }
 .wr-day .wk-badge { align-self: flex-start; }
-.wr-row[data-today] { background: var(--today-bg); }
-.wr-row[data-today] .wr-day { box-shadow: inset 3px 0 0 var(--accent-fill); }
-.wr-row[data-today] .wk-dow { color: var(--accent); }
+.wr-row[data-today] { background: var(--today-bg); border-radius: 12px; }
+.wr-row[data-today] :is(.wk-dow, .wk-date) { color: var(--accent); }
 .wr-track {
-  position: relative; margin-right: 24px; height: calc(var(--lanes) * var(--lane));
+  position: relative; margin-right: 24px; min-height: calc(var(--lanes) * var(--lane));
   border-left: 1px solid var(--border);
   background-image: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px calc(100% / var(--hours)));
 }
@@ -168,22 +176,31 @@
 .ag-dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.45; }
 .ag-dots i[data-exam] { width: 7px; height: 7px; margin-top: -1px; background: var(--exam-edge); opacity: 1; }
 .ag-free { margin: 0; color: var(--muted); }
-.ag-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+/* The day as the list on a classroom's door: the hour, what it is, the room at the end of the line. Only the running
+   lesson has a surface; the kind is a dot in the timetable's colour. */
+.ag-list { list-style: none; margin: 0; padding: 0; }
 .ag-item {
-  all: unset; box-sizing: border-box; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 16px; width: 100%;
-  padding: 16px; border-radius: 16px; background: var(--k-bg); color: var(--k-fg); cursor: pointer;
+  all: unset; box-sizing: border-box; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 16px; width: 100%;
+  padding: 14px 0; color: var(--text); cursor: pointer;
 }
-.ag-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ag-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 12px; }
 .ag-time { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
-.ag-time b { font-size: 18px; font-weight: 600; line-height: 1.3; }
-.ag-time small { font-size: var(--fs-sm); opacity: 0.75; }
+.ag-time b { font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; }
+.ag-time small { font-size: var(--fs-sm); color: var(--muted); }
 .ag-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ag-body .ev-kind { font-size: 12px; }
-.ag-name { font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; }
-.ag-room { display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; opacity: 0.85; }
-.ag-item[data-past] .ag-time, .ag-item[data-past] .ag-room, .ag-item[data-past] .ev-kind { opacity: 0.7; }
-.ag-gap { display: flex; align-items: center; gap: 8px; padding: 4px 0 12px 16px; font-size: var(--fs-sm); color: var(--muted); }
-.ag-gap::after { content: ""; flex: 1; border-top: 1px dashed var(--border); }
+.ag-name { order: -1; font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.ag-body .ev-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; overflow: visible; font-size: var(--fs-sm); color: var(--muted); opacity: 1; }
+.ag-body .ev-kind::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--k-edge); }
+.ag-body .ev-kind b { color: var(--accent); font-weight: 600; }
+.ag-campus { font-size: var(--fs-sm); color: var(--muted); }
+.ag-room { max-width: 34vw; font-size: var(--fs-xl); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ag-item[data-now] { margin: 4px -12px; padding: 16px 12px; width: calc(100% + 24px); border-radius: 16px; background: var(--accent-fill); color: var(--on-accent-fill); }
+.ag-item[data-now] :is(.ag-time small, .ev-kind, .ev-kind b, .ag-campus) { color: inherit; }
+.ag-item[data-now] .ev-kind::before { display: none; }
+.ag-item[data-now] .ag-name { font-size: 19px; }
+.ag-item[data-now] .ag-room { font-size: var(--fs-2xl); }
+.ag-item[data-past] :is(.ag-time b, .ag-name, .ag-room) { color: var(--muted); }
+.ag-gap { padding: 6px 0 6px 68px; font-size: var(--fs-sm); color: var(--muted); }
 
 /* The timetable a week swipe moves (week-swipe.ts): the browser keeps vertical scrolling and zoom, and the
    sideways moves come to the swipe as pointer events (inner sideways scrollers still scroll themselves). */
@@ -257,10 +274,6 @@
   .sch-range-short { display: inline; }
   /* On this week "Dnes" does nothing; on a phone it would push the week's title onto two lines. */
   .sch-nav .btn:disabled:not(.btn-icon) { display: none; }
-  .nu { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .nu-item { padding: 16px 18px; gap: 2px 16px; }
-  .nu-item:not(.nu-now) .nu-name { font-size: var(--fs-lg); }
-  .nu-item:not(.nu-now) .nu-room { font-size: var(--fs-xl); }
   .sk-grid { grid-template-columns: minmax(0, 1fr); height: 360px; }
   /* The whole week on a phone (Sloupce): every day fits the width, so a sideways
      swipe is always the week's and never a scroll; names wrap, kind and time give way to the name and room. */
@@ -292,6 +305,8 @@
   .wr-axis, .wr-track { margin-right: 8px; }
   .wr-hour { bottom: 5px; font-size: 10px; }
   .wr-min { display: none; }
+  .wr .wk-dow-short { font-size: 12px; }
+  .wr .wk-date { font-size: 15px; }
   .wr-day { align-items: center; padding: 6px 2px; }
   .wr-day .wk-badge { display: none; }
   .wr-free { left: 8px; font-size: 10px; }
@@ -302,7 +317,7 @@
   .wr .ev[data-narrow] .ev-meta { display: none; }
   /* Full width, one equal segment each: a thumb's target. */
   .sch-layout { align-self: stretch; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-  .sch-layout button { min-height: 40px; padding: 0 8px; }
+  .sch-layout button { min-height: 44px; padding: 0 8px; }
   .sk-col:nth-child(n + 2) { display: none; }
   .dt {
     top: auto; width: 100%; max-height: 90vh; padding: 16px 20px calc(28px + env(safe-area-inset-bottom));
@@ -312,7 +327,7 @@
   /* The primary across the sheet, the rest two to a row; a long room name wraps inside its button. */
   .dt-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .dt-actions .btn-primary { grid-column: 1 / -1; }
-  .dt-actions .btn { min-width: 0; height: auto; min-height: 40px; padding-block: 6px; white-space: normal; text-align: center; }
+  .dt-actions .btn { min-width: 0; height: auto; min-height: 44px; padding-block: 6px; white-space: normal; text-align: center; }
   .dt-line { display: block; padding: 12px 16px; border-radius: var(--radius); background: var(--surface-2); font-size: var(--fs-md); }
   .dt-facts--lesson { display: none; }
   .dt-row { grid-template-columns: 74px 86px minmax(0, 1fr); gap: 8px; }
@@ -345,7 +360,7 @@
 .up-room svg { width: 14px; height: 14px; }
 
 /* The week arrows beside the day strip (Agenda's nav) on a phone, so the header keeps title and icons on one
-   row; the header shows them only where there is no strip (an empty week, the week grid). */
+   row; index.tsx puts them in the header only where there is no strip (an empty week, the week grid). */
 .ag-row { display: flex; align-items: center; gap: 8px; }
 .ag-row > .ag-strip { flex: 1 1 auto; min-width: 0; }
-.sch:has(.ag-row .sch-nav) .page-head .sch-nav { display: none; }
+
