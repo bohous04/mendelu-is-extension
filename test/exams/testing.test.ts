@@ -35,7 +35,7 @@ const term = (over: Partial<Term>): Term => ({
 
 const list = (over: Partial<TermList> = {}): TermList => ({ registered: [], available: [], blocked: [], studium: '100001', obdobi: '900', ...over });
 
-const sub = (over: Partial<Submission>): Submission => ({ subjectId: '500002', name: 'Projekt', forWhom: '', deadline: '18.12.2030 23:59', state: 'open', files: 0, points: '', ...over });
+const sub = (over: Partial<Submission>): Submission => ({ subjectId: '500002', name: 'Projekt', forWhom: '', deadline: '18.12.2030 23:59', state: 'open', files: 0, points: '', subject: '', topic: '', instructions: '', detailHref: null, ...over });
 
 const SUBJECTS = [
   { id: '500001', name: 'Algoritmy pro testy', result: '', resultDate: '' },

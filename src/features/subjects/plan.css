@@ -1,0 +1,76 @@
+/* Studijní plán (PlanView.tsx). Tokens and .sj-* pieces come from subjects.css. */
+.stp ul { margin: 0; }
+.stp-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 32px; }
+.stp-pick-label { margin-right: 6px; font-size: var(--fs-sm); color: var(--muted); }
+.stp-pick a {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-width: 40px; min-height: 36px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: 10px; font-size: var(--fs-md); font-weight: 500; text-decoration: none;
+}
+.stp-pick a small { font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
+.stp-pick a[aria-current] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+@media (hover: hover) { .stp-pick a:hover { background: var(--surface-2); } }
+@media (pointer: coarse) { .stp-pick a { min-width: 44px; min-height: 44px; } }
+
+.stp-enrol { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 32px; }
+.stp-enrol h2, .stp-h2 { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.01em; }
+.stp-enrol p, .stp-lead, .stp-group > p { color: var(--muted); font-size: var(--fs-md); line-height: 1.5; max-width: 68ch; }
+.stp .stp-enrol p { margin-top: 6px; }
+.stp-enrol-link { flex: none; gap: 8px; }
+.stp-enrol-link svg { width: 16px; height: 16px; }
+.stp .stp-h2 { margin-bottom: 8px; }
+.stp .stp-lead { margin-bottom: 24px; }
+
+.stp-group { margin-bottom: 32px; }
+.stp-group h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: var(--fs-lg); font-weight: 600; }
+.stp-group h3 small { font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
+.stp .stp-list { list-style: none; padding: 0; margin-top: 10px; }
+.stp-list li { display: grid; grid-template-columns: minmax(0, 1fr) 56px 130px 190px; align-items: center; gap: 0 16px; border-top: 1px solid var(--border); }
+.stp-subj { display: grid; gap: 2px; padding: 12px 0; text-decoration: none; }
+.stp-name { font-size: var(--fs-md); font-weight: 600; line-height: 1.35; }
+.stp-name svg { width: 13px; height: 13px; margin-left: 6px; color: var(--muted); vertical-align: -1px; }
+@media (hover: hover) { a.stp-subj:hover .stp-name { text-decoration: underline; text-underline-offset: 3px; } }
+.stp-cr { text-align: right; font-size: var(--fs-md); font-weight: 500; white-space: nowrap; }
+.stp-end, .stp-state { font-size: var(--fs-sm); color: var(--muted); }
+.stp-state { display: grid; }
+.stp-state b { font-weight: 600; color: var(--text); }
+.stp-state[data-state=passed] { color: var(--sj-ok); }
+.stp-state[data-state=enrolled] { color: var(--text); }
+.stp-skel { display: grid; gap: 24px; }
+
+/* Volitelné navíc: a couple of hundred plain rows, skipped by layout and paint until they are near the screen. */
+.stp-extra h2 { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.01em; }
+.stp-extra button { all: unset; box-sizing: border-box; cursor: pointer; }
+.stp-extra button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.stp-extra h2 button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.stp-extra h2 svg { width: 18px; height: 18px; color: var(--muted); }
+.stp-extra h2 button[aria-expanded=true] svg { transform: rotate(90deg); }
+.stp-search {
+  box-sizing: border-box; width: min(100%, 420px); height: 44px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 10px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 16px;
+}
+.stp-search::placeholder { color: var(--faint); }
+.stp-search:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.stp .stp-found { margin: 12px 0 8px; font-size: var(--fs-sm); color: var(--muted); }
+.stp .stp-extras { list-style: none; padding: 0; }
+.stp-extras li { border-top: 1px solid var(--border); content-visibility: auto; contain-intrinsic-size: auto 66px; }
+.stp-extras li > button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 12px 0; }
+.stp-extras li > button > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.stp-students { flex: none; font-size: var(--fs-sm); color: var(--muted); }
+@media (hover: hover) { .stp-extras li > button:hover .stp-name { text-decoration: underline; text-underline-offset: 3px; } }
+.stp-facts { display: grid; gap: 4px; padding-bottom: 14px; font-size: 14px; line-height: 1.5; }
+.stp-facts a { display: inline-flex; align-items: center; gap: 5px; width: fit-content; min-height: 32px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--edge); }
+.stp-facts a svg { width: 13px; height: 13px; color: var(--muted); }
+@media (pointer: coarse) { .stp-facts a { min-height: 44px; } }
+
+@media (max-width: 760px) {
+  .stp-pick { margin-bottom: 24px; }
+  .stp-pick-label { flex-basis: 100%; }
+  .stp-enrol { flex-direction: column; align-items: stretch; gap: 16px; }
+  .stp-enrol-link { justify-content: center; min-height: 44px; }
+  /* Name and credits on top, completion and state under them. */
+  .stp-list li { grid-template-columns: auto minmax(0, 1fr) auto; padding-bottom: 12px; gap: 0 10px; }
+  .stp-subj { grid-column: 1 / 3; padding: 12px 0 4px; min-height: 44px; box-sizing: border-box; }
+  .stp-cr { grid-column: 3; grid-row: 1; align-self: start; padding-top: 12px; }
+  .stp-end { grid-column: 1; }
+  .stp-state { grid-column: 2 / 4; justify-items: end; text-align: right; }
+}

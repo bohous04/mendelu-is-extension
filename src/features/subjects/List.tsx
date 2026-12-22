@@ -2,8 +2,9 @@ import type { ComponentChildren } from 'preact';
 import { SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
 import type { Data } from './index';
-import { assessmentFacts, attendance, creditSummary, daysUntil, fmtDeadline, grantedState, isoDeadline, subjectStatus, syllabusHref, type Subject } from './data';
-import { COMPLETION, type Obligation, type Submission } from './parse';
+import { assessmentFacts, attendance, creditSummary, grantedState, subjectStatus, syllabusHref, type Subject } from './data';
+import { COMPLETION, type Obligation } from './parse';
+import { SubjectsSwitch } from './Switch';
 import {
   AttendanceDots,
   AttendanceLine,
@@ -50,6 +51,7 @@ export function SubjectList({ data, open }: { data: Data; open: (id: string) => 
   return (
     <>
       <ListHeader
+        middle={<SubjectsSwitch uid={data.uid} current="list" />}
         sub={<ListSub parts={[periodTitle(core.period), core.info.programme, semesterOf(core.study)]} />}
         freshness={<SourcesFreshness sources={data.sources} primary={[data.coreState, data.notebookState]} />}
       />
@@ -82,9 +84,6 @@ export function SubjectList({ data, open }: { data: Data; open: (id: string) => 
         </table>
       </section>
       {data.terms.error && <p class="sj-inline-err" style="margin-top:8px">Termíny zkoušek se nepodařilo načíst, sloupec „Co teď“ proto nemusí být úplný.</p>}
-      <div class="sj-below">
-        <Submissions data={data} />
-      </div>
     </>
   );
 }
@@ -107,8 +106,8 @@ function ListSub({ parts: [period, programme, semester] }: { parts: string[] }) 
   );
 }
 
-export function ListHeader({ sub, freshness }: { sub?: ComponentChildren; freshness: ComponentChildren }) {
-  return <PageHeader title="Předměty" sub={sub} freshness={freshness} />;
+export function ListHeader({ sub, middle, freshness }: { sub?: ComponentChildren; middle?: ComponentChildren; freshness: ComponentChildren }) {
+  return <PageHeader title="Předměty" sub={sub} middle={middle} freshness={freshness} />;
 }
 
 function Credits({ data }: { data: Data }) {
@@ -294,78 +293,10 @@ function AssessmentCell({ data, s }: { data: Data; s: Subject }) {
   );
 }
 
-function Submissions({ data }: { data: Data }) {
-  const subs = data.submissions.data;
-  const name = (id: string) => data.core.subjects.find((s) => s.id === id)?.name ?? '';
-  const by = (st: Submission['state']) => (subs ?? []).filter((x) => x.state === st);
-  const open = by('open').sort((a, b) => isoDeadline(a.deadline).localeCompare(isoDeadline(b.deadline)));
-  const done = by('submitted');
-  const missed = by('closed');
-  return (
-    <section class="sj-card">
-      <h2>
-        Odevzdávárny {subs && <span class="sj-count">{open.length ? `${open.length} otevřené` : 'nic otevřeného'}</span>}
-      </h2>
-      {data.submissions.error && !subs ? (
-        <p class="sj-inline-err">Odevzdávárny se nepodařilo načíst.</p>
-      ) : !subs ? (
-        <span class="sj-skel" style="width:60%" />
-      ) : (
-        <ul class="sj-list">
-          {open.map((x) => (
-            <li class="sj-sub">
-              <span>
-                <a href={`#predmety:${x.subjectId}`}>{x.name}</a>
-                <div class="sj-small sj-muted">{name(x.subjectId)}</div>
-              </span>
-              <span class="sj-small sj-sub-st">
-                do {fmtDeadline(x.deadline)}
-                <div class="sj-muted">{deadlineIn(x.deadline, data.now)}</div>
-              </span>
-            </li>
-          ))}
-          {done.map((x) => (
-            <li class="sj-sub">
-              <span>
-                <a href={`#predmety:${x.subjectId}`}>{x.name}</a>
-                <div class="sj-small sj-muted">{name(x.subjectId)}</div>
-              </span>
-              <span class="sj-small sj-sub-st" style="color:var(--sj-ok)">
-                Odevzdáno{x.points ? ` · ${x.points} b.` : ''}
-              </span>
-            </li>
-          ))}
-          {missed.map((x) => (
-            <li class="sj-sub">
-              <span>
-                <a href={`#predmety:${x.subjectId}`}>{x.name}</a>
-                <div class="sj-small sj-muted">{name(x.subjectId)}</div>
-              </span>
-              <span class="sj-small sj-muted sj-sub-st">
-                Zavřeno {fmtDeadline(x.deadline.split(' ')[0])}
-                <div>bez odevzdání</div>
-              </span>
-            </li>
-          ))}
-          {!subs.length && <li class="sj-empty">Žádná odevzdávárna tě letos nečeká.</li>}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function deadlineIn(deadline: string, now: string): string {
-  const iso = isoDeadline(deadline);
-  // A deadline IS wrote in a form isoDeadline does not know stays as IS wrote it, without a wrong "po termínu".
-  if (!/^\d{4}-/.test(iso)) return '';
-  const d = daysUntil(iso, now);
-  return d < 0 ? 'po termínu' : d === 0 ? 'dnes' : d === 1 ? 'zítra' : `za ${d} ${plural(d, 'den', 'dny', 'dní')}`;
-}
-
-export function ListSkeleton({ freshness }: { freshness: ComponentChildren }) {
+export function ListSkeleton({ uid, freshness }: { uid?: string; freshness: ComponentChildren }) {
   return (
     <div aria-busy="true" aria-label="Načítám předměty">
-      <ListHeader sub="Načítám zapsané předměty z IS…" freshness={freshness} />
+      <ListHeader sub="Načítám zapsané předměty z IS…" middle={uid && <SubjectsSwitch uid={uid} current="list" />} freshness={freshness} />
       <section class="sj-card" style="margin-bottom:16px;height:140px">
         <span class="sj-skel" style="width:30%;height:28px;margin-bottom:16px" />
         <span class="sj-skel" style="height:14px" />

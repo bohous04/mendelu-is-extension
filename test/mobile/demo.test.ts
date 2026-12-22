@@ -149,6 +149,56 @@ describe.skipIf(typeof browser === 'string')('demo mode in the app (Chromium, An
       for (const shown of ['Návrh databáze (ER diagram)', 'SQL minitest', 'Průběžný test 1', 'Nemáš zapsáno']) expect(await shadowText(page)).toContain(shown);
       expect(await shadowText(page)).not.toContain('Něco se nenačetlo');
       await visit(page, '#predmety', 'Algoritmizace');
+      // Studijní plán: opens on the next semester with what the plan offers, and one link to IS's enrolment application.
+      await page.evaluate(() => {
+        const w = window as any;
+        const real = w.fetch;
+        w.__fetched = [];
+        w.fetch = (input: RequestInfo | URL, init?: RequestInit) => (w.__fetched.push(String(input instanceof Request ? input.url : input)), real.call(w, input, init));
+      });
+      await page.locator('#isplus-root .sv-switch a', { hasText: 'Studijní plán' }).click();
+      await visit(page, '#predmety:plan', 'Povinné, zbývá zapsat');
+      for (const shown of ['4 předměty, dohromady 22 kreditů.', 'Vyber aspoň 2 předměty. Máš zapsáno 1, zbývá vybrat 1.', 'Prezentační dovednosti', 'Filozofie', 'rozhoduje IS']) expect(await shadowText(page)).toContain(shown);
+      expect(await shadowText(page)).not.toContain('Statistika');
+      const enrol = page.locator('#isplus-root a[href*="registrace"]');
+      expect(await enrol.count()).toBe(1);
+      expect(await enrol.getAttribute('href')).toBe('/auth/student/registrace.pl?studium=154321;lang=cz');
+      // The click stays in the demo (below for every IS link; here for the one that leads to a form).
+      const before = native.toasts.length;
+      await enrol.click();
+      expect(page.url().startsWith(DEMO_URL)).toBe(true);
+      expect(native.toasts.slice(before)).toEqual(['V ukázce se stránky IS neotevírají.']);
+      // Only the plan's own pages were asked for, the enrolment application never.
+      const fetched: string[] = await page.evaluate(() => (window as any).__fetched);
+      expect(fetched.filter((x) => x.includes('studijni_povinnosti'))).toHaveLength(1);
+      expect(fetched.filter((x) => x.includes('registrace'))).toEqual([]);
+      // Volitelné navíc: nothing is read before it opens, then the faculty's list alone, a subject's facts once it is opened.
+      // (The subject list left behind may still be reading its own seven syllabi, 610001-610007.)
+      const lookups = async () => (await page.evaluate(() => (window as any).__fetched as string[])).filter((x) => /hodnoceni\.pl|syllabus\.pl\?predmet=(?!61000)/.test(x));
+      expect(await lookups()).toEqual([]);
+      await page.locator('#isplus-root .stp-extra h2 button').click();
+      await visit(page, '#predmety:plan', 'Vývoj mobilních aplikací');
+      expect(await shadowText(page)).toContain('Co PEF učila v semestru LS ');
+      expect(await page.locator('#isplus-root .stp-extras li').count()).toBe(20);
+      expect((await lookups()).map((x) => new URL(x, HOME).pathname.split('/').pop())).toEqual(['hodnoceni.pl', 'hodnoceni.pl']);
+      await page.locator('#isplus-root .stp-search').fill('latex');
+      expect(await page.locator('#isplus-root .stp-extras li').count()).toBe(1);
+      expect(await lookups()).toHaveLength(2);
+      await page.locator('#isplus-root .stp-extras li > button').click();
+      await visit(page, '#predmety:plan', /Úspěšnost \d+ % z \d+ studentů/);
+      expect((await lookups()).slice(2).every((x) => /hodnoceni\.pl|predmet=610213;/.test(x))).toBe(true);
+      await visit(page, '#predmety:plan-4', 'Uznaný předmět ze zahraničního výjezdu');
+      expect(await shadowText(page)).not.toContain('999 kr.');
+      expect(await enrol.count()).toBe(0);
+      await visit(page, '#predmety:plan-6', 'Bakalářská práce');
+      await visit(page, '#predmety:plan-cely', 'Psychologie práce');
+      await visit(page, '#predmety:plan-9', 'Plán 9. semestr nemá.');
+      // Odevzdávárny: boxes in every state, one tap from the subjects.
+      await visit(page, '#predmety', 'Kredity za semestr');
+      await page.locator('#isplus-root .sv-switch a', { hasText: 'Odevzdávárny' }).click();
+      await visit(page, '#predmety:odevzdavarny', 'Zavřené bez odevzdání');
+      for (const shown of ['K odevzdání', 'téma: Heapsort', 'Do názvu souboru napiš svůj login.', '9,5 b.', 'zatím bez bodů', 'Seminární práce (dobrovolná)']) expect(await shadowText(page)).toContain(shown);
+      expect(await page.locator('#isplus-root a[href*="odevzdani"]').count()).toBe(0);
       await visit(page, '#predmety:610001', 'Průběžné úkoly');
       // The detail's tabs: the pass rate from the demo's hodnoceni.pl pages, the seminar group's list.
       await visit(page, '#predmety:610001-uspesnost', 'Předmět udělalo');

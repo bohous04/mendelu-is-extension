@@ -1,4 +1,5 @@
-// Předměty: enrolled subjects of the current period (#predmety) and one subject (#predmety:<id>).
+// Předměty: enrolled subjects of the current period (#predmety), one subject (#predmety:<id>), the study plan
+// (#predmety:plan…) and the submission boxes (#predmety:odevzdavarny); the last two load only their own pages.
 // Data hooks live here so switching between list and detail never refetches.
 import { useMemo } from 'preact/hooks';
 import type { ViewProps } from '../registry';
@@ -14,6 +15,10 @@ import type { Submission, Syllabus } from './parse';
 import { ErrorNote } from './ui';
 import { ListHeader, ListSkeleton, SubjectList } from './List';
 import { SubjectDetail } from './Detail';
+import { SubjectsSwitch } from './Switch';
+import { parseSubjectsRoute } from './plan';
+import { PlanView } from './PlanView';
+import { SubmissionsView } from './SubmissionsView';
 import { detailParam, parseDetailParam } from './tabs';
 
 export type Data = {
@@ -33,10 +38,15 @@ export type Data = {
 
 export function SubjectsView(props: ViewProps) {
   const { uid, error } = useStudentUid();
+  const route = parseSubjectsRoute(props.param);
   return (
     <div class="sj">
       <style>{css}</style>
-      {uid ? (
+      {uid && route?.view === 'plan' ? (
+        <PlanView key={uid} uid={uid} target={route.target} />
+      ) : uid && route ? (
+        <SubmissionsView key={uid} uid={uid} />
+      ) : uid ? (
         <Subjects key={uid} uid={uid} {...props} />
       ) : error ? (
         <>
@@ -62,7 +72,7 @@ function Subjects({ uid, param, navigate }: ViewProps & { uid: string }) {
   if (error && !core.loading && !notebook.loading)
     return (
       <>
-        <ListHeader freshness={freshness} />
+        <ListHeader middle={<SubjectsSwitch uid={uid} current="list" />} freshness={freshness} />
         <ErrorNote
           error={error}
           onRetry={() => {
@@ -72,7 +82,7 @@ function Subjects({ uid, param, navigate }: ViewProps & { uid: string }) {
         />
       </>
     );
-  return <ListSkeleton freshness={freshness} />;
+  return <ListSkeleton uid={uid} freshness={freshness} />;
 }
 
 type LoadedProps = { uid: string; coreState: Cached<Core>; notebookState: Cached<NotebookSubject[]>; terms: Cached<TermList>; submissions: Cached<Submission[]> } & ViewProps;

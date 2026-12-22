@@ -1,8 +1,11 @@
 // Runs the subjects parsers inside headless Chromium, so they see the real DOMParser the content
-// script uses (the repo has no jsdom). parse.ts is bundled to an IIFE exposing `P`.
+// script uses (the repo has no jsdom). parse.ts and plan-parse.ts are bundled to an IIFE exposing `P`.
 import * as esbuild from 'esbuild';
 import { chromium, type Browser, type Page } from 'playwright';
-import type * as Parsers from '../../src/features/subjects/parse';
+import type * as Parse from '../../src/features/subjects/parse';
+import type * as PlanParse from '../../src/features/subjects/plan-parse';
+
+type Parsers = typeof Parse & typeof PlanParse;
 
 let browser: Browser | undefined;
 let page: Page | undefined;
@@ -10,7 +13,7 @@ let page: Page | undefined;
 export async function startParsers(): Promise<void> {
   const out = await esbuild.build({
     // Relative to the repo root, where vitest runs.
-    entryPoints: ['src/features/subjects/parse.ts'],
+    stdin: { contents: "export * from './parse'; export * from './plan-parse';", resolveDir: 'src/features/subjects' },
     bundle: true,
     write: false,
     format: 'iife',
@@ -26,10 +29,10 @@ export async function stopParsers(): Promise<void> {
   await browser?.close();
 }
 
-type ParserName = { [K in keyof typeof Parsers]: (typeof Parsers)[K] extends (doc: Document) => unknown ? K : never }[keyof typeof Parsers];
+type ParserName = { [K in keyof Parsers]: Parsers[K] extends (doc: Document) => unknown ? K : never }[keyof Parsers];
 
 /** Parses `html` with parser `name` in the browser and returns its (JSON) result. */
-export async function parseFixture<N extends ParserName>(name: N, html: string): Promise<ReturnType<(typeof Parsers)[N]>> {
+export async function parseFixture<N extends ParserName>(name: N, html: string): Promise<ReturnType<Parsers[N]>> {
   return page!.evaluate(
     ([n, h]) => {
       const doc = new DOMParser().parseFromString(h, 'text/html');
