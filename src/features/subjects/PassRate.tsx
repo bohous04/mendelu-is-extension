@@ -124,7 +124,7 @@ function Summary({ s, titled, mine }: { s: PassSummary; titled: boolean; mine?: 
           <div class="sj-rate-grades">
             {s.grades.map((g) => (
               <span class="sj-rate-grade" data-mine={g.label === mine || undefined} title={`${g.label}: ${g.count}${g.label === mine ? ' (tvoje známka)' : ''}`}>
-                <i style={`height:${Math.max(2, Math.round((56 * g.count) / most))}px`} />
+                <i data-grade={g.label} style={`height:${Math.max(2, Math.round((56 * g.count) / most))}px`} />
                 <b>{g.label}</b>
                 <span class="sj-small sj-muted">{g.label === mine ? `${g.count} · tvoje` : g.count}</span>
               </span>

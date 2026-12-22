@@ -12,6 +12,8 @@
   --sj-ok-bg: color-mix(in oklab, var(--sj-ok-h) 15%, var(--surface));
   --sj-warn-bg: color-mix(in oklab, var(--sj-warn-h) 15%, var(--surface));
   --sj-bad-bg: color-mix(in oklab, var(--sj-bad-h) 15%, var(--surface));
+  /* Grade hues for the pass-rate histogram (A best … E just passed). The letters under the bars carry the meaning. */
+  --sj-g-a: #2a7a30; --sj-g-b: #4f8f12; --sj-g-c: #9c7400; --sj-g-d: #c2620f; --sj-g-e: #c4442c;
   --sj-soft: color-mix(in oklab, var(--border) 55%, var(--surface));
   --sj-faint: color-mix(in oklab, var(--muted) 70%, var(--surface));
   --sj-radius: 14px;
@@ -21,6 +23,7 @@
 /* The hues above are dark enough for light surfaces (bars 3:1, status text 4.5:1); dark surfaces take brighter ones. */
 .root[data-theme="dark"] .sj {
   --sj-ok-h: #5cb82a; --sj-warn-h: #d99a1c; --sj-bad-h: #f07a6e; --sj-info-h: #5a9bd4;
+  --sj-g-a: #5cc46a; --sj-g-b: #9bd649; --sj-g-c: #e3b52c; --sj-g-d: #ec8a3a; --sj-g-e: #f0705a;
 }
 .sj *, .sj *::before, .sj *::after { box-sizing: border-box; }
 .sj a { color: inherit; }
@@ -244,11 +247,14 @@
 .sj-rate-grade { flex: 1; display: grid; justify-items: center; gap: 2px; padding: 0 3px; font-size: 12.5px; }
 /* The baseline: one line under all the bars (the items have no gap, so it runs through). */
 .sj-rate-grade > b { justify-self: stretch; text-align: center; border-top: 1px solid var(--border); padding-top: 4px; }
-/* One series: neutral bars, the student's own grade in the accent (data-mine). */
+/* A bar per grade in the grade's hue; a grade outside A-E stays neutral. The student's own one is marked by its label. */
 .sj-rate-grade > i { width: 100%; max-width: 44px; background: color-mix(in oklab, var(--text) 40%, var(--surface)); border-radius: 4px 4px 0 0; }
-.root[data-theme="dark"] .sj .sj-rate-grade > i { background: color-mix(in oklab, var(--text) 45%, var(--surface)); }
-.sj-rate-grade[data-mine] > i, .root[data-theme="dark"] .sj .sj-rate-grade[data-mine] > i { background: var(--accent); }
-.sj-rate-grade[data-mine] > b, .sj-rate-grade[data-mine] > span { color: var(--accent); }
+.sj-rate-grade > i[data-grade=A] { background: var(--sj-g-a); }
+.sj-rate-grade > i[data-grade=B] { background: var(--sj-g-b); }
+.sj-rate-grade > i[data-grade=C] { background: var(--sj-g-c); }
+.sj-rate-grade > i[data-grade=D] { background: var(--sj-g-d); }
+.sj-rate-grade > i[data-grade=E] { background: var(--sj-g-e); }
+.sj-rate-grade[data-mine] > span { padding: 0 6px; white-space: nowrap; border-radius: 8px; background: var(--text); color: var(--bg); font-weight: 600; }
 .sj-subh { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 4px; }
 .sj-sheet { padding: 10px 0; border-top: 1px solid var(--border); }
 .sj-sheet:first-of-type { border-top: none; padding-top: 0; }
