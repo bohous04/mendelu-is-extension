@@ -22,7 +22,7 @@ final class DemoTests: XCTestCase {
         offer.tap()
         XCTAssertTrue(tab("Rozvrh").waitForExistence(timeout: 30), "the demo dashboard did not render")
         sleep(2)
-        let lesson = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Databázové systémy")).firstMatch
+        let lesson = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "Přednáška", "Cvičení")).firstMatch
         XCTAssertTrue(lesson.waitForExistence(timeout: 10), "no lesson in the demo timetable")
         lesson.tap()
         let detail = element("label == %@", "Detail předmětu")

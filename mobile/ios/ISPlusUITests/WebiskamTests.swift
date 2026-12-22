@@ -65,8 +65,8 @@ final class WebiskamTests: XCTestCase {
         app.launchEnvironment["ISPLUS_EVAL"] = "return JSON.stringify({ result: await __isplusMobile.webiskamLogin() });"
         app.launch()
         let bar = loginBar()
-        let page = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "ISKAM")).firstMatch
-        XCTAssertTrue(page.waitForExistence(timeout: 30), "the window does not show WebISKAM's page")
+        XCTAssertTrue(app.staticTexts["WebISKAM tě nepřihlásil"].waitForExistence(timeout: 30), "the window does not say the login did not take")
+        XCTAssertTrue(bar.buttons["Znovu"].exists, "no way to start over")
         shot("webiskam-signed-out")
         XCTAssertTrue(bar.exists, "the window closed although nobody signed in")
         bar.buttons["Zavřít"].tap()

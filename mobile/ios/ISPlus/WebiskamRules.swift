@@ -40,12 +40,6 @@ enum WebiskamRules {
         return parts.url
     }
 
-    /// Whether `url` is the Konta page itself: only a signed-in student stays on it, anyone else is redirected away.
-    static func isKonta(_ url: URL?) -> Bool {
-        guard let url, url.scheme?.lowercased() == "https", url.host?.lowercased() == host else { return false }
-        return url.path.lowercased() == "/konta"
-    }
-
     /// Whether a browser would send `cookie` with a request to `url` (RFC 6265: domain, path, secure, expiry).
     static func cookie(_ cookie: HTTPCookie, matches url: URL, now: Date = Date()) -> Bool {
         guard let host = url.host?.lowercased() else { return false }

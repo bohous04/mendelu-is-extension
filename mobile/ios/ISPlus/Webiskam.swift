@@ -28,6 +28,12 @@ final class Webiskam {
 
     /// `{redirected: true}` for any redirect (signed out; never followed), `{redirected: false, text}` for a 2xx.
     func konta() async throws -> [String: Any] {
+        guard let text = try await kontaText() else { return ["redirected": true] }
+        return ["redirected": false, "text": text]
+    }
+
+    /// The Konta page's HTML, nil when WebISKAM redirects (signed out).
+    private func kontaText() async throws -> String? {
         guard let rules = try await WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "isplus-konta", encodedContentRuleList: Self.documentOnly) else {
             throw BridgeFailure("WebISKAM: aplikace nepřipravila načtení stránky Konta.")
         }
@@ -37,8 +43,7 @@ final class Webiskam {
         config.dataDetectorTypes = []
         config.defaultWebpagePreferences.allowsContentJavaScript = false
         config.userContentController.add(rules)
-        if let text = try await KontaPage(configuration: config).read() { return ["redirected": false, "text": text] }
-        return ["redirected": true]
+        return try await KontaPage(configuration: config).read()
     }
 
     /// Shows the login window and answers once it closes: "done" when WebISKAM let the student in, else "cancelled".
@@ -64,7 +69,7 @@ final class Webiskam {
         #endif
         let top = await presenter.topForPresenting()
         return try await withCheckedThrowingContinuation { (done: CheckedContinuation<String, Error>) in
-            let login = WebiskamLoginController(configuration: config, refuse: refuse) { done.resume(returning: $0) }
+            let login = WebiskamLoginController(configuration: config, refuse: refuse, signedIn: { try await self.kontaText() != nil }) { done.resume(returning: $0) }
             let window = UINavigationController(rootViewController: login)
             Task {
                 // Refused by UIKit: the window never appeared, so it never answers itself.
@@ -161,6 +166,7 @@ private final class KontaPage: NSObject, WKNavigationDelegate {
 final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private let configuration: WKWebViewConfiguration
     private let refuse: (@MainActor (URLRequest) -> Bool)?
+    private let signedIn: @MainActor () async throws -> Bool
     private var finished: ((String) -> Void)?
     private var result = "cancelled"
     private var webView: WKWebView?
@@ -173,13 +179,14 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
         case login
         /// The login reached WebISKAM's own pages (WebiskamRules.Step.landing), hidden while they load.
         case landing
-        /// /Konta was asked for, still hidden: staying on it means signed in, a redirect means not.
+        /// That page has loaded, still hidden, and /Konta is being asked whether the student is signed in.
         case checking
     }
     private var phase = Phase.login
 
-    init(configuration: WKWebViewConfiguration, refuse: (@MainActor (URLRequest) -> Bool)?, finished: @escaping (String) -> Void) {
+    init(configuration: WKWebViewConfiguration, refuse: (@MainActor (URLRequest) -> Bool)?, signedIn: @escaping @MainActor () async throws -> Bool, finished: @escaping (String) -> Void) {
         self.configuration = configuration
+        self.signedIn = signedIn
         self.refuse = refuse
         self.finished = finished
         super.init(nibName: nil, bundle: nil)
@@ -275,6 +282,7 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
                 webView.load(URLRequest(url: secure))
             } else if url.scheme?.lowercased() == "http" {
                 show("Přihlášení nejde dokončit: vede na nezabezpečenou stránku \(url.host ?? "").")
+                offerRetry(nil)
             }
         case .landing:
             // Hidden before it can paint, until it is known whether the student is signed in.
@@ -286,30 +294,42 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
         }
     }
 
-    /// A page of WebISKAM's own finished loading, whichever navigation brought it: the next step depends only on where
-    /// the web view is.
-    private func arrived() {
-        switch phase {
-        case .login:
-            break
-        case .landing where !WebiskamRules.isKonta(webView?.url):
-            check()
-        case .landing, .checking:
-            if WebiskamRules.isKonta(webView?.url) {
-                result = "done"
-                closeAsDone()
-            } else {
-                // Not signed in after all: WebISKAM's own page says why, and has its login button.
-                phase = .login
-                show(nil)
+    /// The page the login ended on has had its request (it may be what makes the session): whether the student is signed
+    /// in is then asked the way the balance is read, so "done" always means a balance that can be read.
+    private func check() {
+        phase = .checking
+        Task { [weak self, signedIn] in
+            let answer: Result<Bool, Error>
+            do { answer = .success(try await signedIn()) } catch { answer = .failure(error) }
+            guard let self, self.phase == .checking, self.finished != nil else { return }
+            switch answer {
+            case .success(true):
+                self.result = "done"
+                self.closeAsDone()
+            case .success(false):
+                // WebISKAM's own page, with whatever it says about it, and a way to start over.
+                self.phase = .login
+                self.show(nil)
+                self.offerRetry("WebISKAM tě nepřihlásil")
+            case .failure(let error):
+                self.phase = .login
+                self.show("Přihlášení se nepodařilo ověřit: \(error.localizedDescription)")
+                self.offerRetry(nil)
             }
         }
     }
 
-    /// Only a signed-in student gets /Konta; the same page the balance is read from.
-    private func check() {
-        phase = .checking
-        webView?.load(URLRequest(url: WebiskamRules.konta, cachePolicy: .reloadIgnoringLocalCacheData))
+    private func offerRetry(_ prompt: String?) {
+        navigationItem.prompt = prompt
+        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Znovu", primaryAction: UIAction { [weak self] _ in self?.restart() })
+    }
+
+    private func restart() {
+        phase = .login
+        navigationItem.prompt = nil
+        navigationItem.rightBarButtonItem = UIBarButtonItem(customView: spinner)
+        show("Načítám přihlášení…", working: true)
+        webView?.load(URLRequest(url: start))
     }
 
     /// UIKit ignores a dismiss while the sheet is still coming up or being swiped, and one with something shown over the
@@ -333,7 +353,7 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        arrived()
+        if phase == .landing { check() }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -346,9 +366,7 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         // From the start: a reload could repeat a form, and does nothing before the first page committed.
-        phase = .login
-        show("Načítám přihlášení…", working: true)
-        webView.load(URLRequest(url: start))
+        restart()
     }
 
     private func failed(_ error: Error) {
@@ -356,10 +374,13 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
         // Our own cancels (the policy above) and a navigation that became a download are not failures to show.
         if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
         if ns.domain == "WebKitErrorDomain" && ns.code == 102 { return }
-        // The landing page itself may fail to load; whether the login took is still answered by /Konta.
-        if phase == .landing { return check() }
-        phase = .login
-        show("Přihlášení se nepodařilo načíst: \(error.localizedDescription)")
+        switch phase {
+        case .landing: check() // It had its request; whether the login took is still answered by /Konta.
+        case .checking: break
+        case .login:
+            show("Přihlášení se nepodařilo načíst: \(error.localizedDescription)")
+            offerRetry(nil)
+        }
     }
 
     // MARK: windows

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The mark centred, the name at the bottom, on the app's Background (white or black). Both images come from
+<!-- The mark centred, the name at the bottom, on the app's Background (white or black). The app shows this same view
+     until its first page paints (WebViewController), so the name is placed from the screen's edge: the safe area is not
+     known yet in the app's first frame, and the name would jump. Both images come from
      scripts/icons.mjs, as on Android, whose splash draws the mark at the same 136 and the name in the same 200 x 80 box. -->
 <document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23504" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="01J-lp-oVM">
     <device id="retina6_12" orientation="portrait" appearance="light"/>
@@ -38,7 +40,7 @@
                             <constraint firstItem="Mrk-Im-001" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="Mrk-Cx-001"/>
                             <constraint firstItem="Mrk-Im-001" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="Mrk-Cy-001"/>
                             <constraint firstItem="Wrd-Im-001" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="Wrd-Cx-001"/>
-                            <constraint firstItem="6Tk-OE-BBY" firstAttribute="bottom" secondItem="Wrd-Im-001" secondAttribute="bottom" constant="24" id="Wrd-Bt-001"/>
+                            <constraint firstAttribute="bottom" secondItem="Wrd-Im-001" secondAttribute="bottom" constant="58" id="Wrd-Bt-001"/>
                         </constraints>
                     </view>
                 </viewController>
