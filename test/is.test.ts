@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { assertOpenableIsPage, assertSafeIsUrl, fetchIsBlob, fetchIsText, IsHttpError, IsPageError, SessionExpiredError, UnsafeIsUrlError } from '../src/lib/is';
 import { searchUrl } from '../src/lib/people';
+import { enrolHref } from '../src/features/subjects/plan';
 
 const u = (s: string) => new URL(s, 'https://is.mendelu.cz/');
 
@@ -66,6 +67,20 @@ describe('assertSafeIsUrl', () => {
     '/auth/elis/student/seznam_osnov.pl',
   ])('refuses e-osnovy url %s', (path) => {
     expect(() => assertSafeIsUrl(u(path))).toThrow(UnsafeIsUrlError);
+  });
+
+  it('reads the study plan of one study, by period', () => {
+    for (const q of ['?studium=1;obdobi=2;lang=cz', '?studium=1;razeni=obdobi;lang=cz', '?lang=cz']) expect(() => assertSafeIsUrl(u(`/auth/studijni/studijni_povinnosti.pl${q}`))).not.toThrow();
+  });
+
+  it.each(['', '?studium=abc', '?studium=1;razeni=plany', '?studium=1;ulozit=1', '?studium=1&obdobi=2;favourite=3', '?studium=1;zpet=%2Fauth%2F', '?STUDIUM=1', '?studium=1;aktivace=1'])(
+    'refuses the study plan with "%s"',
+    (q) => expect(() => assertSafeIsUrl(u(`/auth/studijni/studijni_povinnosti.pl${q}`))).toThrow(UnsafeIsUrlError),
+  );
+
+  it('never fetches the enrolment application, though the plan links to it', () => {
+    expect(() => assertSafeIsUrl(u(enrolHref('1')))).toThrow(/allow-listed/);
+    expect(() => assertOpenableIsPage(u(enrolHref('1')))).toThrow(UnsafeIsUrlError);
   });
 
   it('refuses osnova and provest on every script, also in links the student opens', () => {

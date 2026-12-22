@@ -99,9 +99,14 @@ describe('parseSubmissions', () => {
   it('reads all three lists with their state', async () => {
     const s = await parseFixture('parseSubmissions', submissions);
     expect(s).toEqual([
-      { subjectId: '500001', name: 'Semestrální projekt', forWhom: 'Čt 13.00-14.50 Q98 (cv.)', deadline: '10.01.2031 23:59', state: 'open', files: 0, points: '' },
-      { subjectId: '500002', name: 'Esej', forWhom: 'Út 9.00-10.50 Q97 (cv., lichý)', deadline: '08.11.2030 23:59', state: 'submitted', files: 1, points: '8' },
+      { subjectId: '500001', name: 'Semestrální projekt', forWhom: 'Čt 13.00-14.50 Q98 (cv.)', deadline: '10.01.2031 23:59', state: 'open', files: 0, points: '', subject: 'TST-ALG Algoritmy pro testy', topic: 'Téma A', instructions: "Odevzdej PDF & kód.\nLimit '5 MB'.", detailHref: '/auth/student/odevzdavarny.pl?studium=111;obdobi=222;odevzdavarna=1;podrobnosti=7;lang=cz' },
+      { subjectId: '500002', name: 'Esej', forWhom: 'Út 9.00-10.50 Q97 (cv., lichý)', deadline: '08.11.2030 23:59', state: 'submitted', files: 1, points: '8', subject: 'TST-KOM Komunikace v testech', topic: '', instructions: '', detailHref: null },
     ]);
+  });
+  it('says it cannot read instructions kept another way, and never links the upload page as the detail', async () => {
+    const other = submissions.replace("open_fixed('1',", 'open_fixed(nove,').replace('odevzdavarny.pl?studium=111;obdobi=222;odevzdavarna=1;podrobnosti=7', 'odevzdavarny_odevzdani.pl?studium=111;obdobi=222;odevzdavarna=1');
+    const [first] = await parseFixture('parseSubmissions', other);
+    expect([first.instructions, first.detailHref]).toEqual([null, null]);
   });
 });
 

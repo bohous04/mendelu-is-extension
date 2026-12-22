@@ -15,7 +15,7 @@ export function num(s: string | null | undefined): number | null {
   return m ? Number(m[0].replace(',', '.')) : null;
 }
 
-function idFrom(href: string | null | undefined, param: string): string | null {
+export function idFrom(href: string | null | undefined, param: string): string | null {
   const m = (href ?? '').match(new RegExp(`[?;&]${param}=(\\d+)`));
   return m ? m[1] : null;
 }
@@ -106,7 +106,29 @@ export function parseEindex(doc: Document): Eindex {
 
   const found = findTables(doc, ['Kód', 'Předmět', 'Uk.', 'Výsledek']);
   if (!found.length) throw new Error('E-index: tabulka předmětů nenalezena');
-  const { table, col } = found[0];
+  const rows = eindexRows(found[0]);
+
+  const stat = (label: string) => {
+    for (const tr of doc.querySelectorAll('tr')) {
+      const tds = tr.querySelectorAll(':scope > td');
+      if (tds.length === 2 && norm(tds[0].textContent) === label) return num(tds[1].textContent);
+    }
+    return null;
+  };
+  return {
+    period,
+    study,
+    rows,
+    stats: {
+      enrolled: stat('Počet zapsaných kreditů za dané studijní období'),
+      obtained: stat('Počet získaných kreditů za dané studijní období'),
+      average: stat('Průměr z odstudovaných předmětů za dané studijní období'),
+    },
+  };
+}
+
+/** The subjects of one e-index table (findTables with Kód, Předmět, Uk., Výsledek). */
+export function eindexRows({ table, col }: ReturnType<typeof findTables>[number]): EindexRow[] {
   const c = {
     code: col('Kód'),
     name: col('Předmět'),
@@ -143,24 +165,7 @@ export function parseEindex(doc: Document): Eindex {
 
   // IS lists "Nenalezena žádná vyhovující data." in a row of its own, which is not a candidate; rows we cannot read are a changed page.
   if (candidates.length && !rows.length) throw new IsPageError('E-index: řádky předmětů se nepodařilo přečíst, IS asi změnil stránku');
-
-  const stat = (label: string) => {
-    for (const tr of doc.querySelectorAll('tr')) {
-      const tds = tr.querySelectorAll(':scope > td');
-      if (tds.length === 2 && norm(tds[0].textContent) === label) return num(tds[1].textContent);
-    }
-    return null;
-  };
-  return {
-    period,
-    study,
-    rows,
-    stats: {
-      enrolled: stat('Počet zapsaných kreditů za dané studijní období'),
-      obtained: stat('Počet získaných kreditů za dané studijní období'),
-      average: stat('Průměr z odstudovaných předmětů za dané studijní období'),
-    },
-  };
+  return rows;
 }
 
 /** Result classification for display. */
@@ -209,7 +214,35 @@ export type Submission = {
   state: 'open' | 'submitted' | 'closed';
   files: number | null;
   points: string;
+  /** The subject as IS writes it in the box's row: code and name. */
+  subject: string;
+  /** The topic the student has in the box; '' when none ("volné"). */
+  topic: string;
+  /** The teacher's instructions as text, '' when there are none, null when IS has some we cannot read (the view says so). */
+  instructions: string | null;
+  /** The box's read-only detail page in IS, null when its row has no link to it. */
+  detailHref: string | null;
 };
+
+/** The box's detail page (`podrobnosti=`), its address built from the ids of the row's link; never the upload page. */
+function boxDetailHref(cell: Element | undefined): string | null {
+  const href = cell?.querySelector('a[href*="odevzdavarny.pl"]')?.getAttribute('href');
+  const ids = ['studium', 'obdobi', 'odevzdavarna', 'podrobnosti'].map((name) => [name, idFrom(href, name)]);
+  if (!ids[2][1] || !ids[3][1]) return null;
+  return `/auth/student/odevzdavarny.pl?${ids.filter(([, id]) => id).map(([name, id]) => `${name}=${id};`).join('')}lang=cz`;
+}
+
+/** The text of the box's "Pokyny" icon, which IS keeps as escaped HTML in its onclick (uis.box.open_fixed('1','…')). */
+function boxInstructions(cell: Element | undefined): string | null {
+  const onclick = cell?.querySelector('[onclick*="open_fixed"]')?.getAttribute('onclick');
+  if (!onclick) return '';
+  const html = onclick.match(/open_fixed\(\s*'[^']*'\s*,\s*'((?:[^'\\]|\\[\s\S])*)'/)?.[1];
+  if (html === undefined) return null;
+  const plain = html.replace(/\\([\s\S])/g, (_, c: string) => (c === 'n' || c === 'r' ? ' ' : c));
+  const body = new DOMParser().parseFromString(plain, 'text/html').body;
+  body.querySelectorAll('p, div, li').forEach((el) => el.append(document.createElement('br')));
+  return multiline(body);
+}
 
 export function parseSubmissions(doc: Document): Submission[] {
   const out: Submission[] = [];
@@ -219,6 +252,7 @@ export function parseSubmissions(doc: Document): Submission[] {
   let candidates = 0;
   for (const { table, col } of tables) {
     const state: Submission['state'] = col('Vkládat soubory') >= 0 ? 'open' : col('Body') >= 0 ? 'submitted' : 'closed';
+    const cell = (tr: HTMLTableRowElement, name: string): Element | undefined => tr.cells[col(name)];
     for (const tr of bodyRows(table, 5)) {
       candidates++;
       const subjectId = idFrom(tr.cells[col('Název předmětu')].querySelector('a')?.getAttribute('href'), 'predmet');
@@ -231,6 +265,10 @@ export function parseSubmissions(doc: Document): Submission[] {
         state,
         files: col('Počet souborů') >= 0 ? num(tr.cells[col('Počet souborů')].textContent) : null,
         points: col('Body') >= 0 ? norm(tr.cells[col('Body')].textContent) : '',
+        subject: norm(tr.cells[col('Název předmětu')].textContent),
+        topic: norm(cell(tr, 'Téma')?.textContent).replace(/^volné$/, ''),
+        instructions: boxInstructions(cell(tr, 'Pokyny')),
+        detailHref: boxDetailHref(cell(tr, 'Podrobnosti')),
       });
     }
   }

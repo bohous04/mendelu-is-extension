@@ -34,13 +34,13 @@ export const coreQuery = (uid: string): Query<Core> => ({ key: coreKey(uid), fet
 
 /** Where the student's classmate lists are (links only, no names): they change with the timetable, rarely. */
 export const submissionsQuery = (uid: string): Query<Submission[]> => ({
-  key: personalKey(uid, 'subjects:submissions:v1'),
+  key: personalKey(uid, 'subjects:submissions:v2'),
   fetch: fetchSubmissions,
   fresh: MAX_AGE.submissions,
 });
 
 // Keys carry the subject ids, so a new period (other subjects) never shows stale per-subject data.
-export const syllabiQuery = (uid: string, subjects: Subject[], first?: string) => {
+export const syllabiQuery = (uid: string, subjects: Pick<Subject, 'id'>[], first?: string) => {
   const ids = subjects.map((s) => s.id);
   return { key: personalKey(uid, `subjects:syllabi:v2:${ids.join(',')}`), fetch: fetchSyllabi(ids, first), fresh: MAX_AGE.syllabi } satisfies Query<unknown>;
 };

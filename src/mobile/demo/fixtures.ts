@@ -252,7 +252,7 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
     ];
     return page(
       'E-index',
-      `<div id="titulek"><h1>Portál studenta</h1><div>Studium – <b>PEF B-EI prez [sem 1, roč 1]</b>, období – <b>${PERIOD_NAME}</b></div></div><b>${PERIOD_NAME}:</b><p></p>` +
+      `<div id="titulek"><h1>Portál studenta</h1><div>Studium – <b>PEF B-EI prez [sem 1, roč 1]</b>, období – <b>${PERIOD_NAME}</b></div></div><a href="/auth/studijni/studijni_povinnosti.pl?studium=${STUDY};obdobi=${PERIOD};lang=cz">Kontrola plánu</a><b>${PERIOD_NAME}:</b><p></p>` +
         table(['Kód', 'Předmět', 'Povinnost', 'Jaz.', 'Uk.', 'Pokus', 'Výsledek', 'Zadáno', 'Zadal', 'Kredity', 'Způsob'], rows) +
         `<p></p><table id="tmtab_2"><thead><tr class="zahlavi"><th class="zahlavi" colspan="2">Přehled se statistickými údaji o&nbsp;studiu v&nbsp;tomto období</th></tr></thead><tbody>${stats
           .map(([l, v]) => `<tr><td class="odsazena">${l}</td><td class="odsazena">${v}</td></tr>`)
@@ -311,18 +311,97 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
     );
   }
 
-  const submissions = () =>
-    page(
-      'Odevzdávárny',
-      `<b>Odevzdávárny, do kterých mohu vkládat</b>` +
-        table(
-          ['Poř.', 'Název předmětu', 'Název', 'Vypsáno pro', 'Dokdy', 'Vkládat soubory'],
-          [
-            ['1.', syllabus(S.alg), 'Semestrální projekt – řazení', 'cvičení St 13:00', `${dmy(day(2026, 12, 18))} 23:59`, ''],
-            ['2.', syllabus(S.dbs), 'Návrh databáze (ER diagram)', 'cvičení Út 11:00', `${dmy(day(2026, 12, 13))} 23:59`, ''],
-          ],
-        ),
-    );
+  // The three tables of odevzdavarny.pl: open boxes, submitted ones, closed ones (test/subjects/fixtures/submissions.html).
+  // [id, subject, name, for whom, deadline, topic, points, files, instructions]
+  type Box = [string, Subject, string, string, string, string, string, number, string];
+  const BOXES: Record<'open' | 'submitted' | 'closed', Box[]> = {
+    open: [
+      ['55001', S.alg, 'Semestrální projekt – řazení', 'cvičení St 13:00', `${dmy0(day(2026, 12, 18))} 23:59`, 'Heapsort', '', 0, '<p>Odevzdej zdrojový kód a krátkou zprávu v PDF.</p><p>Do názvu souboru napiš svůj login.</p>'],
+      ['55002', S.dbs, 'Návrh databáze (ER diagram)', 'cvičení Čt 11:00', `${dmy0(day(2026, 12, 13))} 23:59`, '', '', 1, ''],
+      ['55003', S.upr, 'Domácí úkol 6', 'cvičení Út 11:00', `${dmy0(day(2026, 12, 8))} 20:00`, '', '', 0, '<p>Stačí jeden soubor .py.</p>'],
+    ],
+    submitted: [
+      ['55004', S.upr, 'Domácí úkol 5', 'cvičení Út 11:00', `${dmy0(day(2026, 12, 1))} 20:00`, '', '9,5', 1, ''],
+      ['55005', S.aj1, 'Essay: My field of study', 'cvičení Út 15:00', `${dmy0(day(2026, 11, 29))} 23:59`, '', '', 2, ''],
+    ],
+    closed: [['55006', S.mie, 'Seminární práce (dobrovolná)', 'cvičení Čt 13:00', `${dmy0(day(2026, 11, 15))} 23:59`, '', '', 0, '']],
+  };
+  const escapeHtml = (x: string) => x.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  function submissions() {
+    const section = (title: string, state: keyof typeof BOXES) => {
+      const open = state === 'open';
+      const headers = ['Název předmětu', 'Název', 'Typ', 'Vypsáno pro', 'Dokdy', 'Téma', ...(open ? [] : ['Otevřená']), ...(state === 'submitted' ? ['Body'] : []), 'Podrobnosti', 'Počet souborů', 'Pokyny', 'Vypsal', open ? 'Vkládat soubory' : 'Zobrazit soubory'];
+      const ids = `studium=${STUDY};obdobi=${PERIOD}`;
+      const rows = BOXES[state].map(([id, s, name, forWhom, deadline, topic, points, files, text]) => [
+        `<a target="_blank" href="../katalog/syllabus.pl?predmet=${s.id};lang=cz">${s.code} ${s.name}</a>`,
+        name,
+        icon('odevzdavarna', 'individuální odevzdávárna'),
+        forWhom,
+        deadline,
+        topic || '<i>volné</i>',
+        ...(open ? [] : [icon('zamceno', 'zavřená odevzdávárna')]),
+        ...(state === 'submitted' ? [points && `<b>${points}</b>`] : []),
+        `<a href="/auth/student/odevzdavarny.pl?${ids};odevzdavarna=${id};podrobnosti=${id};lang=cz">${icon('prohlizeni-info', 'Podrobnosti')}</a>`,
+        String(files),
+        text && `<span onclick="uis.box.open_fixed('1','${escapeHtml(text)}')">${icon('pokyny', 'Pokyny')}</span>`,
+        person(GUARANTOR[s.id]),
+        `<a href="odevzdavarny_odevzdani.pl?${ids};odevzdavarna=${id};lang=cz">${icon('base-op', 'Aplikace')}</a>`,
+      ]);
+      return `<b>${title}</b><p></p>` + table(headers, rows);
+    };
+    return page('Odevzdávárny', section('Kam mohu odevzdávat', 'open') + section('Odevzdávárny s odevzdanými soubory', 'submitted') + section('Kam nemohu odevzdávat', 'closed'));
+  }
+
+  // The study plan (studijni_povinnosti.pl), see .research/study-plan.md: six semesters, the first is the current one,
+  // the second has its period already; two specialisation groups, a whole-plan group and the voluntary subjects.
+  type PlanRow = [id: string, code: string, name: string, end: string, credits: number, state?: string];
+  const planOf = (s: Subject): PlanRow => [s.id, s.code, s.name, s.end, s.credits, RESULTS.has(s.id) ? `SPLNĚNO (${RESULTS.get(s.id)![2]})` : 'ZAPSÁNO'];
+  function studyPlan() {
+    const [term, year] = [PERIOD_NAME.slice(0, 2), PERIOD_NAME.slice(3, 12)];
+    const nextYear = `${+year.slice(0, 4) + 1}/${+year.slice(0, 4) + 2}`;
+    const NEXT_NAME = term === 'ZS' ? `LS ${year} - PEF` : `ZS ${nextYear} - PEF`;
+    const block = `B-EI prez - ZS ${semM >= 8 ? semY : semY - 1}/${semM >= 8 ? semY + 1 : semY}`;
+    const line = (html: string) => `<tr class=" lbn"><td class="odsazena" colspan="7">${html}</td></tr>`;
+    const heading = (t: string) => line('&nbsp;') + line(`<span style="font-size: 1.125rem; font-weight: bold;">${t}</span>`) + line('&nbsp;');
+    const group = (kind: string, min: string, rows: PlanRow[], linked: boolean) => {
+      const done = rows.filter((r) => r[5]?.startsWith('SPLNĚNO')).length;
+      const need = min ? parseInt(min, 10) : rows.length;
+      const missing = need - done;
+      const status = missing <= 0 ? 'SPLNĚNA' : `NESPLNĚNA chybí ${missing} ${missing === 1 ? 'předmět' : missing < 5 ? 'předměty' : 'předmětů'}`;
+      return (
+        `<tr class="zahlavi">${['Kód', 'Název předmětu', 'Ukončení', 'Kredity', 'Zapsáno', 'Stav'].map((h) => `<td>${h}</td>`).join('')}</tr>` +
+        `<tr class=" lbn"><td class="odsazena">${icon(missing <= 0 ? 'stav-splneno' : 'stav-nesplneno')}</td><td class="odsazena" colspan="6"><b>Skupina předmětů ${kind}${min && ` (min. ${min})`} - <font><b>${status}</b></font></b></td></tr>` +
+        rows
+          .map(([id, code, name, end, credits, state = 'NEZAPSÁNO']) => {
+            const title = linked ? `<a target="_blank" href="../katalog/syllabus.pl?predmet=${id};lang=cz">${name}</a>` : name;
+            return `<tr class=" uis-hl-table">${[`${code} <span id="fav_${id}"></span>`, title, end, String(credits), state === 'NEZAPSÁNO' ? '0x' : '1x', state].map((c) => `<td class="odsazena">${c}</td>`).join('')}</tr>`;
+          })
+          .join('')
+      );
+    };
+    const later = (n: number) => heading(`${n}. semestr (dosud neaktivní)`) + line(`<b>${block}</b>`);
+    const body =
+      heading(`1. semestr ${PERIOD_NAME}`) + line(`<b>${block}</b>`) +
+      group('povinných', '', [S.alg, S.dbs, S.mt1, S.mie, S.upr].map(planOf), true) +
+      heading(`2. semestr ${NEXT_NAME}`) + line(`<b>${block}</b>`) +
+      group('povinných', '', [['610101', 'EBC-MT2', 'Matematika II', 'zk', 6], ['610102', 'EBC-PR2', 'Programování II', 'zk', 6], ['610103', 'EBC-OS', 'Operační systémy', 'zk', 5], ['610104', 'EBC-MAK', 'Makroekonomie I', 'zk', 5]], true) +
+      group('povinně volitelných', '2 př.', [['610105', 'EBC-AJ2', 'Angličtina II', 'zk', 3, 'ZAPSÁNO'], ['610106', 'EBC-PRE', 'Prezentační dovednosti', 'záp', 3], ['610107', 'EBC-ETK', 'Etika v informatice', 'záp', 3]], true) +
+      later(3) +
+      group('povinných', '', [['610111', 'EBC-STA', 'Statistika', 'zk', 6], ['610112', 'EBC-SIT', 'Počítačové sítě', 'zk', 6], ['610113', 'EBC-UCE', 'Účetnictví', 'zk', 5], ['610114', 'EBC-WEB', 'Webové technologie', 'zk', 5]], false) +
+      later(4) +
+      group('povinných', '', [['610121', 'EBC-SWI', 'Softwarové inženýrství', 'zk', 6], ['610122', 'EBC-EKM', 'Ekonometrie', 'zk', 5]], false) +
+      line(`<b>Specializace Datová analytika - ${block.slice(-12)}</b>`) +
+      group('povinně volitelných', '2 př.', [['610123', 'EBC-DM', 'Dolování dat', 'zk', 5], ['610124', 'EBC-VIZ', 'Vizualizace dat', 'záp', 4], ['610125', 'EBC-ZAH', 'Uznaný předmět ze zahraničního výjezdu', 'zk', 999]], false) +
+      later(5) +
+      group('povinných', '', [['610131', 'EBC-IS', 'Informační systémy podniku', 'zk', 6], ['610132', 'EBC-PRX', 'Odborná praxe', 'záp', 8]], false) +
+      later(6) +
+      group('povinných', '', [['610141', 'EBC-BPS', 'Bakalářský seminář', 'záp', 4], ['610142', 'EBC-BP', 'Bakalářská práce', 'záp', 10]], false) +
+      heading('Skupiny předmětů pro celý plán') + line(`<b>${block}</b>`) +
+      group('povinně volitelných', '1 př.', [['610151', 'EBC-FIL', 'Filozofie', 'zk', 3], ['610152', 'EBC-PSY', 'Psychologie práce', 'zk', 3], ['610153', 'EBC-PRA', 'Základy práva', 'zk', 4]], false) +
+      heading('Skupiny předmětů společné pro všechny studijní plány') + line('<b>Volitelné předměty za celé období daného studia</b>') +
+      group('volitelných', '0 kr.', [S.aj1, S.spo].map(planOf), true);
+    return page('Kontrola plánu', `<div id="titulek"><b>Portál studenta</b></div><table id="tmtab_1"><tbody>${body}</tbody></table>`);
+  }
 
   // Continuous assessment sheets (list.pl?prubezne=1), see test/subjects/fixtures/assessment.html.
   function assessment(id: string | undefined) {
@@ -369,9 +448,9 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
 
   // Syllabus (katalog/syllabus.pl), see test/subjects/fixtures/syllabus.html.
   function syllabusPage(id: string | undefined) {
-    const s = SUBJECTS.find((x) => x.id === id);
+    const s = LISTED.find((x) => x.id === id);
     if (!s) return undefined;
-    const g = GUARANTOR[s.id];
+    const g = GUARANTOR[s.id] ?? T.pokorny;
     const others = [...new Set(WEEKLY.filter(([x]) => x === s).map(([, , , , , , , t]) => t))];
     const teachers = others.map((t) => `<a href="/auth/lide/clovek.pl?id=${t.id};lang=cz">${t.full}</a> (${t === g ? 'přednášející, cvičící' : 'cvičící'})`).join('<br/>');
     const pair = (l: string, v: string) => `<tr><td class="odsazena"><b><span class="nowrap">${l}: </span></b></td><td class="odsazena">${v}</td></tr>`;
@@ -385,7 +464,7 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
         pair('Forma výuky a&nbsp;dotace hodin', 'prezenční, 2/2 (počet hodin přednášek týdně / počet hodin cvičení týdně)'),
         pair('Typ předmětu', TYPE[s.req]),
         // What the pass rate reads (src/lib/passrate.ts parseSubjectFacts); workplace 2 is PEF, as the study label says.
-        pair('Semestr', PERIOD_NAME.replace(/ - PEF$/, '')),
+        pair('Semestr', ELECTIVES.includes(s) ? PASS_PERIODS.find((p) => p.label.startsWith(PERIOD_NAME.startsWith('ZS') ? 'LS' : 'ZS'))!.label : PERIOD_NAME.replace(/ - PEF$/, '')),
         pair('Fakulta', '<a href="../pracoviste/pracoviste.pl?id=2;lang=cz">Provozně ekonomická fakulta</a>'),
         pair('Jazyk výuky', 'čeština'),
         pair('Garant předmětu', `<a href="/auth/lide/clovek.pl?id=${g.id};lang=cz">${g.full}</a>`),
@@ -410,19 +489,28 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
         PASS_PERIODS.map((p) => [`${p.label} - PEF`, dmy0(p.start), dmy0(p.end), `<a href="hodnoceni.pl?fakulta=2;obdobi=${p.id};lang=cz">${icon('vstup', 'Zvolit')}</a>`]),
       ),
     );
+  // Subjects outside the invented plan, for "Volitelné navíc"; their statistics and syllabi are made of the student's own subjects'.
+  const ELECTIVES: Subject[] = [
+    ['EBC-3DM', '3D modelování a tisk'], ['EBC-ARB', 'Arabština pro začátečníky'], ['EBC-BLO', 'Blockchain a kryptoměny'], ['EBC-CES', 'Cestovní ruch v regionech'],
+    ['EBC-DUM', 'Dějiny umění a designu'], ['EBA-DMK', 'Digital Marketing'], ['EBC-EKZ', 'Ekonomika zdravotnictví'], ['EBC-FIN', 'Finanční gramotnost'],
+    ['EBC-GRA', 'Počítačová grafika'], ['ENC-HRM', 'Řízení lidských zdrojů'], ['EBA-ICB', 'Intercultural Business'], ['EBC-KOM', 'Komunikační dovednosti'],
+    ['EBC-LAT', 'Sazba textů v LaTeXu'], ['EBC-MOB', 'Vývoj mobilních aplikací'], ['ENC-NEU', 'Neuronové sítě'], ['EBC-OPD', 'Osobní produktivita'],
+    ['EBC-PSD', 'Psaní odborných textů'], ['EBC-ROB', 'Robotika v praxi'], ['EBC-STU', 'Startupy a podnikání'], ['EBC-UDR', 'Udržitelný rozvoj'],
+  ].map(([code, name], i) => ({ id: String(610201 + i), code, name, end: i % 3 ? 'záp' : 'zk', credits: 3 + (i % 3), req: 'predmet-volitelny' }));
+  const LISTED: Subject[] = [...SUBJECTS, ...ELECTIVES];
   const passSubjects = (period: string) =>
     page(
       'Hodnocení úspěšnosti předmětů',
       table(
         ['Kód', 'Název předmětu', 'Garant', 'Studentů', 'Zvolit'],
-        SUBJECTS.map((s, i) => [s.code, s.name, GUARANTOR[s.id].short, '200', `<a href="hodnoceni.pl?fakulta=2;obdobi=${period};odkud=;program=0;predmet=${period}${i};pismeno=;lang=cz">${icon('vstup', 'Zvolit')}</a>`]),
+        LISTED.map((s, i) => [s.code, syllabus(s), (GUARANTOR[s.id] ?? T.pokorny).short, String(i < SUBJECTS.length ? 200 : 12 + ((i * 37) % 160)), `<a href="hodnoceni.pl?fakulta=2;obdobi=${period};odkud=;program=0;predmet=${period}${i};pismeno=;lang=cz">${icon('vstup', 'Zvolit')}</a>`]),
       ),
     );
   function passStats(period: string, subject: string) {
-    const s = SUBJECTS[Number(subject.slice(period.length))];
+    const s = LISTED[Number(subject.slice(period.length))];
     if (!subject.startsWith(period) || !s) return undefined;
     // A few points of drift per year, so picking another year visibly changes the card.
-    const k = (Number(period) % 7) + SUBJECTS.indexOf(s);
+    const k = (Number(period) % 7) + (LISTED.indexOf(s) % SUBJECTS.length);
     const exam = s.end === 'zk';
     const headers = exam ? ['A', 'B', 'C', 'D', 'E', 'F', 'zk-nedost'] : ['zap', 'nezap', 'zap-nedost'];
     const rows = exam
@@ -760,6 +848,8 @@ export function demoFixtures(now: Date, campus: CampusData, opts: { oneClick?: b
         return q.includes('prubezne=1') ? assessment(/predmet=(\d+)/.exec(q)?.[1]) : notebook();
       case '/auth/student/odevzdavarny.pl':
         return submissions();
+      case '/auth/studijni/studijni_povinnosti.pl':
+        return q === `?studium=${STUDY};obdobi=${PERIOD};lang=cz` ? studyPlan() : undefined;
       case '/auth/elis/student/seznam_osnov.pl':
         return eosnovy(q);
       case '/auth/dok_server/slozka.pl':

@@ -48,7 +48,6 @@ const ALLOWED_SCRIPTS = new Set([
   '/auth/student/list.pl',
   '/auth/student/odevzdavarny.pl',
   '/auth/student/hodnoceni.pl',
-  '/auth/student/studijni_povinnosti.pl',
   // "Moji spolužáci" and its lists of people: display pages; its e-mail form (email=1) is refused below.
   '/auth/student/spoluzaci.pl',
   '/auth/dok_server/slozka.pl',
@@ -72,6 +71,9 @@ const ALLOWED_SCRIPTS = new Set([
   // pages (.research/eosnovy.md). Its "Vstup" link (osnova=) redirects to provest=1, which opens the outline itself:
   // EOSNOVY_PARAMS admits nothing but the display parameters, and FORBIDDEN_PARAMS refuses osnova/provest everywhere.
   '/auth/elis/student/seznam_osnov.pl',
+  // "Kontrola plánu": the study plan by semesters with what is fulfilled. Display only (.research/study-plan.md);
+  // STUDY_PLAN_PARAMS admits its display parameters and nothing else.
+  '/auth/studijni/studijni_povinnosti.pl',
 ]);
 
 // email: spoluzaci.pl's form for mailing a whole group (and IS's email_on).
@@ -87,6 +89,9 @@ const CERT_PARAMS = /^\?(?:(?:get=(?:root-der|root-pem|user-p12)|lang=cz)(?:;|$)
 
 /** seznam_osnov.pl: only the list (studium, obdobi), an outline's details (zobrazit=) or statistics (statistiky=), numeric ids. */
 const EOSNOVY_PARAMS = /^\?(?:(?:(?:studium|obdobi|zobrazit|statistiky)=\d+|lang=cz)(?:;|$))+$/;
+
+/** studijni_povinnosti.pl: the plan of one study (studium, obdobi, numeric ids), ordered by period. */
+const STUDY_PLAN_PARAMS = /^\?(?:(?:(?:studium|obdobi)=\d+|razeni=obdobi|lang=cz)(?:;|$))+$/;
 
 /**
  * IS scripts whose forms change state (.research/is-live.md §7; scripts/is-guard.mjs MUTATING has them too).
@@ -111,6 +116,7 @@ export function assertSafeIsUrl(url: URL): void {
     throw new UnsafeIsUrlError('suggest handler not allow-listed');
   if (url.pathname === '/auth/wifi/certifikat.pl' && !CERT_PARAMS.test(url.search)) throw new UnsafeIsUrlError('certificate page: only its page and get= downloads');
   if (url.pathname === '/auth/elis/student/seznam_osnov.pl' && !EOSNOVY_PARAMS.test(url.search)) throw new UnsafeIsUrlError('e-osnovy: only the list, zobrazit= and statistiky=');
+  if (url.pathname === '/auth/studijni/studijni_povinnosti.pl' && !STUDY_PLAN_PARAMS.test(url.search)) throw new UnsafeIsUrlError('study plan: only studium, obdobi, razeni=obdobi and lang=cz');
   assertIsUrlWithoutMutation(url);
 }
 

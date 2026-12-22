@@ -1,0 +1,29 @@
+/* Odevzdávárny (SubmissionsView.tsx). Tokens and .sj-* pieces come from subjects.css. */
+.sb ul { margin: 0; }
+.sb-group { margin-bottom: var(--gap-section); }
+.sb-group > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-bottom: 8px; }
+.sb-group h2 { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.01em; }
+.sb-group h2 .sj-count { color: var(--muted); font-size: 14px; font-weight: 500; }
+.sb-group .btn { gap: 8px; }
+.sb-group .btn svg { width: 15px; height: 15px; }
+.sb-group ul { list-style: none; padding: 0; }
+.sb-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 32px; padding: 16px 0; border-top: 1px solid var(--border); }
+.sb-what h3 { font-size: var(--fs-lg); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.sb-subject { display: inline-block; padding: 2px 0; font-size: var(--fs-md); text-decoration: none; }
+@media (hover: hover) { .sb-subject:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.sb-what p, .sb-empty { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.sb-what summary { width: fit-content; min-height: 32px; display: list-item; align-content: center; cursor: pointer; font-size: 14px; font-weight: 500; }
+.sb-what .sb-text { max-width: 68ch; padding-bottom: 4px; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.sb-when { display: grid; align-content: start; justify-items: end; gap: 2px; font-size: 14px; color: var(--muted); text-align: right; }
+.sb-when b { font-size: var(--fs-md); font-weight: 600; color: var(--text); }
+.sb-when b[data-urgency=now] { padding: 1px 8px; border-radius: 6px; background: var(--warn-bg); color: var(--warn-fg); }
+.sb-when a { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--edge); }
+.sb-when a svg { width: 13px; height: 13px; color: var(--muted); }
+.sb-skel { display: grid; gap: 24px; }
+@media (pointer: coarse) { .sb-what summary, .sb-when a, .sb-group .btn { min-height: 44px; } .sb-subject { padding: 11px 0; } }
+/* A phone reads what, then when, on the left edge. */
+@media (max-width: 760px) {
+  .sb-box { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .sb-when { grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; gap: 2px 10px; text-align: left; }
+  .sb-when a { grid-column: 1 / -1; }
+}
