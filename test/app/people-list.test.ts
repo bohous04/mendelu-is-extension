@@ -43,6 +43,16 @@ describe.skipIf(typeof b === 'string')('PeopleList in Chromium', () => {
     expect(r.search).toBe(true);
   });
 
+  it("shows IS's photo of each person, and the initials of one without a photo", async () => {
+    const r = await call('photos');
+    expect(r.error).toBeUndefined();
+    expect(r.src).toBe('/auth/lide/foto.pl?id=900000;lang=cz');
+    expect(r.lazy).toBe('lazy');
+    expect(r.before).toBe('O0');
+    expect(r.shown).toBe(true);
+    expect(r.missing).toBe('O1');
+  });
+
   it('shows a known count before loading, and closing the list stops loading the rest', async () => {
     const r = await call('closeStops');
     expect(r.error).toBeUndefined();

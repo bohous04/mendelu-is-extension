@@ -2,7 +2,8 @@
 // Nothing is fetched until the student opens it; long lists come 40 at a time as IS pages them, and the
 // rest only on request, one page after another. Other people's names live in this component's state only.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { initials, personUrl, type PeoplePage, type Person } from '../lib/people';
+import { isDemo } from '../lib/platform';
+import { initials, personUrl, photoUrl, type PeoplePage, type Person } from '../lib/people';
 
 type Props = {
   title: string;
@@ -10,7 +11,7 @@ type Props = {
   count?: number;
   load: (page: number, signal: AbortSignal) => Promise<PeoplePage>;
   /** Shown as it is, without the fold, loading its first page at once (the Předměty detail's Spolužáci tab, where
-   * picking the list is the student's request); people get an avatar with their initials. */
+   * picking the list is the student's request). */
   inline?: boolean;
 };
 
@@ -19,6 +20,19 @@ type State = { people: Person[]; loaded: number; pages: number; total: number };
 /** Pause between pages when loading a whole long list, so a 700-name subject does not hit IS in a burst. */
 const PAGE_GAP_MS = 300;
 const SEARCH_FROM = 12;
+
+/** The person's IS photo; their initials until it loads, and for good when IS has none (or in the apps' demo). */
+function Face({ person }: { person: Person }) {
+  const [photo, setPhoto] = useState<'loading' | 'shown' | 'none'>(isDemo() ? 'none' : 'loading');
+  return (
+    <span class="pl-ava" aria-hidden="true">
+      {photo !== 'shown' && initials(person.name)}
+      {photo !== 'none' && (
+        <img src={photoUrl(person.id)} alt="" loading="lazy" decoding="async" onLoad={() => setPhoto('shown')} onError={() => setPhoto('none')} />
+      )}
+    </span>
+  );
+}
 
 export function PeopleList({ title, count, load, inline }: Props) {
   const [open, setOpen] = useState(!!inline);
@@ -101,11 +115,7 @@ export function PeopleList({ title, count, load, inline }: Props) {
               {shown.map((p) => (
                 <li key={p.id}>
                   <a href={personUrl(p.id)} target="_blank">
-                    {inline && (
-                      <span class="pl-ava" aria-hidden="true">
-                        {initials(p.name)}
-                      </span>
-                    )}
+                    <Face person={p} />
                     <span class="pl-text">
                       <span class="pl-name">{p.name}</span>
                       {p.info && <span class="pl-info">{p.info}</span>}

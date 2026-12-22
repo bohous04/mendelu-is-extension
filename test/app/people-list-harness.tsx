@@ -31,6 +31,27 @@ function fakeList() {
 }
 
 const click = (host: HTMLElement, text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!.click();
+/** The first person's avatar before their photo loads, after it, and the second one's after a failed photo (none in IS). */
+export async function photos() {
+  const host = document.createElement('div');
+  document.body.replaceChildren(host);
+  // No IS here: the address is only recorded, so the test decides which photo loads.
+  Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, set(this: HTMLImageElement, v: string) { this.dataset.src = v; } });
+  const { load } = fakeList();
+  render(<PeopleList title="Celý předmět" load={load} />, host);
+  click(host, 'Celý předmět');
+  await until('first page', () => names(host) === 40);
+  const ava = (i: number) => host.querySelectorAll('.pl-ava')[i];
+  const src = ava(0).querySelector('img')!.dataset.src;
+  const lazy = ava(0).querySelector('img')!.loading;
+  const before = ava(0).textContent;
+  ava(0).querySelector('img')!.dispatchEvent(new Event('load'));
+  ava(1).querySelector('img')!.dispatchEvent(new Event('error'));
+  await until('settled', () => !ava(1).querySelector('img') && !ava(0).textContent);
+  delete (HTMLImageElement.prototype as { src?: string }).src;
+  return { src, lazy, before, shown: !!ava(0).querySelector('img'), missing: ava(1).textContent };
+}
+
 const names = (host: HTMLElement) => host.querySelectorAll('.pl-list li').length;
 
 export async function paging() {

@@ -14,7 +14,6 @@ import {
   lessonLabel,
   limited,
   newestFirst,
-  openGroups,
   recordUrl,
   subfolderHref,
   useFolder,
@@ -24,6 +23,7 @@ import {
 import { fetchIsBlob, UnsafeIsUrlError } from '../lib/is';
 import { archiveGaps, archiveGroups, archivePlan, ArchiveCancelled, buildZip, collect, failReason, zipName, type ArchiveItem, type Collected, type Sub } from '../lib/archive';
 import { nativeViewer } from '../lib/platform';
+import { useScrollLock } from './scroll-lock';
 
 /** `code`: the subject's code, dropped from subfolder names and naming the ZIP. `collapsible`: the list
  * starts folded under its heading (the Předměty detail, where the files are not what most visits are for). */
@@ -79,21 +79,19 @@ export function FolderFiles({ uid, href, heading: H, code, collapsible }: Props)
   // Checkboxes only after "Vybrat": most visits open or download one file, and on a phone the always-on
   // checkbox column took a quarter of each row.
   const [picking, setPicking] = useState(false);
-  const [override, setOverride] = useState<Record<string, boolean>>({});
+  /** Subfolders start closed: their names are the overview, the student opens the one they need. */
+  const [openSubs, setOpenSubs] = useState<Record<string, boolean>>({});
   const f = root.data;
   const loaded = (f?.subfolders ?? []).flatMap((s) => (subs[s.id] && !(subs[s.id] instanceof Error) ? [{ id: s.id, folder: subs[s.id] as Folder }] : []));
   const selectable = [f, ...loaded.map((s) => s.folder)].flatMap(downloadable);
   const multi = selectable.length > 1;
   const chosen = selected.filter((h) => selectable.includes(h));
-  // Groups open themselves only once every subfolder has answered, so they do not jump while loading.
-  const auto = f && f.subfolders.every((s) => subs[s.id]) ? openGroups(f, loaded) : new Set<string>();
-  const isOpen = (id: string) => override[id] ?? auto.has(id);
 
   /** Selects `next`; a group holding selected files opens, so nothing is selected out of sight. */
   const select = (next: string[]) => {
     setSelected(next);
     const opened = loaded.filter((s) => downloadable(s.folder).some((h) => next.includes(h))).map((s) => [s.id, true]);
-    if (opened.length) setOverride((o) => ({ ...o, ...Object.fromEntries(opened) }));
+    if (opened.length) setOpenSubs((o) => ({ ...o, ...Object.fromEntries(opened) }));
   };
   const sel: Selection | undefined = multi && picking
     ? { chosen, toggle: (hrefs, on) => select(on ? [...new Set([...chosen, ...hrefs])] : chosen.filter((h) => !hrefs.includes(h))) }
@@ -178,8 +176,8 @@ export function FolderFiles({ uid, href, heading: H, code, collapsible }: Props)
                 uid={uid}
                 id={s.id}
                 name={folderName(s.name, code)}
-                open={isOpen(s.id)}
-                setOpen={(on) => setOverride((o) => ({ ...o, [s.id]: on }))}
+                open={!!openSubs[s.id]}
+                setOpen={(on) => setOpenSubs((o) => ({ ...o, [s.id]: on }))}
                 onSettle={onSettle}
                 sel={sel}
                 onPreview={onPreview}
@@ -748,6 +746,7 @@ function Preview({ list, index, onIndex, onClose }: { list: FolderFile[]; index:
     };
   }, [file]);
 
+  useScrollLock();
   // A modal <dialog> sits in the top layer: no `container-type` or transform of the host can trap it, and
   // everything behind it is inert, so focus stays inside.
   useEffect(() => {

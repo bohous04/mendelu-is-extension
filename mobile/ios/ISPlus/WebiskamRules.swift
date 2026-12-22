@@ -13,7 +13,7 @@ enum WebiskamRules {
         case allow
         case cancel
         /// Where the login ended: load it (WebISKAM may make its session only on this request) with the web view
-        /// hidden, then close the window with `done`.
+        /// hidden, then check on /Konta whether the student is signed in.
         case landing
     }
 
@@ -30,13 +30,20 @@ enum WebiskamRules {
         return path.hasPrefix("/prihlaseni") || path.hasPrefix("/shibboleth.sso") ? .allow : .landing
     }
 
-    /// What a Set-Cookie answer from `url` sets and what it deletes (already expired: Max-Age=0, a past Expires).
-    /// Foundation folds several Set-Cookie headers into one comma-joined value, which this parser reads.
-    static func responseCookies(setCookie: String?, for url: URL, now: Date = Date()) -> (set: [HTTPCookie], delete: [HTTPCookie]) {
-        guard let setCookie else { return ([], []) }
-        let cookies = HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": setCookie], for: url)
-        let expired = { (cookie: HTTPCookie) in cookie.expiresDate.map { $0 <= now } ?? false }
-        return (cookies.filter { !expired($0) }, cookies.filter(expired))
+    /// The https form of a plain http page of the university: WebISKAM answers on http only with a redirect to https,
+    /// and iOS refuses plain http, so the window goes to https itself. Nil for any other address.
+    static func upgraded(_ url: URL) -> URL? {
+        guard url.scheme?.lowercased() == "http", let host = url.host?.lowercased(), host == "mendelu.cz" || host.hasSuffix(".mendelu.cz"),
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        parts.scheme = "https"
+        if parts.port == 80 { parts.port = nil }
+        return parts.url
+    }
+
+    /// Whether `url` is the Konta page itself: only a signed-in student stays on it, anyone else is redirected away.
+    static func isKonta(_ url: URL?) -> Bool {
+        guard let url, url.scheme?.lowercased() == "https", url.host?.lowercased() == host else { return false }
+        return url.path.lowercased() == "/konta"
     }
 
     /// Whether a browser would send `cookie` with a request to `url` (RFC 6265: domain, path, secure, expiry).

@@ -4,6 +4,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { SessionExpiredError } from '../lib/is';
+import { useScrollLock } from './scroll-lock';
 import { useSheetDrag } from './sheet-drag';
 
 /** history.state key: the panel hash whose entry this page pushed, so closing may step back over it. */
@@ -54,6 +55,7 @@ function deepActive(): HTMLElement | null {
 export function Panel({ title, back, onClose, children }: { title: string; back?: boolean; onClose: () => void; children: ComponentChildren }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useSheetDrag(dialog, onClose);
+  useScrollLock();
   useEffect(() => {
     const before = deepActive();
     const d = dialog.current!;

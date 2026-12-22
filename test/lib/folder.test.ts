@@ -1,6 +1,6 @@
 // The one parser of slozka.pl (document folder), against synthetic IS pages.
 import { afterAll, describe, expect, it } from 'vitest';
-import { filesWord, fileUrl, folderCount, folderName, lessonLabel, limited, newestFirst, firstDocuments, incomplete, openGroups, recordUrl, subfolderHref, type Folder, type FolderFile } from '../../src/lib/folder';
+import { filesWord, fileUrl, folderCount, folderName, lessonLabel, limited, newestFirst, firstDocuments, incomplete, recordUrl, subfolderHref, type Folder, type FolderFile } from '../../src/lib/folder';
 import { assertSafeIsUrl } from '../../src/lib/is';
 import { openBundle } from './browser';
 import paged from './fixtures/slozka-strankovana.html?raw';
@@ -307,25 +307,6 @@ describe('folderName', () => {
   it('leaves names without a code prefix alone', () => {
     expect(folderName('Materiály / 2026', 'EBC-TZI')).toEqual({ name: 'Materiály / 2026' });
     expect(folderName('Cvičení', undefined)).toEqual({ name: 'Cvičení' });
-  });
-});
-
-describe('openGroups', () => {
-  const sub = (id: string, files: FolderFile[], total?: number) => ({ id, folder: folder(files, total) });
-
-  it('opens every subfolder when the whole folder has at most 25 files', () => {
-    const subs = [sub('1', [file('a', '2030-01-01')], 10), sub('2', [file('b', '2030-02-01')], 14)];
-    expect(openGroups(folder([file('r', '2030-03-01')]), subs)).toEqual(new Set(['1', '2']));
-  });
-
-  it('opens only the subfolder with the newest file in a bigger folder', () => {
-    const subs = [sub('1', [file('a', '2030-01-01')], 20), sub('2', [file('b', '2030-02-01')], 20)];
-    expect(openGroups(folder([file('r', '2029-12-01')]), subs)).toEqual(new Set(['2']));
-  });
-
-  it('opens none when the newest file of a bigger folder is in the folder itself', () => {
-    const subs = [sub('1', [file('a', '2030-01-01')], 30)];
-    expect(openGroups(folder([file('r', '2030-03-01')]), subs)).toEqual(new Set());
   });
 });
 

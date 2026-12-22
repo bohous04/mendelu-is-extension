@@ -716,10 +716,17 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 .pl-list { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; }
 /* On a phone a scroll box inside the scrolling page traps the thumb; the list scrolls with the page. */
 @media (max-width: 760px) { .pl-list { max-height: none; overflow: visible; } }
-.pl-list a { display: flex; flex-direction: column; gap: 1px; padding: 7px 8px; border-radius: 8px; color: var(--text); text-decoration: none; }
+.pl-list a { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 8px; color: var(--text); text-decoration: none; }
 @media (hover: hover) { .pl-list a:hover { background: var(--surface-2); } }
 .pl-list a:active { background: var(--surface-2); }
 .pl-list a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* The person's photo over their initials. */
+.pl-ava {
+  position: relative; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; flex: none;
+  background: var(--surface-2); color: var(--muted); font-size: 15px; font-weight: 600;
+}
+/* IS's photos are portraits: the crop keeps the face, not the chest. */
+.pl-ava img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
 .pl-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .pl-name { font-weight: 550; }
 .pl-info { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
@@ -728,18 +735,13 @@ a.fl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 .pl-actions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; }
 .pl-more { padding: 6px 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--accent); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .pl-toggle svg { transition: none; } }
-/* Always open (the Předměty detail's Spolužáci tab): no fold, the list flows with the page, an initials avatar per person. */
+/* Always open (the Předměty detail's Spolužáci tab): no fold, the list flows with the page. */
 .pl-inline { border-top: 0; }
 .pl-inline .pl-body { padding: 0; }
 .pl-inline .pl-total { margin: 0 0 6px; }
 /* On a wide card the names flow down one column, then the next, so the list still reads in IS's order. */
 .pl-inline .pl-list { max-height: none; overflow: visible; columns: 280px; column-gap: 8px; }
 .pl-inline .pl-list li { break-inside: avoid; }
-.pl-inline .pl-list a { flex-direction: row; align-items: center; gap: 12px; padding: 8px; }
-.pl-ava {
-  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none;
-  background: var(--surface-2); color: var(--muted); font-size: 12.5px; font-weight: 650;
-}
 h2 + .pl, h3 + .pl { border-top: 0; }
 
 /* Panels (src/app/Panel.tsx: Profil, eduroam, Upozornění): a native modal <dialog> at the right edge; on a
@@ -759,7 +761,7 @@ h2 + .pl, h3 + .pl { border-top: 0; }
 /* The panel's name is a label; what it holds leads. */
 .sp .sp-title { margin: 0; font-size: var(--fs-md); line-height: 1.3; font-weight: 600; color: var(--muted); }
 .sp-close { margin-left: auto; }
-.sp-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 28px 32px; }
+.sp-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 28px 32px; }
 @media (prefers-reduced-motion: reduce) { .sp { animation: none; } }
 @media (max-width: 760px) {
   .sp {

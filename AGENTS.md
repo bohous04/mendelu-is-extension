@@ -85,7 +85,9 @@ used only as a behavioural reference — we write our own code, never copy their
   (`terminy_info.pl?…;spoluzaci=1`, which leaves the student out), everyone in a subject and the student's seminar groups
   (`spoluzaci.pl`; never its `email=1` form, which `is.ts` refuses). Loaded only when opened (in the Předměty detail's
   Spolužáci tab, the list picked there loads when the tab is shown), 40 per IS page, the rest on request; names live in
-  component state only and are fetched with `cache: 'no-store'`. No photos: IS's `lide/foto.pl` is not allow-listed.
+  component state only and are fetched with `cache: 'no-store'`. Each person's photo is IS's own `lide/foto.pl?id=…`
+  (approved by the owner, 2026-12-22), only as a lazy `<img>` in an opened list (`photoUrl`); `is.ts` keeps refusing the
+  script, so our code never fetches or stores one. IS lets the browser cache it for a day. Without a photo: initials.
 - "Testy a zkoušení" (`src/features/exams/TestingView.tsx`, merge in `testing.ts`): the Zkoušky tab's second view
   (`#zkousky:testy`; the switch sits in the page header, Termíny stays the default). One list by date, Nadcházející /
   Proběhlé, from the cached terms, e-index, notebook, submissions and e-test results plus the e-osnovy

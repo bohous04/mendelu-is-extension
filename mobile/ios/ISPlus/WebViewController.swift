@@ -14,6 +14,11 @@ final class WebViewController: UIViewController {
     private var webView: WKWebView?
     private let progress = UIProgressView(progressViewStyle: .bar)
     private let failure = FailureView()
+    /// The launch screen, kept over the web view until its first page has painted (Android's splash does the same):
+    /// iOS takes its own away as soon as the app runs, while IS still needs a second or more to answer.
+    private var splash: UIView?
+    /// Never longer than this over a network that does not answer.
+    private static let splashLimit: TimeInterval = 10
     private let banner = Banner()
     private var observations: [NSKeyValueObservation] = []
     private var bridge: Bridge?
@@ -45,7 +50,40 @@ final class WebViewController: UIViewController {
         failure.retry = { [weak self] in self?.retry() }
         view.addSubview(failure)
         failure.pin(to: view)
+        showSplash()
         Task { await start() }
+    }
+
+    private func showSplash() {
+        guard let launch = UIStoryboard(name: "LaunchScreen", bundle: nil).instantiateInitialViewController()?.view else { return }
+        launch.isUserInteractionEnabled = false
+        view.insertSubview(launch, belowSubview: failure)
+        launch.pin(to: view)
+        splash = launch
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.splashLimit) { [weak self] in self?.hideSplash() }
+    }
+
+    private func hideSplash() {
+        guard let splash else { return }
+        self.splash = nil
+        UIView.animate(withDuration: 0.2, animations: { splash.alpha = 0 }) { _ in splash.removeFromSuperview() }
+    }
+
+    /// Takes the splash away once the committed page has drawn: the dashboard as soon as it is in the page, any other
+    /// page (IS's sign-in) once it is read.
+    private func hideSplashAfterPaint(_ web: WKWebView) {
+        guard splash != nil else { return }
+        Task { [weak self] in
+            // A page that cannot answer (it navigated away meanwhile) commits another one, or the limit ends the wait.
+            let painted = try? await web.callAsyncJavaScript("""
+                const frame = () => new Promise((done) => requestAnimationFrame(done));
+                while (!document.getElementById('isplus-root') && document.readyState === 'loading') await frame();
+                await frame();
+                await frame();
+                return true;
+                """, arguments: [:], in: nil, contentWorld: .defaultClient)
+            if painted != nil { self?.hideSplash() }
+        }
     }
 
     private func start() async {
@@ -103,7 +141,7 @@ final class WebViewController: UIViewController {
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.reloadOrHome() }, for: .valueChanged)
         web.scrollView.refreshControl = refresh
-        view.insertSubview(web, belowSubview: failure)
+        view.insertSubview(web, belowSubview: splash ?? failure)
         let webiskam = Webiskam(mainWebView: web, presenter: self)
         #if DEBUG
         webiskam.testMode = testMode
@@ -161,6 +199,7 @@ final class WebViewController: UIViewController {
         failure.show(kind)
         failure.isHidden = false
         webView?.isHidden = true
+        hideSplash()
     }
 
     /// Reads the storage off the main thread into the bridge; a file that cannot be read gets the failure screen.
@@ -359,6 +398,7 @@ extension WebViewController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         // The page that was sending files is gone; its transfers will never end.
         files.abortAll()
+        hideSplashAfterPaint(webView)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

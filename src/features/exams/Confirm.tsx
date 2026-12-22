@@ -4,6 +4,7 @@
 // 'swap' ("Přehlásit") moves the student from the held term `from` to the term with IS's own swap form.
 // 'arm' ("Přihlásit automaticky") sends nothing to IS here: confirming arms the term, and the dashboard
 // registers it through the same path when IS opens registration (src/lib/autoreg-scheduler.ts).
+import { useScrollLock } from '../../app/scroll-lock';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { changeRegistration, swapRegistration, TermListChangedError, type RegistrationAction, type RegistrationOutcome } from '../../lib/registration';
 import { isDemo } from '../../lib/platform';
@@ -86,6 +87,7 @@ export function ConfirmDialog(props: { uid: string; req: ConfirmRequest; onClose
   // The apps' demo mode never sends anything to IS: the dialog shows what would happen, its button stays off.
   const demo = isDemo();
   const unmounting = useRef(false);
+  useScrollLock();
 
   useEffect(() => {
     const d = ref.current!;

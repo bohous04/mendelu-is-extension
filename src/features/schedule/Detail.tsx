@@ -11,6 +11,7 @@ import { NavIcon } from '../../app/icons';
 import { CloseIcon, ExternalIcon } from './icons';
 import { navParam } from '../map/nav/param';
 import type { Now } from '.';
+import { useScrollLock } from '../../app/scroll-lock';
 import { useSheetDrag } from '../../app/sheet-drag';
 import { PeopleList } from '../../app/PeopleList';
 import { useQuery } from '../../lib/cache';
@@ -32,6 +33,7 @@ export function Detail({ uid, event: e, events, now, onClose, onOpen, navigate }
   const sheetRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   useSheetDrag(sheetRef, onClose, backdropRef);
+  useScrollLock();
   useEffect(() => {
     const before = (document.getElementById('isplus-root')?.shadowRoot?.activeElement as HTMLElement | null) ?? null;
     closeRef.current?.focus();

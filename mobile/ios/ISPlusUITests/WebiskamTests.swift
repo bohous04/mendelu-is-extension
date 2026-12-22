@@ -57,6 +57,22 @@ final class WebiskamTests: XCTestCase {
         try checkLoginTwice(try evalResult())
     }
 
+    /// A login that ends on WebISKAM without signing the student in: the window checks /Konta and then shows WebISKAM's
+    /// own page instead of closing or staying empty. Starting at its home stands in for the university login; the plain http
+    /// address must be taken to https.
+    func testLandingSignedOutShowsWebiskam() throws {
+        app.launchEnvironment["ISPLUS_WEBISKAM_START"] = "http://webiskam.mendelu.cz/"
+        app.launchEnvironment["ISPLUS_EVAL"] = "return JSON.stringify({ result: await __isplusMobile.webiskamLogin() });"
+        app.launch()
+        let bar = loginBar()
+        let page = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "ISKAM")).firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 30), "the window does not show WebISKAM's page")
+        shot("webiskam-signed-out")
+        XCTAssertTrue(bar.exists, "the window closed although nobody signed in")
+        bar.buttons["Zavřít"].tap()
+        XCTAssertEqual(try evalResult()["result"] as? String, "cancelled")
+    }
+
     /// A swipe down closes the window as cancelled too.
     func testLoginWindowSwipeDown() throws {
         app.launchEnvironment["ISPLUS_EVAL"] = Self.loginTwice

@@ -172,21 +172,6 @@ export function folderName(name: string, code: string | undefined): { name: stri
   return m[1] === code ? { name: m[2] } : { name: m[2], tag: m[1] };
 }
 
-// Up to this many files the whole folder is shown open; beyond it only the subfolder with the newest file.
-const OPEN_ALL_UP_TO = 25;
-
-/** The subfolders to show open once all of them are loaded. */
-export function openGroups(root: Folder, subs: { id: string; folder: Folder }[]): Set<string> {
-  if (folderCount([root, ...subs.map((s) => s.folder)]) <= OPEN_ALL_UP_TO) return new Set(subs.map((s) => s.id));
-  const newest = (f: Folder) => f.files.map((x) => fileDate(x) ?? '').reduce((a, b) => (a > b ? a : b), '');
-  let best: string | undefined;
-  let date = newest(root);
-  for (const s of subs) {
-    if (newest(s.folder) > date) [best, date] = [s.id, newest(s.folder)];
-  }
-  return new Set(best ? [best] : []);
-}
-
 /** Files in the given folders: documents as IS counts them (or as fetched, when IS states no count), plus
  * the attachments fetched, each of which the panel lists as a file. */
 export function folderCount(folders: Folder[]): number {

@@ -84,6 +84,21 @@ async function drag(cdp: CDPSession, from: [number, number], to: [number, number
 type Status = { closed: number; open: boolean; transform: string | null; scrollTop: number | null; focus: string | null };
 
 describe.skipIf(typeof browser === 'string')('swipe to close in Chromium', () => {
+  it('the page under an open sheet does not scroll, and scrolls again once it is closed', async () => {
+    const { page, cdp } = await open(true);
+    await page.addStyleTag({ content: 'body { min-height: 3000px }' });
+    await call(page, 'mountDetail');
+    const scrolled = () => page.evaluate(() => scrollY);
+    // On the backdrop above the sheet, upwards: the page's own scrolling.
+    await swipe(cdp, 195, 60, -50, 6, 16);
+    expect(await scrolled()).toBe(0);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.documentElement.style.overflow);
+    await swipe(cdp, 195, 600, -300, 8, 16);
+    expect(await scrolled()).toBeGreaterThan(100);
+    await page.context().close();
+  });
+
   it('closes the Rozvrh detail on a long slow drag, like its close button: unmounted, focus back on the opener', async () => {
     const { page, cdp } = await open(true);
     const m = await call<{ media: boolean; top: number; height: number; handleShown: boolean }>(page, 'mountDetail');

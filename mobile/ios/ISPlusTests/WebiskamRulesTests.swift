@@ -1,7 +1,7 @@
 import XCTest
 
 /// The login window's done detection and the cookie choice of webiskam.konta (ISPlus/WebiskamRules.swift,
-/// mobile/BRIDGE.md "WebISKAM"). The done path needs a real login, so this is where it is checked.
+/// mobile/BRIDGE.md "WebISKAM"). The done path needs a real login.
 final class WebiskamRulesTests: XCTestCase {
     private func step(_ url: String, mainFrame: Bool = true) -> WebiskamRules.Step {
         WebiskamRules.loginStep(URL(string: url)!, mainFrame: mainFrame)
@@ -39,14 +39,20 @@ final class WebiskamRulesTests: XCTestCase {
         XCTAssertEqual(step("tel:123", mainFrame: false), .cancel)
     }
 
-    func testResponseCookies() {
-        // Three Set-Cookie headers as Foundation folds them; an Expires date has a comma of its own.
-        let header = "a=1; Path=/; Secure; HttpOnly, b=2; Max-Age=0; Path=/, c=3; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/"
-        let answer = WebiskamRules.responseCookies(setCookie: header, for: WebiskamRules.konta)
-        XCTAssertEqual(answer.set.map(\.name), ["a"])
-        XCTAssertEqual(answer.set.first?.domain, "webiskam.mendelu.cz")
-        XCTAssertEqual(Set(answer.delete.map(\.name)), ["b", "c"])
-        XCTAssertTrue(WebiskamRules.responseCookies(setCookie: nil, for: WebiskamRules.konta).set.isEmpty)
+    func testPlainHttpOfTheUniversityIsUpgraded() {
+        let up = { (url: String) in WebiskamRules.upgraded(URL(string: url)!)?.absoluteString }
+        XCTAssertEqual(up("http://webiskam.mendelu.cz/Home/Index?a=1"), "https://webiskam.mendelu.cz/Home/Index?a=1")
+        XCTAssertEqual(up("http://webiskam.mendelu.cz:80/"), "https://webiskam.mendelu.cz/")
+        XCTAssertNil(up("https://webiskam.mendelu.cz/"))
+        XCTAssertNil(up("http://example.org/"))
+        XCTAssertNil(up("http://evilmendelu.cz/"))
+    }
+
+    func testKontaPage() {
+        XCTAssertTrue(WebiskamRules.isKonta(WebiskamRules.konta))
+        XCTAssertFalse(WebiskamRules.isKonta(URL(string: "https://webiskam.mendelu.cz/Home/Index?ReturnUrl=%2FKonta")))
+        XCTAssertFalse(WebiskamRules.isKonta(URL(string: "https://example.org/Konta")))
+        XCTAssertFalse(WebiskamRules.isKonta(nil))
     }
 
     private func cookie(domain: String, path: String = "/", secure: Bool = false, expires: Date? = nil) -> HTTPCookie {

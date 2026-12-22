@@ -57,8 +57,9 @@ TEST_RUNNER_ISPLUS_COOKIES=~/mendelu-cookies.txt TEST_RUNNER_ISPLUS_SHOTS=/tmp/i
 ```
 
 `ISPlusTests` are unit tests without a host app (`xcodebuild test … -only-testing:ISPlusTests`). `WebiskamTests` (UI)
-need no cookie file: they check the WebISKAM ops on the IS sign-in page, signed out, in test mode. They send two GETs to
-WebISKAM: `/Konta` (answered by a redirect) and the login window's `/Prihlaseni/AuthShibb` with its redirects.
+need no cookie file: they check the WebISKAM ops on the IS sign-in page, signed out, in test mode. They send only GETs to
+WebISKAM: `/Konta` (answered by a redirect), the login window's `/Prihlaseni/AuthShibb` with its redirects, and its home
+page, which stands in for where a login ends (`ISPLUS_WEBISKAM_START`, test mode only).
 
 The back swipe is not in the tests: XCUITest's synthesized edge drags start no back transition in the iOS 27
 simulator (Safari's neither), so check it by hand.

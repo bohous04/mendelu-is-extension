@@ -18,6 +18,15 @@ export function initials(name: string): string {
   return ((parts[0]?.[0] ?? '') + (parts[parts.length - 1]?.[0] ?? '')).toUpperCase();
 }
 
+/**
+ * IS's own photo of a person, as clovek.pl shows it: only ever the src of an <img> (it is not in is.ts's list, so our
+ * code cannot fetch it). A person without a photo gets an empty answer, which the <img> reports as an error.
+ */
+export function photoUrl(id: string): string {
+  if (!/^\d+$/.test(id)) throw new Error(`neplatné id osoby: ${id}`);
+  return `/auth/lide/foto.pl?id=${id};lang=cz`;
+}
+
 export const personUrl = (id: string) => `/auth/lide/clovek.pl?id=${id};lang=cz`;
 
 /** IS answers fewer than 3 characters with nobody, as its own field does. */

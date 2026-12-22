@@ -9,6 +9,41 @@ final class DemoTests: XCTestCase {
     private var app: XCUIApplication!
     private var shots: URL?
 
+    /// With a lesson open, a finger past the end of the sheet or on the backdrop neither scrolls the timetable under it nor
+    /// starts pull to refresh (which would reload the page and close the sheet).
+    func testSheetKeepsThePageStill() throws {
+        continueAfterFailure = false
+        shots = ProcessInfo.processInfo.environment["ISPLUS_SHOTS"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        app = XCUIApplication()
+        app.launch()
+        let offer = element("label BEGINSWITH %@", "Vyzkoušet ukázku")
+        XCTAssertTrue(offer.waitForExistence(timeout: 60), "the sign-in page does not offer the demo")
+        sleep(2)
+        offer.tap()
+        XCTAssertTrue(tab("Rozvrh").waitForExistence(timeout: 30), "the demo dashboard did not render")
+        sleep(2)
+        let lesson = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Databázové systémy")).firstMatch
+        XCTAssertTrue(lesson.waitForExistence(timeout: 10), "no lesson in the demo timetable")
+        lesson.tap()
+        let detail = element("label == %@", "Detail předmětu")
+        XCTAssertTrue(detail.waitForExistence(timeout: 10), "the lesson did not open")
+        sleep(1)
+        let page = element("label == %@", "Profil")
+        let before = page.frame
+        let at = { (y: CGFloat) in self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)) }
+        // To the end of the sheet and further.
+        for _ in 0..<4 { at(0.85).press(forDuration: 0.05, thenDragTo: at(0.25)) }
+        shot("sheet-end")
+        XCTAssertEqual(page.frame, before, "the page scrolled under the sheet")
+        // The backdrop above it, both ways.
+        at(0.11).press(forDuration: 0.05, thenDragTo: at(0.02))
+        at(0.09).press(forDuration: 0.05, thenDragTo: at(0.7))
+        sleep(2)
+        shot("sheet-backdrop")
+        XCTAssertTrue(detail.exists, "the drag closed the sheet or reloaded the page")
+        XCTAssertEqual(page.frame, before, "the page moved under the backdrop")
+    }
+
     func testDemo() throws {
         continueAfterFailure = false
         shots = ProcessInfo.processInfo.environment["ISPLUS_SHOTS"].map { URL(fileURLWithPath: $0, isDirectory: true) }

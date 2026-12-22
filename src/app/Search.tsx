@@ -9,6 +9,7 @@ import { isStale, matchPages, readIndex, refreshIndex, suggestedPages, type IsPa
 import { MIN_QUERY, personUrl, searchPeople, type Person } from '../lib/people';
 import { currentUid } from '../lib/uid';
 import { closeSearch, watchSearch } from './search-nav';
+import { useScrollLock } from './scroll-lock';
 import { useSheetDrag } from './sheet-drag';
 import { BACKGROUND_REFRESH_MS, refreshPagesInBackground } from './search-refresh';
 
@@ -94,6 +95,7 @@ export function SearchSheet({ close }: { close: () => void }) {
   }, []);
   // Full screen on a phone: a swipe down closes it like Zavřít.
   useSheetDrag(dialog, close);
+  useScrollLock();
 
   const q = query.trim().replace(/\s+/g, ' ');
   useEffect(() => {
