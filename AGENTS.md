@@ -91,6 +91,15 @@ used only as a behavioural reference — we write our own code, never copy their
 - Předměty detail (`src/features/subjects/Detail.tsx`): sub-tabs Přehled, Sylabus, Soubory, Spolužáci, Úspěšnost
   (`tabs.ts`); only the shown tab is rendered, so its IS pages load when it is opened. Route: `#predmety:<id>` (Přehled),
   `#predmety:<id>-<tab>` for the others; switching tabs replaces the history entry.
+- Předměty has three views, switched in the page header (`Switch.tsx`): the current semester's list (`#predmety`), the
+  study plan (`PlanView.tsx`, `#predmety:plan`, `-<semester>`, `-cely`; routes and logic in `plan.ts`, parsers in
+  `plan-parse.ts`) and the submission boxes (`SubmissionsView.tsx`, `#predmety:odevzdavarny`). The plan is IS's "Kontrola
+  plánu" (`studijni/studijni_povinnosti.pl`, only `studium`, `obdobi`, `razeni=obdobi`, `lang=cz`; `.research/study-plan.md`)
+  and opens on the next semester: what the plan offers, never what IS will let the student enrol in. An unknown row there is
+  an error. "Zapsat předměty v IS" is the one link to `registrace.pl`: a fixed address the student clicks (`enrolHref`);
+  the script is never fetched, stays out of `ALLOWED_SCRIPTS` and `assertOpenableIsPage` keeps refusing it.
+  "Volitelné navíc" (`electives.ts`) lists what the student's faculty taught in its last finished semester of the coming
+  type (`hodnoceni.pl`), minus the plan's codes; it loads when opened, a subject's credits and pass rate when that one is.
 - "Materiály (Matroš)" (`src/lib/matros.ts`): a link to the student site mendelu.matros.cz, which has only a PEF
   section and keeps everything behind its own login. `src/lib/matros-subjects.json` ([tp, abbreviation, name]) is a
   one-off snapshot of its subject list; a PEF subject links to its own page (`?t=freema&tp=<id>`) only when the
