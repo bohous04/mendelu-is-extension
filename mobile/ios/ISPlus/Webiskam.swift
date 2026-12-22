@@ -179,8 +179,10 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
     private enum Phase {
         /// The student signs in.
         case login
-        /// The login reached WebISKAM's own pages (WebiskamRules.Step.landing), hidden while they load.
+        /// The login is going to WebISKAM's own pages (WebiskamRules.Step.landing), hidden while they load.
         case landing
+        /// Such a page is in the window: the next finish is its own, not the login page's before it.
+        case landed
         /// That page has loaded, still hidden, and /Konta is being asked whether the student is signed in.
         case checking
     }
@@ -351,11 +353,15 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        if phase == .login { show(nil) }
+        switch phase {
+        case .login: show(nil)
+        case .landing: phase = .landed
+        case .landed, .checking: break
+        }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        if phase == .landing { check() }
+        if phase == .landed { check() }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -377,7 +383,7 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
         if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
         if ns.domain == "WebKitErrorDomain" && ns.code == 102 { return }
         switch phase {
-        case .landing: check() // It had its request; whether the login took is still answered by /Konta.
+        case .landing, .landed: check() // It had its request; whether the login took is still answered by /Konta.
         case .checking: break
         case .login:
             show("Přihlášení se nepodařilo načíst: \(error.localizedDescription)")
