@@ -272,6 +272,7 @@ describe('formatting', () => {
   it('isoDeadline keeps a missing time missing', () => {
     expect(isoDeadline('08.11.2030 23:59')).toBe('2030-11-08T23:59');
     expect(isoDeadline('8.1.2031')).toBe('2031-01-08');
+    expect(isoDeadline('18. 12. 2026 23:59')).toBe('2026-12-18T23:59');
   });
   it('fmtTermDate', () => expect(fmtTermDate('2030-12-18T09:00')).toBe('st 18. 12. 9:00'));
   it('fmtDeadline reads IS deadlines like term dates, with or without a time', () => {
