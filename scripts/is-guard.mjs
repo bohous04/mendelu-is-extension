@@ -3,8 +3,9 @@
 // settings, logout), so besides every non-GET request to IS, every URL carrying a mutating parameter or
 // script is aborted. One list for all scripts, so a pattern added here protects each of them. `email` covers
 // email_on and IS's e-mail form links (email=1), as src/lib/is.ts FORBIDDEN_PARAMS does; `_tisk` the document
-// prints of tisk_dokumentu.pl (each makes a document, see src/lib/documents.ts).
-export const MUTATING = /(prihlasit_ihned|odhlasit_ihned|aktivace|email|logout|_odeslat|terminy_prihlaseni\.pl|odevzdavarny_odevzdani\.pl|registrace\.pl|oblibeny_predmet_conf\.pl|zadani_zadosti\.pl|oznacit_|oznacene|_tisk)/i;
+// prints of tisk_dokumentu.pl (each makes a document, see src/lib/documents.ts); `osnova=` and `provest` enter an
+// e-osnova (.research/eosnovy.md).
+export const MUTATING = /(prihlasit_ihned|odhlasit_ihned|aktivace|email|logout|_odeslat|terminy_prihlaseni\.pl|odevzdavarny_odevzdani\.pl|registrace\.pl|oblibeny_predmet_conf\.pl|zadani_zadosti\.pl|oznacit_|oznacene|_tisk|osnova=|provest)/i;
 
 /**
  * Routes `ctx`'s requests to IS through the guard and returns the list it fills with what it blocked.
