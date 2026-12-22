@@ -64,11 +64,12 @@ final class WebiskamTests: XCTestCase {
         app.launchEnvironment["ISPLUS_WEBISKAM_START"] = "http://webiskam.mendelu.cz/"
         app.launchEnvironment["ISPLUS_EVAL"] = "return JSON.stringify({ result: await __isplusMobile.webiskamLogin() });"
         app.launch()
-        let bar = loginBar()
-        XCTAssertTrue(app.staticTexts["WebISKAM tě nepřihlásil"].waitForExistence(timeout: 30), "the window does not say the login did not take")
-        XCTAssertTrue(bar.buttons["Znovu"].exists, "no way to start over")
+        let bar = app.navigationBars["WebISKAM tě nepřihlásil"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 60), "the window does not say the login did not take")
         shot("webiskam-signed-out")
-        XCTAssertTrue(bar.exists, "the window closed although nobody signed in")
+        bar.buttons["Znovu"].tap()
+        XCTAssertTrue(app.navigationBars["Přihlášení do WebISKAM"].waitForExistence(timeout: 5), "Znovu did not start over")
+        XCTAssertTrue(bar.waitForExistence(timeout: 30), "the second try did not end the same")
         bar.buttons["Zavřít"].tap()
         XCTAssertEqual(try evalResult()["result"] as? String, "cancelled")
     }

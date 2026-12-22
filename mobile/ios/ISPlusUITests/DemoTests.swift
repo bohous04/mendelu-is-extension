@@ -28,20 +28,28 @@ final class DemoTests: XCTestCase {
         let detail = element("label == %@", "Detail předmětu")
         XCTAssertTrue(detail.waitForExistence(timeout: 10), "the lesson did not open")
         sleep(1)
-        let page = element("label == %@", "Profil")
-        let before = page.frame
+        // The open sheet hides the page from accessibility, so the strip of it above the sheet is compared as drawn.
+        let before = try pageStrip()
         let at = { (y: CGFloat) in self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)) }
         // To the end of the sheet and further.
         for _ in 0..<4 { at(0.85).press(forDuration: 0.05, thenDragTo: at(0.25)) }
         shot("sheet-end")
-        XCTAssertEqual(page.frame, before, "the page scrolled under the sheet")
+        XCTAssertEqual(try pageStrip(), before, "the page scrolled under the sheet")
         // The backdrop above it, both ways.
         at(0.11).press(forDuration: 0.05, thenDragTo: at(0.02))
         at(0.09).press(forDuration: 0.05, thenDragTo: at(0.7))
         sleep(2)
         shot("sheet-backdrop")
         XCTAssertTrue(detail.exists, "the drag closed the sheet or reloaded the page")
-        XCTAssertEqual(page.frame, before, "the page moved under the backdrop")
+        XCTAssertEqual(try pageStrip(), before, "the page moved under the backdrop")
+    }
+
+    /// The pixels between the demo's banner and the sheet: the dashboard's header under the backdrop.
+    private func pageStrip() throws -> Data {
+        let screen = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
+        let h = CGFloat(screen.height), w = CGFloat(screen.width)
+        let strip = try XCTUnwrap(screen.cropping(to: CGRect(x: 0, y: (h * 0.13).rounded(), width: w, height: (h * 0.025).rounded())))
+        return try XCTUnwrap(UIImage(cgImage: strip).pngData())
     }
 
     func testDemo() throws {

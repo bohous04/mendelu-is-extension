@@ -174,6 +174,8 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
     private let busy = UIActivityIndicatorView(style: .large)
     private let spinner = UIActivityIndicatorView(style: .medium)
     private var loading: NSKeyValueObservation?
+    private static let name = "Přihlášení do WebISKAM"
+
     private enum Phase {
         /// The student signs in.
         case login
@@ -196,7 +198,7 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "Přihlášení do WebISKAM"
+        title = Self.name
         view.backgroundColor = .systemBackground
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Zavřít", primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
         navigationItem.rightBarButtonItem = UIBarButtonItem(customView: spinner)
@@ -282,7 +284,7 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
                 webView.load(URLRequest(url: secure))
             } else if url.scheme?.lowercased() == "http" {
                 show("Přihlášení nejde dokončit: vede na nezabezpečenou stránku \(url.host ?? "").")
-                offerRetry(nil)
+                offerRetry()
             }
         case .landing:
             // Hidden before it can paint, until it is known whether the student is signed in.
@@ -310,23 +312,23 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
                 // WebISKAM's own page, with whatever it says about it, and a way to start over.
                 self.phase = .login
                 self.show(nil)
-                self.offerRetry("WebISKAM tě nepřihlásil")
+                self.offerRetry()
+                self.title = "WebISKAM tě nepřihlásil"
             case .failure(let error):
                 self.phase = .login
                 self.show("Přihlášení se nepodařilo ověřit: \(error.localizedDescription)")
-                self.offerRetry(nil)
+                self.offerRetry()
             }
         }
     }
 
-    private func offerRetry(_ prompt: String?) {
-        navigationItem.prompt = prompt
+    private func offerRetry() {
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Znovu", primaryAction: UIAction { [weak self] _ in self?.restart() })
     }
 
     private func restart() {
         phase = .login
-        navigationItem.prompt = nil
+        title = Self.name
         navigationItem.rightBarButtonItem = UIBarButtonItem(customView: spinner)
         show("Načítám přihlášení…", working: true)
         webView?.load(URLRequest(url: start))
@@ -379,7 +381,7 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
         case .checking: break
         case .login:
             show("Přihlášení se nepodařilo načíst: \(error.localizedDescription)")
-            offerRetry(nil)
+            offerRetry()
         }
     }
 
