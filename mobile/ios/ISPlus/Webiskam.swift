@@ -362,7 +362,7 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
                 self.phase = .login
                 self.show(nil)
                 self.offerRetry()
-                self.title = "WebISKAM tě nepřihlásil"
+                self.title = "Nepřihlášeno"
             case .failure(let error):
                 self.phase = .login
                 self.show("Přihlášení se nepodařilo ověřit: \(error.localizedDescription)")

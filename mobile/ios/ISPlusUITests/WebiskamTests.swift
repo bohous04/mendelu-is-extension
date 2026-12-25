@@ -64,7 +64,7 @@ final class WebiskamTests: XCTestCase {
         app.launchEnvironment["ISPLUS_WEBISKAM_START"] = "http://webiskam.mendelu.cz/"
         app.launchEnvironment["ISPLUS_EVAL"] = "return JSON.stringify({ result: await __isplusMobile.webiskamLogin() });"
         app.launch()
-        let bar = app.navigationBars["WebISKAM tě nepřihlásil"]
+        let bar = app.navigationBars["Nepřihlášeno"]
         XCTAssertTrue(bar.waitForExistence(timeout: 60), "the window does not say the login did not take")
         shot("webiskam-signed-out")
         bar.buttons["Podrobnosti"].tap()
