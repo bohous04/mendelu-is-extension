@@ -152,7 +152,7 @@ describe('menza menus stay fresh', () => {
  * chrome.storage with a fresh entry under every key, recording which keys were read: the prefetch then
  * fetches nothing and the read keys show what it would have loaded.
  */
-function freshStorage(over: (key: string) => unknown = () => undefined) {
+function freshStorage(over: (key: string) => unknown = () => undefined, fetchedAt = () => Date.now()) {
   const data = (key: string) => over(key) ?? (key === skmQuery.key ? { outlets: {}, allergenNames: {} } : key === sklubQuery.key ? null : 'stored');
   const read: string[] = [];
   vi.stubGlobal('chrome', {
@@ -161,7 +161,7 @@ function freshStorage(over: (key: string) => unknown = () => undefined) {
         get: async (k: string | string[]) => {
           const keys = Array.isArray(k) ? k : [k];
           read.push(...keys);
-          return Object.fromEntries(keys.map((key) => [key, { data: data(key), fetchedAt: Date.now() }]));
+          return Object.fromEntries(keys.map((key) => [key, { data: data(key), fetchedAt: fetchedAt() }]));
         },
       },
     },
@@ -188,6 +188,25 @@ describe('tabJobs load what the tabs load', () => {
     expect(await keysOf('predmety')).toEqual([coreQuery(uid).key, notebookQuery(uid).key, submissionsQuery(uid).key]);
     expect(await keysOf('menza')).toEqual([skmQuery.key, sklubQuery.key]);
     expect(await keysOf('mapa')).toEqual([campusQuery.key]);
+  });
+});
+
+describe('Předměty ahead of time', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads nothing from IS once it is stored, however old', async () => {
+    const fetched = vi.fn(async (..._args: unknown[]) => Promise.reject(new Error('IS asked')));
+    freshStorage(undefined, () => Date.now() - 5 * 24 * 60 * 60_000);
+    vi.stubGlobal('fetch', fetched);
+    const jobs = tabJobs('123');
+    await jobs.predmety(new AbortController().signal);
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it('loads what is not stored yet', async () => {
+    vi.stubGlobal('chrome', { storage: { local: { get: async () => ({}) } } });
+    // Not stored: the load starts (and fails here, with no student's page to confirm the id).
+    await expect(tabJobs('123').predmety(new AbortController().signal)).rejects.toThrow();
   });
 });
 

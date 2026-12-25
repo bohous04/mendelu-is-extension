@@ -51,7 +51,7 @@ export function SubjectList({ data, open }: { data: Data; open: (id: string) => 
   return (
     <>
       <ListHeader
-        middle={<SubjectsSwitch uid={data.uid} current="list" />}
+        middle={<SubjectsSwitch boxes={data.submissions.data} current="list" />}
         sub={<ListSub parts={[periodTitle(core.period), core.info.programme, semesterOf(core.study)]} />}
         freshness={<SourcesFreshness sources={data.sources} primary={[data.coreState, data.notebookState]} />}
       />
@@ -293,10 +293,10 @@ function AssessmentCell({ data, s }: { data: Data; s: Subject }) {
   );
 }
 
-export function ListSkeleton({ uid, freshness }: { uid?: string; freshness: ComponentChildren }) {
+export function ListSkeleton({ middle, freshness }: { middle?: ComponentChildren; freshness: ComponentChildren }) {
   return (
     <div aria-busy="true" aria-label="Načítám předměty">
-      <ListHeader sub="Načítám zapsané předměty z IS…" middle={uid && <SubjectsSwitch uid={uid} current="list" />} freshness={freshness} />
+      <ListHeader sub="Načítám zapsané předměty z IS…" middle={middle} freshness={freshness} />
       <section class="sj-card" style="margin-bottom:16px;height:140px">
         <span class="sj-skel" style="width:30%;height:28px;margin-bottom:16px" />
         <span class="sj-skel" style="height:14px" />

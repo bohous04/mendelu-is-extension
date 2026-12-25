@@ -275,6 +275,36 @@ describe.skipIf(typeof browser === 'string')('demo mode in the app (Chromium, An
     }
   }, 120_000);
 
+  it('reads each syllabus once for Zkoušky, Předměty and the pass rates, and the submission boxes once', async () => {
+    const { page, errors, close } = await app(browser as Browser);
+    try {
+      await page.goto(HOME);
+      await page.locator('#isplus-demo-offer button').click();
+      await page.waitForURL(DEMO_URL);
+      await page.locator('#isplus-demo-banner').waitFor();
+      const reads = await page.evaluateHandle(() => {
+        const real = window.fetch;
+        const urls: string[] = [];
+        window.fetch = (input: RequestInfo | URL, init?: RequestInit) => (urls.push(String(input instanceof Request ? input.url : input)), real.call(window, input, init));
+        return urls;
+      });
+      await visit(page, '#zkousky', 'Mikroekonomie I');
+      await page.waitForTimeout(1500); // the badges of Zkoušky load in the background
+      await visit(page, '#predmety', 'Algoritmizace');
+      await visit(page, '#predmety:610005-uspesnost', 'Zápočet získalo');
+      await visit(page, '#predmety:610001-sylabus', 'Algoritmizace');
+      await page.waitForTimeout(500);
+      const urls = await reads.jsonValue();
+      const syllabi = urls.filter((u) => u.includes('syllabus.pl'));
+      expect(syllabi.length).toBeGreaterThanOrEqual(7);
+      expect(syllabi.length).toBe(new Set(syllabi).size);
+      expect(urls.filter((u) => u.includes('odevzdavarny.pl')).length).toBeLessThanOrEqual(1);
+      expect(errors).toEqual([]);
+    } finally {
+      await close();
+    }
+  }, 60_000);
+
   it('follows a finger gliding over the tab bar and opens the tab it lets go on, none on the way', async () => {
     const { page, errors, close } = await app(browser as Browser);
     try {

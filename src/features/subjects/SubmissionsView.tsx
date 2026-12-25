@@ -21,7 +21,7 @@ export function SubmissionsView({ uid }: { uid: string }) {
   return (
     <div class="sb">
       <style>{css}</style>
-      <PageHeader title="Předměty" sub="Odevzdávárny" middle={<SubjectsSwitch uid={uid} current="submissions" />} freshness={<SourcesFreshness sources={[boxes]} />} />
+      <PageHeader title="Předměty" sub="Odevzdávárny" middle={<SubjectsSwitch boxes={boxes.data} current="submissions" />} freshness={<SourcesFreshness sources={[boxes]} />} />
       {boxes.error && !boxes.loading && <ErrorNote error={boxes.error} onRetry={boxes.refresh} />}
       {!groups ? (
         boxes.loading && (

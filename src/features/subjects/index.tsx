@@ -72,7 +72,7 @@ function Subjects({ uid, param, navigate }: ViewProps & { uid: string }) {
   if (error && !core.loading && !notebook.loading)
     return (
       <>
-        <ListHeader middle={<SubjectsSwitch uid={uid} current="list" />} freshness={freshness} />
+        <ListHeader middle={<SubjectsSwitch boxes={submissions.data} current="list" />} freshness={freshness} />
         <ErrorNote
           error={error}
           onRetry={() => {
@@ -82,7 +82,7 @@ function Subjects({ uid, param, navigate }: ViewProps & { uid: string }) {
         />
       </>
     );
-  return <ListSkeleton uid={uid} freshness={freshness} />;
+  return <ListSkeleton middle={<SubjectsSwitch boxes={submissions.data} current="list" />} freshness={freshness} />;
 }
 
 type LoadedProps = { uid: string; coreState: Cached<Core>; notebookState: Cached<NotebookSubject[]>; terms: Cached<TermList>; submissions: Cached<Submission[]> } & ViewProps;

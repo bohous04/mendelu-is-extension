@@ -5,6 +5,7 @@
 // IS keys the statistics by faculty, period and the subject's id in that period, so one lookup is: the
 // subject's syllabus (faculty, ZS/LS) → the faculty's periods → that period's subjects (code → id) → the
 // statistics. The two middle pages are the same for every subject of a faculty and are shared in memory.
+import { parseSyllabus, type Syllabus } from '../features/subjects/parse';
 import { loadQuery, personalKey, type Query } from './cache';
 import { fetchIsDocument, isBackground, IsPageError, markBackground } from './is';
 import { norm, param, readTable } from './html';
@@ -52,13 +53,15 @@ export const statsUrl = (faculty: string, period: string, subject: string) =>
 
 const changed = (what: string) => new IsPageError(`IS změnil stránku se statistikou úspěšnosti (${what})`);
 
+const NO_FACTS = 'IS v sylabu neuvádí fakultu nebo semestr předmětu';
+
 /** The faculty (its workplace id, which hodnoceni.pl calls fakulta) and the semester type of a syllabus. */
 export function parseSubjectFacts(doc: Document): { faculty: string; semester: Semester } {
   const cell = (label: string) =>
     [...doc.querySelectorAll('tr')].find((tr) => tr.cells.length === 2 && norm(tr.cells[0].textContent) === label)?.cells[1];
   const faculty = param(cell('Fakulta:')?.querySelector('a[href*="pracoviste.pl"]')?.getAttribute('href'), 'id');
   const semester = /^(ZS|LS)\b/.exec(norm(cell('Semestr:')?.textContent))?.[1] as Semester | undefined;
-  if (!faculty || !semester) throw new IsPageError('IS v sylabu neuvádí fakultu nebo semestr předmětu');
+  if (!faculty || !semester) throw new IsPageError(NO_FACTS);
   return { faculty, semester };
 }
 
@@ -176,10 +179,42 @@ function once<T>(key: string, make: () => Promise<T>): Promise<T> {
 
 type Facts = ReturnType<typeof parseSubjectFacts>;
 
+/** What the syllabus page of a subject says, null for a part that did not read; both null is an error instead. */
+type SyllabusPage = { facts: Facts | null; syllabus: Syllabus | null };
+
+function parseSyllabusPage(doc: Document): SyllabusPage {
+  const errors: unknown[] = [];
+  const read = <T,>(parse: (doc: Document) => T): T | null => {
+    try {
+      return parse(doc);
+    } catch (e) {
+      errors.push(e);
+      return null;
+    }
+  };
+  const page = { facts: read(parseSubjectFacts), syllabus: read(parseSyllabus) };
+  if (errors.length === 2) throw errors[0];
+  return page;
+}
+
+/**
+ * One read of a subject's syllabus page for everything taken from it: the faculty and semester (subjectFactsQuery)
+ * and the syllabus itself (Předměty), whichever asks first.
+ */
+export const syllabusPageQuery = (uid: string, id: string): Query<SyllabusPage> => ({
+  key: personalKey(uid, `subject:syllabus-page:v1:${id}`),
+  fetch: (signal) => fetchIsDocument(`/auth/katalog/syllabus.pl?predmet=${id};lang=cz`, signal).then(parseSyllabusPage),
+  fresh: 24 * 60 * 60_000,
+});
+
 /** A subject's faculty and semester (from its syllabus); they do not change within a period. */
 export const subjectFactsQuery = (uid: string, id: string): Query<Facts> => ({
   key: personalKey(uid, `subject:facts:v1:${id}`),
-  fetch: (signal) => fetchIsDocument(`/auth/katalog/syllabus.pl?predmet=${id};lang=cz`, signal).then(parseSubjectFacts),
+  fetch: async (signal) => {
+    const facts = (await loadQuery(syllabusPageQuery(uid, id), signal, isBackground(signal)))?.facts;
+    if (!facts) throw new IsPageError(NO_FACTS);
+    return facts;
+  },
   fresh: 30 * 24 * 60 * 60_000,
 });
 

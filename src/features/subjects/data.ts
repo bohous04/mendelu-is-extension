@@ -1,14 +1,14 @@
 // Fetchers (IS → parsed data) and pure derivations used by the subjects views.
-import { personalKey, type Query } from '../../lib/cache';
-import { fetchIsDocument, SessionExpiredError } from '../../lib/is';
+import { loadQuery, personalKey, type Query } from '../../lib/cache';
+import { fetchIsDocument, isBackground, SessionExpiredError } from '../../lib/is';
 import type { Term, TermList } from '../../lib/terms';
+import { syllabusPageQuery } from '../../lib/passrate';
 import { EVENT_KIND, type AttendanceStatus, type NotebookSubject } from '../../lib/notebook';
 import {
   parseAssessment,
   parseEindex,
   parseStudyInfo,
   parseSubmissions,
-  parseSyllabus,
   parseTests,
   resultState,
   type EindexRow,
@@ -42,7 +42,7 @@ export const submissionsQuery = (uid: string): Query<Submission[]> => ({
 // Keys carry the subject ids, so a new period (other subjects) never shows stale per-subject data.
 export const syllabiQuery = (uid: string, subjects: Pick<Subject, 'id'>[], first?: string) => {
   const ids = subjects.map((s) => s.id);
-  return { key: personalKey(uid, `subjects:syllabi:v2:${ids.join(',')}`), fetch: fetchSyllabi(ids, first), fresh: MAX_AGE.syllabi } satisfies Query<unknown>;
+  return { key: personalKey(uid, `subjects:syllabi:v2:${ids.join(',')}`), fetch: fetchSyllabi(uid, ids, first), fresh: MAX_AGE.syllabi } satisfies Query<unknown>;
 };
 
 export const assessmentsQuery = (uid: string, subjects: Subject[]) => ({
@@ -107,9 +107,17 @@ async function perSubject<T>(ids: string[], fn: (id: string) => Promise<T>, sign
 }
 
 /** `first` (the subject open in the detail view) is fetched before the others. */
-const fetchSyllabi = (ids: string[], first?: string) => (signal: AbortSignal) => {
+const fetchSyllabi = (uid: string, ids: string[], first?: string) => (signal: AbortSignal) => {
   const order = first && ids.includes(first) ? [first, ...ids.filter((id) => id !== first)] : ids;
-  return perSubject(order, (id) => fetchIsDocument(`/auth/katalog/syllabus.pl?predmet=${id};lang=cz`, signal).then(parseSyllabus), signal);
+  return perSubject(
+    order,
+    async (id) => {
+      const syllabus = (await loadQuery(syllabusPageQuery(uid, id), signal, isBackground(signal)))?.syllabus;
+      if (!syllabus) throw new Error('Sylabus: stránka nerozpoznána');
+      return syllabus;
+    },
+    signal,
+  );
 };
 
 export type Assessment = { sheets: Sheet[] | null; tests: TestResult[] | null };

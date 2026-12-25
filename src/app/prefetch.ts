@@ -3,7 +3,7 @@
 // (the same Query: key, fetcher, freshness) and skips whatever is still fresh, so it costs IS nothing extra
 // on a visit soon after the last one. Per-subject and per-term pages (dozens of IS requests) are left to
 // the tab itself. Background IS requests yield to the visible tab's (see lib/is.ts).
-import { prefetchQuery } from '../lib/cache';
+import { prefetchQuery, type Query } from '../lib/cache';
 import { SessionExpiredError } from '../lib/is';
 import { notebookQuery } from '../lib/notebook';
 import { currentUid } from '../lib/uid';
@@ -22,6 +22,9 @@ type Job = (signal: AbortSignal) => Promise<unknown>;
 /** The menus are public and come from outside IS: no student id needed and nothing to yield to. */
 const menzaJob: Job = (signal) => Promise.all([prefetchQuery(skmQuery, signal), prefetchQuery(sklubQuery, signal)]);
 
+/** `q` only when nothing is stored: the tab shows what is stored at once and refreshes it itself when it is opened. */
+const onceStored = <T,>(q: Query<T>): Query<T> => ({ ...q, fresh: Infinity });
+
 /** What each tab needs, in the order it needs it; later loads depend on earlier ones. */
 export function tabJobs(uid: string): Record<FeatureId, Job> {
   const terms = (signal: AbortSignal) => prefetchQuery(termsQuery(uid), signal);
@@ -38,11 +41,12 @@ export function tabJobs(uid: string): Record<FeatureId, Job> {
     // term's reason: some twenty IS pages) load when the tab is opened, not on every visit ahead of time.
     zkousky: terms,
     // The subject list. Syllabi and assessments (one or two IS pages per subject, the assessments stale
-    // after 20 minutes) load when the tab is opened.
+    // after 20 minutes) load when the tab is opened. What is stored is left alone however old: these four pages
+    // go stale in 20 minutes, so refreshing them ahead was most of what every open of the dashboard asked IS for.
     predmety: async (signal) => {
-      await prefetchQuery(coreQuery(uid), signal);
-      await prefetchQuery(notebookQuery(uid), signal);
-      await prefetchQuery(submissionsQuery(uid), signal);
+      await prefetchQuery(onceStored(coreQuery(uid)), signal);
+      await prefetchQuery(onceStored(notebookQuery(uid)), signal);
+      await prefetchQuery(onceStored(submissionsQuery(uid)), signal);
     },
     menza: menzaJob,
     mapa: (signal) => prefetchQuery(campusQuery, signal),

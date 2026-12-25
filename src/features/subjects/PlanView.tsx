@@ -4,7 +4,7 @@ import type { ComponentChildren } from 'preact';
 import { SourcesFreshness } from '../../app/Freshness';
 import { PageHeader } from '../../app/PageHeader';
 import { useQuery } from '../../lib/cache';
-import { syllabusHref } from './data';
+import { submissionsQuery, syllabusHref } from './data';
 import { COMPLETION, type EindexRow } from './parse';
 import { allPeriodsQuery, enrolHref, groupProgress, offerOf, planParam, position, semestersOf, studyPlanQuery, wholePlanOf, type OfferGroup, type PlanTarget, type Semester } from './plan';
 import type { Amount, PlanGroup, PlanSubject, StudyPlan } from './plan-parse';
@@ -15,10 +15,11 @@ import { ErrorNote, IconExternal, plural } from './ui';
 
 export function PlanView({ uid, target }: { uid: string; target: PlanTarget }) {
   const plan = useQuery(studyPlanQuery(uid));
+  const boxes = useQuery(submissionsQuery(uid));
   return (
     <div class="stp">
       <style>{css}</style>
-      <PageHeader title="Předměty" sub="Semestry tvého studijního plánu" middle={<SubjectsSwitch uid={uid} current="plan" />} freshness={<SourcesFreshness sources={[plan]} />} />
+      <PageHeader title="Předměty" sub="Semestry tvého studijního plánu" middle={<SubjectsSwitch boxes={boxes.data} current="plan" />} freshness={<SourcesFreshness sources={[plan]} />} />
       {plan.error && !plan.loading && <ErrorNote error={plan.error} onRetry={plan.refresh} />}
       {plan.data ? <Loaded uid={uid} plan={plan.data} target={target} /> : plan.loading && <Skeleton />}
     </div>
