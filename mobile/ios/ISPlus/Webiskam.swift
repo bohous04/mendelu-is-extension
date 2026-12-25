@@ -33,7 +33,7 @@ final class Webiskam {
     }
 
     /// The Konta page's HTML, nil when WebISKAM redirects (signed out).
-    private func kontaText() async throws -> String? {
+    private func kontaText(trace: LoginTrace? = nil) async throws -> String? {
         guard let rules = try await WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "isplus-konta", encodedContentRuleList: Self.documentOnly) else {
             throw BridgeFailure("WebISKAM: aplikace nepřipravila načtení stránky Konta.")
         }
@@ -43,7 +43,15 @@ final class Webiskam {
         config.dataDetectorTypes = []
         config.defaultWebpagePreferences.allowsContentJavaScript = false
         config.userContentController.add(rules)
-        return try await KontaPage(configuration: config).read()
+        return try await KontaPage(configuration: config, url: kontaURL, trace: trace).read()
+    }
+
+    private var kontaURL: URL {
+        #if DEBUG
+        // Test mode can read a public WebISKAM page instead: a test cannot sign in, and signed out /Konta only redirects.
+        if testMode != nil, let url = ProcessInfo.processInfo.environment["ISPLUS_WEBISKAM_KONTA"].flatMap(URL.init(string:)) { return url }
+        #endif
+        return WebiskamRules.konta
     }
 
     /// Shows the login window and answers once it closes: "done" when WebISKAM let the student in, else "cancelled".
@@ -68,8 +76,9 @@ final class Webiskam {
         let refuse: (@MainActor (URLRequest) -> Bool)? = nil
         #endif
         let top = await presenter.topForPresenting()
+        let trace = LoginTrace()
         return try await withCheckedThrowingContinuation { (done: CheckedContinuation<String, Error>) in
-            let login = WebiskamLoginController(configuration: config, refuse: refuse, signedIn: { try await self.kontaText() != nil }) { done.resume(returning: $0) }
+            let login = WebiskamLoginController(configuration: config, refuse: refuse, trace: trace, signedIn: { try await self.kontaText(trace: trace) != nil }) { done.resume(returning: $0) }
             let window = UINavigationController(rootViewController: login)
             Task {
                 // Refused by UIKit: the window never appeared, so it never answers itself.
@@ -81,16 +90,41 @@ final class Webiskam {
     }
 }
 
+/// What the login window went through, for its "Podrobnosti": the student can show why a login did not take, which no
+/// test can reach (they never sign in). Only on the screen, never logged or stored; addresses without their query
+/// (WebiskamRules.place) and cookies by name only.
+@MainActor
+final class LoginTrace {
+    private(set) var lines: [String] = []
+
+    func add(_ line: String) {
+        lines.append(line)
+        if lines.count > 40 { lines.removeFirst() }
+    }
+
+    func text(cookies: [HTTPCookie]) -> String {
+        let names = cookies.filter { WebiskamRules.cookie($0, matches: WebiskamRules.konta) }.map { cookie in
+            // Shibboleth and OpenSAML put a random id into the name.
+            String(cookie.name.prefix(20))
+        }.sorted()
+        return (lines + ["cookies: " + (names.isEmpty ? "žádné" : names.joined(separator: ", "))]).joined(separator: "\n")
+    }
+}
+
 /// One GET of /Konta in a web view that is never shown: its document only (no scripts, nothing else it links to), no
 /// redirect followed.
 @MainActor
 private final class KontaPage: NSObject, WKNavigationDelegate {
     private static let timeout: TimeInterval = 20
     private let web: WKWebView
+    private let url: URL
+    private let trace: LoginTrace?
     private var answer: CheckedContinuation<String?, Error>?
     private var requested = false
 
-    init(configuration: WKWebViewConfiguration) {
+    init(configuration: WKWebViewConfiguration, url: URL, trace: LoginTrace?) {
+        self.url = url
+        self.trace = trace
         web = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         web.navigationDelegate = self
@@ -104,7 +138,7 @@ private final class KontaPage: NSObject, WKNavigationDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.timeout) {
                 self.finish(.failure(BridgeFailure("WebISKAM neodpovídá (vypršel čas)")))
             }
-            web.load(URLRequest(url: WebiskamRules.konta, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: Self.timeout))
+            web.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: Self.timeout))
         }
     }
 
@@ -119,7 +153,10 @@ private final class KontaPage: NSObject, WKNavigationDelegate {
         guard action.targetFrame?.isMainFrame ?? true, !requested else {
             decisionHandler(.cancel)
             // A second main-frame navigation is a redirect: the answer, not something to follow.
-            if action.targetFrame?.isMainFrame ?? true { finish(.success(nil)) }
+            if action.targetFrame?.isMainFrame ?? true {
+                trace?.add("Konta → \(action.request.url.map(WebiskamRules.place) ?? "?")")
+                finish(.success(nil))
+            }
             return
         }
         requested = true
@@ -128,6 +165,7 @@ private final class KontaPage: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         let status = (response.response as? HTTPURLResponse)?.statusCode ?? 0
+        trace?.add("Konta: \(status)")
         guard (200..<300).contains(status) else {
             decisionHandler(.cancel)
             finish(.failure(BridgeFailure("WebISKAM: HTTP \(status)")))
@@ -166,6 +204,7 @@ private final class KontaPage: NSObject, WKNavigationDelegate {
 final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     private let configuration: WKWebViewConfiguration
     private let refuse: (@MainActor (URLRequest) -> Bool)?
+    private let trace: LoginTrace
     private let signedIn: @MainActor () async throws -> Bool
     private var finished: ((String) -> Void)?
     private var result = "cancelled"
@@ -188,9 +227,10 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
     }
     private var phase = Phase.login
 
-    init(configuration: WKWebViewConfiguration, refuse: (@MainActor (URLRequest) -> Bool)?, signedIn: @escaping @MainActor () async throws -> Bool, finished: @escaping (String) -> Void) {
+    init(configuration: WKWebViewConfiguration, refuse: (@MainActor (URLRequest) -> Bool)?, trace: LoginTrace, signedIn: @escaping @MainActor () async throws -> Bool, finished: @escaping (String) -> Void) {
         self.configuration = configuration
         self.signedIn = signedIn
+        self.trace = trace
         self.refuse = refuse
         self.finished = finished
         super.init(nibName: nil, bundle: nil)
@@ -203,7 +243,7 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
         title = Self.name
         view.backgroundColor = .systemBackground
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Zavřít", primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
-        navigationItem.rightBarButtonItem = UIBarButtonItem(customView: spinner)
+        showActions(retry: false)
 
         let web = WKWebView(frame: view.bounds, configuration: configuration)
         web.navigationDelegate = self
@@ -276,6 +316,7 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
             decisionHandler(.cancel)
             return
         }
+        if action.targetFrame?.isMainFrame ?? true { trace.add("\(action.request.httpMethod ?? "?") \(WebiskamRules.place(url))") }
         switch WebiskamRules.loginStep(url, mainFrame: action.targetFrame?.isMainFrame ?? true) {
         case .allow:
             decisionHandler(.allow)
@@ -296,6 +337,12 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
             }
             decisionHandler(.allow)
         }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if response.isForMainFrame, let http = response.response as? HTTPURLResponse { trace.add("  \(http.statusCode)") }
+        // WebKit's own default.
+        decisionHandler(response.canShowMIMEType ? .allow : .cancel)
     }
 
     /// The page the login ended on has had its request (it may be what makes the session): whether the student is signed
@@ -324,14 +371,34 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
         }
     }
 
-    private func offerRetry() {
-        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Znovu", primaryAction: UIAction { [weak self] _ in self?.restart() })
+    private func offerRetry() { showActions(retry: true) }
+
+    private func showActions(retry: Bool) {
+        let main = retry
+            ? UIBarButtonItem(title: "Znovu", primaryAction: UIAction { [weak self] _ in self?.restart() })
+            : UIBarButtonItem(customView: spinner)
+        let details = UIBarButtonItem(image: UIImage(systemName: "info.circle"), primaryAction: UIAction { [weak self] _ in self?.showDetails() })
+        details.accessibilityLabel = "Podrobnosti"
+        navigationItem.rightBarButtonItems = [details, main]
+    }
+
+    private func showDetails() {
+        Task { [weak self] in
+            guard let self, let web = self.webView else { return }
+            let text = self.trace.text(cookies: await web.configuration.websiteDataStore.httpCookieStore.allCookies())
+            guard self.finished != nil, self.presentedViewController == nil else { return }
+            let alert = UIAlertController(title: "Podrobnosti přihlášení", message: text, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Kopírovat", style: .default) { _ in UIPasteboard.general.string = text })
+            alert.addAction(UIAlertAction(title: "Zavřít", style: .cancel))
+            self.present(alert, animated: true)
+        }
     }
 
     private func restart() {
         phase = .login
         title = Self.name
-        navigationItem.rightBarButtonItem = UIBarButtonItem(customView: spinner)
+        trace.add("— znovu —")
+        showActions(retry: false)
         show("Načítám přihlášení…", working: true)
         webView?.load(URLRequest(url: start))
     }
@@ -382,6 +449,7 @@ final class WebiskamLoginController: UIViewController, WKNavigationDelegate, WKU
         // Our own cancels (the policy above) and a navigation that became a download are not failures to show.
         if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
         if ns.domain == "WebKitErrorDomain" && ns.code == 102 { return }
+        trace.add("chyba \(ns.domain) \(ns.code)")
         switch phase {
         case .landing, .landed: check() // It had its request; whether the login took is still answered by /Konta.
         case .checking: break

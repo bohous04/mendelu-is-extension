@@ -67,11 +67,39 @@ final class WebiskamTests: XCTestCase {
         let bar = app.navigationBars["WebISKAM tě nepřihlásil"]
         XCTAssertTrue(bar.waitForExistence(timeout: 60), "the window does not say the login did not take")
         shot("webiskam-signed-out")
+        bar.buttons["Podrobnosti"].tap()
+        let details = app.alerts["Podrobnosti přihlášení"]
+        XCTAssertTrue(details.waitForExistence(timeout: 5), "no details")
+        shot("webiskam-details")
+        let text = details.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: "\n")
+        XCTAssertTrue(text.contains("Konta → webiskam.mendelu.cz/Home/Index"), text)
+        XCTAssertFalse(text.contains("?") || text.contains("="), "the details show a query or a value")
+        details.buttons["Zavřít"].tap()
         bar.buttons["Znovu"].tap()
         XCTAssertTrue(app.navigationBars["Přihlášení do WebISKAM"].waitForExistence(timeout: 5), "Znovu did not start over")
         XCTAssertTrue(bar.waitForExistence(timeout: 30), "the second try did not end the same")
         bar.buttons["Zavřít"].tap()
         XCTAssertEqual(try evalResult()["result"] as? String, "cancelled")
+    }
+
+    /// The other half of the check: a page WebISKAM does not redirect is read, and a login that ends with it is done.
+    /// Its public home stands in for the signed-in /Konta.
+    func testLandingSignedInIsDone() throws {
+        app.launchEnvironment["ISPLUS_WEBISKAM_START"] = "https://webiskam.mendelu.cz/"
+        app.launchEnvironment["ISPLUS_WEBISKAM_KONTA"] = "https://webiskam.mendelu.cz/Home/Index"
+        app.launchEnvironment["ISPLUS_EVAL"] = """
+        await chrome.runtime.sendMessage({ type: 'webiskam.ask' });
+        const konta = await chrome.runtime.sendMessage({ type: 'webiskam.konta' });
+        // Never the page itself in a test log.
+        const page = { ok: konta.ok, redirected: konta.redirected, error: konta.error, read: (konta.text ?? '').includes('topHeader') };
+        return JSON.stringify({ page, result: await __isplusMobile.webiskamLogin() });
+        """
+        app.launch()
+        let result = try evalResult()
+        let page = try XCTUnwrap(result["page"] as? [String: Any])
+        XCTAssertEqual(page["redirected"] as? Bool, false, "a page that is not redirected must be read: \(page)")
+        XCTAssertEqual(page["read"] as? Bool, true, "\(page)")
+        XCTAssertEqual(result["result"] as? String, "done")
     }
 
     /// A swipe down closes the window as cancelled too.

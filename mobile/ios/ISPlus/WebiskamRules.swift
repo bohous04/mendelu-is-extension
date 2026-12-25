@@ -40,6 +40,14 @@ enum WebiskamRules {
         return parts.url
     }
 
+    /// An address as the login window's "Podrobnosti" show it: where, never the query, a path parameter or the fragment,
+    /// which carry SAML and session ids.
+    static func place(_ url: URL) -> String {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false), let host = parts.host else { return "\(url.scheme ?? "?"):" }
+        let path = parts.path.split(separator: "/", omittingEmptySubsequences: false).map { $0.prefix { $0 != ";" } }.joined(separator: "/")
+        return (parts.scheme == "https" ? "" : "\(parts.scheme ?? "?")://") + host + path
+    }
+
     /// Whether a browser would send `cookie` with a request to `url` (RFC 6265: domain, path, secure, expiry).
     static func cookie(_ cookie: HTTPCookie, matches url: URL, now: Date = Date()) -> Bool {
         guard let host = url.host?.lowercased() else { return false }

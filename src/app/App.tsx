@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { FEATURES, type FeatureId } from '../features/registry';
 import { CLASSIC_HOME_URL } from '../lib/classic';
 import { UNOFFICIAL, UNOFFICIAL_SHORT } from '../lib/unofficial';
@@ -14,6 +14,7 @@ import { SignInGate } from './SignInGate';
 import { BrandMark, ClassicIcon, NAV_ICONS, ProfileIcon } from './icons';
 import { startPrefetch } from './prefetch';
 import { FROM_STATE, hashOf, navigationStep, parseHash, withoutFrom, type NavigateOptions, type Route } from './route';
+import { useTabGlide } from './tab-glide';
 import { ThemeSwitch } from './ThemeSwitch';
 
 const TAB_KEY = 'isplus:tab';
@@ -109,11 +110,13 @@ function Dashboard({ notices }: { notices?: Notice[] }) {
     setRoute(next);
   };
   const active = FEATURES.find((f) => f.id === route.tab) ?? FEATURES[0];
+  const nav = useRef<HTMLElement>(null);
+  useTabGlide(nav, phone, FEATURES.indexOf(active), (i) => navigate(FEATURES[i].id));
   const View = active.View;
   const card = notices && notices.length > 0 && <Notices notices={notices} />;
   return (
     <div class="shell">
-      <nav class="nav" aria-label="Sekce" style={{ '--tab': FEATURES.indexOf(active), '--tabs': FEATURES.length }}>
+      <nav ref={nav} class="nav" aria-label="Sekce" style={{ '--tab': FEATURES.indexOf(active), '--tabs': FEATURES.length }}>
         <div class="brand">
           <BrandMark />
           <span class="brand-name">
@@ -129,7 +132,7 @@ function Dashboard({ notices }: { notices?: Notice[] }) {
         {FEATURES.map((f) => {
           const Icon = NAV_ICONS[f.id];
           return (
-            <button key={f.id} class="nav-item" aria-current={f.id === route.tab ? 'page' : undefined} onClick={() => navigate(f.id)}>
+            <button key={f.id} class="nav-item" data-tab aria-current={f.id === route.tab ? 'page' : undefined} onClick={() => navigate(f.id)}>
               {Icon && <Icon />}
               <span>{f.label}</span>
             </button>

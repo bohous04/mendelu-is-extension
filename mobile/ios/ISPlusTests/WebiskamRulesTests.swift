@@ -48,6 +48,15 @@ final class WebiskamRulesTests: XCTestCase {
         XCTAssertNil(up("http://evilmendelu.cz/"))
     }
 
+    func testPlaceShowsNoValues() {
+        let place = { WebiskamRules.place(URL(string: $0)!) }
+        XCTAssertEqual(place("https://webiskam.mendelu.cz/Home/Index?ReturnUrl=%2fKonta#x"), "webiskam.mendelu.cz/Home/Index")
+        XCTAssertEqual(place("https://idp.mendelu.cz/idp/SSO;jsessionid=abc/next?SAMLRequest=abc"), "idp.mendelu.cz/idp/SSO/next")
+        XCTAssertEqual(place("https://user:secret@example.org/a"), "example.org/a")
+        XCTAssertEqual(place("http://webiskam.mendelu.cz/"), "http://webiskam.mendelu.cz/")
+        XCTAssertEqual(place("about:blank"), "about:")
+    }
+
     private func cookie(domain: String, path: String = "/", secure: Bool = false, expires: Date? = nil) -> HTTPCookie {
         var props: [HTTPCookiePropertyKey: Any] = [.domain: domain, .path: path, .name: "n", .value: "v"]
         if secure { props[.secure] = "TRUE" }

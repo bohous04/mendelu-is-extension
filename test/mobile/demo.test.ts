@@ -275,6 +275,55 @@ describe.skipIf(typeof browser === 'string')('demo mode in the app (Chromium, An
     }
   }, 120_000);
 
+  it('follows a finger gliding over the tab bar and opens the tab it lets go on, none on the way', async () => {
+    const { page, errors, close } = await app(browser as Browser);
+    try {
+      await page.goto(HOME);
+      await page.locator('#isplus-demo-offer button').click();
+      await page.waitForURL(DEMO_URL);
+      await visit(page, '#rozvrh', 'výukový týden');
+      const cdp = await page.context().newCDPSession(page);
+      const boxes = await Promise.all((await page.locator('#isplus-root [data-tab]').all()).map((t) => t.boundingBox()));
+      const middle = (i: number) => ({ x: boxes[i]!.x + boxes[i]!.width / 2, y: boxes[i]!.y + boxes[i]!.height / 2 });
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', at?: { x: number; y: number }) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+      const bar = () =>
+        page.locator('#isplus-root nav.nav').evaluate(async (nav: HTMLElement) => {
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const name = (sel: string) => nav.querySelector(sel)?.textContent;
+          return { tab: Number(nav.style.getPropertyValue('--tab')), under: name('[data-under]'), open: name('[data-tab][aria-current]'), hash: location.hash };
+        });
+      const glide = async (from: number, to: number) => {
+        await touch('touchStart', middle(from));
+        for (let k = 1; k <= 8; k++) await touch('touchMove', { x: middle(from).x + ((middle(to).x - middle(from).x) * k) / 8, y: middle(from).y - k });
+      };
+
+      await glide(0, 3);
+      const held = await bar();
+      expect(held).toMatchObject({ under: 'Menza', open: 'Rozvrh', hash: '#rozvrh' });
+      expect(held.tab).toBeCloseTo(3, 1);
+      await touch('touchEnd');
+      await visit(page, '#menza', 'Hovězí vývar s nudlemi');
+      expect(await bar()).toEqual({ tab: 3, under: undefined, open: 'Menza', hash: '#menza' });
+
+      // Past the bar's end the pill stops at the last tab; a glide taken away by the system opens nothing.
+      await glide(3, 4);
+      await touch('touchMove', { x: 411, y: middle(4).y });
+      expect(await bar()).toMatchObject({ tab: 4, under: 'Mapa' });
+      await touch('touchCancel');
+      expect(await bar()).toEqual({ tab: 3, under: undefined, open: 'Menza', hash: '#menza' });
+
+      // A plain tap still opens a tab.
+      await page.waitForTimeout(450);
+      await page.touchscreen.tap(middle(1).x, middle(1).y);
+      await visit(page, '#zkousky', 'Mikroekonomie I');
+      expect(await bar()).toMatchObject({ tab: 1, open: 'Zkoušky' });
+      expect(errors).toEqual([]);
+    } finally {
+      await close();
+    }
+  }, 60_000);
+
   it('never runs the demo on the demo address unless the native side says the demo is on', async () => {
     const { page, native, close } = await app(browser as Browser);
     try {
