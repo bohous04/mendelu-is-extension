@@ -1,6 +1,6 @@
 // Which building's indoor plan the map shows, and on which floor. Zoomed in on a building that has a plan, the
 // student sees its floor without picking anything; the route's, the room's and a hand-picked floor win over the
-// ground floor. Pure, so MapBox (index.tsx) only feeds it the view.
+// ground floor. Pure, so MapBox (MapBox.tsx) only feeds it the view.
 import type { Footprint } from './buildings';
 import { inside, type LonLat } from './geometry';
 import type { IndoorPlan } from './indoor/types';
