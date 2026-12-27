@@ -22,11 +22,19 @@ export class WebiskamPermissionError extends Error {}
 
 const space = /[\s  ]+/g;
 
-/** "1 234,50 Kč" (thousands by a space or NBSP, decimals by a comma) → 123450 haléřů; anything else throws. */
-export function parseAmount(text: string): number {
-  const m = /^([-−])?(\d{1,3}(?: \d{3})+|\d+)(?:,(\d{1,2}))? Kč$/.exec(text.replace(space, ' ').trim());
+const CZECH = /^([-−])?(\d{1,3}(?: \d{3})+|\d+)(?:,(\d{1,2}))?$/;
+const ENGLISH = /^([-−])?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/;
+
+/**
+ * "1 234,50 Kč" (thousands by a space or NBSP, decimals by a comma) → 123450 haléřů; anything else throws. `english`:
+ * a page in English may also write "1,234.50 Kč" or "CZK 1,234.50"; only there, as "12,505" means nothing in Czech.
+ */
+export function parseAmount(text: string, english = false): number {
+  const t = text.replace(space, ' ').trim();
+  const number = /^(.+) (?:Kč|CZK)$/.exec(t)?.[1] ?? (english ? /^(?:Kč|CZK) ?(.+)$/.exec(t)?.[1] : undefined) ?? '';
+  const m = (english ? ENGLISH.exec(number) : null) ?? CZECH.exec(number);
   if (!m) throw new KontaParseError(`neznámá částka „${text.trim()}“`);
-  const halere = Number(m[2].replace(/ /g, '')) * 100 + Number((m[3] ?? '0').padEnd(2, '0'));
+  const halere = Number(m[2].replace(/[ ,]/g, '')) * 100 + Number((m[3] ?? '0').padEnd(2, '0'));
   return m[1] ? -halere : halere;
 }
 
@@ -34,7 +42,8 @@ export function parseAmount(text: string): number {
  * The accounts on WebISKAM's /Konta. Each is a `div.row.vyskaRiadkuKonto`: its first column the name, `.text-right`
  * the amount, maybe a top-up link. No such row means WebISKAM did not show the student's page (its login), unless
  * the page has WebISKAM's logout form: then the student is signed in and the page changed, a parse error like rows
- * that do not read or a missing "Hlavní konto".
+ * that do not read or a missing "Hlavní konto". That one is known by its top-up link (TOPUP_URL), because its name is
+ * in the language of the student's device.
  */
 export function parseKonta(doc: Document): Konta {
   const rows = [...doc.querySelectorAll('div.row.vyskaRiadkuKonto')];
@@ -42,11 +51,13 @@ export function parseKonta(doc: Document): Konta {
     if (doc.querySelector('form[action="/Prihlaseni/LogOut"]')) throw new KontaParseError('na stránce Konta nejsou žádná konta');
     return { state: 'signedOut' };
   }
+  const english = doc.documentElement.lang.startsWith('en');
   const accounts = rows.map((row): Account => {
-    const name = (row.firstElementChild?.textContent ?? '').replace(space, ' ').trim();
+    const shown = (row.firstElementChild?.textContent ?? '').replace(space, ' ').trim();
+    const name = shown && row.querySelector(`a[href="${new URL(TOPUP_URL).pathname}"]`) ? MAIN_ACCOUNT : shown;
     const amount = row.querySelector('.text-right')?.textContent;
     if (!name || amount == null) throw new KontaParseError('řádek konta bez názvu nebo částky');
-    return { name, halere: parseAmount(amount), topUp: row.querySelector('a[href^="/Platby/NabitiKonta/"]') !== null };
+    return { name, halere: parseAmount(amount, english), topUp: row.querySelector('a[href^="/Platby/NabitiKonta/"]') !== null };
   });
   if (!accounts.some((a) => a.name === MAIN_ACCOUNT)) throw new KontaParseError(`na stránce chybí „${MAIN_ACCOUNT}“`);
   return { state: 'ok', accounts };

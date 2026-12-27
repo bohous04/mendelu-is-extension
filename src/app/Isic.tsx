@@ -87,11 +87,16 @@ function Balance({ uid, variant, onPermissionGone }: { uid: string; variant: Var
         variant={variant}
         body={
           <>
-            <span class="isic-note">
-              {loginEnded.current && !konta.loading
-                ? 'Přihlášení do WebISKAM se nepodařilo dokončit. Zkus to znovu.'
-                : 'Zůstatek uvidíš po přihlášení do WebISKAM.'}
-            </span>
+            {/* The stored "signed out" stays when reading the balance again fails: then the failure is what to say. */}
+            {konta.error && !konta.loading ? (
+              <p class="isic-err">Zůstatek nejde načíst: {errorText(konta.error)}</p>
+            ) : (
+              <span class="isic-note">
+                {loginEnded.current && !konta.loading
+                  ? 'Přihlášení do WebISKAM se nepodařilo dokončit. Zkus to znovu.'
+                  : 'Zůstatek uvidíš po přihlášení do WebISKAM.'}
+              </span>
+            )}
             {nativeLogin ? (
               <button
                 type="button"

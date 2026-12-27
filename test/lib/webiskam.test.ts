@@ -24,8 +24,16 @@ describe('amounts', () => {
     expect(parseAmount('12,5 Kč')).toBe(1250);
     expect(parseAmount('-7,25 Kč')).toBe(-725);
   });
+  it('reads the English form on an English page only (WebISKAM follows the language of the device)', () => {
+    expect(parseAmount('1,234.50 Kč', true)).toBe(123450);
+    expect(parseAmount('12.50 Kč', true)).toBe(1250);
+    expect(parseAmount('CZK 1,234,567.8', true)).toBe(123456780);
+    expect(parseAmount('-7.25 CZK', true)).toBe(-725);
+    expect(parseAmount('2,000 Kč', true)).toBe(200000);
+    expect(parseAmount('1 234,50 Kč', true)).toBe(123450);
+  });
   it('refuses anything else instead of guessing (never a 0)', () => {
-    for (const bad of ['', 'Kč', '12.50 Kč', '1 23,00 Kč', '12,505 Kč', '12 EUR', 'neznámo']) expect(() => parseAmount(bad), bad).toThrow(KontaParseError);
+    for (const bad of ['', 'Kč', '12.50 Kč', '1,234.50 Kč', 'CZK 12', '1 23,00 Kč', '12,505 Kč', '12 EUR', 'neznámo']) expect(() => parseAmount(bad), bad).toThrow(KontaParseError);
   });
   it('formats as Czech crowns', () => {
     expect(formatKc(31250)).toBe('312,50 Kč');
@@ -170,6 +178,11 @@ describe.skipIf(typeof b === 'string')('the Konta page in Chromium', () => {
     });
   });
 
+  it('knows the main account by its top-up link when WebISKAM is in another language', async () => {
+    const english = konta.replace('Hlavn&#237; konto</div>', 'Main account</div>').replace('1&nbsp;234,50 Kč', '1,234.50 Kč').replace('<html>', '<html lang="en">');
+    expect((await parse(english)).accounts[0]).toEqual({ name: 'Hlavní konto', halere: 123450, topUp: true });
+  });
+
   it('a page without account rows is WebISKAM’s login: signed out', async () => {
     expect(await parse(prihlaseni)).toEqual({ state: 'signedOut' });
   });
@@ -181,6 +194,6 @@ describe.skipIf(typeof b === 'string')('the Konta page in Chromium', () => {
   it('rows that do not read are a parse error, never a balance of 0', async () => {
     expect(await parse(konta.replace('1&nbsp;234,50 Kč', 'neznámo'))).toMatchObject({ name: 'KontaParseError' });
     expect(await parse(konta.replace(/ text-right/g, ''))).toMatchObject({ name: 'KontaParseError' });
-    expect(await parse(konta.replace('Hlavn&#237; konto</div>', 'Jiné konto</div>'))).toMatchObject({ name: 'KontaParseError' });
+    expect(await parse(konta.replace('Hlavn&#237; konto</div>', 'Jiné konto</div>').replace('/Platby/NabitiKonta/0', '/Platby/NabitiKonta/9'))).toMatchObject({ name: 'KontaParseError' });
   });
 });
