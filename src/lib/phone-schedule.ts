@@ -78,6 +78,9 @@ export function usePhone(): boolean {
     const mq = matchMedia(PHONE);
     const on = () => setPhone(mq.matches);
     mq.addEventListener('change', on);
+    // At document start the iPhone app's page is still 980 px wide (IS's viewport meta comes later), and the change to
+    // the phone's width falls between the first render and this effect.
+    on();
     return () => mq.removeEventListener('change', on);
   }, []);
   return phone;

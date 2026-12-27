@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { FEATURES, type FeatureId } from '../features/registry';
 import { CLASSIC_HOME_URL } from '../lib/classic';
+import { usePhone } from '../lib/phone-schedule';
 import { UNOFFICIAL, UNOFFICIAL_SHORT } from '../lib/unofficial';
 import type { Notice } from './home';
 import { IsLinks } from './IsLinks';
@@ -18,19 +19,6 @@ import { useTabGlide } from './tab-glide';
 import { ThemeSwitch } from './ThemeSwitch';
 
 const TAB_KEY = 'isplus:tab';
-// The phone layout's breakpoint in app.css.
-const PHONE = '(max-width: 760px)';
-
-function usePhone(): boolean {
-  const [phone, setPhone] = useState(() => matchMedia(PHONE).matches);
-  useEffect(() => {
-    const mq = matchMedia(PHONE);
-    const on = () => setPhone(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return phone;
-}
 const FEATURE_IDS = FEATURES.map((f) => f.id);
 
 function initialRoute(): Route<FeatureId> {
