@@ -13,6 +13,7 @@ v Brně: rozvrh, zkoušky, předměty a známky, menza, mapa kampusu a nový vzh
 
 ## Licence
 
-Kód je pod [licencí MIT](LICENSE). Mapová data mají vlastní podmínky a licence MIT se na ně nevztahuje:
-plány místností z My MENDELU (použité se svolením) a cesty z OpenStreetMap (ODbL). Podrobnosti jsou v
+Kód je pod [licencí MIT](LICENSE). Na mapová data se licence MIT nevztahuje, mají vlastní podmínky:
+plány místností pocházejí z My MENDELU a používáme je se svolením jeho týmu, půdorysy budov a síť cest pro pěší
+pocházejí z OpenStreetMap a platí pro ně licence ODbL. Podrobnosti jsou v
 [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md).
