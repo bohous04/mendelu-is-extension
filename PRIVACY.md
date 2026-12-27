@@ -11,6 +11,9 @@ IS+ je studentský projekt.
 - Přihlašujete se přímo do IS (jménem a heslem, nebo přes eID). Přihlašovací údaje aplikace nečte,
   neukládá ani nikam neposílá; přihlášení drží IS svým cookie v úložišti aplikace v telefonu
   (u rozšíření v prohlížeči jako u každého jiného webu).
+- Aby se uložený přehled mohl ukázat hned po otevření, aplikace přečte přihlašovací cookie IS a uloží si jen jeho
+  otisk (SHA-256), ze kterého cookie nejde zjistit. Podle něj pozná, že jste pořád přihlášení vy. Samotné cookie
+  neukládá, nikam neposílá a cookies jiných webů nečte. Otisk se smaže spolu s ostatními údaji.
 - Heslo a certifikát pro eduroam čte aplikace z IS, jen když otevřete panel eduroam. Neukládá je
   a použije je jen pro nastavení Wi-Fi, o které sami požádáte.
 - Údaje, které aplikace z IS načte (rozvrh, předměty, hodnocení, termíny), si ukládá jen
@@ -37,4 +40,4 @@ se smaže všechno, co si aplikace uložila. U rozšíření se všechno smaže 
 
 Dotazy a chyby: https://github.com/bohous04/mendelu-is-extension/issues
 
-Platné od 19. 12. 2026.
+Platné od 27. 12. 2026.
