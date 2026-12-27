@@ -52,6 +52,35 @@ final class DemoTests: XCTestCase {
         return try XCTUnwrap(UIImage(cgImage: strip).pngData())
     }
 
+    /// A finger gliding either way over the tab bar opens the tab it lets go on.
+    func testTabBarGlides() throws {
+        continueAfterFailure = false
+        shots = ProcessInfo.processInfo.environment["ISPLUS_SHOTS"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        app = XCUIApplication()
+        app.launch()
+        let offer = element("label BEGINSWITH %@", "Vyzkoušet ukázku")
+        XCTAssertTrue(offer.waitForExistence(timeout: 60), "the sign-in page does not offer the demo")
+        sleep(2)
+        offer.tap()
+        XCTAssertTrue(tab("Rozvrh").waitForExistence(timeout: 30), "the demo dashboard did not render")
+        sleep(2)
+
+        let screen = app.frame
+        let names = ["Rozvrh", "Zkoušky", "Předměty", "Menza", "Mapa"]
+        let at = Dictionary(uniqueKeysWithValues: names.map { name in
+            let f = tab(name).frame
+            return (name, app.coordinate(withNormalizedOffset: CGVector(dx: f.midX / screen.width, dy: f.midY / screen.height)))
+        })
+        func glide(_ from: String, _ to: String, until text: String, _ name: String) {
+            // Drawn while the finger still holds.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) { self.shot(name) }
+            at[from]!.press(forDuration: 0.05, thenDragTo: at[to]!, withVelocity: 250, thenHoldForDuration: 2)
+            XCTAssertTrue(element("label CONTAINS %@", text).waitForExistence(timeout: 10), "gliding \(from) → \(to) did not open \(to)")
+        }
+        glide("Rozvrh", "Menza", until: "Výdejna X", "glide-right")
+        glide("Menza", "Zkoušky", until: "Termíny podle předmětu", "glide-left")
+    }
+
     func testDemo() throws {
         continueAfterFailure = false
         shots = ProcessInfo.processInfo.environment["ISPLUS_SHOTS"].map { URL(fileURLWithPath: $0, isDirectory: true) }

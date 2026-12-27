@@ -37,7 +37,7 @@
   /* The side nav: a plane of its own instead of a line along the content. */
   --chrome: #f6f6f4;
   /* The phone's tab bar: a tint thin enough to see the page through, its rim, the light along it and the open tab. */
-  --glass: rgb(250 250 248 / 0.66); --glass-edge: rgb(0 0 0 / 0.14); --glass-light: rgb(255 255 255 / 0.9); --glass-pill: rgb(0 0 0 / 0.08);
+  --glass: rgb(250 250 248 / 0.66); --glass-edge: rgb(0 0 0 / 0.14); --glass-light: rgb(255 255 255 / 0.9); --glass-pill: rgb(0 0 0 / 0.08); --glass-held: color-mix(in srgb, var(--accent) 20%, rgb(255 255 255 / 0.7));
 
   /* Type scale: hierarchy comes from size. Page titles and the figure that matters are big, meta is small. */
   --fs-xs: 12px;
@@ -82,7 +82,7 @@
   --on-accent-fill: #0f1a06;
   --on-accent: #0f1a06;
   --chrome: #0c0c0c;
-  --glass: rgb(28 28 28 / 0.62); --glass-edge: rgb(255 255 255 / 0.16); --glass-light: rgb(255 255 255 / 0.14); --glass-pill: rgb(255 255 255 / 0.13);
+  --glass: rgb(28 28 28 / 0.62); --glass-edge: rgb(255 255 255 / 0.16); --glass-light: rgb(255 255 255 / 0.14); --glass-pill: rgb(255 255 255 / 0.13); --glass-held: color-mix(in srgb, var(--accent) 26%, rgb(255 255 255 / 0.12));
   --focus: #96d33f;
   --danger: #ff8a7a;
   --warn-bg: #33290f;
@@ -324,8 +324,12 @@
   .nav-item:hover, .nav-item[aria-current=page], .nav-item[aria-current=page]:hover { background: none; }
   .nav-item[aria-current=page], .nav-item[aria-current=page] svg { color: var(--accent); }
   /* A finger gliding over the bar (tab-glide.ts): the pill lifts and follows it, the tab under it is the lit one. */
-  .nav { -webkit-user-select: none; user-select: none; }
-  .nav[data-gliding]::before { transform: translateX(calc(var(--tab) * 100%)) scale(1.1); transition-duration: 0.12s; }
+  .nav { -webkit-user-select: none; user-select: none; touch-action: none; } /* two quick taps zoom otherwise */
+  .nav-item { -webkit-tap-highlight-color: transparent; } /* iOS's own stays on the tab the glide started from */
+  .nav[data-gliding]::before {
+    transform: translateX(calc(var(--tab) * 100%)) scale(1.16); transition-duration: 0.1s; background: var(--glass-held);
+    box-shadow: inset 0 0 0 1px var(--glass-edge), inset 0 1px 2px var(--glass-light), 0 4px 16px rgb(0 0 0 / 0.18);
+  }
   .nav[data-gliding] .nav-item, .nav[data-gliding] .nav-item svg { color: var(--text); }
   .nav[data-gliding] .nav-item[data-under], .nav[data-gliding] .nav-item[data-under] svg { color: var(--accent); }
   .nav .theme-switch { display: none; }

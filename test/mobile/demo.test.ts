@@ -328,6 +328,9 @@ describe.skipIf(typeof browser === 'string')('demo mode in the app (Chromium, An
         for (let k = 1; k <= 8; k++) await touch('touchMove', { x: middle(from).x + ((middle(to).x - middle(from).x) * k) / 8, y: middle(from).y - k });
       };
 
+      // Without it two quick taps zoom the page in WebKit, and a glide may be taken for scrolling.
+      expect(await page.locator('#isplus-root nav.nav').evaluate((nav) => getComputedStyle(nav).touchAction)).toBe('none');
+
       await glide(0, 3);
       const held = await bar();
       expect(held).toMatchObject({ under: 'Menza', open: 'Rozvrh', hash: '#rozvrh' });
@@ -342,6 +345,22 @@ describe.skipIf(typeof browser === 'string')('demo mode in the app (Chromium, An
       expect(await bar()).toMatchObject({ tab: 4, under: 'Mapa' });
       await touch('touchCancel');
       expect(await bar()).toEqual({ tab: 3, under: undefined, open: 'Menza', hash: '#menza' });
+
+      // A thumb's arc starts upwards: still a glide. Let go far above the bar, it opens nothing.
+      const arc = async (up: number) => {
+        const a = middle(3);
+        await touch('touchStart', a);
+        await touch('touchMove', { x: a.x - 4, y: a.y - 12 });
+        await touch('touchMove', { x: middle(2).x, y: a.y - 20 });
+        await touch('touchMove', { x: middle(2).x, y: a.y - up });
+        const held = await bar();
+        await touch('touchEnd');
+        return held;
+      };
+      expect((await arc(200)).under).toBe('Předměty');
+      expect(await bar()).toEqual({ tab: 3, under: undefined, open: 'Menza', hash: '#menza' });
+      expect((await arc(20)).under).toBe('Předměty');
+      await visit(page, '#predmety', 'Algoritmizace');
 
       // A plain tap still opens a tab.
       await page.waitForTimeout(450);
