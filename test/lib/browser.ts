@@ -34,6 +34,8 @@ export async function openBundle(entry: string, url?: string, timezoneId?: strin
     target: 'chrome120',
     jsx: 'automatic',
     jsxImportSource: 'preact',
+    // As scripts/build.mjs does: a stylesheet imported from TS is its text.
+    loader: { '.css': 'text' },
   });
   const page = await browser.newPage({ timezoneId });
   const blank = '<!doctype html><title>t</title>';
